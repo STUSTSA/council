@@ -8,7 +8,7 @@ const T0=new Date('2026-11-11T10:00:00+08:00').getTime();
 const A=(ok,m)=>{if(!ok){console.log('FAIL:',m);process.exitCode=1}};
 (async()=>{const b=await chromium.launch();
 for(const [w,h,sc,tag] of [[1300,800,'dark','d'],[1300,800,'light','dl'],[412,860,'dark','m']]){
-const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:sc,serviceWorkers:'block'});
+const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:sc,serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},sc);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
 await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
 const p=await ctx.newPage();const e=[];p.on('pageerror',x=>e.push(x.message));

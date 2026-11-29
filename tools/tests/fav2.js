@@ -23,7 +23,7 @@ const seed=()=>{
 (async()=>{
   const b=await chromium.launch();
   const open=async(vp,dark)=>{
-    const ctx=await b.newContext({viewport:vp,serviceWorkers:'block',colorScheme:dark?'dark':'light',deviceScaleFactor:process.env.SHOTS?2:1,hasTouch:vp.width<600});
+    const ctx=await b.newContext({viewport:vp,serviceWorkers:'block',colorScheme:dark?'dark':'light',deviceScaleFactor:process.env.SHOTS?2:1,hasTouch:vp.width<600});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},dark?'dark':'light');   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
     await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1:8300)/,r=>r.abort());

@@ -52,7 +52,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
 
   const b=await chromium.launch();const cfgSrc=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/(\{ id: "[a-z]+",[^\n]*?), source: "[a-z]+"/g,'$1');   /* 每個部門先回到預設的 github，下面再照這支測試要的切換（不依賴正式網站目前哪些部門已切換，例如水果部實測時是 firestore） */
   const open=async(o)=>{
-    const ctx=await b.newContext({viewport:{width:o.w,height:o.h},colorScheme:o.sc,hasTouch:!!o.touch,isMobile:!!o.touch,serviceWorkers:'block'});
+    const ctx=await b.newContext({viewport:{width:o.w,height:o.h},colorScheme:o.sc,hasTouch:!!o.touch,isMobile:!!o.touch,serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},o.sc);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
     await ctx.route('https://www.gstatic.com/firebasejs/**',r=>{const f=path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop());r.fulfill({contentType:'text/javascript',body:fs.readFileSync(f,'utf8')})});
     await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));

@@ -1,7 +1,9 @@
 /* 核心｜外觀：主題、深淺色、音效開關（docs/DESIGN-next.md 第二節；看板 index.html 與總覽 home.html 都在 <head> 同步載入，開頁前就套好，不會閃一下）
    - 存在這台裝置的 localStorage，只有一個 key「stustsa-ui」：{pal:主題代號, mode:"light"|"dark"（沒選過＝沒有這一項）, sound:true|false}。
-     不存進帳號、不上傳；別的裝置、別的瀏覽器看不到。讀不到、壞掉、值不對就用預設：主題米黃（fin）、深淺色跟系統、音效開。
-   - 主題放在 <html data-pal>、深淺色放在 <html data-theme>（顏色在 core/theme.css）。沒選過深淺色時跟著系統，系統一換就跟著換。
+     不存進帳號、不上傳；別的裝置、別的瀏覽器看不到。讀不到、壞掉、值不對就用預設：主題米黃（fin）、淺色、音效開。
+   - 主題放在 <html data-pal>、深淺色放在 <html data-theme>（顏色在 core/theme.css）。
+   - 第一次進入（這台裝置沒存過設定）＝米黃淺色，不看系統深淺色（DievE 2026-11-29）。
+     改預設之前就存過主題、但沒選過深淺色的裝置（存的內容有 pal、沒有 mode）照舊跟著系統，系統一換就跟著換：不改掉已經在用的人的畫面。
    - meta theme-color 跟著目前的 --bg。
    - 換主題、換深淺色（UI.set）：整頁 140ms 等速淡過去（View Transitions，時間在 theme.css）；那一下各元件自己的顏色過渡直接跳到結果
      （分段鈕的鏡片是 anim.js 的彈簧、不是 CSS 過渡，照常滑）。淡的途中再點別的地方：淡出立刻結束，那一下照樣算數；按住拖走不算（見下面的 pointerdown）。
@@ -11,7 +13,8 @@ const UI_PALS=[["fin","米黃"],["b3","白藍"],["ink","黑白黃"],["sage","灰
 const UI=(()=>{
   const root=document.documentElement,sys=matchMedia("(prefers-color-scheme: dark)");
   const clean=o=>{o=o&&typeof o==="object"&&!Array.isArray(o)?o:{};
-    return {pal:UI_PALS.some(p=>p[0]===o.pal)?o.pal:"fin",mode:o.mode==="light"||o.mode==="dark"?o.mode:"",sound:o.sound!==false}};
+    const had=UI_PALS.some(p=>p[0]===o.pal);   /* 存過主題、沒有 mode＝改預設之前的設定：深淺色照舊跟系統（mode 空字串）；其餘沒有 mode 的都是淺色 */
+    return {pal:had?o.pal:"fin",mode:o.mode==="light"||o.mode==="dark"?o.mode:had?"":"light",sound:o.sound!==false}};
   const read=()=>{try{return clean(JSON.parse(localStorage.getItem(UI_KEY)||"null"))}catch(_){return clean(null)}};
   const write=v=>{try{const o={pal:v.pal,sound:v.sound};if(v.mode)o.mode=v.mode;localStorage.setItem(UI_KEY,JSON.stringify(o))}catch(_){}};
   let cur=read();

@@ -199,7 +199,7 @@ const XSS='<img src=x onerror="window.__xss=1">';
   if(process.env.SHOTS){
     await pe.evaluate(()=>{BoardAttendance.mark=window.__orig});await pe.evaluate(()=>atLoad());await pe.waitForTimeout(800);
     for(const [n,w,h,cs] of [['desk',1100,900,'light'],['mob',390,844,'light'],['dark',390,844,'dark']]){
-      await pe.setViewportSize({width:w,height:h});await pe.emulateMedia({colorScheme:cs});await pe.waitForTimeout(500);
+      await pe.setViewportSize({width:w,height:h});await pe.evaluate(m=>UI.set({mode:m}),cs);await pe.waitForTimeout(500);
       await pe.evaluate(()=>document.getElementById('attPanel').scrollIntoView());await pe.waitForTimeout(300);
       await pe.locator('#attPanel').screenshot({path:path.join(process.env.SHOTS,`att_${n}.png`)});
       await pe.click('#attPanel [data-at=roster]');await pe.waitForTimeout(400);await pe.locator('#attPanel').screenshot({path:path.join(process.env.SHOTS,`att_${n}_edit.png`)});await pe.click('#attPanel [data-at=roster]');await pe.waitForTimeout(300)}}

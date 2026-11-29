@@ -11,7 +11,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
   const br=await chromium.launch();
   for(const [name,vp,scheme] of [['桌面淺色',{width:1366,height:800},'light'],['手機深色',{width:412,height:900},'dark']]){
-    const cx=await br.newContext({viewport:vp,colorScheme:scheme});const p=await cx.newPage();
+    const cx=await br.newContext({viewport:vp,colorScheme:scheme});await cx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},scheme);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */const p=await cx.newPage();
     await p.route(/fonts\.(googleapis|gstatic)\.com|api\.github\.com/,r=>r.abort());
     await p.goto(U+'index.html');await p.waitForFunction(()=>typeof busyRun==='function'&&document.body);await W(800);
     await p.evaluate(()=>{const b=document.createElement('button');b.id='__probe';b.textContent='x';b.style.cssText='position:fixed;left:20px;top:20px;z-index:98';b.onclick=()=>window.__hit=(window.__hit||0)+1;document.body.appendChild(b);

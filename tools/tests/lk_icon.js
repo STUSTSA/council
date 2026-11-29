@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();
 for(const [name,vp,mob] of [['desk',{width:1300,height:800},false],['mob',{width:390,height:800},true]]){
-const c=await b.newContext({viewport:vp,deviceScaleFactor:2,isMobile:mob,hasTouch:mob,colorScheme:'dark'});
+const c=await b.newContext({viewport:vp,deviceScaleFactor:2,isMobile:mob,hasTouch:mob,colorScheme:'dark'});await c.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},'dark');   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
 await c.addInitScript(()=>{try{if(!localStorage.getItem('stustsa-links'))localStorage.setItem('stustsa-links',JSON.stringify([{u:'https://example.com',n:'企劃書產生器'},{u:'https://192.168.0.1',n:'路由器'}]))}catch(e){}});
 await c.route(/^https?:\/\/(?!localhost)/,r=>r.abort());
 const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
