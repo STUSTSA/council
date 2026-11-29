@@ -18,7 +18,7 @@ const tourFirst=()=>document.querySelector("#events .cp:not(.lc-ghost)");
    2026-11-24 實機回報：原本整張飛到角落、無限循環，看起來像卡住，還蓋住標題）。減少動態時只亮角落 */
 function tourStopAnim(){
   if(tourAn){tourAn.cancel();tourAn=null}
-  $("#lzDel")?.classList.remove("show");$("#lzOk")?.classList.remove("show");
+  if(!document.documentElement.classList.contains("ev-drag-on")){$("#lzDel")?.classList.remove("show");$("#lzOk")?.classList.remove("show")}   /* 真的在拖卡片時角落是拖曳在用的（live.js），不收 */
   document.querySelectorAll(".tour-hl").forEach(x=>x.classList.remove("tour-hl"));
 }
 function tourDemo(k,el){
