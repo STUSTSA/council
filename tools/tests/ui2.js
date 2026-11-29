@@ -46,19 +46,20 @@ const sameColor=(a,b)=>hex(a)===hex(b);
     }
     await p.context().close()}
 
-  /* 2. 沒選過：米黃、跟系統；系統一換就跟著換；meta theme-color＝--bg */
+  /* 2. 沒選過（第一次進入）：米黃淺色，不看系統（2026-11-29 改預設）；meta theme-color＝--bg */
   {const p=await mk({init:null,sc:'light'});let s=await st(p);
     ok(s.pal==='fin'&&s.theme==='light'&&sameColor(s.bg,'#f5f0e1')&&s.body==='rgb(245, 240, 225)'&&sameColor(s.meta,'#f5f0e1'),`沒選過、系統淺色：米黃淺色 ${JSON.stringify([s.pal,s.theme,s.bg,s.meta])}`);
     ok(s.ls===null,'只讀不寫：沒選過時 localStorage 沒有被寫入');
     await p.emulateMedia({colorScheme:'dark'});await p.waitForFunction(()=>document.documentElement.dataset.theme==='dark',null,{timeout:3000}).catch(()=>{});await p.waitForTimeout(300);s=await st(p);   /* 系統深淺色的 change 事件要等下一次畫面更新才來 */
-    ok(s.theme==='dark'&&sameColor(s.bg,'#000')&&sameColor(s.meta,'#000'),`系統換成深色：跟著換 ${s.theme} ${s.bg} meta ${s.meta}`);
+    ok(s.theme==='light'&&sameColor(s.bg,'#f5f0e1')&&sameColor(s.meta,'#f5f0e1'),`沒選過、系統換成深色：照舊淺色 ${s.theme} ${s.bg} meta ${s.meta}`);
     await p.context().close()}
-  {const p=await mk({init:null,sc:'dark'});const s=await st(p);ok(s.pal==='fin'&&s.theme==='dark','沒選過、系統深色：米黃深色');await p.context().close()}
+  {const p=await mk({init:null,sc:'dark'});const s=await st(p);ok(s.pal==='fin'&&s.theme==='light'&&s.ls===null,'沒選過、系統深色：米黃淺色');await p.context().close()}
 
   /* 3. 壞值與不認得的值 */
-  for(const [raw,sc,want] of [['{壞掉','dark',['fin','dark']],['[1,2]','light',['fin','light']],['"fin"','light',['fin','light']],['{"pal":"xyz","mode":"blue","sound":"no"}','dark',['fin','dark']],['{"pal":"sage","mode":"dark"}','light',['sage','dark']],['{"pal":"neu"}','dark',['neu','dark']]]){
+  for(const [raw,sc,want] of [['{壞掉','dark',['fin','light']],['[1,2]','light',['fin','light']],['"fin"','light',['fin','light']],['{"pal":"xyz","mode":"blue","sound":"no"}','dark',['fin','light']],['{"pal":"sage","mode":"dark"}','light',['sage','dark']],['{"pal":"neu"}','dark',['neu','dark']]]){
     const p=await mk({init:raw,sc,wait:1500});const s=await st(p);
     ok(s.pal===want[0]&&s.theme===want[1]&&!p.errs.length,`localStorage ${raw}（系統 ${sc}）→ ${s.pal} ${s.theme}${p.errs.length?' 錯誤 '+p.errs:''}`);
+    if(raw==='{"pal":"neu"}'){await p.emulateMedia({colorScheme:'light'});await p.waitForFunction(()=>document.documentElement.dataset.theme==='light',null,{timeout:3000}).catch(()=>{});ok((await st(p)).theme==='light','改預設之前存過主題、沒選過深淺色：照舊跟系統')}
     if(raw.includes('"mode":"dark"')){await p.emulateMedia({colorScheme:'light'});await p.waitForTimeout(1200);ok((await st(p)).theme==='dark','選過深色：系統換成淺色也不跟')}
     await p.context().close()}
   /* localStorage 不能用（存取丟例外）：照樣開得起來、用預設 */
@@ -66,13 +67,13 @@ const sameColor=(a,b)=>hex(a)===hex(b);
     await ctx.addInitScript(()=>{const t=()=>{throw new Error('blocked')};Object.defineProperty(Storage.prototype,'getItem',{value:t});Object.defineProperty(Storage.prototype,'setItem',{value:t})});
     const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));await p.goto(URL0+'index.html');await p.waitForTimeout(1500);
     const s=await p.evaluate(()=>[document.documentElement.dataset.pal,document.documentElement.dataset.theme,typeof UI]);
-    ok(s[0]==='fin'&&s[1]==='dark'&&s[2]==='object',`localStorage 不能用：${s}（錯誤 ${errs.filter(e=>/stustsa-ui|theme/.test(e)).length}）`);
+    ok(s[0]==='fin'&&s[1]==='light'&&s[2]==='object',`localStorage 不能用：${s}（錯誤 ${errs.filter(e=>/stustsa-ui|theme/.test(e)).length}）`);
     await p.evaluate(()=>UI.set({pal:'sun'}));await p.waitForTimeout(300);ok(await p.evaluate(()=>document.documentElement.dataset.pal)==='sun','localStorage 不能用：這次照樣能換主題');
     await ctx.close()}
 
   /* 4. 設定 → 外觀（github 模式沒登入：設定清單最後一列「外觀」） */
   for(const o of [{w:1300,sc:'light'},{w:412,sc:'dark',touch:true}]){
-    const p=await mk({...o,init:null});const tag=`${o.w}${o.sc}`;
+    const p=await mk({...o,init:o.sc==='dark'?'{"pal":"fin","mode":"dark"}':null});const tag=`${o.w}${o.sc}`;   /* 深色那一組：先選好深色（沒選過一律淺色，2026-11-29） */
     await p.click('#setBtn');await p.waitForTimeout(900);
     ok(await p.locator('#setOv [data-set="look"]').count()===1,`${tag} 沒登入時設定清單有「外觀」`);
     await p.click('#setOv [data-set="look"]');await p.waitForTimeout(1100);

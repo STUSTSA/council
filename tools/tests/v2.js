@@ -11,7 +11,7 @@ const out=[];const log=(...a)=>{const s=a.map(x=>typeof x==='string'?x:JSON.stri
 (async()=>{const b=await chromium.launch();
 let remote=JSON.parse(fs.readFileSync('data_test.json','utf8')),sha='s0',commits=[];
 const mk=async({w=1300,h=860,sc='light',touch=false}={})=>{
-  const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:sc,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,serviceWorkers:'block'});
+  const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:sc,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},sc);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
   await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
   await ctx.route('https://api.github.com/**',async r=>{const q=r.request(),u=q.url();
     if(u.includes('/commits?'))return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(commits)});

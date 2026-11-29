@@ -158,7 +158,7 @@ const XSS='<img src=x onerror="window.__xss=1">';
 
   if(process.env.SHOTS){await reload(s2);await calOpen(s2);
     for(const [n,w,h,cs] of [['cal_mob',390,844,'light'],['cal_dark',390,844,'dark'],['cal_desk',1366,900,'light']]){
-      await s2.setViewportSize({width:w,height:h});await s2.emulateMedia({colorScheme:cs});await s2.waitForTimeout(600);
+      await s2.setViewportSize({width:w,height:h});await s2.evaluate(m=>UI.set({mode:m}),cs);await s2.waitForTimeout(600);
       await s2.evaluate(()=>document.querySelector('#notiPage .cal').scrollIntoView());await s2.waitForTimeout(300);
       await s2.screenshot({path:path.join(process.env.SHOTS,`bk_${n}.png`),fullPage:false})}
     await s2.setViewportSize({width:390,height:844});await s2.click('#notiPage [data-bk=req]');await s2.waitForTimeout(600);
