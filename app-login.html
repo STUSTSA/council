@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   /* 安卓 App 登入頁（2026-11-29 第二版，DievE 指定版面；DESIGN.md「安卓 App 登入頁」）：整頁一個底色（--bg）、沒有卡片；
-     學生會標誌（兩個小人）與 App 名稱在畫面正中間；最下面是滿寬的大膠囊按鈕（主色實心 --pri，Google 標誌在字前面），按鈕上面一行小字只在有狀態（登入完成、沒有完成）時出現。
+     學生會標誌（兩個小人）與 App 名稱在畫面正中間；最下面是滿寬的大膠囊按鈕（淺色實心、深色字，Google 標誌在字前面），按鈕上面一行小字只在有狀態（登入完成、沒有完成）時出現。
      顏色跟主頁同一套主題（core/theme.css，預設米黃淺色）；Jost → Noto Sans TC；背景鋪滿含安全區。
      這頁不載入 board.css：動畫時間與安全區變數寫在這裡，數值與 board.css 的 --mo-*／--sa-* 相同。 */
   :root{--mo-base:280ms;--mo-slow:460ms;--mo-out:cubic-bezier(.2,.9,.25,1);--mo-spring:cubic-bezier(.3,1.3,.5,1);
@@ -29,20 +29,23 @@
   main{flex:1;width:100%;max-width:440px;margin:0 auto;padding:24px 24px 28px;display:grid;grid-template-rows:1fr auto 1fr;justify-items:center;text-align:center}
   .al-mid{grid-row:2;display:flex;flex-direction:column;align-items:center;animation:rise var(--mo-slow) var(--mo-out) both}
   .al-su{display:block;height:76px;width:auto;margin-bottom:18px}
-  h1{margin:0;font-size:36px;font-weight:700;letter-spacing:.02em;line-height:1.2}
+  h1{margin:0;padding-left:.14em;font-size:34px;font-weight:700;letter-spacing:.14em;line-height:1.2}   /* 全大寫、字距拉開（DievE 2026-11-29）；左邊補一個字距，視覺才置中 */
   .al-btm{grid-row:3;align-self:end;width:100%;animation:rise var(--mo-slow) var(--mo-out) 120ms both}
   #msg{margin:0 0 16px;font-size:14px;color:var(--muted);transition:color var(--mo-base) var(--mo-out)}
   #msg:empty{display:none}   /* 登入前不放字（DievE 2026-11-29）；登入完成、沒有完成、無法登入才有 */
   .done #msg{color:var(--ink)}
-  /* 按鈕：全圓角膠囊、主色實心（跟主頁「部門／專案」選中的膠囊同色），字上大下小補視覺置中（DESIGN.md 整體） */
-  .pill{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:60px;padding:2px 24px 0;border:0;border-radius:999px;background:var(--pri);color:var(--pri-ink);font:inherit;font-size:17px;font-weight:500;letter-spacing:.06em;text-decoration:none;cursor:pointer;touch-action:manipulation;transition:transform .24s var(--mo-spring),opacity var(--mo-base) var(--mo-out)}
+  /* 按鈕：全圓角膠囊、淺色實心＋深色字（DievE 2026-11-29：深藍底配彩色 G 太衝突）。淺色＝卡片色 --blk 加一圈 --hair 細邊，
+     深色＝文字色底（--pri／--pri-ink，接近白）配深色字；沒有陰影。字上大下小補視覺置中（DESIGN.md 整體） */
+  :root{--al-btn:var(--blk);--al-btn-ink:var(--ink);--al-btn-edge:var(--hair)}
+  :root[data-theme="dark"]{--al-btn:var(--pri);--al-btn-ink:var(--pri-ink);--al-btn-edge:var(--pri)}
+  .pill{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:60px;padding:2px 24px 0;border:1px solid var(--al-btn-edge);border-radius:999px;background:var(--al-btn);color:var(--al-btn-ink);font:inherit;font-size:17px;font-weight:500;letter-spacing:.06em;text-decoration:none;cursor:pointer;touch-action:manipulation;transition:transform .24s var(--mo-spring),opacity var(--mo-base) var(--mo-out)}
   .pill:active{transform:scale(.96)}
   .pill:disabled{opacity:.55;cursor:default}
   .pill:disabled:active{transform:none}
   /* Google 標誌（2025 年起的漸層版）：G 的外形當遮罩，底下是一圈錐形漸層（紅→藍→綠→黃→紅，四色之間柔和過渡）；固定顏色、不跟主題，直接放在按鈕上、不加底板 */
   .pill-g{flex:none;width:24px;height:24px;margin-top:-2px;background:conic-gradient(from 0deg,#ff4641 0deg,#ff4641 42deg,#3186ff 62deg,#3186ff 128deg,#0ebc5f 168deg,#0ebc5f 205deg,#ffcc00 250deg,#ffcc00 282deg,#ff4641 322deg,#ff4641 360deg);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5zM46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65zM10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19zM24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5zM46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65zM10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19zM24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E%3C/svg%3E") center/contain no-repeat}
   .pill.busy>*{visibility:hidden}
-  .pill.busy::after{content:"";position:absolute;width:20px;height:20px;border:2px solid var(--pri-ink);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+  .pill.busy::after{content:"";position:absolute;width:20px;height:20px;border:2px solid var(--al-btn-ink);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
   @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
   @keyframes spin{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion:reduce){.al-mid,.al-btm,.pill.busy::after{animation:none}.pill,#msg{transition:none}}
@@ -50,7 +53,7 @@
 </head>
 <body>
 <main id="app">
-  <div class="al-mid"><span id="su"></span><h1>Working</h1></div>
+  <div class="al-mid"><span id="su"></span><h1>WORKING</h1></div>
   <div class="al-btm">
     <p id="msg"></p>
     <button id="go" class="pill" type="button"><span class="pill-g" aria-hidden="true"></span><span>使用 Google 帳號登入</span></button>
