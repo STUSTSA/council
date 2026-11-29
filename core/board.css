@@ -37,7 +37,7 @@
 body.fab-room{--fab-in:76px}
 /* 禁止縮放（iPhone 用網頁／加入主畫面時手指一縮放版面就跑掉）：viewport 的 maximum-scale 在 iOS 會被忽略，所以這裡再用 touch-action 擋雙指縮放與雙擊縮放（只留上下左右捲動）；另有 theme.js 擋 iOS 的 gesturestart。有自己 touch-action 的元件（拖曳、滑動）照舊 */
 html{height:100%;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y}
-body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.6 "Jost","Noto Sans TC",system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}   /* 2026-11-06 使用者：數字字體統一。Jost 排第一：數字、英文都是 Jost，中文 Jost 沒有字就落到 Noto Sans TC */
+body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.6 "DM Sans","Noto Sans TC",system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}   /* 2026-11-06 使用者：數字字體統一。DM Sans 排第一：數字、英文都是 DM Sans，中文 DM Sans 沒有字就落到 Noto Sans TC */
 .sub{color:var(--muted);font-size:13px}
 h1{margin:0;font-size:clamp(26px,3.2vw,38px);font-weight:400;letter-spacing:.08em;line-height:1.2}
 button{font:inherit;cursor:pointer;border:1px solid var(--hair);background:transparent;color:var(--ink);min-height:36px;border-radius:999px;padding:6.35px 16px 5.65px;transition:transform .22s var(--ease),box-shadow .22s var(--ease),border-color .22s var(--ease),background-color .2s,opacity .2s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;line-height:1.2}
@@ -51,14 +51,14 @@ textarea{font:inherit;color:var(--ink);background:var(--blk2);border:1px solid t
 select{font:inherit;color:var(--ink);background:var(--blk2);border:1px solid transparent;padding:6px 10px;width:100%;border-radius:var(--r-sm)}
 .empty{color:var(--muted);font-size:13.5px;margin:6px 0}
 dialog label{font-size:12.5px;color:var(--muted);display:grid;gap:4px}
-.num{font-family:"Jost","Noto Sans TC",sans-serif;font-weight:400;letter-spacing:.02em}
+.num{font-family:"DM Sans","Noto Sans TC",sans-serif;font-weight:400;letter-spacing:.02em}
 /* ===== 區塊標題（DESIGN-next 第四節；ui-09 全站統一） =====
-   英文小標在上（Jost 10.5px、字距 .22em、次要色），下面是標題（700、加字距）；不畫細線、箭頭。英文寫在 data-en，用 ::before 畫（標題元素的文字不變）。
+   英文小標在上（DM Sans 10.5px、字距 .22em、次要色），下面是標題（700、加字距）；不畫細線、箭頭。英文寫在 data-en，用 ::before 畫（標題元素的文字不變）。
    用在：各區的標題（.panel-head 裡的 h2：即時回報、進度、完成紀錄、會長室與秘書處的面板）、通知頁（逾期、行事曆）、
    設定的面板標題（合併頁、帳號面板、面板裡的表單、編輯紀錄；dialog.js 的 panelHead）、工作報告預覽。
    標題後面的數字膠囊（完成紀錄的 .count）跟標題同一行 */
 .sec-h{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:3px;margin:0;padding:0;min-width:0;font-size:clamp(20px,2.2vw,24px);font-weight:700;letter-spacing:.08em;line-height:1.2;overflow-wrap:anywhere}
-.sec-h[data-en]::before{content:attr(data-en);flex:0 0 100%;font-family:"Jost",sans-serif;font-size:10.5px;font-weight:400;letter-spacing:.22em;line-height:1.5;color:var(--muted)}
+.sec-h[data-en]::before{content:attr(data-en);flex:0 0 100%;font-family:"DM Sans",sans-serif;font-size:10.5px;font-weight:400;letter-spacing:.22em;line-height:1.5;color:var(--muted)}
 button.primary:hover{opacity:.85}
 input:focus,textarea:focus,select:focus{outline:2px solid var(--ink);outline-offset:1px}
 summary{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -155,7 +155,7 @@ body:not(.authed) :is(.card-edit-btn,.auth-only),body.edit :is(.card-edit-btn,.a
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
 /* ===== 部門標題列（shell.js 的 .dhead；DESIGN-next 第六節「部門內」、第十四節） =====
-   首頁鍵、部門標誌（dept/icons 的學生會標誌，藍黃不跟主題）、英文小標（Jost 10.5px、字距 .22em）與部門名（700 加字距）、
+   首頁鍵、部門標誌（dept/icons 的學生會標誌，藍黃不跟主題）、英文小標（DM Sans 10.5px、字距 .22em）與部門名（700 加字距）、
    （沒有權限）外框「唯讀」標籤、（可編輯的單位）眼睛鈕、通知鈕（紅色數字＝逾期）。圓鈕是平面色塊（--blk），被指到放大、按下縮回（一般按鈕的規則）。
    標題列（連同下面的搜尋列）固定在畫面最上面（.dtop，ui-15）：往下捲時內容從它下面滑過，下緣用一段底色漸層淡出，不畫線、不加陰影；
    平常捲到最上面時位置跟以前一樣。換分頁不重建。深色只靠變數 */
@@ -187,7 +187,7 @@ body.set-open .dhead{position:relative;z-index:40}
 .dh-logo{flex:none;display:block;width:46px;height:46px;margin-left:2px;pointer-events:none}
 .dh-logo svg{display:block;width:100%;height:100%;overflow:visible}
 .dh-name{display:grid;min-width:0;line-height:1.15}
-.dh-en{font-family:"Jost",sans-serif;font-size:10.5px;font-weight:400;letter-spacing:.22em;line-height:1.5;margin-bottom:2px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dh-en{font-family:"DM Sans",sans-serif;font-size:10.5px;font-weight:400;letter-spacing:.22em;line-height:1.5;margin-bottom:2px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dh-en[hidden]{display:none}
 .dh-name b{font-size:19px;font-weight:700;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 唯讀：外框標籤（次要，不是按鈕，不放大） */
@@ -197,7 +197,7 @@ body.set-open .dhead{position:relative;z-index:40}
 .dh-sp{flex:1;min-width:0}
 /* 通知鈕的紅色數字（彈出動畫由 anim.js 的 pop） */
 .noti-n{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--late);color:var(--lite);font-size:11.5px;line-height:21.4px;letter-spacing:0;text-align:center;box-shadow:0 0 0 3px var(--bg);pointer-events:none}
-/* 紅色數字置中：新版瀏覽器用 text-box 把文字框修到剛好是數字的高度（大寫字高到基線），上面留 (20px − 字高) ÷ 2，不管字型的上下留白是多少都置中；舊版瀏覽器退回行高 21.4px（用 Jost 量墨跡把數字往下推 1px） */
+/* 紅色數字置中：新版瀏覽器用 text-box 把文字框修到剛好是數字的高度（大寫字高到基線），上面留 (20px − 字高) ÷ 2，不管字型的上下留白是多少都置中；舊版瀏覽器退回行高 21.4px（用 DM Sans 量墨跡把數字往下推 1px） */
 @supports (text-box:trim-both cap alphabetic){.noti-n{line-height:1;text-box:trim-both cap alphabetic;padding-top:calc((20px - 1cap) / 2)}}
 .noti-n[hidden]{display:none}
 /* 離線中（pwa.js 的 offlinePill，放在 #saveInfo 前面）：部門名旁邊一顆小膠囊 */
@@ -262,7 +262,7 @@ body.searching .layout{display:none}
 .panel{background:var(--surface);border-radius:var(--r-lg);padding:16px 18px;transition:transform .22s var(--ease),box-shadow .22s var(--ease),background-color .2s,opacity .2s;border:0;box-shadow:var(--blk-sh)}   /* 區塊：平面色塊（沒有細框） */
 .panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:nowrap;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .panel-head>.sec-h{flex:1}   /* 標題佔掉剩下的寬，右邊的按鈕靠右（以前是全站 h2 的 flex:1；ui-09 審查） */
-.count{font-size:12px;border-radius:999px;padding:1.25px 8px .75px;margin-left:6px;border:0;background:var(--blk2);color:var(--ink);font-family:"Jost",sans-serif;letter-spacing:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.count{font-size:12px;border-radius:999px;padding:1.25px 8px .75px;margin-left:6px;border:0;background:var(--blk2);color:var(--ink);font-family:"DM Sans",sans-serif;letter-spacing:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* 新增鈕（+ 新增議題、+ 新增文件、+ 追蹤項目；即時回報 2026-11-17 起是右下角的浮動圓鈕）：2026-11-06 使用者：平常檢視太明顯，不常用。
    低調的小字：沒有框、灰字 13px、靠左，滑過／按下才變文字色 */
 button.add-row{justify-self:start;align-self:start;justify-content:flex-start;align-items:center;gap:4px;width:auto;min-height:32px;margin-top:10px;padding:0 10px 0 4px!important;border-color:transparent;border-radius:999px;background:none;color:var(--muted);font-size:13px;letter-spacing:.04em;box-shadow:none}
@@ -875,7 +875,7 @@ b.card-title[data-iname-go]:focus-visible{outline:2px solid var(--ink);outline-o
 input.card-title{width:auto;margin:-2px -8px;padding:2px 8px;border:0;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 input.card-title:focus{outline:none}
 input.card-title.bad{box-shadow:inset 0 0 0 1.5px var(--red)}
-.hpct{line-height:1;font-family:"Jost",sans-serif;font-weight:300;font-size:30px;letter-spacing:-.01em;color:var(--tone-ink,var(--ink));white-space:nowrap}
+.hpct{line-height:1;font-family:"DM Sans",sans-serif;font-weight:300;font-size:30px;letter-spacing:-.01em;color:var(--tone-ink,var(--ink));white-space:nowrap}
 .hpct small{font-family:"Noto Sans TC",sans-serif;font-size:12px;font-weight:500;letter-spacing:.08em;margin-right:6px;color:var(--muted);vertical-align:.45em}
 .hpct.none{font-family:"Noto Sans TC",sans-serif;font-size:13px;font-weight:400;color:var(--muted)}
 .closed-tag{background:var(--ink);color:var(--surface);border-color:var(--ink)}
@@ -1157,7 +1157,7 @@ dialog.dlg-ghost{animation:none;pointer-events:none;display:block}   /* 關閉�
 .stepper [data-step]{width:48px;height:48px;min-height:0;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
 .stepper [data-step] .ico{width:20px;height:20px}
 .stepper-v{display:inline-flex;align-items:baseline;gap:4px;min-width:5.5em;justify-content:center;overflow:hidden}
-.stepper-n{font-family:"Jost",sans-serif;font-size:34px;font-weight:300;line-height:1.1;display:inline-block}
+.stepper-n{font-family:"DM Sans",sans-serif;font-size:34px;font-weight:300;line-height:1.1;display:inline-block}
 .stepper-s{font-size:15px}
 label.fld-check{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink);cursor:pointer;-webkit-user-select:none;user-select:none}
 .fld-check input{-webkit-appearance:none;appearance:none;flex:none;display:grid;place-content:center;width:20px;height:20px;margin:0;padding:0;border:1.5px solid var(--muted);border-radius:6px;background:transparent;cursor:pointer;transition:background-color .2s,border-color .2s}
@@ -1391,7 +1391,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 /* ===== 主頁（home.html，core/js/home.js；DESIGN-next 第六節「主頁」） =====
    只有：左上橫式學生會標誌（.hm-me）、時間（.hm-clock）、設定鈕（.hm-round）、部門色塊、下排（.hm-dock）。整頁不捲動，色塊列自己橫捲。
    桌面：一排橫向色塊（.hm-rail），焦點那張放大 1.13、其他半透明，整列共用一個焦點框（.hm-ring，只用 transform 滑過去）。
-   色塊＝平面 --blk（柔光主題帶 --blk-sh）；英文小標、部門名、標誌（.hm-lg，board.css「部門標誌」段）、進行中的張數（.hm-n，大數字 Jost 300） */
+   色塊＝平面 --blk（柔光主題帶 --blk-sh）；英文小標、部門名、標誌（.hm-lg，board.css「部門標誌」段）、進行中的張數（.hm-n，大數字 DM Sans 300） */
 .hm{--hm-pl:max(clamp(16px,4vw,56px),var(--sa-left));--hm-pr:max(clamp(16px,4vw,56px),var(--sa-right));   /* 左右內距（下排要用來算回整個畫面寬） */
   --hm-t:clamp(160px,min(30vh,24vw),340px);   /* 桌面色塊的邊長：跟著視窗高度走（大螢幕變大），窄而高的視窗改看寬度 */
   --hm-dot:calc(var(--hm-t)*.28);--hm-gap:calc(var(--hm-dot)*.42);   /* 下排圓鈕的直徑（色塊邊長的 0.28）與間距（「下排」那一塊）；手機 44／10 */
@@ -1419,7 +1419,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 .hm-tile.on{z-index:1;transform:scale(1.13)}
 .hm-tile:focus-visible{outline:none}   /* 焦點框（.hm-ring）就是鍵盤焦點：方向鍵移動時焦點跟著選到的那張 */
 .hm-tt{display:grid;gap:2px}
-.hm-en{display:block;font-family:"Jost",sans-serif;font-style:normal;font-size:10px;font-weight:400;letter-spacing:.22em;line-height:1.5;color:var(--muted);white-space:nowrap}
+.hm-en{display:block;font-family:"DM Sans",sans-serif;font-style:normal;font-size:10px;font-weight:400;letter-spacing:.22em;line-height:1.5;color:var(--muted);white-space:nowrap}
 .hm-nm{font-size:17px;font-weight:700;letter-spacing:.08em;line-height:1.3;overflow-wrap:anywhere}   /* 專案名稱是使用者打的：很長、沒有空白時也在卡片裡換行 */
 .hm-lg{position:absolute;right:8%;bottom:9%;width:58%;height:58%;pointer-events:none;transition:transform var(--mo-slow) cubic-bezier(.3,1.45,.45,1)}
 .hm-tile.on .hm-lg{transform:scale(1.1) translate(-2%,-2%)}
@@ -1486,7 +1486,7 @@ button.hm-wc{display:flex;flex-direction:column;align-items:flex-start;justify-c
 @media (prefers-reduced-motion:reduce){.hm-lkc:hover,.hm-lkc:active{transform:none}}
 .hm-dv{width:1px;height:calc(var(--hm-dot)/2);background:var(--hair)}
 .hm-lk{position:relative;display:flex}
-.hm-lkl{display:block;width:var(--hm-dot);height:var(--hm-dot);font-family:"Jost","Noto Sans TC",sans-serif;font-size:calc(var(--hm-dot)*16/44);font-weight:700;line-height:var(--hm-dot);text-align:center;text-box:trim-both cap alphabetic;align-content:center}   /* 首字母：字形置中——行框裁到大寫字高到基線（text-box）再上下置中，墨跡才在正中間；不支援 text-box 的瀏覽器照圓鈕大小的行高置中（字框置中，大寫字會偏上一點） */
+.hm-lkl{display:block;width:var(--hm-dot);height:var(--hm-dot);font-family:"DM Sans","Noto Sans TC",sans-serif;font-size:calc(var(--hm-dot)*16/44);font-weight:700;line-height:var(--hm-dot);text-align:center;text-box:trim-both cap alphabetic;align-content:center}   /* 首字母：字形置中——行框裁到大寫字高到基線（text-box）再上下置中，墨跡才在正中間；不支援 text-box 的瀏覽器照圓鈕大小的行高置中（字框置中，大寫字會偏上一點） */
 .hm-lki{position:absolute;width:calc(var(--hm-dot)*26/44);height:calc(var(--hm-dot)*26/44);border-radius:calc(var(--hm-dot)*6/44);object-fit:contain;opacity:0;-webkit-user-drag:none}   /* 網站圖示：44px 圓鈕時 26px（跟著直徑等比例）、不裁成圓、不變形；載到前透明且不佔位（首字母先顯示） */
 @media (min-width:641px){.hm-lki{width:calc(var(--hm-dot)*20/44);height:calc(var(--hm-dot)*20/44);border-radius:calc(var(--hm-dot)*5/44)}}   /* 電腦版圓鈕變大，網站圖示改 20/44（跟旁邊線條圖示同一份視覺份量，原本 26/44 偏大）；手機不變 */
 .hm-lk.fav .hm-lkl{display:none}   /* 載到網站圖示（home.js 的 lkIco 加 .fav；不用 .ico，那是全站 SVG 圖示的 class，會把連結框改成 1.15em 大小） */
@@ -1639,7 +1639,7 @@ body.set-open #pageMain{overflow:hidden}
 /* 「這台裝置」：iPhone／iPad Safari 加入主畫面的步驟（03 F4，唯一的操作說明例外）。一步一塊、留縫，前面等寬步驟號 */
 .dev-steps{list-style:none;counter-reset:dev;margin:0;padding:0;display:grid;gap:10px}
 .dev-steps li{counter-increment:dev;display:flex;gap:14px;align-items:baseline;padding:16px 20px;font-size:15px;border-radius:var(--r-md);background:var(--blk);box-shadow:var(--blk-sh)}
-.dev-steps li::before{content:counter(dev);flex:0 0 auto;color:var(--muted);font-family:"Jost",sans-serif;font-variant-numeric:tabular-nums}
+.dev-steps li::before{content:counter(dev);flex:0 0 auto;color:var(--muted);font-family:"DM Sans",sans-serif;font-variant-numeric:tabular-nums}
 /* 登入前：整頁只有鎖頭（鎖扣循環開合，nav.js 的 gateAnim） */
 .set-gate{display:grid;justify-items:center;gap:10px;text-align:center;padding:12vh 0 0}
 .set-gate>b{font-size:18px;font-weight:700;letter-spacing:.08em}
@@ -1706,7 +1706,7 @@ body.set-open #pageMain{overflow:hidden}
 .acct-qr-img svg{display:block;width:100%;height:100%}
 .acct-qr.off .acct-qr-img{opacity:.25;filter:grayscale(1)}
 .acct-qr>b{font-size:17px;font-weight:500;letter-spacing:.08em}
-.acct-qr-t{font-family:"Jost",sans-serif;font-weight:300;font-size:34px;letter-spacing:.04em;line-height:1}
+.acct-qr-t{font-family:"DM Sans",sans-serif;font-weight:300;font-size:34px;letter-spacing:.04em;line-height:1}
 .acct-qr .acct-acts{justify-content:center;margin-top:6px}
 .acct-filter .fld{margin:0}
 .acct-filter .fld-l{display:none}
@@ -1782,7 +1782,7 @@ body.set-open #pageMain{overflow:hidden}
 .gd-ncs{flex:1;min-height:0;display:grid;grid-template-rows:1.5fr 1fr 1fr 1fr;gap:8px}
 .gd-nc{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;justify-content:stretch;justify-items:start;gap:0 8px;min-height:0;padding:12px 16px;border:0;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh);color:var(--ink);text-align:left}
 span.gd-nc{opacity:.45}
-.gd-nc small{grid-column:1/-1;font-family:"Jost",sans-serif;font-size:9.5px;letter-spacing:.22em;color:var(--muted)}
+.gd-nc small{grid-column:1/-1;font-family:"DM Sans",sans-serif;font-size:9.5px;letter-spacing:.22em;color:var(--muted)}
 .gd-nc b{font-size:16px;font-weight:700;letter-spacing:.08em}
 .gd-nc .num{align-self:end;font-size:22px;font-weight:300;line-height:1.1}
 /* 清點：已過期的卡片堆（最上面一張可左右滑；後面兩張縮小露出一點） */
@@ -1845,7 +1845,7 @@ span.gd-nc{opacity:.45}
 span.gd-srow{opacity:.45}
 .gd-end{justify-content:flex-end;margin-top:auto}
 .gd-paper{flex:1;min-height:0;display:grid;align-content:start;gap:6px;margin:0 18px 4px;padding:26px 22px;border-radius:4px;background:var(--blk);box-shadow:var(--pop-sh);color:var(--ink);font-size:12.5px;animation:gdIn var(--mo-base) var(--mo-out) both}
-.gd-paper small{font-family:"Jost",sans-serif;font-size:9px;letter-spacing:.22em;color:var(--muted)}
+.gd-paper small{font-family:"DM Sans",sans-serif;font-size:9px;letter-spacing:.22em;color:var(--muted)}
 .gd-paper b{font-size:17px}
 .gd-paper i{height:1px;margin:8px 0;background:var(--hair)}
 /* 示範的手指（位置由 guide.js 用 transform 動畫帶） */
@@ -1909,7 +1909,7 @@ span.gd-srow{opacity:.45}
 }
 @media print{.sgroup.sg-noti{display:none}}
 /* ===== 今日／明日卡片（notify.js 的 dayCardHTML；通知頁最上面） =====
-   左右兩張（手機也並排）；今日＝主要動作的實心（--pri）、明日＝平面色塊（--blk）。大日期 Jost 300；沒有事＝下方一條短細線。
+   左右兩張（手機也並排）；今日＝主要動作的實心（--pri）、明日＝平面色塊（--blk）。大日期 DM Sans 300；沒有事＝下方一條短細線。
    按壓回饋由 notify.js 的 ndPress（只動 transform；共用按鈕的指到放大、按下縮回在 button 那段排除） */
 .noti-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .nd-card{--nd-bg:var(--blk);--nd-ink:var(--ink);--nd-mut:var(--muted);--nd-rule:color-mix(in srgb,var(--ink) 12%,transparent);
@@ -1917,7 +1917,7 @@ span.gd-srow{opacity:.45}
 .nd-card.today{--nd-bg:var(--pri);--nd-ink:var(--pri-ink);--nd-mut:color-mix(in srgb,var(--pri-ink) 62%,var(--pri));--nd-rule:color-mix(in srgb,var(--pri-ink) 18%,transparent)}
 @media (hover:hover){.nd-card:hover{background:color-mix(in srgb,var(--nd-ink) 4%,var(--nd-bg))}}
 .nd-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--nd-rule)}
-.nd-num{font-family:"Jost",sans-serif;font-weight:300;font-size:52px;line-height:.8;letter-spacing:-.02em}
+.nd-num{font-family:"DM Sans",sans-serif;font-weight:300;font-size:52px;line-height:.8;letter-spacing:-.02em}
 .nd-lab{display:grid;justify-items:end;gap:3px;text-align:right}
 .nd-lab b{font-size:14px;font-weight:700;letter-spacing:.12em;white-space:nowrap}
 .nd-lab small{font-size:12px;color:var(--nd-mut);letter-spacing:.06em}
@@ -1925,7 +1925,7 @@ span.gd-srow{opacity:.45}
 .nd-row{display:grid;gap:3px;min-width:0}
 .nd-row b{font-size:14px;font-weight:500;line-height:1.45;text-wrap:balance;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .nd-row small{font-size:12px;line-height:1.4;color:var(--nd-mut);white-space:nowrap}
-.nd-count{margin-top:auto;align-self:flex-end;font-family:"Jost",sans-serif;font-weight:300;font-size:26px;line-height:1}   /* 右下角：當天總件數 */
+.nd-count{margin-top:auto;align-self:flex-end;font-family:"DM Sans",sans-serif;font-weight:300;font-size:26px;line-height:1}   /* 右下角：當天總件數 */
 /* 沒有事件：卡片下方一條短細線 */
 .nd-empty{margin-top:auto}
 .nd-empty i{display:block;width:28px;height:1px;background:var(--nd-mut)}
@@ -1954,7 +1954,7 @@ span.gd-srow{opacity:.45}
 .td-scroll{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;padding:calc(18px + var(--sa-top)) max(18px,var(--sa-right)) calc(40px + var(--bar-in) + var(--sa-bottom)) calc(var(--rail-in) + max(18px,var(--sa-left)))}   /* 讓出底部工具列／左側細欄 */
 .td-in{max-width:720px;margin:0 auto;display:grid;gap:28px}   /* 展開／收合的位移、縮放、透明度由 notify.js 的 todayMorph 依彈簧曲線做 */
 .td-top{display:flex;align-items:flex-end;gap:14px;padding-bottom:16px;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent)}
-.td-num{font-family:"Jost",sans-serif;font-weight:300;font-size:88px;line-height:.78;letter-spacing:-.03em}
+.td-num{font-family:"DM Sans",sans-serif;font-weight:300;font-size:88px;line-height:.78;letter-spacing:-.03em}
 .td-lab{display:grid;gap:4px}
 .td-lab b{font-size:20px;font-weight:700;letter-spacing:.14em}
 .td-lab small{font-size:13px;opacity:.65;letter-spacing:.08em}
@@ -1986,7 +1986,7 @@ span.gd-srow{opacity:.45}
 .tl-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .tl-row{display:grid;grid-template-columns:5.6em minmax(0,1fr);align-items:center;gap:8px 18px;padding:14px 18px;border-radius:var(--r-md);background:var(--blk);box-shadow:var(--blk-sh)}
 .tl-d{display:grid;gap:3px;line-height:1}
-.tl-d b{font-family:"Jost",sans-serif;font-weight:300;font-size:26px;line-height:1}
+.tl-d b{font-family:"DM Sans",sans-serif;font-weight:300;font-size:26px;line-height:1}
 .tl-d small{font-size:12px;color:var(--muted);letter-spacing:.04em;white-space:nowrap}
 .tl-x{display:grid;gap:3px;min-width:0}
 .tl-x b{font-size:15.5px;font-weight:500;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -2136,12 +2136,12 @@ span.gd-srow{opacity:.45}
    選到的日期＝選中色實心圓（直徑 40）、今天＝焦點色粗體。事件不寫字：單天＝日期下一顆小點、跨天＝橫跨那幾天的細線（兩端圓點），同一週撞在一起的往下排一層（每層 9px） */
 .pc{--pc-lane:9px;container-type:inline-size}
 .pc-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
-.pc-mon{font-family:"Jost",sans-serif;font-weight:600;font-size:clamp(60px,19cqw,116px);line-height:.82;letter-spacing:-.02em}
-/* 月份數字（2026-11-06 使用者：只有英文縮寫不直觀）：放在縮寫前面，同樣大小、Jost 細體，跟粗體縮寫一細一粗 */
-.pc-mn{font-weight:300;margin-right:.14em;letter-spacing:-.04em}
+.pc-mon{font-family:"DM Sans",sans-serif;font-weight:600;font-size:clamp(60px,19cqw,116px);line-height:.82;letter-spacing:-.02em}
+/* 月份數字（2026-11-06 使用者：只有英文縮寫不直觀）：放在縮寫前面，同樣大小、DM Sans 細體，跟粗體縮寫一細一粗 ；DM Sans 的 1 很窄、大字時字距本來就緊，數字不再縮字距，跟縮寫的間隔 .2em */
+.pc-mn{font-weight:300;margin-right:.2em;letter-spacing:0}
 .pc-yr{font-weight:600;font-size:clamp(24px,6.4cqw,40px);line-height:.95;text-align:right}
 .pc-wk,.pc-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
-.pc-wk{padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--ink);font-family:"Jost",sans-serif;font-weight:500;font-size:11.5px;letter-spacing:.08em;text-align:center;color:var(--muted)}
+.pc-wk{padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--ink);font-family:"DM Sans",sans-serif;font-weight:500;font-size:11.5px;letter-spacing:.08em;text-align:center;color:var(--muted)}
 .pc-week{position:relative;align-content:start;min-height:calc(48px + var(--lanes) * var(--pc-lane));padding-bottom:6px}
 .pc-d{position:relative;isolation:isolate;justify-self:center;display:grid;place-items:center;width:40px;height:40px;min-height:0;margin-top:4px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink);transition:transform .42s var(--mo-spring),color var(--mo-base) var(--mo-out)}
 .pc-d::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:var(--acc);opacity:0;transform:scale(.6);transition:opacity var(--mo-base) var(--mo-out),transform .42s var(--mo-spring)}
@@ -2238,10 +2238,10 @@ input.lbl-add{width:9em;font-size:13.5px;text-align:center}   /* 新增中：虛
 .log-list{list-style:none;margin:0;padding:0;display:grid;gap:22px}
 .lg-day>ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .lg-date{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--hair)}
-.lg-date .num{font-family:"Jost",sans-serif;font-weight:300;font-size:22px;letter-spacing:.04em}
+.lg-date .num{font-family:"DM Sans",sans-serif;font-weight:300;font-size:22px;letter-spacing:.04em}
 .lg-item{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:start;padding:12px 16px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh)}
 .lg-item.old{border-color:var(--hair)}
-.lg-time{font-family:"Jost",sans-serif;font-size:15px;padding-top:2px;color:var(--muted)}
+.lg-time{font-family:"DM Sans",sans-serif;font-size:15px;padding-top:2px;color:var(--muted)}
 .lg-main{display:grid;gap:8px;min-width:0}
 .lg-who{justify-self:start;display:inline-flex;align-items:center;height:24px;padding:1.4px 12px .6px;border-radius:999px;background:var(--ink);color:var(--surface);font-size:12px;letter-spacing:.08em}
 .lg-old{color:var(--muted);font-size:13px;padding-top:2px}
@@ -2263,12 +2263,12 @@ input.lbl-add{width:9em;font-size:13.5px;text-align:center}   /* 新增中：虛
 body.ag-open{overflow:hidden}
 .rpt-scroll,.ag-scroll{flex:1;overflow:auto;overflow-anchor:none;scrollbar-gutter:stable;padding:6px 0 calc(48px + var(--sa-bottom))}
 /* 紙張：不管深淺色模式都是白紙黑字，列印也一樣。2026-11-06 改版：封面、目錄、每一章各一張紙（A4 比例），
-   版面參考使用者給的極簡白紙範例：大標題靠左、上下小字、細線分隔、細體大數字（Jost 200）當章節號、右上角章節索引 */
+   版面參考使用者給的極簡白紙範例：大標題靠左、上下小字、細線分隔、細體大數字（DM Sans 200）當章節號、右上角章節索引 */
 /* 例外：工作報告的白紙（紙上的顏色只在這一條定義，下面的紙張元件一律引用這些變數） */
 .rpt-paper,.ag-paper,.ag-pk-p,.gd-paper,.rpt-ov>.rpt-bt,.rpt-ov>.rpt-pt{--blk:#fff;--ink:#111114;--muted:#5d5d66;--line:#111114;--hair:#dcdce2;--rest:#c9c9d0;--prog-lo:var(--accent-light);--prog-lo-ink:var(--accent-light)}   /* 手機搬到畫面底部的工具列（report.js 的 rptDock）也用白紙的顏色 */
 .rpt-paper{--pad:6.667%;width:210mm;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;color:var(--ink);font-size:14px;line-height:1.75}
 .rpt-page{position:relative;aspect-ratio:210/297;padding:var(--pad) var(--pad) calc(var(--pad) + 8px);border-radius:4px;background:var(--blk);box-shadow:0 10px 40px rgba(0,0,0,.25)/* 例外：陰影黑 */}
-.rpt-paper .num{font-family:"Jost",sans-serif}
+.rpt-paper .num{font-family:"DM Sans",sans-serif}
 /* 紙張就是 A4 寬（210mm），左右留白 6.667%＝14mm、內文 182mm，跟列印的 @page 一樣，預覽的換行就是 PDF 的換行（2026-11-06）。
    手機也照 A4 寬排，畫面比紙窄時整張等比例縮小（2026-11-16 R1，report.js 的 rptFit）：外框 .rpt-fit 是縮小後的寬高，
    紙張 transform 縮小；紙裡的頁碼標籤、章節工具反向放大回原本大小 */
@@ -2354,7 +2354,7 @@ body.ag-open{overflow:hidden}
 .rpt-ch-n{font-size:80px;font-weight:200;line-height:.82;letter-spacing:-.03em}
 .rpt-ch-h h2{min-width:0;margin:0;font-size:22px;font-weight:700;letter-spacing:.1em;line-height:1.3}
 .rpt-tabs{display:flex;gap:3px;align-self:start}
-.rpt-tabs i{display:grid;place-items:center;min-width:24px;height:20px;padding:0 4px;font:400 10px/1 "Jost",sans-serif;font-style:normal;letter-spacing:.04em;background:color-mix(in srgb,var(--ink) 7%,var(--blk));color:color-mix(in srgb,var(--muted) 62%,var(--blk))}
+.rpt-tabs i{display:grid;place-items:center;min-width:24px;height:20px;padding:0 4px;font:400 10px/1 "DM Sans",sans-serif;font-style:normal;letter-spacing:.04em;background:color-mix(in srgb,var(--ink) 7%,var(--blk));color:color-mix(in srgb,var(--muted) 62%,var(--blk))}
 .rpt-tabs i.on{background:color-mix(in srgb,var(--ink) 88%,var(--blk));color:var(--blk)}
 .rpt-ct,.rpt-bt{display:flex;gap:4px;opacity:0;pointer-events:none;transition:opacity .2s}
 .rpt-ct{position:absolute;right:0;bottom:calc(100% + 6px)}
@@ -2424,7 +2424,7 @@ body.ag-open{overflow:hidden}
 .rpt-tr:hover .rpt-tr-x,.rpt-blk:focus-within .rpt-tr-x{opacity:1}
 .rpt-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
 .rpt-stats>div{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--hair);border-radius:12px}
-.rpt-stats b{font-family:"Jost",sans-serif;font-size:28px;font-weight:400;line-height:1.1}
+.rpt-stats b{font-family:"DM Sans",sans-serif;font-size:28px;font-weight:400;line-height:1.1}
 .rpt-stats span{font-size:13px;font-weight:600}
 .rpt-stats small{color:var(--muted);font-size:11.5px}
 /* 期間甘特圖（report.js 的 rptGantt）：細刻度（.tk，views.js 的 ticksHTML；看板甘特圖 ui-12 起改滑桿式，報告不變）。一般區塊排列（比一整頁還高時可以在列與列之間換頁） */
@@ -2447,7 +2447,7 @@ body.ag-open{overflow:hidden}
 .rpt-issue p{margin:0}
 .rpt-tl{margin:0;padding-left:1.2em}
 .rpt-tl li{margin:1px 0}
-.rpt-d{display:inline-block;min-width:4.6em;color:var(--muted);font-family:"Jost",sans-serif}
+.rpt-d{display:inline-block;min-width:4.6em;color:var(--muted);font-family:"DM Sans",sans-serif}
 .rpt-none{margin:0;color:var(--muted)}
 .rpt-text{--rw1:45px;--rw2:24px;min-height:5.25em;white-space:pre-wrap;counter-reset:rh1}   /* --rw1 大段編號「（一）」的寬、--rw2 小段編號「1. 」的寬 */
 .rpt-text:empty::before{content:attr(data-ph);color:color-mix(in srgb,var(--muted) 62%,var(--blk))}
