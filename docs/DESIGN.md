@@ -262,7 +262,7 @@
   - 測試部門「水果部」（`?d=fruit`）：不在總覽與各部門彙整裡；網站管理多一列「重置水果部（測試）」。
 
 ## 安裝成 App（PWA）
-- 全會共用一個 App：每一頁都連根目錄 `manifest.webmanifest`（名稱「學生會工作看板」、`start_url`＝`home.html`），打開就是總覽。`dept/app/*.webmanifest` 只留給已經裝過的舊 App。
+- 全會共用一個 App：每一頁都連根目錄 `manifest.webmanifest`（名稱「Working」、`start_url`＝`home.html`），打開就是總覽。`dept/app/*.webmanifest` 只留給已經裝過的舊 App。
 - 啟動畫面白底（`background_color` #ffffff）。不回到上次停的部門。
 - **設定 →「安裝」**（03 F4；2026-11-23 改成可選版本）：點進去是選項清單，推薦的排第一並在右邊標「推薦」膠囊（`.sr-tag`），只有一個選項時不標。Android：「Android App（APK）」（下載 apk-latest Release）與「網頁版（加到主畫面）」（瀏覽器提供安裝時，叫出瀏覽器的安裝視窗）；iPhone／iPad 的 Safari 尚未加入主畫面：「加入主畫面」（用 navigator.share 叫出分享面板，iOS 沒有任何程式能直接叫出「加入主畫面」，使用者仍要自己選），下面照舊三步清單（點「分享」→ 選「加入主畫面」→ 按「新增」，`.dev-steps`，「介面不放教學說明文字」的唯一例外）；電腦：只有網頁版。已安裝（從主畫面或 App 打開）、在我們的 Android App 裡、或沒有任何選項時，「安裝」這一列不出現（GitHub 模式的看板另外有「忘記這台裝置」）。選項定義在 `pwa.js` 的 `pwaOptions`。
 

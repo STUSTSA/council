@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>登入學生會看板</title>
+<title>登入 Working</title>
 <!-- 安卓 App 專用的登入頁（App 內嵌畫面不能用 Google 登入，所以由 Chrome 開這一頁）。
      流程：按「用 Google 登入」→ 登入完成 → 按「回到看板」→ App 收到憑證並完成登入。Chrome 裡原本沒登入的話，這一頁登入完會立刻登出，不留狀態；原本就登入著則不動。 -->
 <style>
@@ -52,11 +52,11 @@
 <main id="app">
   <div class="mark" aria-hidden="true"><span class="logo"></span><svg class="tick" viewBox="0 0 44 44"><path d="M10 23l9 9 16-19"/></svg></div>
   <p class="en">STUSTSA · Sign in</p>
-  <h1 id="ttl">登入看板</h1>
+  <h1 id="ttl">登入 Working</h1>
   <p id="msg">請用學生會的 Google 帳號登入。</p>
   <div class="btns">
     <button id="go" class="pill" type="button">用 Google 登入</button>
-    <a id="back" class="pill" hidden>回到看板</a>
+    <a id="back" class="pill" hidden>回到 Working</a>
   </div>
 </main>
 <script src="dept/config.js"></script>
@@ -67,7 +67,7 @@ const $ = id => document.getElementById(id);
 /* nonce 由 App 產生、放在網址 # 後面（不會送到伺服器）；沒有或格式不對就不登入，別的網站不能拿這一頁來取得使用者的登入憑證 */
 const n = new URLSearchParams(location.hash.slice(1)).get("n");
 const NONCE = n && /^[A-Za-z0-9_-]{16,64}$/.test(n) ? n : "";
-if (!NONCE) { $("ttl").textContent = "無法登入"; $("msg").textContent = "請從學生會看板 App 內按「Google 登入」開啟這一頁。"; $("go").hidden = true; }
+if (!NONCE) { $("ttl").textContent = "無法登入"; $("msg").textContent = "請從 Working App 內按「Google 登入」開啟這一頁。"; $("go").hidden = true; }
 $("go").onclick = async () => {
   $("go").disabled = true;
   $("go").classList.add("busy");
@@ -86,7 +86,7 @@ $("go").onclick = async () => {
     $("back").href = "intent://auth#Intent;scheme=councilapp;package=tw.edu.stust.council;S.idToken=" + encodeURIComponent(c.idToken)
       + ";S.nonce=" + encodeURIComponent(NONCE) + ";end";
     $("ttl").textContent = "登入完成";
-    $("msg").textContent = "請點下面的按鈕回到看板。";
+    $("msg").textContent = "請點下面的按鈕回到 Working。";
     $("go").hidden = true;
     $("back").hidden = false;
     $("app").classList.add("done");
