@@ -158,7 +158,7 @@ function renderEvents(){
   morphTo($("#events"),live.length||fav?`<div class="cps">${rep.map(cp).join("")}${rep.length&&rest.length?'<span class="sepr" aria-hidden="true"></span>':""}${rest.map(cp).join("")}${fav?'<h3 class="cps-h">收藏</h3>':""}${fav}</div>`:`<p class="empty">目前沒有即時回報。</p>`);
   if(split){morphTo(pane,fv?lcFavHTML(fv,{ids:fids}):lcLiveHTML(live.find(e=>e.id===lvOpen),{k:"live",ids}));pane.hidden=false}else{pane.textContent="";pane.hidden=true}
   document.body.classList.toggle("lc-lock",split&&editing&&!!kp);   /* 寬螢幕編輯中：鎖住整頁捲動（卡片內容自己捲） */
-  lcFullSync();Anim.syncPings();fabSync();
+  lvDrag.check();lcFullSync();Anim.syncPings();fabSync();
 }
 /* 全螢幕卡片（手機與中等寬度）：蓋在整頁與工具列上面，內容自己捲動、底部工具列固定 */
 function lcFullSync(){
@@ -611,16 +611,26 @@ document.addEventListener("keydown",e=>{
    拖到另一顆上放開＝換位置（只在同一區：報告／其他；放開直接存 order）；拖到左上角＝刪除（先確認；有時間標記再確認一次）；右上角＝完成（state done、doneAt）。
    越靠近哪一角就往那角歪、染上那角的顏色（左上 --late、右上 --ok）。唯讀、編輯中不能拖。 */
 const lvZone=()=>{let z=$("#lzDel");if(!z){document.body.insertAdjacentHTML("beforeend",`<div class="lz del" id="lzDel" aria-hidden="true">${ico("close","solo")}</div><div class="lz ok" id="lzOk" aria-hidden="true">${ico("check","solo")}</div>`)}return [$("#lzDel"),$("#lzOk")]};
-(()=>{
-  let d=null,suppress=false,pend=null,raf=0;const zq={};
+/* 被打斷時一律回原狀（2026-11-29，實機回報：卡片歪著停在標題列上、兩個角落留在畫面上）：
+   - 觸控的移動、放開、取消聽在「手指按下去的那個節點」上（瀏覽器只把這些事件送給它，節點在拖曳中被換掉也收得到），不聽 window；
+   - 拖到一半畫面重畫（別人存檔、雲端推新資料）：renderEvents 呼叫 lvDrag.check()，卡片還在就把被重畫拿掉的 .drag／.over 與佔位補回去，卡片不見了（被結案、刪除）就收掉；
+   - 切到背景、視窗失焦、換分頁（render.js 的 secSwap）、上一次拖曳沒收到放開就又按下去：lvDrag.cancel() 收掉，卡片滑回原位。 */
+/* 拖著的膠囊釘在視窗上（.cp.drag 是 fixed）：先量好原位寫進 style，原位放一個佔位（.cp-hold）；lvUnpin 放回清單 */
+function lvHold(el){if(el.previousElementSibling&&el.previousElementSibling.classList.contains("cp-hold"))return;const h=document.createElement("span");h.className="cp-hold";h.setAttribute("aria-hidden","true");h.style.height=el.style.height;el.before(h)}
+function lvPin(el){const r=el.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight;   /* 大小用版面的（按住時膠囊會縮一點，量到的框是縮過的），位置對齊中心 */
+  Object.assign(el.style,{left:r.left+(r.width-w)/2+"px",top:r.top+(r.height-h)/2+"px",width:w+"px",height:h+"px"});lvHold(el);el.classList.add("drag")}
+function lvUnpin(el){el.classList.remove("drag");for(const k of ["left","top","width","height"])el.style[k]="";document.querySelectorAll("#events .cp-hold").forEach(x=>x.remove())}
+const lvDrag=(()=>{
+  let d=null,suppress=false,pend=null,raf=0,ret=null;const zq={};   /* ret＝正在滑回原位的那一張（滑完才放回清單） */
   const handle=t=>canEdit()&&!editing&&t.closest&&t.closest("#events .cp:not(.fav-cp)");
   function zoneAt(x,y){const W=innerWidth,H=innerHeight,R=Math.min(200,W*.38),far=Math.min(W,H)*.8,[zd,zo]=lvZone();let hot="";const k={};
     [["del",Math.hypot(x,y),zd],["ok",Math.hypot(W-x,y),zo]].forEach(([n,dd,z])=>{const v=Math.max(0,Math.min(1,1-(dd-R)/(far-R)));k[n]=v;const q=v.toFixed(2);if(zq[n]!==q){zq[n]=q;z.style.setProperty("--k",q)}   /* 值沒變（兩位小數）不寫：每次寫 --k 都會讓角落重算樣式、重新啟動透明度的過渡 */
       z.classList.toggle("hot",dd<R);if(dd<R)hot=n});
     return {hot,k}}
-  function begin(el,x,y){
-    d={el,id:el.dataset.cp,x0:x,y0:y,on:true,hot:"",over:null,dx:0,dy:0,tilt:0,mix:-1,hx:-99,hy:-99};zq.del=zq.ok="";
-    el.classList.add("drag");document.documentElement.classList.add("ev-drag-on");lvZone().forEach(z=>z.classList.add("show"));
+  function begin(el,x,y,tg){
+    settle();
+    d={el,id:el.dataset.cp,x0:x,y0:y,on:true,hot:"",over:null,dx:0,dy:0,tilt:0,mix:-1,hx:-99,hy:-99,tg};zq.del=zq.ok="";
+    lvPin(el);document.documentElement.classList.add("ev-drag-on");lvZone().forEach(z=>z.classList.add("show"));
     if(navigator.vibrate)try{navigator.vibrate(12)}catch(_){}
     place(x,y);
   }
@@ -640,38 +650,60 @@ const lvZone=()=>{let z=$("#lzDel");if(!z){document.body.insertAdjacentHTML("bef
     const oe=ov&&state.events.find(e=>e.id===ov.dataset.cp),ok=oe&&me&&!!oe.report===!!me.report?ov:null;
     if(d.over!==ok){d.over&&d.over.classList.remove("over");ok&&ok.classList.add("over");d.over=ok}
   }
-  async function end(){
+  /* 這次拖曳結束（放開或被打斷）：交出狀態、停掉計時與觸控監聽；角落與「換位置」的框收掉 */
+  function take(){const s=d;d=null;clearTimeout(s.timer);
+    if(s.tg){s.tg.removeEventListener("touchmove",tmove);s.tg.removeEventListener("touchend",end);s.tg.removeEventListener("touchcancel",end)}
+    if(s.on){lvZone().forEach(z=>z.classList.remove("show","hot"));if(s.over)s.over.classList.remove("over")}
+    return s}
+  /* 卡片滑回原位：滑的途中還釘在視窗上（不被捲動區裁掉），到了才放回清單（settle；下一次拖曳、畫面重畫會提早做） */
+  function settle(){if(!ret)return;clearTimeout(ret.tm);ret.el.style.transition="";lvUnpin(ret.el);ret=null}
+  function back(el){document.documentElement.classList.remove("ev-drag-on");
+    if(reduceMotion()){el.style.transform="";el.style.backgroundColor="";lvUnpin(el);return}
+    el.style.transition="transform .46s cubic-bezier(.3,1.35,.5,1),background-color .3s";el.style.transform="";el.style.backgroundColor="";ret={el,tm:setTimeout(settle,480)}}
+  function end(){
     if(!d)return;if(raf){cancelAnimationFrame(raf);raf=0;flush()}   /* 放開前把還沒算的最後一個位置算完（熱區、傾斜要照最後的位置） */
-    const s=d;d=null;clearTimeout(s.timer);if(!s.on)return;
+    const s=take();if(!s.on)return;
     suppress=true;setTimeout(()=>suppress=false,0);
-    lvZone().forEach(z=>z.classList.remove("show","hot"));if(s.over)s.over.classList.remove("over");
     const el=s.el,ev=state.events.find(e=>e.id===s.id);
-    const back=()=>{el.classList.remove("drag");document.documentElement.classList.remove("ev-drag-on");
-      if(reduceMotion()){el.style.transform="";el.style.backgroundColor="";return}
-      el.style.transition="transform .46s cubic-bezier(.3,1.35,.5,1),background-color .3s";el.style.transform="";el.style.backgroundColor="";setTimeout(()=>{el.style.transition=""},480)};
-    if(!ev){back();return}
+    if(!ev){back(el);return}
     if(!s.hot&&s.over){lvMove(ev,s.over.dataset.cp,el);return}
     if(s.hot==="ok"){lvComplete(ev,el,s);return}
-    back();
+    back(el);
     if(s.hot==="del")lvDelete(ev);
   }
+  /* 被打斷：不算放開（不完成、不刪除、不換位置），只回原狀 */
+  function cancel(){
+    if(!d)return;if(raf){cancelAnimationFrame(raf);raf=0}pend=null;
+    const s=take();if(s.on)back(s.el);
+  }
+  /* 畫面重畫之後（renderEvents）：拖著的那張還在＝補回重畫拿掉的 class；不在了＝收掉 */
+  function check(){
+    settle();
+    if(!d||!d.on)return;
+    if(!d.el.isConnected||d.el.dataset.cp!==d.id||!handle(d.el)){cancel();return}
+    d.el.classList.add("drag");lvHold(d.el);
+    if(d.over){if(d.over.isConnected)d.over.classList.add("over");else d.over=null}
+  }
+  function tmove(e){if(!d)return;const t=e.touches[0];
+    if(!d.on){if(Math.hypot(t.clientX-d.sx,t.clientY-d.sy)>8)take();return}
+    e.preventDefault();move(t.clientX,t.clientY)}
   /* 拖完放開的那一下不要當成點擊（不然會打開卡片）：window 捕獲階段最先攔 */
   addEventListener("click",e=>{if(suppress){e.preventDefault();e.stopPropagation();suppress=false}},true);
-  document.addEventListener("pointerdown",e=>{if(e.pointerType==="touch"||e.button!==0)return;const el=handle(e.target);if(!el)return;d={el,sx:e.clientX,sy:e.clientY,on:false}});
+  document.addEventListener("pointerdown",e=>{if(e.pointerType==="touch"||e.button!==0)return;cancel();const el=handle(e.target);if(!el)return;d={el,sx:e.clientX,sy:e.clientY,on:false}});
   addEventListener("pointermove",e=>{if(!d||e.pointerType==="touch")return;if(!d.on){if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<6)return;const el=d.el;d=null;begin(el,e.clientX,e.clientY);return}move(e.clientX,e.clientY)});
   addEventListener("pointerup",e=>{if(e.pointerType!=="touch")end()});
-  document.addEventListener("touchstart",e=>{if(e.touches.length!==1)return;const el=handle(e.target);if(!el)return;const t=e.touches[0];
-    d={el,sx:t.clientX,sy:t.clientY,on:false};d.timer=setTimeout(()=>{if(d&&!d.on){const x=d.el;d=null;begin(x,t.clientX,t.clientY)}},380)},{passive:true});
-  addEventListener("touchmove",e=>{if(!d)return;const t=e.touches[0];
-    if(!d.on){if(Math.hypot(t.clientX-d.sx,t.clientY-d.sy)>8){clearTimeout(d.timer);d=null}return}
-    e.preventDefault();move(t.clientX,t.clientY)},{passive:false});
-  addEventListener("touchend",end);addEventListener("touchcancel",end);
+  document.addEventListener("touchstart",e=>{if(e.touches.length!==1)return;cancel();const el=handle(e.target);if(!el)return;const t=e.touches[0],tg=e.target;
+    const me=d={el,sx:t.clientX,sy:t.clientY,on:false,tg};
+    tg.addEventListener("touchmove",tmove,{passive:false});tg.addEventListener("touchend",end);tg.addEventListener("touchcancel",end);
+    me.timer=setTimeout(()=>{if(d===me){d=null;begin(el,t.clientX,t.clientY,tg)}},380)},{passive:true});
   document.addEventListener("contextmenu",e=>{if(d||handle(e.target))e.preventDefault()});   /* 長按時不要跳出系統選單 */
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)cancel()});addEventListener("pagehide",cancel);addEventListener("blur",cancel);
+  return {cancel,check};
 })();
 /* 換位置：放開直接存 order（排序不算「更新」，不改燈號）。其他膠囊從原本的位置滑到新的（拖著的那顆從放開的地方） */
 async function lvMove(ev,toId,el){
   const first=new Map([...document.querySelectorAll("#events .cp")].map(x=>[x.dataset.cp,x.getBoundingClientRect()]));
-  el.classList.remove("drag");el.style.transform="";el.style.backgroundColor="";
+  lvUnpin(el);el.style.transform="";el.style.backgroundColor="";
   const flip=()=>{document.documentElement.classList.remove("ev-drag-on");if(reduceMotion())return;
     document.querySelectorAll("#events .cp").forEach(x=>{const o=first.get(x.dataset.cp),n=x.getBoundingClientRect();if(o&&(Math.abs(o.left-n.left)>1||Math.abs(o.top-n.top)>1))x.animate([{transform:`translate(${o.left-n.left}px,${o.top-n.top}px)`},{transform:"none"}],{duration:420,easing:"cubic-bezier(.25,1.12,.4,1)"})})};
   const ok=await settingSave(()=>{const a=state.events.indexOf(ev),to=state.events.find(e=>e.id===toId);if(!to||a<0)return false;const b=state.events.indexOf(to);
@@ -696,7 +728,7 @@ function lvComplete(ev,el,s){
   setTimeout(async()=>{if(el)el.style.visibility="hidden";document.documentElement.classList.remove("ev-drag-on");
     if(lvOpen===ev.id){lcSet("live",null);lcGone()}
     const ok=await settingSave(()=>{ev.doneAt=today();evTouch(ev);syncLink(ev)},parentOf(ev)?`已結案，並記錄到「${parentOf(ev).title}」`:"已結案，移到完成紀錄");
-    if(ok===false&&el){el.style.visibility="";el.classList.remove("drag");el.getAnimations().forEach(a=>a.cancel());el.style.transform="";el.style.backgroundColor=""}},rm?0:300);
+    if(ok===false&&el){el.style.visibility="";lvUnpin(el);el.getAnimations().forEach(a=>a.cancel());el.style.transform="";el.style.backgroundColor=""}},rm?0:300);
 }
 /* 完成的慶祝（約兩秒、不擋操作）：右上角漫開一圈光暈（規格明寫的例外）、彩帶從那一角噴出再落下、一段上行的音（設定的音效開關）。減少動態時只有聲音 */
 function lvCelebrate(){
