@@ -29,7 +29,7 @@
   main{flex:1;width:100%;max-width:440px;margin:0 auto;padding:24px 24px 28px;display:grid;grid-template-rows:1fr auto 1fr;justify-items:center;text-align:center}
   .al-mid{grid-row:2;display:flex;flex-direction:column;align-items:center;animation:rise var(--mo-slow) var(--mo-out) both}
   .al-su{display:block;height:68px;width:auto;margin-bottom:24px}
-  h1{margin:0;font-size:40px;font-weight:600;letter-spacing:-.01em;line-height:1.1}   /* 名稱：大、粗、字距緊，首字大寫（DievE 2026-11-29）；寬約佔手機畫面三成多 */
+  h1{margin:0;font-size:32px;font-weight:600;letter-spacing:0;line-height:1.1}   /* 名稱：全大寫、粗、字距緊（DievE 2026-11-29）；寬約佔手機畫面三成多 */
   .al-btm{grid-row:3;align-self:end;width:100%;animation:rise var(--mo-slow) var(--mo-out) 120ms both}
   #msg{margin:0 0 16px;font-size:14px;color:var(--muted);transition:color var(--mo-base) var(--mo-out)}
   #msg:empty{display:none}   /* 登入前不放字（DievE 2026-11-29）；登入完成、沒有完成、無法登入才有 */
@@ -53,7 +53,7 @@
 </head>
 <body>
 <main id="app">
-  <div class="al-mid"><span id="su"></span><h1>Working</h1></div>
+  <div class="al-mid"><span id="su"></span><h1>WORKING</h1></div>
   <div class="al-btm">
     <p id="msg"></p>
     <button id="go" class="pill" type="button"><span class="pill-g" aria-hidden="true"></span><span>使用 Google 帳號登入</span></button>
