@@ -68,12 +68,12 @@ function renderMeet(){
   $("#meetEdSt").innerHTML=g?`<span class="grant-on">開放修改中</span> · ${esc(g.by||"會長室")} ${esc((g.at||"").slice(11,16))} 開，今天有效`
     :`<span class="grant-off">未開放修改</span> · 會長室開放當天才能改`;
   $("#meetPick").innerHTML=has.map(m=>`<button type="button" role="tab" class="wk-d" data-mtpick="${esc(m.id)}" aria-selected="${m.id===MTS.sel}">${m.dirty?'<i class="wk-new" aria-label="已修改"></i>':""}${esc(m.name)}<span class="num">${mtEvs(m).length}</span></button>`).join("")
-    +(MTS.sel?`<a class="fw-open mt-open" href="?d=${encodeURIComponent(MTS.sel)}" target="_blank" rel="noopener">開啟看板 →</a>`:"");   /* 開啟看板放在部門膠囊那一排的右邊，不另外佔一列 */
+    +(MTS.sel?`<a class="fw-open mt-open" href="?d=${encodeURIComponent(MTS.sel)}" target="_blank" rel="noopener">開啟部門頁面 →</a>`:"");   /* 開啟看板放在部門膠囊那一排的右邊，不另外佔一列 */
   const ed=mtCanEdit()&&mtSrcOk(MTS.sel),loading=MT.loading&&!MT.depts.size?`<p class="sub">讀取各部門資料中…</p>`:"";
   $("#meetEdList").innerHTML=loading+(MTS.sel?mtGroupHTML(MT.depts.get(MTS.sel),ed):MT.depts.size?`<p class="empty">目前沒有部門標「會議要報告」。各部門在自己的即時回報按「會議要報告」後會出現在這裡。</p>`:"")
     +(none.length?`<p class="sub mt-none">沒有報告事項：${none.map(m=>esc(m.name)).join("、")}</p>`:"")
     +(errs.length?`<p class="sub">讀不到：${errs.map(m=>esc(m.name)).join("、")}</p>`:"")+(mtCanEdit()&&!fsMode()&&!ghToken()?`<p class="sub">這台裝置沒有權杖，改了也寫不回其他部門。</p>`:"")
-    +(mtCanEdit()&&MTS.sel&&!mtSrcOk(MTS.sel)?`<p class="sub">${fsMode()?"這個部門還在 GitHub，這裡不能改。":"這個部門已搬到新資料庫，秘書處看板也切換後才能在這裡改。"}</p>`:"");
+    +(mtCanEdit()&&MTS.sel&&!mtSrcOk(MTS.sel)?`<p class="sub">${fsMode()?"這個部門還在 GitHub，這裡不能改。":"這個部門已搬到新資料庫，秘書處也切換後才能在這裡改。"}</p>`:"");
   const i=has.findIndex(m=>m.id===MTS.sel);
   $("#meetStep").innerHTML=has.length>1?`<button type="button" class="icon" data-mtstep="-1"${i>0?"":" disabled"}>${ico("prev")}${i>0?esc(has[i-1].name):"上一個部門"}</button><span class="sub num">${i+1} / ${has.length}</span><button type="button" class="icon" data-mtstep="1"${i<has.length-1?"":" disabled"}>${i<has.length-1?esc(has[i+1].name):"下一個部門"}${ico("next")}</button>`:"";
   const mins=state.minutes||[];
@@ -135,7 +135,7 @@ async function mtPushAll(){
   if(!g||g.date!==today()){dirty.forEach(m=>{m.data=JSON.parse(JSON.stringify(m.base));m.dirty=false});render();toast("會長室的授權已經關閉或過期，其他部門的修改沒有寫回");return}
   const fails=[],rec=[];
   for(const m of dirty){
-    if(deptSourceOf(m.id)!=="github"){fails.push(m.name+(deptSourceOf(m.id)==="frozen"?"（搬家中，暫停編輯）":"（已搬到新資料庫，請到那個部門的看板修改）"));continue}   /* 凍結或已搬家的部門不寫資料檔（store.js） */
+    if(deptSourceOf(m.id)!=="github"){fails.push(m.name+(deptSourceOf(m.id)==="frozen"?"（搬家中，暫停編輯）":"（已搬到新資料庫，請到那個部門的頁面修改）"));continue}   /* 凍結或已搬家的部門不寫資料檔（store.js） */
     const items=mtDiff(m);
     const d=fwDept(m.id);m.data.savedAt=nowStr();m.data.savedBy=who;
     const body={message:commitMessage(m.base,m.data,who),content:b64enc(JSON.stringify(m.data,null,1)),branch:cc.branch};if(m.sha)body.sha=m.sha;
@@ -194,7 +194,7 @@ async function minutesDialog(){
   if(!mins.length){await ask("還沒有會議紀錄",[],{note:"會長室開放當天，在這張卡片按「編輯」修改各部門的報告事項、按「儲存」寫回後，修改會自動記下來，就可以匯出會議紀錄。"});return}
   const v=await ask("匯出會議紀錄",[{name:"d",label:"哪一次會議",type:"select",value:mins[0].id,options:mins.map(m=>[m.id,`${fmt(m.date)}（${m.items.length} 項修改）`])},
     {name:"all",label:"也列出沒有修改的報告事項（各部門目前的內容）",type:"check",value:mins[0].date===today()}],
-    {note:"會打開會議紀錄的預覽：字都可以直接改，按「存成 PDF」用瀏覽器另存。預覽裡改的字不會存進看板。"});
+    {note:"會打開會議紀錄的預覽：字都可以直接改，按「存成 PDF」用瀏覽器另存。預覽裡改的字不會存進系統。"});
   if(!v||v==="alt")return;
   const mn=mins.find(m=>m.id===v.d);if(!mn)return;
   openReport(mn.date,mn.date,{label:"會議紀錄",k:"MINUTES",file:`會議紀錄_${mn.date.replaceAll("-","")}`,html:minutesHTML(mn,!!v.all)});
@@ -254,7 +254,7 @@ function renderWeekRead(){
   if(!list.length){body.innerHTML=`<p class="empty">${esc(m.name)}${m.data?"還沒有週報。":esc(m.err||"讀不到資料")}</p>`;return}
   const w=list.find(x=>x.id===WK.week)||list[0];
   body.innerHTML=`<div class="wk-weeks" role="tablist" aria-label="週次">${list.slice(0,12).map(x=>`<button type="button" role="tab" class="wk-w" data-wkw="${esc(x.id)}" aria-selected="${x.id===w.id}"><span class="num">${esc(fmt(x.date).slice(5))}</span></button>`).join("")}</div>
-    ${block(m,w,`<span class="tag sm">${esc(m.name)}</span>`)}<a class="wk-open" href="?d=${encodeURIComponent(m.id)}" target="_blank" rel="noopener">開啟${esc(m.name)}看板 →</a>`;
+    ${block(m,w,`<span class="tag sm">${esc(m.name)}</span>`)}<a class="wk-open" href="?d=${encodeURIComponent(m.id)}" target="_blank" rel="noopener">開啟${esc(m.name)}頁面 →</a>`;
 }
 document.addEventListener("toggle",e=>{const d=e.target;if(!d.matches||!d.matches("#wkBody .wk-cap"))return;if(d.open)WK.open.add(d.dataset.wkcap);else WK.open.delete(d.dataset.wkcap)},true);
 document.addEventListener("click",e=>{

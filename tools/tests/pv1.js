@@ -48,7 +48,7 @@ d=await dlg(p);ok(d&&d.t==='設定全會密碼','A 全會密碼視窗');
 await p.fill('#dlgForm input[name=p1]','1234');await p.fill('#dlgForm input[name=p2]','1234');await okBtn(p);await W();
 d=await dlg(p);ok(d&&d.t==='設定全會密碼'&&/至少要 12 碼/.test(d.err),'A 全會密碼四碼：紅字說明、視窗不關');
 await p.fill('#dlgForm input[name=p1]',ALLPW);await p.fill('#dlgForm input[name=p2]',ALLPW);await okBtn(p);await p.waitForTimeout(4000);
-d=await dlg(p);ok(d&&d.t==='全會密碼已設定'&&/新建立看板：[^\n]*行銷部/.test(d.note)&&/補上上傳權限：[^\n]*活動部/.test(d.note),'A 開通完成：'+(d&&d.note||'').replace(/\n/g,' ').slice(0,60));
+d=await dlg(p);ok(d&&d.t==='全會密碼已設定'&&/新建立部門頁面：[^\n]*行銷部/.test(d.note)&&/補上上傳權限：[^\n]*活動部/.test(d.note),'A 開通完成：'+(d&&d.note||'').replace(/\n/g,' ').slice(0,60));
 await okBtn(p).catch(()=>{});await W();
 const mkt=store['data-marketing.json'],ev=store['data-events.json'];
 ok(!!mkt&&!!mkt.sync.tokenAll&&mkt.members.length===0&&mkt.title==='行銷部工作進度','A 雲端建立 data-marketing.json（空白看板、全會密碼加密的權杖）');

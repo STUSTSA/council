@@ -83,7 +83,7 @@ function rptHTML(d){
     <div class="cv-top"><div class="cv-org"><span class="cv-logo">${suLogoColor("南臺科大學生會")}</span><span class="cv-name"><b contenteditable="true">${esc(dept)}</b>${en?`<small class="num" contenteditable="true">${esc(en)}</small>`:""}</span></div><span class="cv-date num" contenteditable="true">${dot(today())}</span></div>
     <div class="cv-mid"><p class="cv-k num">WORK REPORT</p><h1 contenteditable="true">工作報告</h1><p class="cv-sub" contenteditable="true">${termCfg().yearLabel?esc(termCfg().yearLabel)+"・":""}${dot(d.from)} – ${dot(d.to)}</p></div>
     <div class="cv-foot"><div class="cv-col"><span contenteditable="true">${esc(meName())}</span><span contenteditable="true" data-ph="職稱（可留白）"></span><span contenteditable="true">南臺科技大學學生會　${esc(dept)}</span></div>
-      <div class="cv-col"><span>看板即時動態</span><a class="rpt-live num" href="${esc(boardURL())}" target="_blank" rel="noopener">${esc(boardURL().replace(/^https?:\/\//,""))}</a><span class="num">製表 ${dot(today())}</span></div></div>
+      <div class="cv-col"><span>線上即時動態</span><a class="rpt-live num" href="${esc(boardURL())}" target="_blank" rel="noopener">${esc(boardURL().replace(/^https?:\/\//,""))}</a><span class="num">製表 ${dot(today())}</span></div></div>
     <span class="rpt-ct cv-tools" contenteditable="false" role="group" aria-label="封面樣式">${[["band","斜帶"],["curve","曲線"],["stripe","條紋"]].map(([k,n])=>`<button type="button" data-cvs="${k}"${k==="band"?' class="on"':""}>${n}</button>`).join("")}</span></section>`;
   const toc=`<section class="rpt-page rpt-toc"><header class="toc-h"><span class="num">CONTENTS</span><h2>目錄</h2></header><ol class="toc-list"></ol></section>`;
   /* 一、本期重點：一句結論＋四格數字（每格附對照；數字都是從看板資料算的，可以直接改字） */
