@@ -239,7 +239,7 @@ document.addEventListener("pointerup",async()=>{
 /* import data from a backup / older version file */
 $("#importFile").addEventListener("change",async e=>{
   const f=e.target.files[0];e.target.value="";if(!f)return;
-  if(storeSource()!=="github"){toast(fsMode()?"新資料庫的看板不能匯入備份（會整份取代）":STORE_NOTE.frozen);return}   /* 鈕在這兩個模式不出現；這裡再擋一次 */
+  if(storeSource()!=="github"){toast(fsMode()?"新資料庫的部門不能匯入備份（會整份取代）":STORE_NOTE.frozen);return}   /* 鈕在這兩個模式不出現；這裡再擋一次 */
   try{
     const txt=await f.text();
     const m=txt.match(/<script id="state" type="application\/json">([\s\S]*?)<\/script>/);
@@ -262,7 +262,7 @@ $("#importFile").addEventListener("change",async e=>{
     state=data;state.savedAt=nowStr();
     editing=false;dirty=false;progOpen=null;render();await persist(`已匯入並${HOSTED?'發布':'儲存'}`);
     toast(`已匯入：${state.issues.length} 個議題、${state.events.length} 則即時回報、${state.weeks.length} 份週報`);
-  }catch(err){toast("這個檔案讀不到看板資料")}
+  }catch(err){toast("這個檔案讀不到備份資料")}
 });
 /* 關分頁、重新整理前：編輯中有改動就提醒（原位編輯的判斷 kpDirty 在 live.js） */
 window.addEventListener("beforeunload",e=>{if(editing&&(dirty||kpDirty())){e.preventDefault();e.returnValue=""}});

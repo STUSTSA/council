@@ -54,7 +54,7 @@ async function cloudPush(){
   if(!cloud.sha){
     try{const r0=await fetch(apiURL(c)+"?ref="+encodeURIComponent(c.branch)+"&t="+Date.now(),{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+tk},cache:"no-store"});
       if(r0.ok){const j0=await r0.json();
-        const ok=await ask("雲端已經有一份看板資料（可能是別人存的）。要用你目前的內容覆蓋嗎？",[],{danger:"覆蓋雲端"});
+        const ok=await ask("雲端已經有一份資料（可能是別人存的）。要用你目前的內容覆蓋嗎？",[],{danger:"覆蓋雲端"});
         if(ok!=="delete")return {ok:false,msg:"已取消上傳，只存在這台電腦"};
         cloud.sha=j0.sha}
     }catch(_){}

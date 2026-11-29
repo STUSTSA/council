@@ -49,7 +49,7 @@ async function pvAuto(report){
       const x=await pvStatus(d);if(x.st==="err"){out.bad.push(`${d.name}（讀取失敗${x.code?"，"+x.code:""}）`);continue}
       if(x.data&&JSON.stringify((x.data.sync||{}).tokenAll||null)===JSON.stringify(a.blob))continue;
       const data=x.data||pvBlank(d);data.sync={...(data.sync||{}),tokenAll:a.blob};
-      const e=await pvPut(d,data,x.sha,x.data?"補上全會密碼的上傳權限":"開通雲端（建立看板）");
+      const e=await pvPut(d,data,x.sha,x.data?"補上全會密碼的上傳權限":"開通雲端（建立部門頁面）");
       if(e)out.bad.push(`${d.name}（${e}）`);else (x.data?out.fixed:out.made).push(d.name);
     }
   }finally{pvBusy=false}
@@ -63,7 +63,7 @@ async function allPwSet(){
   const old=allRead();
   const v=await ask(old?"更改全會密碼":"設定全會密碼",[{name:"p1",label:`全會密碼（至少 ${MIN_PW} 碼）`,type:"password"},{name:"p2",label:"再輸入一次",type:"password"}],
     {note:"全會密碼交給各部門的人：第一次使用時在設定頁按「登入」，輸入這組密碼、取名字、設個人密碼，就會自動連上雲端，不用碰權杖。"
-      +"\n設定後，這台裝置每次打開看板都會自動檢查各部門：沒有看板的建立、缺上傳權限的補上（各部門現有的內容與共用密碼都不動）。"
+      +"\n設定後，這台裝置每次打開部門頁面都會自動檢查各部門：還沒有資料的建立、缺上傳權限的補上（各部門現有的內容與共用密碼都不動）。"
       +(old?"\n改了以後舊的全會密碼就不能用來加入（已經加入的人不受影響）。換了新權杖也要在這裡再輸入一次。":"")
       +"\n上傳權限用這組密碼加密後放在公開的資料檔，所以密碼要夠長、只交給各部門的人。",
      validate:o=>pwProblem(o.p1||"",o.p2||"","全會密碼")});
@@ -73,8 +73,8 @@ async function allPwSet(){
   toast("正在更新各部門…");
   const r=await pvAuto(true);if(!r)return;
   await ask(r.bad.length?"部分部門沒有更新":"全會密碼已設定",[],{note:
-    (r.made.length?`新建立看板：${r.made.join("、")}\n`:"")+(r.fixed.length?`補上上傳權限：${r.fixed.join("、")}\n`:"")
-    +(r.bad.length?`沒有更新：${r.bad.join("、")}（下次打開看板會再試）\n`:"")
+    (r.made.length?`新建立部門頁面：${r.made.join("、")}\n`:"")+(r.fixed.length?`補上上傳權限：${r.fixed.join("、")}\n`:"")
+    +(r.bad.length?`沒有更新：${r.bad.join("、")}（下次打開部門頁面會再試）\n`:"")
     +"把全會密碼交給各部門的人就好，他們不用做任何雲端設定。"});
   renderSettings();
 }

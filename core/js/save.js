@@ -20,7 +20,7 @@ async function persistTo(msg,o={}){
     try{await artifactNS.publish(selfDoc());return done(msg||"已發布，所有人都會看到最新版")}
     catch(e){
       const c=e&&e.code;
-      if(c==="conflict")return fail("剛剛有人更新了看板，已載入最新版本");
+      if(c==="conflict")return fail("剛剛有人更新了內容，已載入最新版本");
       if(c==="not_writer"||c==="not_granted"){canWrite=false;fail("你只有檢視權限，無法儲存");render();return false}
       return fail("發布失敗，請稍後再試");
     }
@@ -115,7 +115,7 @@ async function cloudSettings(){
     {const nt=(v.token||"").trim(),me=meMember();if(nt&&me&&(sessionPw||await needPw()))me.tok=await encToken(nt,sessionPw)}
     cloud={sha:null,etag:null,status:"",last:""};
     let res=await cloudPull({force:true});
-    if(res==="pending"&&cloud.pending){const ok=await ask("雲端已經有看板資料，要載入雲端的內容嗎？",[],{danger:"載入雲端內容"});
+    if(res==="pending"&&cloud.pending){const ok=await ask("雲端已經有資料，要載入雲端的內容嗎？",[],{danger:"載入雲端內容"});
       if(ok==="delete"){const keep=state.sync;state=cloud.pending.state;state.sync=keep;cloud.sha=cloud.pending.sha;snapshot=JSON.stringify(state);dirty=true;render();res="same"}else{cloud.sha=cloud.pending.sha;res="kept"}
       cloud.pending=null}
     renderHeader();
@@ -129,11 +129,11 @@ async function prepareSave(){
     /* 一般成員沒有權杖：說清楚是部門還沒開通（或要重新登入），不要讓人以為存到雲端了；有權杖的管理員才貼上 */
     const ready=!!(state.sync&&(state.sync.tokenEnc||state.sync.tokenAll));
     const note=(ready?"這個部門已經開通雲端，但這台裝置還沒拿到上傳權限。請按「取消」，重新整理後再到設定頁登入一次，就會自動連上。"
-         :"這個部門還沒開通雲端。按「只存在這台裝置」的話，資料只留在這個瀏覽器，其他人、其他裝置都看不到。\n請通知學生會：後台管理員打開自己電腦上的看板就會自動開通，之後重新登入即可。");
+         :"這個部門還沒開通雲端。按「只存在這台裝置」的話，資料只留在這個瀏覽器，其他人、其他裝置都看不到。\n請通知學生會：後台管理員打開自己電腦上的部門頁面就會自動開通，之後重新登入即可。");
     /* 貼權杖的欄位只給後台管理員（cloud.js 的 siteAdmin）；一般成員只看到說明（2026-11-06 使用者：其他人不要處理雲端、權杖） */
     const v=siteAdmin()
       ?await ask("這台裝置沒有連上雲端",[{name:"token",label:"學生會管理員：貼上 GitHub 權杖",type:"password"}],
-        {danger:"只存在這台裝置",alt:"進階設定",note:note+`\n（雲端位置：${c.owner}/${c.repo}，公開的網站，所有人都看得到看板內容）`,
+        {danger:"只存在這台裝置",alt:"進階設定",note:note+`\n（雲端位置：${c.owner}/${c.repo}，公開的網站，所有人都看得到內容）`,
          validate:o=>(o.token||"").trim()?"":"沒有權杖的話，請按「只存在這台裝置」或「取消」"})
       :await ask("這台裝置沒有連上雲端",[],{danger:"只存在這台裝置",note});
     if(v==="alt"){if(!(await cloudSettings()))return null;}

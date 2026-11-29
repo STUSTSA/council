@@ -2,7 +2,7 @@
 const CFG=(()=>{
   const D={
     boardId:"board-main",
-    title:"工作看板",
+    title:"工作進度",
     brand:"",
     dept:{name:"",org:""},
     stageTags:["進行中","完成"],
