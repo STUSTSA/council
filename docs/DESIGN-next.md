@@ -109,8 +109,8 @@
 ## 四、字
 
 - 頁面標題與區塊標題 700 並加字距；項目名稱 500；內文 400。中間不留 400–500 的大字。
-- 大數字用 Jost 300。數字一律用等寬數字的字型類別（`.num`）。
-- 標題上方放很小、字距很疏的英文小標（Jost 10–10.5px、字距 .22em）。部門英文名：PRESIDENT、SECRETARIAT、STUDENT RIGHTS、MARKETING、FINANCE、EVENTS、CLUB AFFAIRS、PUBLIC RELATIONS、FACILITIES。
+- 大數字用 DM Sans 300。數字一律用等寬數字的字型類別（`.num`）。
+- 標題上方放很小、字距很疏的英文小標（DM Sans 10–10.5px、字距 .22em）。部門英文名：PRESIDENT、SECRETARIAT、STUDENT RIGHTS、MARKETING、FINANCE、EVENTS、CLUB AFFAIRS、PUBLIC RELATIONS、FACILITIES。
 
 ## 五、動態
 
