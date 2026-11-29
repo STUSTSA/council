@@ -13,16 +13,16 @@
 <script src="core/js/theme.js"></script>   <!-- 主題、深淺色：跟主頁同一份設定（Chrome 裡沒存過＝米黃淺色） -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,200..700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   /* 安卓 App 登入頁（2026-11-29 重做，DESIGN.md「安卓 App 登入頁」）：跟主頁同一套主題（core/theme.css 的變數，預設米黃淺色）、
-     左上學生會標誌（跟主頁左上同一個 suLogoH）、中間一張圓角卡片（--blk）、主色膠囊按鈕（--pri）；Jost → Noto Sans TC；背景鋪滿含安全區。
+     左上學生會標誌（跟主頁左上同一個 suLogoH）、中間一張圓角卡片（--blk）、主色膠囊按鈕（--pri）；DM Sans → Noto Sans TC；背景鋪滿含安全區。
      這頁不載入 board.css：動畫時間與安全區變數寫在這裡，數值與 board.css 的 --mo-*／--sa-* 相同。 */
   :root{--mo-base:280ms;--mo-slow:460ms;--mo-out:cubic-bezier(.2,.9,.25,1);--mo-spring:cubic-bezier(.3,1.3,.5,1);
     --sa-top:env(safe-area-inset-top,0px);--sa-bottom:env(safe-area-inset-bottom,0px);--sa-left:env(safe-area-inset-left,0px);--sa-right:env(safe-area-inset-right,0px)}
   *{box-sizing:border-box}
   html{background:var(--bg)}
-  body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left);background:var(--bg);color:var(--ink);font:16px/1.6 Jost,"Noto Sans TC",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left);background:var(--bg);color:var(--ink);font:16px/1.6 "DM Sans","Noto Sans TC",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
   [hidden],.pill[hidden]{display:none}
   /* 標誌在左上（位置、大小跟主頁左上的一樣：高 30px）；卡片在剩下的高度裡置中略偏上；最寬 420px，手機兩側各留 16px（跟主頁部門卡片同寬） */
   .al-top{width:100%;max-width:420px;margin:0 auto;padding:22px 20px 0;animation:rise var(--mo-slow) var(--mo-out) both}

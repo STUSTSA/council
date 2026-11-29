@@ -23,7 +23,7 @@ const vis=(p,sel)=>p.evaluate(s=>{const e=document.querySelector(s);return !!e&&
       logo:(i=>!!i&&(i.querySelector('svg.dg')||{dataset:{}}).dataset.d==='rights')(h.querySelector('.dh-logo')),en:$('#dhEn').textContent,enCs:(s=>[s.fontFamily.split(',')[0].replace(/"/g,''),s.fontSize,s.letterSpacing])(getComputedStyle($('#dhEn'))),
       name:$('#dhName').textContent,nameW:getComputedStyle($('#dhName')).fontWeight,eye:$('#peekBtn').hidden,noti:$('#notiBtn').hidden,ro:$('#dhRo').hidden,old:!!document.querySelector('.hero,.logo-box,.hero-search')}});
     ok(r.keep&&r.home&&r.logo,`標題列是保留節點、首頁鍵連到總覽（五邊形房子沒有門）、部門標誌是自己的 dept/icons/dept-rights.svg（ui-07 起九個部門各一個）`);
-    ok(r.en==='STUDENT RIGHTS'&&r.enCs[0]==='Jost'&&r.enCs[1]==='10.5px'&&Math.abs(parseFloat(r.enCs[2])-10.5*.22)<.1,`英文小標 ${r.en}（${r.enCs.join(' ')}）`);
+    ok(r.en==='STUDENT RIGHTS'&&r.enCs[0]==='DM Sans'&&r.enCs[1]==='10.5px'&&Math.abs(parseFloat(r.enCs[2])-10.5*.22)<.1,`英文小標 ${r.en}（${r.enCs.join(' ')}）`);
     ok(r.name==='權益部'&&+r.nameW>=700,`部門名 ${r.name}（${r.nameW}）`);
     ok(r.eye&&!r.noti&&r.ro,`登入前（GitHub 模式，登入就能編輯）：沒有眼睛鈕、有通知鈕、沒有唯讀標籤`);
     ok(!r.old,'舊頁首（學生會 logo 置中、玻璃搜尋欄）已經拿掉');}
