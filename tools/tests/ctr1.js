@@ -2,7 +2,7 @@
    找畫面上所有「放在有形狀的容器裡、單行」的文字（按鈕、膠囊、標籤、徽章、分頁、日期格…）：
    整頁截圖兩次（deviceScaleFactor 3），第二次把所有文字變透明；兩張相減＝文字真正畫出來的墨跡，取邊界框；
    容器取排版方塊（getBoundingClientRect）。墨跡邊界框中心跟容器中心的差＝偏移（dx 左右、dy 上下，正值＝偏右、偏下）。
-   - 一定要在有載入 Jost、Noto Sans TC 的環境跑（系統裝了字型就行；沒裝字型量到的上下偏移沒有意義）。
+   - 一定要在有載入 DM Sans、Noto Sans TC 的環境跑（系統裝了字型就行；沒裝字型量到的上下偏移沒有意義）。
    - 左右：只判定「應該置中」的容器（text-align:center、或 flex／inline-flex 且 justify-content:center、或寬度是被文字撐開的膠囊）。靠左的列、輸入框不算。
    - 上下：全部判定。含下伸字母（g、y、p、q）或標點的字，墨跡本身不對稱，所以只量每個容器的「第一個字的邊界」不可行；
      這裡的做法是以中文與數字為主，判定門檻 1px，含 g y p q , ; j 的字門檻放寬到 1.5px。
@@ -91,9 +91,9 @@ const CALC=async(calc,a,b,cands,dpr)=>calc.evaluate(async([a,b,cands,dpr])=>{
   const all=new Map();
   const mk=async(w,h,scheme,dept)=>{const touch=w<700;let remote=JSON.parse(JSON.stringify(remote0)),sha='s0';
     const ctx=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:DPR,colorScheme:scheme,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},scheme);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
-    /* 字型：跟正式網站一樣當網頁字型載入（Google Fonts 的 Jost、Noto Sans TC 用本機字型檔回應；字型檔放 FONTDIR，預設 ~/.fonts 的 Jost.ttf、NotoSansTC.ttf）。
+    /* 字型：跟正式網站一樣當網頁字型載入（Google Fonts 的 DM Sans、Noto Sans TC 用本機字型檔回應；字型檔放 FONTDIR，預設 ~/.fonts 的 DMSans.ttf、NotoSansTC.ttf）。
        不能只靠系統安裝的字型：系統字型與網頁字型的行高度量取整不同（11px 的字，基線差 1px），在系統字型下量到「置中」，手機上實際會偏下 */
-    await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:`@font-face{font-family:"Jost";font-weight:200 700;src:url(https://wf.test/Jost.ttf)}@font-face{font-family:"Noto Sans TC";font-weight:100 900;src:url(https://wf.test/NotoSansTC.ttf)}`}));
+    await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:`@font-face{font-family:"DM Sans";font-weight:200 700;src:url(https://wf.test/DMSans.ttf)}@font-face{font-family:"Noto Sans TC";font-weight:100 900;src:url(https://wf.test/NotoSansTC.ttf)}`}));
     await ctx.route('https://wf.test/*',r=>{const f=r.request().url().split('/').pop();const dir=process.env.FONTDIR||process.env.HOME+'/.fonts';try{r.fulfill({contentType:'font/ttf',body:fs.readFileSync(dir+'/'+f)})}catch(e){r.fulfill({status:404,body:''})}});
     await ctx.route(/\/dept\/config\.js(\?|$)/,async r=>{const res=await r.fetch();r.fulfill({response:res,body:(await res.text()).replace(/(\{ id: "[a-z]+",[^\n]*?), source: "[a-z]+"/g,'$1')})});
     await ctx.route('https://api.github.com/**',async r=>{const q=r.request(),u=q.url();if(u.includes('/commits?'))return r.fulfill({status:200,contentType:'application/json',body:'[]'});
