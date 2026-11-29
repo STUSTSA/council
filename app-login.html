@@ -13,10 +13,11 @@
 <script src="core/js/theme.js"></script>   <!-- 主題、深淺色：跟主頁同一份設定（Chrome 裡沒存過＝米黃淺色） -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-  /* 安卓 App 登入頁（2026-11-29 重做，DESIGN.md「安卓 App 登入頁」）：跟主頁同一套主題（core/theme.css 的變數，預設米黃淺色）、
-     左上學生會標誌（跟主頁左上同一個 suLogoH）、中間一張圓角卡片（--blk）、主色膠囊按鈕（--pri）；Jost → Noto Sans TC；背景鋪滿含安全區。
+  /* 安卓 App 登入頁（2026-11-29 第二版，DievE 指定版面；DESIGN.md「安卓 App 登入頁」）：整頁一個底色（--bg）、沒有卡片；
+     學生會標誌（兩個小人）與 App 名稱在畫面正中間；最下面是滿寬的大膠囊按鈕（淺色實心、深色字，Google 標誌在字前面），按鈕上面一行小字只在有狀態（登入完成、沒有完成）時出現。
+     顏色跟主頁同一套主題（core/theme.css，預設米黃淺色）；Jost → Noto Sans TC；背景鋪滿含安全區。
      這頁不載入 board.css：動畫時間與安全區變數寫在這裡，數值與 board.css 的 --mo-*／--sa-* 相同。 */
   :root{--mo-base:280ms;--mo-slow:460ms;--mo-out:cubic-bezier(.2,.9,.25,1);--mo-spring:cubic-bezier(.3,1.3,.5,1);
     --sa-top:env(safe-area-inset-top,0px);--sa-bottom:env(safe-area-inset-bottom,0px);--sa-left:env(safe-area-inset-left,0px);--sa-right:env(safe-area-inset-right,0px)}
@@ -24,44 +25,44 @@
   html{background:var(--bg)}
   body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left);background:var(--bg);color:var(--ink);font:16px/1.6 Jost,"Noto Sans TC",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
   [hidden],.pill[hidden]{display:none}
-  /* 標誌在左上（位置、大小跟主頁左上的一樣：高 30px）；卡片在剩下的高度裡置中略偏上；最寬 420px，手機兩側各留 16px（跟主頁部門卡片同寬） */
-  .al-top{width:100%;max-width:420px;margin:0 auto;padding:22px 20px 0;animation:rise var(--mo-slow) var(--mo-out) both}
-  .al-su{display:block;height:30px;width:auto}
-  main{flex:1;width:100%;max-width:420px;margin:0 auto;padding:24px 16px 14vh;display:flex;flex-direction:column;justify-content:center}
-  .al-card{padding:32px 24px 24px;border-radius:32px;background:var(--blk);box-shadow:var(--blk-sh);animation:rise var(--mo-slow) var(--mo-out) 80ms both}
-  h1{margin:0 0 6px;font-size:28px;font-weight:700;letter-spacing:.04em;line-height:1.3;display:flex;align-items:center;gap:12px}
-  #msg{margin:0 0 28px;font-size:15px;color:var(--muted)}
-  /* 完成的勾：標題左邊的小圓（--ok 底），完成時彈出來、勾畫出來；平常不佔位置 */
-  .tick{flex:none;width:0;height:30px;border-radius:50%;background:var(--ok);fill:none;stroke:var(--ok-ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.6);margin-right:-12px;transition:opacity var(--mo-base) var(--mo-out),transform var(--mo-base) var(--mo-spring)}
-  .tick path{stroke-dasharray:32;stroke-dashoffset:32}
-  .done .tick{width:30px;margin-right:0;opacity:1;transform:none}
-  .done .tick path{animation:draw var(--mo-slow) var(--mo-out) 120ms forwards}
-  /* 按鈕：全圓角膠囊、主色底（跟主頁「部門／專案」選中的膠囊同色），字上大下小補視覺置中（DESIGN.md 整體） */
-  .pill{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:56px;padding:2px 24px 0;border:0;border-radius:999px;background:var(--pri);color:var(--pri-ink);font:inherit;font-size:16px;font-weight:500;letter-spacing:.1em;text-decoration:none;cursor:pointer;touch-action:manipulation;transition:transform .24s var(--mo-spring),opacity var(--mo-base) var(--mo-out)}
+  /* 三段：上面空白、中間標誌＋名稱、下面按鈕；上下兩段一樣高（1fr），標誌才會在整個畫面的正中間。最寬 440px，兩側各留 24px */
+  main{flex:1;width:100%;max-width:440px;margin:0 auto;padding:24px 24px 28px;display:grid;grid-template-rows:1fr auto 1fr;justify-items:center;text-align:center}
+  .al-mid{grid-row:2;display:flex;flex-direction:column;align-items:center;animation:rise var(--mo-slow) var(--mo-out) both}
+  .al-su{display:block;height:68px;width:auto;margin-bottom:24px}
+  h1{margin:0;font-size:32px;font-weight:600;letter-spacing:0;line-height:1.1}   /* 名稱：全大寫、粗、字距緊（DievE 2026-11-29）；寬約佔手機畫面三成多 */
+  .al-btm{grid-row:3;align-self:end;width:100%;animation:rise var(--mo-slow) var(--mo-out) 120ms both}
+  #msg{margin:0 0 16px;font-size:14px;color:var(--muted);transition:color var(--mo-base) var(--mo-out)}
+  #msg:empty{display:none}   /* 登入前不放字（DievE 2026-11-29）；登入完成、沒有完成、無法登入才有 */
+  .done #msg{color:var(--ink)}
+  /* 按鈕：全圓角膠囊、淺色實心＋深色字（DievE 2026-11-29：深藍底配彩色 G 太衝突）。淺色＝卡片色 --blk 加一圈 --hair 細邊，
+     深色＝文字色底（--pri／--pri-ink，接近白）配深色字；沒有陰影。字上大下小補視覺置中（DESIGN.md 整體） */
+  :root{--al-btn:var(--blk);--al-btn-ink:var(--ink);--al-btn-edge:var(--hair)}
+  :root[data-theme="dark"]{--al-btn:var(--pri);--al-btn-ink:var(--pri-ink);--al-btn-edge:var(--pri)}
+  .pill{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:60px;padding:2px 24px 0;border:1px solid var(--al-btn-edge);border-radius:999px;background:var(--al-btn);color:var(--al-btn-ink);font:inherit;font-size:17px;font-weight:500;letter-spacing:.06em;text-decoration:none;cursor:pointer;touch-action:manipulation;transition:transform .24s var(--mo-spring),opacity var(--mo-base) var(--mo-out)}
   .pill:active{transform:scale(.96)}
   .pill:disabled{opacity:.55;cursor:default}
   .pill:disabled:active{transform:none}
-  .pill-g{flex:none;width:26px;height:26px;margin-top:-2px;padding:5px;border-radius:50%;background:#fff}   /* Google 標誌：固定白底圓，不跟主題 */
+  /* Google 標誌（2025 年起的漸層版）：G 的外形當遮罩，底下是一圈錐形漸層（紅→藍→綠→黃→紅，四色之間柔和過渡）；固定顏色、不跟主題，直接放在按鈕上、不加底板 */
+  .pill-g{flex:none;width:24px;height:24px;margin-top:-2px;background:conic-gradient(from 0deg,#ff4641 0deg,#ff4641 42deg,#3186ff 62deg,#3186ff 128deg,#0ebc5f 168deg,#0ebc5f 205deg,#ffcc00 250deg,#ffcc00 282deg,#ff4641 322deg,#ff4641 360deg);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5zM46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65zM10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19zM24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5zM46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65zM10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19zM24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E%3C/svg%3E") center/contain no-repeat}
   .pill.busy>*{visibility:hidden}
-  .pill.busy::after{content:"";position:absolute;width:20px;height:20px;border:2px solid var(--pri-ink);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+  .pill.busy::after{content:"";position:absolute;width:20px;height:20px;border:2px solid var(--al-btn-ink);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
   @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-  @keyframes draw{to{stroke-dashoffset:0}}
   @keyframes spin{to{transform:rotate(360deg)}}
-  @media (prefers-reduced-motion:reduce){.al-top,.al-card,.pill.busy::after{animation:none}.done .tick path{animation:none;stroke-dashoffset:0}.tick,.pill{transition:none}}
+  @media (prefers-reduced-motion:reduce){.al-mid,.al-btm,.pill.busy::after{animation:none}.pill,#msg{transition:none}}
 </style>
 </head>
 <body>
-<header class="al-top" id="su"></header>
 <main id="app">
-  <div class="al-card">
-    <h1><svg class="tick" viewBox="0 0 44 44" aria-hidden="true"><path d="M11 23l8 8 14-17"/></svg><span id="ttl">登入 Working</span></h1>
-    <p id="msg">請用學生會的 Google 帳號登入。</p>
-    <button id="go" class="pill" type="button"><svg class="pill-g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>用 Google 登入</span></button>
+  <div class="al-mid"><span id="su"></span><h1>WORKING</h1></div>
+  <div class="al-btm">
+    <p id="msg"></p>
+    <button id="go" class="pill" type="button"><span class="pill-g" aria-hidden="true"></span><span>使用 Google 帳號登入</span></button>
     <a id="back" class="pill" hidden>回到 Working</a>
   </div>
 </main>
-<script src="core/js/splash.js"></script>   <!-- 只用 suLogoH（學生會橫式標誌），不放開場 -->
-<script>document.getElementById("su").innerHTML=suLogoH("al-su");</script>
+<script src="core/js/splash.js"></script>   <!-- 只用 SU_LOGO（學生會標誌的路徑），不放開場 -->
+<script>{const [x,y,w,h,[[,dy],[,db]]]=SU_LOGO.emb;   /* 只放標誌的兩個小人（顏色 class 跟主頁左上同一組，splash.css） */
+  document.getElementById("su").innerHTML=`<svg class="al-su" viewBox="${x} ${y} ${w} ${h}" role="img" aria-label="南臺科大學生會"><path class="su-y" d="${dy}"/><path class="su-b" d="${db}"/></svg>`}</script>
 <script src="dept/config.js"></script>
 <script type="module">
 import { fb } from "./core/js/fb-app.js";
@@ -70,7 +71,7 @@ const $ = id => document.getElementById(id);
 /* nonce 由 App 產生、放在網址 # 後面（不會送到伺服器）；沒有或格式不對就不登入，別的網站不能拿這一頁來取得使用者的登入憑證 */
 const n = new URLSearchParams(location.hash.slice(1)).get("n");
 const NONCE = n && /^[A-Za-z0-9_-]{16,64}$/.test(n) ? n : "";
-if (!NONCE) { $("ttl").textContent = "無法登入"; $("msg").textContent = "請從 Working App 內按「Google 登入」開啟這一頁。"; $("go").hidden = true; }
+if (!NONCE) { $("msg").textContent = "無法登入：請從 Working App 內按「Google 登入」開啟這一頁"; $("go").hidden = true; }
 $("go").onclick = async () => {
   $("go").disabled = true;
   $("go").classList.add("busy");
@@ -88,14 +89,12 @@ $("go").onclick = async () => {
     /* 用 intent 網址並指定套件名：只有我們的 App 收得到，別的 App 搶不到憑證 */
     $("back").href = "intent://auth#Intent;scheme=councilapp;package=tw.edu.stust.council;S.idToken=" + encodeURIComponent(c.idToken)
       + ";S.nonce=" + encodeURIComponent(NONCE) + ";end";
-    $("ttl").textContent = "登入完成";
-    $("msg").textContent = "請點下面的按鈕回到 Working。";
+    $("msg").textContent = "登入完成，請點下面的按鈕";
     $("go").hidden = true;
     $("back").hidden = false;
     $("app").classList.add("done");
   } catch (e) {
-    $("ttl").textContent = "登入沒有完成";
-    $("msg").textContent = "請再試一次。";
+    $("msg").textContent = "登入沒有完成，請再試一次";
     $("go").classList.remove("busy");
     $("go").disabled = false;
   }
