@@ -27,7 +27,7 @@ import java.security.SecureRandom;
 import java.util.regex.Pattern;
 
 /**
- * 學生會看板的安卓外殼：WebView 滿版顯示網站，上下系統列的顏色跟著網頁主題色。
+ * Working（學生會會務數位系統）的安卓外殼：WebView 滿版顯示網站，上下系統列的顏色跟著網頁主題色。
  * - 只載入 https://stustsa.github.io/council/ ；其他網址一律丟給 Chrome／系統瀏覽器。
  * - Google 不讓內嵌畫面登入：網頁呼叫 CouncilApp.login() 時，這裡開 Chrome 跑 app-login.html（帶一次性 nonce），
  *   登入完成後用「指定本 App 套件名」的 intent 把 Google ID 憑證交回來；nonce 對得上、10 分鐘內、只能用一次才接受。
