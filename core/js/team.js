@@ -49,7 +49,7 @@ async function unlockEdit(){
        1/2 輸入學生會給的密碼 → 2/2 取名字、設個人密碼（預設記住這台裝置）→ 完成畫面。上傳權限從全會密碼那份自動解開 */
     const init=!!(state.sync&&state.sync.initial);
     const pw=await unlockShared(all?`加入${dn}（1/2）：輸入學生會給的密碼`:init?"第一次使用：輸入初始密碼":"輸入目前的編輯密碼",
-      all?`${dn}還沒有人使用，你會是第一位成員（也是管理員）。\n第 1 步：輸入學生會給的密碼（各部門都一樣，向學生會索取）。\n第 2 步：取一個名字、設定你自己的個人密碼。\n完成後看板會自動連上雲端，不用做任何其他設定。`
+      all?`${dn}還沒有人使用，你會是第一位成員（也是管理員）。\n第 1 步：輸入學生會給的密碼（各部門都一樣，向學生會索取）。\n第 2 步：取一個名字、設定你自己的個人密碼。\n完成後會自動連上雲端，不用做任何其他設定。`
         :init?"這個部門已經由學生會開通雲端。請輸入學生會給你的初始密碼，接著建立你的身分，你會是這個部門的第一位管理員。":"");
     if(pw===null)return false;
     sharedPwSession=pw;
@@ -108,7 +108,7 @@ async function ownSharedPw(){
 /* 舊看板的共用密碼太短（例如預設的 0000）：新成員拿不到上傳權限，建議第一位管理員馬上換 */
 async function sharedPwFix(){
   const v=await ask("部門共用密碼太短",[{name:"n1",label:`新的共用密碼（至少 ${MIN_PW} 碼）`,type:"password"},{name:"n2",label:"再輸入一次",type:"password"}],
-    {note:`目前的共用密碼少於 ${MIN_PW} 碼，看板不會用它保管上傳權限，所以其他裝置的新成員建立身分後連不上雲端。建議現在換一組；按「取消」可以之後到「設定 → 身分與專員」更改。`,
+    {note:`目前的共用密碼少於 ${MIN_PW} 碼，系統不會用它保管上傳權限，所以其他裝置的新成員建立身分後連不上雲端。建議現在換一組；按「取消」可以之後到「設定 → 身分與專員」更改。`,
      validate:o=>pwProblem(o.n1||"",o.n2||"","共用密碼")});
   if(!v)return;
   await setSharedPw(v.n1);await persist("已更換部門共用密碼");
@@ -122,13 +122,13 @@ async function setSharedPw(pw){
 /* 登入後這台裝置還是沒有連上雲端（部門還沒開通）：明白告訴使用者資料只會存在這台裝置 */
 async function cloudWarn(){
   if(!cloudOn()||ghToken())return;
-  await ask("這台裝置沒有連上雲端",[],{note:"這個部門還沒開通雲端，你的修改只會存在這台裝置的瀏覽器，其他人、其他裝置都看不到。\n請通知學生會：後台管理員打開自己電腦上的看板，就會自動開通所有部門；開通後重新登入即可。"});
+  await ask("這台裝置沒有連上雲端",[],{note:"這個部門還沒開通雲端，你的修改只會存在這台裝置的瀏覽器，其他人、其他裝置都看不到。\n請通知學生會：後台管理員打開自己電腦上的部門頁面，就會自動開通所有部門；開通後重新登入即可。"});
 }
 /* 加入完成（全會密碼開通的部門）：說清楚現在的狀態與之後怎麼用；萬一沒解開上傳權限（不太會發生）照舊提醒 */
 async function joinDone(first){
   if(cloudOn()&&!ghToken()){await cloudWarn();return}
   const me=meMember(),dn=CFG.dept.name;
-  await ask(`完成：你已經加入${dn}`,[],{note:`你的身分：${me?me.name:""}${first?"（管理員）":""}。看板已經連上雲端，按卡片上的「編輯」修改、按「儲存」後大家都看得到。\n`
+  await ask(`完成：你已經加入${dn}`,[],{note:`你的身分：${me?me.name:""}${first?"（管理員）":""}。已經連上雲端，按卡片上的「編輯」修改、按「儲存」後大家都看得到。\n`
     +`換一台裝置：打開設定 → 登入 → 選你的名字、輸入個人密碼，就會自動連上。\n`
     +`其他人加入：請他打開設定 → 登入 →「＋ 新增身分」，輸入學生會給的密碼（各部門都一樣）${first?"。之後也可以到「設定 → 身分與專員」設定只有你們部門知道的共用密碼":""}。`});
 }
@@ -239,9 +239,9 @@ function diffState(a,b){
   const lblD=(o,x,cat,t)=>{const A=new Set(o||[]),B=new Set(x||[]);const add=[...B].filter(i=>!A.has(i)).map(lname),rm=[...A].filter(i=>!B.has(i)).map(lname);
     if(add.length||rm.length)L.push(`${cat}｜標籤${add.length?" +"+add.join("、"):""}${rm.length?" −"+rm.join("、"):""}｜${t}`)};
   const linkD=(o,x,cat,t)=>{const A=byId(o),B=byId(x);for(const [k,l] of B){if(!A.has(k))L.push(`${cat}｜新增連結「${l.name}」｜${t}`);else if(!same(A.get(k),l))L.push(`${cat}｜修改連結「${l.name}」｜${t}`)}for(const [k,l] of A)if(!B.has(k))L.push(`${cat}｜刪除連結「${l.name}」｜${t}`)};
-  {const S={up:"上學期",down:"下學期"};if((a.semester||"")!==(b.semester||""))L.push(`看板｜學期 ${S[a.semester]||"（不指定）"}→${S[b.semester]||"（不指定）"}`)}
-  [["title","看板名稱"],["yearLabel","學年"],["termStart","開學日"]].forEach(([k,t])=>{if((a[k]||"")!==(b[k]||""))L.push(`看板｜${t} ${a[k]||"（空）"}→${b[k]||"（空）"}`)});
-  if(!same(a.range,b.range))L.push("看板｜調整時間軸範圍");
+  {const S={up:"上學期",down:"下學期"};if((a.semester||"")!==(b.semester||""))L.push(`設定｜學期 ${S[a.semester]||"（不指定）"}→${S[b.semester]||"（不指定）"}`)}
+  [["title","頁面名稱"],["yearLabel","學年"],["termStart","開學日"]].forEach(([k,t])=>{if((a[k]||"")!==(b[k]||""))L.push(`設定｜${t} ${a[k]||"（空）"}→${b[k]||"（空）"}`)});
+  if(!same(a.range,b.range))L.push("設定｜調整時間軸範圍");
   /* 議題 */
   const AI=byId(a.issues),BI=byId(b.issues);
   for(const [id,x] of BI){const o=AI.get(id),t=x.title;
@@ -340,7 +340,7 @@ function renderLog(msg){
 async function loadLog(){
   if(logState.busy||logState.done)return;
   if(fsMode())return fsLoadLog();
-  if(!cloudOn()){renderLog("這個看板沒有連上 GitHub，所以沒有編輯紀錄");return}
+  if(!cloudOn()){renderLog("這個部門沒有連上 GitHub，所以沒有編輯紀錄");return}
   logState.busy=true;renderLog();
   const c=cloudCfg(),h={Accept:"application/vnd.github+json"};if(ghToken())h.Authorization="Bearer "+ghToken();
   const url=`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}/commits?path=${encodeURIComponent(c.path)}&sha=${encodeURIComponent(c.branch)}&per_page=30&page=${logState.page+1}`;
@@ -355,9 +355,9 @@ async function loadLog(){
    （部門設定的修改、卡片刪除）。同一個人相隔 10 秒內的寫入併成一筆（一次儲存可能分成好幾批）。版本歷史只有總管理員與這個部門的編輯者讀得到 */
 const fsLog={vers:[],cur:null,audits:[]};
 const FS_DEL_T={issues:"議題",weeks:"週報",labels:"標籤"};   /* 02D D-d 刪除紀錄 */
-const FS_FIELD={title:"看板名稱",range:"時間軸",reportBase:"週報基準",docs:"文件",follows:"追蹤"};
+const FS_FIELD={title:"頁面名稱",range:"時間軸",reportBase:"週報基準",docs:"文件",follows:"追蹤"};
 const fsLogLine=x=>x.kind==="ver"?`${x.imported?"遷移｜匯入":x.version===1?"即時回報｜新增":"即時回報｜修改"}｜${x.title}`
-  :x.col==="cards"?`即時回報｜刪除｜${x.before.title||""}`:FS_DEL_T[x.col]?`${FS_DEL_T[x.col]}｜刪除｜${x.before.title||""}`:`設定｜${((x.after.fields||[]).map(f=>FS_FIELD[f]||f).join("、"))||"看板設定"}`;
+  :x.col==="cards"?`即時回報｜刪除｜${x.before.title||""}`:FS_DEL_T[x.col]?`${FS_DEL_T[x.col]}｜刪除｜${x.before.title||""}`:`設定｜${((x.after.fields||[]).map(f=>FS_FIELD[f]||f).join("、"))||"頁面設定"}`;
 function fsLogItems(rows){
   const out=[];
   rows.slice().sort((a,b)=>b.t-a.t).forEach(x=>{const g=out[out.length-1];

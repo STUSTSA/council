@@ -67,7 +67,7 @@ function hsGo(x){
   const sec=secOf(x.k==="issue"?"progress":x.k);if(typeof setSection==="function"&&secTab(sec))setSection(sec);
   setTimeout(()=>{
     const el=x.k==="issue"?document.querySelector(`#gantt [data-jump="${CSS.escape(x.id)}"]`):document.querySelector(x.k==="live"?`#events [data-cp="${CSS.escape(x.id)}"]`:`#donePanel [data-cp="${CSS.escape(x.id)}"]`);
-    if(!el){toast("在看板上找不到這一項");return}
+    if(!el){toast("在頁面上找不到這一項");return}
     el.scrollIntoView({block:"center",behavior:reduceMotion()?"auto":"smooth"});
     if(x.k==="issue"){el.click();return}
     const k=x.k==="live"?"live":"done",c=lcCur();if(!(c&&c[0]===k&&c[1]===x.id))lcShow(k,x.id);   /* 打開那一張（live.js） */

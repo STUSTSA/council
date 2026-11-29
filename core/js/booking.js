@@ -75,7 +75,7 @@ function bkHTML(){
   if(BK.cal===undefined)return `<p class="sub bk-st">讀取中…</p>`;
   if(!BK.cal)return bkSuper()?`<p class="sub bk-st">還沒啟用。啟用後，會長室的管理員（${esc(CFG.dept.adminTitle||"管理員")}）可以開放時段、處理預約。</p><button type="button" class="primary" data-bk="enable"${BK.busy?" disabled":""}>啟用會長預約</button>`
     :`<p class="sub bk-st">會長預約還沒開放。會長室啟用、開出時段後，到你的部門行事曆的「會長室」模式就能預約。</p>`;
-  if(!bkMgr())return `<p class="sub bk-st">要預約會長，到你的部門看板：右上角鈴鐺 → 行事曆 → 切到「會長室」。</p>`;
+  if(!bkMgr())return `<p class="sub bk-st">要預約會長，到你的部門頁面：右上角鈴鐺 → 行事曆 → 切到「會長室」。</p>`;
   const sec=(h,n,body,empty)=>`<h3 class="bk-h">${h}<span class="num">${n}</span></h3>${n?body:`<p class="sub bk-none">${empty}</p>`}`;
   const b=BK.busy?" disabled":"";
   return sec("待審申請",BK.pend.length,BK.pend.map(x=>bkRow(bkFmt(x.start,x.end),`${bkName(x.requester)}：${x.topic}`,

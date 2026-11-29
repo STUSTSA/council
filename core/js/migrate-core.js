@@ -27,7 +27,7 @@
       data: { name: d.name, order: i, active: !d.test, updatedAt: NOW, updatedBy: uid } }); });
     for (const f of src.files) {
       const v = +f.state.schemaVersion || +f.state.v || 0;
-      if (v !== 13 && v !== 14) throw new Error(`${f.path} 的 schemaVersion 是 ${v}，不是 13 或 14：請先用看板開啟並儲存一次（core/js/state.js 的 migrate）再遷移`);
+      if (v !== 13 && v !== 14) throw new Error(`${f.path} 的 schemaVersion 是 ${v}，不是 13 或 14：請先在部門頁面開啟並儲存一次（core/js/state.js 的 migrate）再遷移`);
       const r = MAP.toDocs(f.dept, f.state, { batch, uid });
       out.push(...r.docs);
       reports.push(r.report);
@@ -69,8 +69,8 @@
     const p = plan(src, { batch, uid });
     /* 有卡片超過規則上限：寫入任何文件（含批次紀錄）之前就停，列出是哪幾張（不讓整個部門寫到一半被規則擋下才發現） */
     const big = tooBigLines(p.reports), mem = badMemberLines(p.reports);
-    if (big.length) throw Object.assign(new Error(`有 ${big.length} 張卡片超過上限，請先在看板上改短再匯入（沒有寫入任何文件）：\n${big.join("\n")}`), { code: "too-big", tooBig: big });
-    if (mem.length) throw Object.assign(new Error(`有 ${mem.length} 筆舊身分的名字或 ID 不合規則，請先在看板的「身分與專員」改好再匯入（沒有寫入任何文件）：\n${mem.join("\n")}`), { code: "too-big", tooBig: mem });
+    if (big.length) throw Object.assign(new Error(`有 ${big.length} 張卡片超過上限，請先在部門頁面上改短再匯入（沒有寫入任何文件）：\n${big.join("\n")}`), { code: "too-big", tooBig: big });
+    if (mem.length) throw Object.assign(new Error(`有 ${mem.length} 筆舊身分的名字或 ID 不合規則，請先在部門頁面的「身分與專員」改好再匯入（沒有寫入任何文件）：\n${mem.join("\n")}`), { code: "too-big", tooBig: mem });
     const counts = {}, written = {}, skipped = {}, conflicts = [];
     p.docs.forEach(d => counts[d.kind] = (counts[d.kind] || 0) + 1);
     const existing = await io.get(`migrations/${batch}`);

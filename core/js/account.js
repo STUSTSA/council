@@ -338,7 +338,7 @@ function peoplePanel(){
         if(to==="admin"){const v=await ask(`把 ${nm} 改成${deptNameOf(d)}${roleT("admin",d)}`,[],{danger:`改成${roleT("admin",d)}`,note:`帳號：${mail(who)||"（沒有信箱紀錄）"}`});if(v!=="delete")return}
         await write(who,r=>({...r,depts:{...r.depts,[d]:to}}),"manual",`已改成${roleT(to,d)}`);return}
       if(b.dataset.rm){const d=b.dataset.rm;
-        const v=await ask(`撤銷 ${nm} 的${deptNameOf(d)}編輯權限`,[],{danger:"撤銷",note:"撤銷後仍可閱讀看板"});if(v!=="delete")return;
+        const v=await ask(`撤銷 ${nm} 的${deptNameOf(d)}編輯權限`,[],{danger:"撤銷",note:"撤銷後仍可閱讀內容"});if(v!=="delete")return;
         await write(who,r=>{const x={...r.depts};delete x[d];return {...r,depts:x}},"revoke","已撤銷");return}
       if(b.hasAttribute("data-super")){const on=!!(roles.find(x=>x.uid===who)||{}).super;
         const v=await ask(on?`取消 ${nm} 的總管理員`:`授予 ${nm} 總管理員`,[],{danger:on?"取消":"授予"});if(v!=="delete")return;
@@ -411,7 +411,7 @@ function membersPanel(){
             if(await acctTry(()=>A.requestApprove(q.id,q.rev),"已核准"))A.rosterSync(q.uid).catch(()=>{})}
           else{const v=await ask("拒絕這筆申請",[],{danger:"拒絕"});if(v!=="delete")return;await acctTry(()=>A.requestDecide(q.id,"rejected",q.rev),"已拒絕")}
         }
-        else if(b.dataset.rm){const u=b.dataset.rm,v=await ask(`撤銷 ${nameOf(u)} 的${deptNameOf(dept)}編輯權限`,[],{danger:"撤銷",note:"撤銷後仍可閱讀看板"});if(v!=="delete")return;
+        else if(b.dataset.rm){const u=b.dataset.rm,v=await ask(`撤銷 ${nameOf(u)} 的${deptNameOf(dept)}編輯權限`,[],{danger:"撤銷",note:"撤銷後仍可閱讀內容"});if(v!=="delete")return;
           const ok=await acctTry(async()=>{
             if(acctSuper()){await A.roleWrite(u,r=>{const x={...r.depts};delete x[dept];return {...r,depts:x}},"revoke");await A.rosterSync(u).catch(()=>{})}
             else await A.deptRemove(u,dept)},"已撤銷");
@@ -464,7 +464,7 @@ function importPanel(){
         +`<div class="acct-person"><b>舊身分 ${v.members.length} 筆</b></div>`
         +(v.members.length?`<ol class="acct-log">${v.members.map(m=>`<li><span class="acct-log-t">${m.role==="admin"?"管理員":"成員"}</span><span class="acct-log-b"><b>${esc(m.name)}</b></span></li>`).join("")}</ol>`:"")
         +(v.fixed.length?`<div class="acct-person"><small>格式不合、匯入時會清空的欄位 ${v.fixed.length} 個</small></div>${impBig(v.fixed)}`:"")
-        +(stop.length?`<p class="acct-err" role="alert">有 ${stop.length} 項超過規則的上限，要先在看板上改好才能匯入</p>${impBig(stop)}`:"")
+        +(stop.length?`<p class="acct-err" role="alert">有 ${stop.length} 項超過規則的上限，要先在部門頁面上改好才能匯入</p>${impBig(stop)}`:"")
         +`<div class="acct-acts">${stop.length?"":`<button type="button" class="primary" data-go>確認匯入</button>`}</div>`};
     const reset=()=>{if(busy){p.sub(true,reset);return}dept="";pre=null;res=null;err="";expect=null;draw()};   /* 讀取、寫入進行中不退（再補回這一層） */
     const draw=()=>{

@@ -114,7 +114,7 @@ const GUIDE=[
       if(a==="bell"){s.view="noti";s.did.bell=true}
       else if(a==="check"){s.view="check";s.did.check=true}
       else if(a==="back")s.view=s.view==="check"?"noti":"board";
-      else if((a==="p-ok"||a==="p-later")&&top){s.pile.shift();if(a==="p-ok"){s.did.ok=true;s.msg=`已完成「${top.name}」`}else{s.did.later=true;s.msg="改期：真的看板會打開那張卡片的時間頁"}}
+      else if((a==="p-ok"||a==="p-later")&&top){s.pile.shift();if(a==="p-ok"){s.did.ok=true;s.msg=`已完成「${top.name}」`}else{s.did.later=true;s.msg="改期：實際使用時會打開那張卡片的時間頁"}}
     },
     drag:{sel:".gd-pc.top",hold:false,
       tf:dx=>`translateX(${dx}px) rotate(${(dx/18).toFixed(2)}deg)`,
@@ -192,7 +192,7 @@ const GUIDE=[
 
   /* 7 工作報告：設定 → 工作報告 → 選期間 → 預覽 → 存成 PDF */
   {k:"report",ic:"download",t:"產生工作報告",
-    steps:["到設定按「工作報告」（要有這個部門的編輯權限才有這一列）。","選期間的開始與結束，預設是開學日到今天。","出現白紙預覽：封面、目錄、各章都自動排好，紙上的字可以直接改，「＋ 章節」可以加一章。","按「存成 PDF」，在列印畫面選「另存為 PDF」。預覽裡改的字不會存回看板。"],
+    steps:["到設定按「工作報告」（要有這個部門的編輯權限才有這一列）。","選期間的開始與結束，預設是開學日到今天。","出現白紙預覽：封面、目錄、各章都自動排好，紙上的字可以直接改，「＋ 章節」可以加一章。","按「存成 PDF」，在列印畫面選「另存為 PDF」。預覽裡改的字不會存回系統。"],
     init:()=>({view:"set",msg:"",did:{}}),
     html(s){
       if(s.view==="set")return `<div class="gd-view" data-key="set">${gdBar("設定")}<div class="gd-cps">${[["doc","工作報告",1],["history","編輯紀錄"],["people","帳號"],["theme","外觀"]].map(([ic,t,hot])=>
@@ -209,7 +209,7 @@ const GUIDE=[
       else if(a==="go"){s.view="paper";s.did.go=true}
       else if(a==="back")s.view=s.view==="paper"?"form":"set";
       else if(a==="chap"){s.did.chap=true;s.msg="加了一章"}
-      else if(a==="pdf"){s.did.pdf=true;s.msg="真的看板會開列印，選「另存為 PDF」"}
+      else if(a==="pdf"){s.did.pdf=true;s.msg="實際使用時會開列印，選「另存為 PDF」"}
     },
     tasks:[["在設定裡按「工作報告」",s=>s.did.rpt],["期間不用改，按「確定」",s=>s.did.go],["按「存成 PDF」",s=>s.did.pdf]],
     demo:[{do:"tap",on:"[data-gd=rpt]",say:"設定裡按「工作報告」"},{do:"tap",on:"[data-gd=go]",say:"選好期間按「確定」"},{do:"wait",ms:1500,say:"白紙預覽，字可以直接改"},{do:"tap",on:"[data-gd=chap]",say:"「＋ 章節」加一章"},{do:"tap",on:"[data-gd=pdf]",say:"按「存成 PDF」"}]},
@@ -224,7 +224,7 @@ function guideOpen(){
     const tipHTML=say=>{
       if(mode==="demo")return `<b>示範</b>${esc(say||"")}`;
       const l=left(),n=L.tasks.length;
-      return l.length?`<b class="num">練習 ${n-l.length+1}／${n}</b>${esc(l[0][0])}`:`<b>練習完成</b>這裡的內容不會存進看板`;
+      return l.length?`<b class="num">練習 ${n-l.length+1}／${n}</b>${esc(l[0][0])}`:`<b>練習完成</b>這裡的內容不會存進系統`;
     };
     const tip=say=>{const t=box.querySelector(".gd-tip");if(t)morphTo(t,tipHTML(say))};
     const stageDraw=focus=>{const el=inner();if(!el)return;morphTo(el,L.html(S));tip();
