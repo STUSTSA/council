@@ -11,7 +11,7 @@ const ISS=[{id:'i3',title:'沒日期的專案',start:'',end:'',tags:['籌備'],c
   {id:'i1',title:'校慶園遊會'+XSS,start:'2026-11-28',end:'2026-11-28',tags:['籌備'],cur:0},{id:'i0',title:'結案的',start:'2026-09-01',end:'',doneAt:'2026-09-30T10:00',tags:[],cur:0}];
 (async()=>{
   const b=await chromium.launch();
-  const mk=async(w,h,touch,issues,sc)=>{const ctx=await b.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch,serviceWorkers:'block',colorScheme:sc||'light',deviceScaleFactor:SHOT?2:1});
+  const mk=async(w,h,touch,issues,sc)=>{const ctx=await b.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch,serviceWorkers:'block',colorScheme:sc||'light',deviceScaleFactor:SHOT?2:1});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},sc||'light');   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
     await ctx.route(/\/dept\/config\.js(\?|$)/,async r=>{const res=await r.fetch();r.fulfill({response:res,body:(await res.text()).replace(/(\{ id: "[a-z]+",[^\n]*?), source: "[a-z]+"/g,'$1')})});
     await ctx.route(/\/data(-[a-z]+)?\.json/,r=>/data-events/.test(r.request().url())?(issues?r.fulfill({contentType:'application/json',body:JSON.stringify({events:[],issues})}):r.fulfill({status:500,body:''})):r.fulfill({contentType:'application/json',body:'{"events":[]}'}));

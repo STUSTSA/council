@@ -45,7 +45,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
   const b=await chromium.launch();const cfgSrc=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/(\{ id: "[a-z]+",[^\n]*?), source: "[a-z]+"/g,'$1');
   const open=async({w,vh,dark})=>{
-    const ctx=await b.newContext({viewport:{width:w,height:vh},colorScheme:dark?'dark':'light',serviceWorkers:'block'});
+    const ctx=await b.newContext({viewport:{width:w,height:vh},colorScheme:dark?'dark':'light',serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},dark?'dark':'light');   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
     /* 外部請求防護：最先登記＝最後才比對（下面的 route 優先）；本機（網站、模擬器）放行，其他一律攔下並記下來 */
     const local=new Set(['127.0.0.1','localhost',h,AEMU.split(':')[0]]);ctx.ext=[];
     await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(local.has(u.hostname))return r.continue();ctx.ext.push(u.href.slice(0,120));return r.abort()});

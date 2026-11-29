@@ -17,7 +17,7 @@ const ALLOWED=new Set(['transform','opacity','offset','easing','composite']);
 const XSS='<img src=x onerror="window.__xss=1">';
 let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(v)passes++;else fails++};
 (async()=>{const b=await chromium.launch();
-  const mk=async(w,h,o={})=>{const touch=w<700;const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:o.scheme||'light',hasTouch:touch,isMobile:touch,serviceWorkers:'block',reducedMotion:o.rm?'reduce':'no-preference'});
+  const mk=async(w,h,o={})=>{const touch=w<700;const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:o.scheme||'light',hasTouch:touch,isMobile:touch,serviceWorkers:'block',reducedMotion:o.rm?'reduce':'no-preference'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},o.scheme||'light');   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());   /* 其他外部網址（連結的網站圖示）一律不連 */
     if(o.links!==undefined)await ctx.addInitScript(v=>{if(!sessionStorage.getItem('__lk')){sessionStorage.setItem('__lk','1');localStorage.setItem('stustsa-links',typeof v==='string'?v:JSON.stringify(v))}},o.links);

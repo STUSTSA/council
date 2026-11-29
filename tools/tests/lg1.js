@@ -1,7 +1,7 @@
 /* lg1：工具列液態玻璃與按鈕機制（Convx）。手機：按住鏡片、拖曳、放開、點分頁、設定鍵按壓；桌面：左側細欄、設定與動畫讓出空間。URL=… node lg1.js */
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const out={};
-async function mk(vw,vh,scheme,mobile){const ctx=await b.newContext({viewport:{width:vw,height:vh},deviceScaleFactor:2,colorScheme:scheme,serviceWorkers:'block',hasTouch:mobile,isMobile:mobile});
+async function mk(vw,vh,scheme,mobile){const ctx=await b.newContext({viewport:{width:vw,height:vh},deviceScaleFactor:2,colorScheme:scheme,serviceWorkers:'block',hasTouch:mobile,isMobile:mobile});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},scheme);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
  await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
  await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
  const p=await ctx.newPage();p._e=[];p.on('pageerror',x=>p._e.push(x.message));

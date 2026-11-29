@@ -81,9 +81,6 @@
 [data-theme="dark"][data-pal="ocean"],[data-theme="dark"] [data-pal="ocean"]{--mk-a:var(--acc);--mk-b:var(--ink);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
 [data-pal="wisteria"]{--mk-a:var(--acc);--mk-b:color-mix(in srgb,var(--acc2) 95%,var(--ink));--mk-t:var(--acc);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
 [data-theme="dark"][data-pal="wisteria"],[data-theme="dark"] [data-pal="wisteria"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
-/* 沒有 JavaScript（theme.js 沒跑、沒有 data-pal／data-theme）時：米黃，深淺色跟系統 */
-@media (prefers-color-scheme:dark){
-  :root:not([data-pal]):not([data-theme]){color-scheme:dark;--wal-sh:rgba(0,0,0,.62);--bg:#000;--blk:#151517;--blk2:#232327;--ink:#f1f1f4;--muted:#9a9aa6;--hair:#2c2c34;--acc:#f0bc23;--acc-ink:#111114;--acc2:#f0bc23;--acc2-ink:#111114;--pri:#f1f1f4;--pri-ink:#151517;--ok:#3ccf7f;--late:#ff5a4e;--ok-ink:#000}
-}
+/* 沒有 JavaScript（theme.js 沒跑、沒有 data-pal／data-theme）時：米黃淺色（上面 :root:not([data-pal]) 那一組），跟第一次進入的預設相同 */
 /* 換主題、換深淺色（theme.js 的 UI.set）：整頁 140ms 等速淡過去（淡的途中點按：theme.js 讓淡出立刻結束、點擊照樣算數） */
 ::view-transition-group(root),::view-transition-old(root),::view-transition-new(root){animation-duration:140ms;animation-timing-function:linear}
