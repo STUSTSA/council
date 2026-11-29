@@ -6,7 +6,7 @@ const {chromium}=require('playwright');const fs=require('fs');
 exports.setup=async(dataFile)=>{const b=await chromium.launch();
 let remote=JSON.parse(fs.readFileSync(dataFile||__dirname+'/data_test.json','utf8')),sha='s0';const st={commits:[],puts:{},api:[]};
 const SITE=exports.site||'http://127.0.0.1:8300/';
-const mk=async(w,h,sc,touch)=>{const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:sc,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});
+const mk=async(w,h,sc,touch)=>{const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:sc,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},sc);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
 if(!SITE.startsWith('http://127.0.0.1:8300/'))await ctx.route(SITE+'**',async r=>{const res=await r.fetch({url:r.request().url().replace(SITE,'http://127.0.0.1:8300/')});return r.fulfill({response:res})});
 await ctx.route(/\/dept\/config\.js(\?|$)/,async r=>{const res=await r.fetch({url:r.request().url().replace(SITE,'http://127.0.0.1:8300/')});r.fulfill({response:res,body:(await res.text()).replace(/(\{ id: "[a-z]+",[^\n]*?), source: "[a-z]+"/g,'$1')})});   /* github 模式的測試：每個部門都當成 github（水果部實測時在正式設定裡是 firestore） */

@@ -7,7 +7,7 @@
    財務部那行只印的 .logo-text b（舊頁首）改印 #dhName。其他斷言不變 */
 const {chromium}=require('playwright');const fs=require('fs');const A=(ok,m)=>{if(!ok){console.log('FAIL:',m);process.exitCode=1}};(async()=>{const b=await chromium.launch();
 const files={'data.json':JSON.parse(fs.readFileSync('data_v5.json','utf8'))},shas={},commits=[];
-const mk=async(q,w=1300,h=900)=>{const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:'dark',serviceWorkers:'block'});
+const mk=async(q,w=1300,h=900)=>{const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:'dark',serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},'dark');   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
 await ctx.route('https://api.github.com/**',async r=>{const q=r.request(),u=new URL(q.url());if(u.pathname.includes('/commits'))return r.fulfill({status:200,contentType:'application/json',body:'[]'});
  const m=u.pathname.match(/\/contents\/(.+)$/);const path=m&&decodeURIComponent(m[1]);

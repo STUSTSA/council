@@ -2,7 +2,7 @@ const {chromium}=require('playwright');const fs=require('fs');
 const log=(...a)=>console.log(a.map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' '));
 (async()=>{const b=await chromium.launch();
 let remote=JSON.parse(fs.readFileSync('data_test.json','utf8')),sha='s0',commits=[{sha:'c1',commit:{message:'〔測試〕即時回報｜新增｜A\n\nBoard-Log: 1',committer:{date:'2026-10-30T10:00:00Z'}}}];
-const mk=async(w,h,sc,touch)=>{const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:sc,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,serviceWorkers:'block'});
+const mk=async(w,h,sc,touch)=>{const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:sc,hasTouch:touch,isMobile:touch,deviceScaleFactor:touch?2:1,serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},sc);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
   await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
   await ctx.route('https://api.github.com/**',async r=>{const q=r.request(),u=q.url();
     if(u.includes('/commits?'))return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(commits)});

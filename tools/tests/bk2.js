@@ -142,7 +142,7 @@ const XSS='<img src=x onerror="window.__xss=1">';
   if(process.env.SHOTS){   /* 只在要截圖時：桌面、手機、深色（檔案不 commit） */
     await pa.evaluate(()=>bkLoad());await pa.waitForTimeout(800);
     for(const [n,w,h,cs] of [['desk',1100,900,'light'],['mob',390,844,'light'],['dark',390,844,'dark']]){
-      await pa.setViewportSize({width:w,height:h});await pa.emulateMedia({colorScheme:cs});await pa.waitForTimeout(500);
+      await pa.setViewportSize({width:w,height:h});await pa.evaluate(m=>UI.set({mode:m}),cs);await pa.waitForTimeout(500);
       await pa.evaluate(()=>document.getElementById('bkPanel').scrollIntoView());await pa.waitForTimeout(300);
       await pa.locator('#bkPanel').screenshot({path:path.join(process.env.SHOTS,`bk_${n}.png`)})}}
   for(const p of pages)await p.context().close().catch(()=>{});

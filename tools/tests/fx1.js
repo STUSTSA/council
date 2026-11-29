@@ -6,7 +6,7 @@
    ui-05（2026-11-17）：膠囊換成 .cp、打開的是 lvOpen／dnOpen；卡片沒有「收起」鈕，改成點卡片外面收回 */
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();let bad=0;const ok=(c,m)=>{console.log((c?'OK  ':'FAIL')+' '+m);if(!c)bad++};
-const ctx=await b.newContext({viewport:{width:1500,height:900},colorScheme:'dark',serviceWorkers:'block'});
+const ctx=await b.newContext({viewport:{width:1500,height:900},colorScheme:'dark',serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},'dark');   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
 const p=await ctx.newPage();const e=[];p.on('pageerror',x=>e.push(x.message));
 await p.goto('http://127.0.0.1:8300/index.html');await p.waitForTimeout(300);

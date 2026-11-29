@@ -95,7 +95,7 @@ const CALC=async(calc,a,b,c3,cands,dpr)=>calc.evaluate(async([a,b,c3,cands,dpr])
   const calc=await (await b.newContext()).newPage();
   const all=new Map();   /* 名稱 → 每個情境的偏移 */
   const mk=async(w,h,scheme)=>{const touch=w<700;let remote=JSON.parse(JSON.stringify(remote0)),sha='s0';
-    const ctx=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:DPR,colorScheme:scheme,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});
+    const ctx=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:DPR,colorScheme:scheme,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},scheme);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
     await ctx.route('https://api.github.com/**',async r=>{const q=r.request(),u=q.url();if(u.includes('/commits?'))return r.fulfill({status:200,contentType:'application/json',body:'[]'});
       if(q.method()==='GET'){if(!u.includes('data.json'))return r.fulfill({status:404,body:'{}'});if(/raw/.test(q.headers().accept||''))return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(remote)});return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sha,content:Buffer.from(JSON.stringify(remote)).toString('base64')})})}

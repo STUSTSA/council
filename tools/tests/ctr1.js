@@ -90,7 +90,7 @@ const CALC=async(calc,a,b,cands,dpr)=>calc.evaluate(async([a,b,cands,dpr])=>{
   const calc=await (await b.newContext()).newPage();
   const all=new Map();
   const mk=async(w,h,scheme,dept)=>{const touch=w<700;let remote=JSON.parse(JSON.stringify(remote0)),sha='s0';
-    const ctx=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:DPR,colorScheme:scheme,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});
+    const ctx=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:DPR,colorScheme:scheme,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},scheme);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
     /* 字型：跟正式網站一樣當網頁字型載入（Google Fonts 的 Jost、Noto Sans TC 用本機字型檔回應；字型檔放 FONTDIR，預設 ~/.fonts 的 Jost.ttf、NotoSansTC.ttf）。
        不能只靠系統安裝的字型：系統字型與網頁字型的行高度量取整不同（11px 的字，基線差 1px），在系統字型下量到「置中」，手機上實際會偏下 */
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:`@font-face{font-family:"Jost";font-weight:200 700;src:url(https://wf.test/Jost.ttf)}@font-face{font-family:"Noto Sans TC";font-weight:100 900;src:url(https://wf.test/NotoSansTC.ttf)}`}));

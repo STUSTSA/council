@@ -6,7 +6,7 @@ const A=(ok,m)=>{if(!ok){console.log('FAIL:',m);process.exitCode=1}};   /* 2026-
 (async()=>{const b=await chromium.launch();
 let remote=JSON.parse(fs.readFileSync('data_test.json','utf8')),sha='s0',commits=[];
 for(const [w,h,sc,tag] of [[1300,860,'dark','d'],[412,915,'light','m']]){
-  const ctx=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:w<500?2:1,colorScheme:sc,serviceWorkers:'block'});
+  const ctx=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:w<500?2:1,colorScheme:sc,serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},sc);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
   await ctx.addInitScript(F=>{const D=Date;class FD extends D{constructor(...a){super(...(a.length?a:[F]))}static now(){return F}};window.Date=FD},FIX);
   await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
   await ctx.route('https://api.github.com/**',async r=>{const q=r.request(),u=q.url();
