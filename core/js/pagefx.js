@@ -108,6 +108,8 @@ const PageFx=(()=>{
   /* href 是字串＝換到那個網址；是函式＝播完離開動畫後呼叫它（例如 history.back()）。back＝播「返回」的離開（整頁往下滑並淡掉），看板回主頁用 */
   function leave(href,back=false){
     const go=()=>{if(typeof href==="function")href();else location.href=href};
+    const wait=typeof fsIdle==="function"&&fsIdle();   /* 看板的背景儲存還沒寫完（store.js）：等它寫完再離開，等的時候蓋「儲存中…」 */
+    if(wait){busyRun(()=>wait,"儲存中…").then(()=>leave(href,back),()=>leave(href,back));return}
     if(RM()){go();return}
     const my=++tok;owner.set(document.body,my);run(document.body,"out",my,FADE_IN,back).then(()=>{if(owner.get(document.body)===my)go()});
   }

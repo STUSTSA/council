@@ -82,7 +82,7 @@ const t0=Date.now();
   const signIn=async(p,sub)=>{await p.evaluate(async sub=>{const m=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
     await m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential(JSON.stringify({sub,email:`${sub}@example.test`,email_verified:true,name:`${sub} 同學`})))},sub);
     await p.waitForFunction(()=>acct.user&&acct.user.uid&&storeFsBase,null,{timeout:10000});return p.evaluate(()=>acct.user.uid)};
-  const settled=p=>until(()=>p.evaluate(()=>!fsBusy&&storeFsBase&&!document.querySelector('#dlg[open]')),15000).then(()=>sleep(300));
+  const settled=p=>until(()=>p.evaluate(()=>!fsIdle()&&storeFsBase&&!document.querySelector('#dlg[open]')),15000).then(()=>sleep(300));
   const dlgSet=(p,o)=>p.evaluate(o=>{for(const [k,v] of Object.entries(o))document.querySelector(`#dlgForm [name="${k}"]`).value=v},o);
   const dlgAct=async(p,a)=>{await p.click(`#dlg [data-act="${a}"]`);await p.waitForTimeout(500)};
   const editCard=(p,id,fn)=>p.evaluate(async([id,fn])=>{await startEdit('e:'+id);const ev=state.events.find(e=>e.id===id);(0,eval)(fn)(ev);evTouch(ev);syncLink(ev);dirty=true;render();if(fldCommitOpen())await saveFlow()},[id,fn.toString()]);

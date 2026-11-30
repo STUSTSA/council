@@ -77,7 +77,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   const ui=p=>p.evaluate(()=>({locked:boardLocked(),authed:document.body.classList.contains('authed'),
     editBtns:[...document.querySelectorAll('.card-edit-btn,.auth-only')].filter(x=>x.offsetParent||x.closest('.sgroup:not(.cur)')&&getComputedStyle(x).display!=='none'&&!x.closest('details:not([open])')).length,cards:state.events.length}));
   const toastHas=(p,s)=>until(()=>p.toasts.some(x=>x.includes(s)));
-  const settled=p=>until(()=>p.evaluate(()=>!fsBusy&&storeFsBase&&!document.querySelector('#dlg[open]')),15000).then(()=>sleep(300));
+  const settled=p=>until(()=>p.evaluate(()=>!fsIdle()&&storeFsBase&&!document.querySelector('#dlg[open]')),15000).then(()=>sleep(300));
   /* 新增圓鈕（ui-04）只在即時回報分頁、沒有卡片打開時出現：點之前先回到即時回報、收合打開的卡片 */
   const liveTop=p=>p.evaluate(()=>{if(curSec!=="live")setSection("live",{instant:true});lvOpen=null;dnOpen=null;render()}).then(()=>p.waitForTimeout(400));
   /* ui-05：新增＝浮動圓鈕開一張空白卡片（900 寬是全螢幕），打名稱（Enter 到第一行打說明），返回鍵存檔並收回 */
@@ -224,7 +224,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
     ok(!(await read(`labels/${DEPT}__${lid}`))&&ll.length===1&&ll[0].before.title==='FW 標籤'&&ll[0].actor===adUid,'管理員刪除標籤：文件不在、刪除紀錄有標籤名稱');
     /* 正式專案的伺服器時間到微秒（模擬器只到毫秒）：放一個 updatedAt 有微秒的標籤，管理員從畫面刪除也要成功（02D 審查 P1-1） */
     const mic=`${DEPT}__fwmicro`;await admin(d=>d.doc(`labels/${mic}`).set({deptId:DEPT,kind:'物',name:'微秒標籤',updatedAt:new TS(1763000000,123456000),updatedBy:'su'}));
-    await ad.evaluate(()=>acctReload());await until(()=>ad.evaluate(()=>state.labels.some(l=>l.name==='微秒標籤')&&!fsBusy));
+    await ad.evaluate(()=>acctReload());await until(()=>ad.evaluate(()=>state.labels.some(l=>l.name==='微秒標籤')&&!fsIdle()));
     await openSet(ad);await ad.click('[data-set="labels"]');await ad.waitForSelector('#dlgForm [data-x="del"][data-id="fwmicro"]',{timeout:8000});
     await ad.click('#dlgForm [data-x="del"][data-id="fwmicro"]');await ad.click('[data-set="labels"]');await settled(ad);await closeSet(ad);
     ok(!(await read(`labels/${mic}`))&&!!(await read(`auditLogs/labels_${mic}_delete_1763000000123`)),'管理員刪除 updatedAt 有微秒的標籤：成功，紀錄 ID 用整數毫秒');

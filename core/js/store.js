@@ -78,52 +78,117 @@ function storeFsUse(r){state=normalize(r.data);storeFsBase={src:r.src,orig:r.ori
    別人改過就整批不寫（不會互相蓋掉）。成功後重新讀這個部門。失敗：畫面上的修改留著，提示原因並可以重新載入。
    02D 審查：前面的批已寫入、後面失敗（e.committed＞0）時，重新讀一次，用新讀到的內容當比對基準，只補寫這次要寫、還沒寫進去的文件
    （fsFinish；最多試 3 輪）。期間被別人改過的文件不寫，比對基準留在舊的那一份（下次儲存照樣被版本檢查擋下，不會蓋掉別人的）。 */
-let storeWriteMod=null,fsBusy=false,fsLastErr="";
+let storeWriteMod=null,fsLastErr="";
 const storeWriteGet=()=>storeWriteMod||(storeWriteMod=storeModLoad("store-write.js","board-store-write-ready","BoardStoreWrite"));
 const FS_ERR={conflict:"資料剛被別人改過，沒有儲存","permission-denied":"沒有權限，沒有儲存",unavailable:"沒有連上網路，沒有儲存",badtime:"時間格式不正確，沒有儲存"};
 const FS_PART={conflict:"部分修改已寫入；有的資料剛被別人改過，那部分沒有儲存（還在畫面上）","permission-denied":"部分修改已寫入；其餘沒有權限、沒有儲存（還在畫面上）",
   unavailable:"部分修改已寫入；其餘因為沒有連上網路沒有儲存（還在畫面上）"};
-/* o.quiet（03 原位編輯器）：成功、失敗都不跳提示與對話框，失敗原因放在 fsLastErr（畫面在卡片上顯示儲存回饋） */
-const fsPersist=(msg,o={})=>o.quiet?fsPersistRun(msg,o):busyRun(()=>fsPersistRun(msg,o),"儲存中…");   /* 原位編輯器（quiet）在卡片上有自己的儲存回饋，不蓋「處理中」 */
+/* ---------- 背景儲存（2026-11-30）----------
+   畫面先變、寫入在背景跑，不蓋「處理中」、不擋操作：一次只跑一輪寫入（fsRun）；寫到一半又有新的修改就排一輪（fsNext，排隊中的修改合成一輪），
+   前一輪成功才接著寫、失敗就不寫（修改留在畫面上，只問一次）。每一輪寫的是開始那一刻的畫面資料（sent）；寫完重新讀回來的內容用 fsRebase 併回畫面：
+   送出後沒再動過的項目換成剛讀到的（原地更新，還開著的對話框、編輯中的卡片手上拿的物件照樣有效），送出後才改的留著等下一輪。
+   仍然蓋「處理中」等寫完的：這次修改有刪掉東西（卡片、議題、週報、標籤；永久刪除分好幾批寫，不能中途再改）、o.block（匯入備份）。
+   離開這一頁（回主頁、換部門）時還沒寫完：pagefx.js 的 leave 等 fsIdle() 再走；直接關分頁由 events.js 的 beforeunload 提醒。
+   o.quiet（03 原位編輯器）：成功、失敗都不跳提示與對話框，失敗原因放在 fsLastErr（畫面在卡片上顯示儲存回饋） */
+let fsRun=null,fsNext=null,fsNextArg=null;
+const fsIdle=()=>fsNext||fsRun;   /* 還在寫（或排隊中）＝等它的 Promise；都寫完＝null */
+const FS_LISTS=["events","issues","weeks","labels"];
+const fsRemoves=()=>!!storeFsBase&&FS_LISTS.some(k=>{const now=new Set((state[k]||[]).map(x=>x.id));return (storeFsBase.state[k]||[]).some(x=>!now.has(x.id))});
+function fsQueue(msg,o){
+  if(!fsRun){const p=fsRun=fsPersistRun(msg,o).finally(()=>{if(fsRun===p)fsRun=null});return p}
+  fsNextArg={msg:msg||(fsNextArg&&fsNextArg.msg)||"",o:{quiet:!!o.quiet&&(!fsNextArg||!!fsNextArg.o.quiet)}};   /* 排隊中有一個要提示就提示 */
+  return fsNext||(fsNext=fsRun.then(ok=>{const a=fsNextArg;fsNext=fsNextArg=null;return ok?fsQueue(a.msg,a.o):false}));
+}
+const fsPersist=(msg,o={})=>!o.quiet&&(o.block||fsRemoves())?busyRun(()=>fsQueue(msg,o),"儲存中…"):fsQueue(msg,o);
+/* a 原地改成跟 b 一樣（物件、陣列本身不換；陣列裡有 id 的項目照 id 對）。回傳 a（型別不同時回傳 b） */
+function fsSync(a,b){
+  const obj=x=>!!x&&typeof x==="object";
+  if(!obj(a)||!obj(b)||Array.isArray(a)!==Array.isArray(b))return b;
+  if(Array.isArray(a)){
+    const byId=new Map(a.filter(x=>obj(x)&&x.id).map(x=>[x.id,x]));
+    const out=b.map((y,i)=>obj(y)&&y.id?(byId.has(y.id)?fsSync(byId.get(y.id),y):y):fsSync(a[i],y));
+    a.length=0;a.push(...out);return a;
+  }
+  for(const k of Object.keys(a))if(!(k in b))delete a[k];
+  for(const k of Object.keys(b))a[k]=fsSync(a[k],b[k]);
+  return a;
+}
+/* 寫完重新讀到 fresh 之後，把它併進 local（畫面資料，原地改）：sent＝這一輪送出時的畫面資料。
+   有 id 的清單（卡片、議題、週報、標籤…）一項一項看：跟送出時一樣＝換成 fresh 的（fresh 沒有＝被別人刪了，拿掉）；送出後才新增或改過＝留 local 的；
+   別人新增的接上。送出後清單的順序沒動過就照 fresh 的順序。其他欄位：跟送出時一樣就換成 fresh 的 */
+function fsRebase(local,sent,fresh){
+  const J=JSON.stringify,ids=a=>Array.isArray(a)&&a.every(x=>x&&typeof x==="object"&&x.id);
+  for(const k of new Set([...Object.keys(local),...Object.keys(fresh)])){
+    const L=local[k],S=sent[k],F=fresh[k];
+    if(!(ids(L)&&ids(F)&&(S===undefined||ids(S)))||!(L.length||F.length)){if(J(L)===J(S)){if(k in fresh)local[k]=fsSync(L,F);else delete local[k]}continue}
+    const sm=new Map((S||[]).map(x=>[x.id,x])),lm=new Map(L.map(x=>[x.id,x])),fm=new Map(F.map(x=>[x.id,x]));
+    const same=x=>sm.has(x.id)&&J(sm.get(x.id))===J(x);
+    const mine=L.filter(x=>!same(x)&&!fm.has(x.id));   /* 送出後才新增的（或改過、但新資料庫已經沒有的） */
+    const keepOrder=J(L.map(x=>x.id))!==J((S||[]).map(x=>x.id));
+    const out=keepOrder
+      ?[...L.filter(x=>!same(x)||fm.has(x.id)).map(x=>same(x)?fsSync(x,fm.get(x.id)):x),...F.filter(f=>!lm.has(f.id)&&!sm.has(f.id))]
+      :[...F.filter(f=>lm.has(f.id)||!sm.has(f.id)).map(f=>{const x=lm.get(f.id);return !x?f:same(x)?fsSync(x,f):x}),...mine];
+    L.length=0;L.push(...out);
+  }
+  return local;
+}
+/* 完成這一段：換到別張卡片的時間標記在寫入時換了新的 ID（store-write.js 的 movedTimes，寫的是 draft）。把同樣的換法套到 s（畫面資料、送出時的那一份） */
+function fsMoved(sent,draft){
+  const m=new Map();
+  (sent.events||[]).forEach((e,i)=>(e.times||[]).forEach((t,j)=>{const d=((draft.events||[])[i]||{times:[]}).times[j];if(d&&d.id!==t.id)m.set(e.id+"\n"+t.id,d.id)}));
+  return m;
+}
+function fsMovedApply(s,m){
+  if(!m.size)return;
+  (s.events||[]).forEach(e=>{(e.times||[]).forEach(t=>{const n=m.get(e.id+"\n"+t.id);if(!n)return;
+    (e.blocks||[]).forEach(b=>{if(b.timeId===t.id)b.timeId=n});
+    (s.issues||[]).forEach(i=>(i.markers||[]).forEach(x=>{if(x.evId===e.id&&x.tmId===t.id)x.tmId=n}));
+    t.id=n})});
+}
 async function fsPersistRun(msg,o={}){
   fsLastErr="";
-  if(fsBusy){if(!o.quiet)toast("儲存中，請稍候");fsLastErr="儲存中";return false}
   if(!storeFsBase){if(!o.quiet)toast(STORE_NOTE.firestore);fsLastErr="只能檢視";return false}
-  fsBusy=true;
-  const opt={admin:fsAdmin(),super:fsRole()==="super"};
-  let err=null,W=null;
+  const opt={admin:fsAdmin(),super:fsRole()==="super"},sentJ=JSON.stringify(state),sent=JSON.parse(sentJ);
+  let err=null,W=null,draft=null;
   try{
     W=await storeWriteGet();
-    await W.saveDept(CFG.firebase,CFG.deptId,storeFsBase,state,opt);
+    draft=(await W.saveDept(CFG.firebase,CFG.deptId,storeFsBase,JSON.parse(sentJ),opt)).draft;
   }catch(e){err=e}
-  if(err&&err.committed>0&&err.draft){toast("部分修改已寫入，正在補寫其餘的修改…");err=await fsFinish(W,err,opt)}
+  if(err&&err.committed>0&&err.draft){toast("部分修改已寫入，正在補寫其餘的修改…");const r=await fsFinish(W,err,opt);err=r.err;draft=r.draft}
+  if(draft){const m=fsMoved(sent,draft);fsMovedApply(state,m);fsMovedApply(sent,m)}   /* 已經寫進去的（含只寫了一部分）：畫面上的時間標記換成寫入時用的 ID */
   if(err){
-    fsBusy=false;
     const m=err.part?(FS_PART[err.code]||"部分修改已寫入；其餘沒有儲存（還在畫面上）"):(FS_ERR[err&&err.code]||"儲存失敗");
     fsLastErr=err.part?"部分修改已寫入":({conflict:"資料剛被別人改過","permission-denied":"沒有權限",unavailable:"沒有連上網路",badtime:"時間格式不正確"})[err&&err.code]||"";
-    if(!o.quiet){toast(m);setTimeout(()=>fsFailAsk(m),0)}
+    if(!o.quiet){toast(m);fsFailSoon(m)}
     return false;
   }
-  try{storeFsUse(await storeFsLoad(true))}catch(e){fsReadErr("儲存後重新讀取",e);storeFsBase=null}   /* 已寫入但重新讀取失敗：先唯讀，重新整理後再編輯 */
-  fsBusy=false;render();if(!o.quiet)toast(msg||"已儲存");return true;
+  try{
+    const r=await storeFsLoad(true),fresh=normalize(r.data);
+    storeFsBase={src:r.src,orig:r.orig,state:JSON.parse(JSON.stringify(fresh))};
+    fsRebase(state,sent,fresh);
+    if(editing&&snapshot)snapshot=JSON.stringify(fsRebase(JSON.parse(snapshot),sent,JSON.parse(JSON.stringify(fresh))));   /* 寫入途中開始的編輯：「取消」要回到的那一份也跟上 */
+  }catch(e){fsReadErr("儲存後重新讀取",e);storeFsBase=null}   /* 已寫入但重新讀取失敗：先唯讀，重新整理後再編輯 */
+  if(!(editing||fsDlgOpen()))render();   /* 編輯中、對話框開著：不重畫（游標與填到一半的欄位留著），資料已經更新，下次重畫就是新的 */
+  if(!o.quiet)toast(msg||"已儲存");return true;
 }
+const fsDlgOpen=()=>!!document.querySelector("dialog[open]");
 /* 補寫：e.draft＝這次要存的畫面資料（完成這一段換過 ID 的時間標記用新的 ID，重試不會再建一份）、e.intended＝這次要寫的文件。
-   回傳 null＝全部寫完；否則回傳錯誤（e.part＝已經寫入一部分）。畫面上的修改一律留著 */
+   回傳 {err, draft}：err＝null（全部寫完）或錯誤（e.part＝已經寫入一部分）；draft＝最後寫進去的那一份。畫面上的修改一律留著 */
 async function fsFinish(W,e,opt){
-  const prev=storeFsBase,only=e.intended,draft=e.draft;
-  state=draft;
+  const prev=storeFsBase,only=e.intended;let draft=e.draft;
+  const part=(x,more)=>({err:Object.assign(x,{part:true},more),draft});
   for(let i=0;i<3;i++){
-    let r;try{r=await storeFsLoad(true)}catch(_){return Object.assign(e,{part:true})}   /* 讀不到：比對基準不變，提示後由使用者重新載入 */
+    let r;try{r=await storeFsLoad(true)}catch(_){return part(e)}   /* 讀不到：比對基準不變，提示後由使用者重新載入 */
     storeFsBase={src:r.src,orig:r.orig,state:JSON.parse(JSON.stringify(normalize(r.data)))};
-    try{await W.saveDept(CFG.firebase,CFG.deptId,storeFsBase,state,{...opt,only,prev:prev.src});return null}
+    try{draft=(await W.saveDept(CFG.firebase,CFG.deptId,storeFsBase,draft,{...opt,only,prev:prev.src})).draft;return {err:null,draft}}
     catch(e2){
-      if(e2.draft)state=e2.draft;
-      if(e2.blocked&&e2.blocked.length){fsHold(prev,e2.blocked);return Object.assign(e2,{part:true,code:"conflict"})}
-      if(!(e2.committed>0))return Object.assign(e2,{part:true});
+      if(e2.draft)draft=e2.draft;
+      if(e2.blocked&&e2.blocked.length){fsHold(prev,e2.blocked);return part(e2,{code:"conflict"})}
+      if(!(e2.committed>0))return part(e2);
       e=e2;   /* 又寫進去一部分：再讀一次、繼續補 */
     }
   }
-  return Object.assign(e,{part:true});
+  return part(e);
 }
 /* 被別人改過、這次沒寫的文件：比對基準換回上次讀到的那一份（下次儲存時版本不同＝被擋下，不會蓋掉別人剛存的內容） */
 function fsHold(prev,paths){
@@ -137,7 +202,8 @@ function fsHold(prev,paths){
   }
   b.state=JSON.parse(JSON.stringify(normalize(StoreMap.toState(CFG.deptId,b.src))));   /* 比對的畫面資料也照這一份重算（被別人刪掉的不會被當成新的再建一次） */
 }
-/* 失敗時：重新載入＝放棄畫面上的修改、讀最新的內容；取消＝留在原畫面（修改還在） */
+/* 失敗時：重新載入＝放棄畫面上的修改、讀最新的內容；取消＝留在原畫面（修改還在）。背景儲存：別的對話框開著就等它關掉再問 */
+function fsFailSoon(m){setTimeout(()=>fsDlgOpen()?fsFailSoon(m):fsFailAsk(m),fsDlgOpen()?500:0)}
 async function fsFailAsk(m){
   if(await ask("儲存失敗",[],{danger:"重新載入",note:m})!=="delete")return;
   editing=false;cardEdit="";dirty=false;evFld=null;ifFld=null;
