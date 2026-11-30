@@ -106,10 +106,10 @@ const PageFx=(()=>{
      從上一頁快取回來（bfcache）也一樣。重新整理、從外面進來不放（看板有開場動畫）。
      瀏覽器的返回鍵沒辦法在離開前先播動畫，只有新頁浮上來那一半。 */
   /* href 是字串＝換到那個網址；是函式＝播完離開動畫後呼叫它（例如 history.back()）。back＝播「返回」的離開（整頁往下滑並淡掉），看板回主頁用 */
-  function leave(href,back=false){
+  function leave(href,back=false,waited=false){
     const go=()=>{if(typeof href==="function")href();else location.href=href};
     const wait=typeof fsIdle==="function"&&fsIdle();   /* 看板的背景儲存還沒寫完（store.js）：等它寫完再離開，等的時候蓋「儲存中…」 */
-    if(wait){busyRun(()=>wait,"儲存中…").then(()=>leave(href,back),()=>leave(href,back));return}
+    if(wait&&!waited){const next=()=>leave(href,back,true);busyRun(()=>wait,"儲存中…").then(next,next);return}   /* 只等一次：等完（不管成不成功）就走，不回頭再等 */
     if(RM()){go();return}
     const my=++tok;owner.set(document.body,my);run(document.body,"out",my,FADE_IN,back).then(()=>{if(owner.get(document.body)===my)go()});
   }

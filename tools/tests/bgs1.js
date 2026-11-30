@@ -5,6 +5,8 @@
    4. 刪除卡片：照舊蓋「處理中」等寫完
    5. 失敗（別人剛改過）：跳「儲存失敗」、修改留在畫面上；排隊中的那一輪不寫
    6. 寫到一半離開這一頁：等寫完才走
+   7. 別人改過乙（這一頁還是舊的）、我寫甲寫到一半又改乙：第二輪被擋下，不蓋掉別人的
+   8. 儲存程式自己出錯：回 false、排隊狀態清掉，離開頁面不會卡住
    執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/bgs1.js" */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');const crypto=require('crypto');
 const {createRequire}=require('module');
@@ -160,6 +162,36 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   await settled(ed);
   ok(r4.busy&&r4.ok&&await read(C(Cc))===null,`刪除卡片：蓋「處理中」等寫完、卡片已刪（${JSON.stringify(r4)}）`);
 
+  /* ---------- 7 ---------- */
+  await newCard(ed,'背景丁','丁一');const D=await ed.evaluate(()=>state.events.find(e=>e.name==='背景丁').id);
+  await ed.evaluate(()=>{const o=storeFsLoad;storeFsLoad=async f=>{if(f)await new Promise(r=>setTimeout(r,900));return o(f)}});   /* newCard 之後 storeFsLoad 沒變，這裡只是再加慢一點也無妨 */
+  const d0=await read(C(D));
+  await admin(async d=>{const ref=d.doc(C(D));const s=(await ref.get()).data();await ref.update({version:s.version+1,title:'別人改丁'});
+    await d.doc(`${C(D)}/versions/${s.version+1}`).set({cardId:`${DEPT}__${D}`,deptId:DEPT,version:s.version+1,title:'別人改丁',blocks:s.blocks,times:[],state:s.state,by:'x',at:TS.now(),imported:false})});
+  const r7=await ed.evaluate(async([A,D])=>{
+    const evA=state.events.find(e=>e.id===A),evD=state.events.find(e=>e.id===D);
+    const p1=settingSave(()=>{evA.report=!evA.report;evTouch(evA)},'已標記');
+    await new Promise(r=>setTimeout(r,60));
+    const p2=settingSave(()=>{evD.report=!evD.report;evTouch(evD)},'已標記');
+    return {ok:await Promise.all([p1,p2])}},[A,D]);
+  {const d7=await read(C(D));
+    ok(r7.ok[0]===true&&r7.ok[1]===false&&d7.title==='別人改丁'&&d7.version===d0.version+1,`別人改過的卡片：第二輪被擋下、沒有蓋掉（${JSON.stringify(r7)}、「${d7.title}」v${d7.version}）`);}
+  ok(await dlg(ed)==='儲存失敗','別人改過的卡片：跳出「儲存失敗」');
+  await dlgAct(ed,'delete');await settled(ed);
+  ok(await until(()=>ed.evaluate(D=>state.events.find(e=>e.id===D).name==='別人改丁',D)),'重新載入後看到別人改的');
+
+  /* ---------- 8 ---------- */
+  const r8=await ed.evaluate(async A=>{
+    const evA=state.events.find(e=>e.id===A),o=fsRebase;fsRebase=()=>{throw new Error('測試用')};
+    const p1=settingSave(()=>{evA.report=!evA.report;evTouch(evA)},'已標記');
+    await new Promise(r=>setTimeout(r,30));
+    const p2=settingSave(()=>{evA.report=!evA.report;evTouch(evA)},'已標記');
+    const okv=await Promise.all([p1,p2]);fsRebase=o;
+    window.__left=0;PageFx.leave(()=>{window.__left++});await new Promise(r=>setTimeout(r,1500));
+    return {okv,idle:!fsIdle(),left:window.__left}},A);
+  ok(r8.idle&&r8.left===1,`儲存程式出錯：排隊狀態清掉、離開頁面不會卡住（${JSON.stringify(r8)}）`);
+  await ed.evaluate(async()=>{PageFx.reset(document.body);storeFsUse(await storeFsLoad(true));render()});await settled(ed);
+
   /* ---------- 5 ---------- */
   await admin(async d=>{const ref=d.doc(C(B));const s=(await ref.get()).data();await ref.update({version:s.version+1,title:'別人改的'});
     await d.doc(`${C(B)}/versions/${s.version+1}`).set({cardId:`${DEPT}__${B}`,deptId:DEPT,version:s.version+1,title:'別人改的',blocks:s.blocks,times:[],state:s.state,by:'x',at:TS.now(),imported:false})});
@@ -176,7 +208,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   await dlgAct(ed,'delete');await settled(ed);
   ok(await until(()=>ed.evaluate(B=>state.events.find(e=>e.id===B).name==='別人改的'&&!state.weeks.some(w=>w.text==='排隊的週報'),B)),'按「重新載入」：畫面換成最新的內容');
 
-  const errs=pages.flatMap(p=>p.errs);ok(!errs.length,`沒有頁面錯誤 ${errs.join(' | ')}`);
+  const errs=pages.flatMap(p=>p.errs).filter(x=>!x.includes("測試用"));ok(!errs.length,`沒有頁面錯誤 ${errs.join(' | ')}`);
   for(const p of pages)await p.ctx.close().catch(()=>{});
   await b.close();await t.cleanup();srv.close();
   console.log(fails?`失敗 ${fails} 項（通過 ${passes}）`:`全部通過（${passes} 項）`);process.exit(fails?1:0);
