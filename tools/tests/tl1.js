@@ -77,7 +77,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   const ui=p=>p.evaluate(()=>({locked:boardLocked(),authed:document.body.classList.contains('authed'),
     editBtns:[...document.querySelectorAll('.card-edit-btn,.auth-only')].filter(x=>x.offsetParent||x.closest('.sgroup:not(.cur)')&&getComputedStyle(x).display!=='none'&&!x.closest('details:not([open])')).length,cards:state.events.length}));
   const toastHas=(p,s)=>until(()=>p.toasts.some(x=>x.includes(s)));
-  const settled=p=>until(()=>p.evaluate(()=>!fsBusy&&storeFsBase&&!document.querySelector('#dlg[open]')),15000).then(()=>sleep(300));
+  const settled=p=>until(()=>p.evaluate(()=>!fsIdle()&&storeFsBase&&!document.querySelector('#dlg[open]')),15000).then(()=>sleep(300));
   /* 新增圓鈕（ui-04）只在即時回報分頁、沒有卡片打開時出現：點之前先回到即時回報、收合打開的卡片 */
   const liveTop=p=>p.evaluate(()=>{if(curSec!=="live")setSection("live",{instant:true});lvOpen=null;dnOpen=null;render()}).then(()=>p.waitForTimeout(400));
   /* ui-05：新增＝浮動圓鈕開一張空白卡片（900 寬是全螢幕），打名稱（Enter 到第一行打說明），返回鍵存檔並收回 */
@@ -122,7 +122,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   const s0=await ed.evaluate(()=>({late:notiLate(),top:$('#notiDeck .tl-card[data-i="0"]')&&$('#notiDeck .tl-card[data-i="0"]').dataset.tlcard,cards:document.querySelectorAll('#notiDeck .tl-card').length,errs:0}));
   ok(s0.late>=2&&s0.cards>=2,`清點區在 firestore 模式列出已過期（${JSON.stringify(s0)}）`);
   /* 1. 有核取行的：按完成鈕（最上面是最早的舊標記乙，先處理乙，再處理甲；這裡先用 API 指定甲） */
-  const r1=await ed.evaluate(async([id,tid])=>{const ok=await notiDone(id,tid);return {ok,late:notiLate(),busy:fsBusy}},[nid,tA]);
+  const r1=await ed.evaluate(async([id,tid])=>{const ok=await notiDone(id,tid);return {ok,late:notiLate(),busy:!!fsIdle()}},[nid,tA]);
   await settled(ed);
   const c1=await cardDoc();
   console.log('完成後',JSON.stringify(r1),JSON.stringify(c1.blocks),JSON.stringify(await ed.evaluate(id=>{const e=state.events.find(x=>x.id===id);return e.blocks},nid)));

@@ -265,7 +265,7 @@ const doneIds=()=>typeof doneItems==="function"?doneItems().map(x=>x.id):[];
      失敗＝回到編輯、保留草稿。再點一次外面（或 Esc）＝卡片收回。返回鍵、上一張／下一張＝先存檔再動作。
    - 新增的空白卡片（名稱沒改、沒有內容）點外面就不留。 */
 let kpSaving=false;
-const kpBusy=()=>kpSaving||(typeof fsBusy!=="undefined"&&fsBusy);
+const kpBusy=()=>kpSaving;   /* 這張原位編輯器自己的儲存還沒回來；看板其他修改的背景儲存（store.js）不擋 */
 const kpEv=()=>kp&&state.events.find(e=>e.id===kp.id);
 /* 每次改到逐行內容就同步 desc：其他存檔路徑以 blocks 為準，desc 一定要跟上（store-map.js 的 blocksOf 看到兩邊不同會照 desc 重建） */
 const kpSync=ev=>{ev.desc=StoreMap.descOf(ev.blocks);syncLink(ev)};   /* 母議題的處理紀錄（寫進母議題的時間）也跟著 */

@@ -262,10 +262,10 @@ $("#importFile").addEventListener("change",async e=>{
     data.members.forEach(m=>{const o=(state.members||[]).find(x=>x.id===m.id),r=memHas.get(m.id)||new Set();
       if(o&&!r.has("kdf")&&!r.has("tok"))["kdf","tok"].forEach(k=>{if(o[k]!==undefined)m[k]=o[k]})});
     state=data;state.savedAt=nowStr();
-    editing=false;dirty=false;progOpen=null;render();await persist(`已匯入並${HOSTED?'發布':'儲存'}`);
+    editing=false;dirty=false;progOpen=null;render();await persist(`已匯入並${HOSTED?'發布':'儲存'}`,{block:true});
     toast(`已匯入：${state.issues.length} 個議題、${state.events.length} 則即時回報、${state.weeks.length} 份週報`);
   }catch(err){toast("這個檔案讀不到備份資料")}
 });
 /* 關分頁、重新整理前：編輯中有改動就提醒（原位編輯的判斷 kpDirty 在 live.js） */
-window.addEventListener("beforeunload",e=>{if(editing&&(dirty||kpDirty())){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{if((editing&&(dirty||kpDirty()))||(fsMode()&&fsIdle())){e.preventDefault();e.returnValue=""}});   /* 編輯到一半、或背景儲存還沒寫完（store.js） */
 

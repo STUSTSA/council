@@ -253,6 +253,8 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
     throw Object.assign(e, { draft, intended: opt.only || want, blocked });
   }
   if (blocked.length) throw Object.assign(fail("conflict"), { committed: done.batches, draft, intended: opt.only || want, blocked });
+  done.wrote = opt.only || want;   /* 這次寫了哪些文件（store.js 的 fsHoldForeign 用來分辨「自己剛寫的」與「別人改的」） */
+  done.draft = draft;   /* 實際寫進去的那一份（換過 ID 的時間標記）：store.js 把同樣的 ID 套回畫面 */
   return done;
 }
 
