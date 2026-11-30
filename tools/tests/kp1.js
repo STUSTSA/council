@@ -65,7 +65,7 @@ const XSS='<img src=x onerror="window.__xss=1">\'"';
   /* 卡片在 Firestore 的每一行：[文字, check, 時間 ID（拿掉部門前綴）]；舊格式（每行一個物件）也看得懂 */
   const rows=c=>{const B=c.blocks;if(Array.isArray(B))return B.map(x=>[x.text,x.check??null,x.timeId||null]);return B.id.map((_,n)=>[B.text[n],B.check[n],B.time[n]?B.time[n].replace(`${DEPT}__`,''):null])};
   const evOf=(p,id)=>p.evaluate(id=>{const e=state.events.find(x=>x.id===id);return e&&JSON.parse(JSON.stringify(e))},id);
-  const settled=p=>until(()=>p.evaluate(()=>!fsBusy&&!kpBusy()&&storeFsBase&&(!kpSt||kpSt.st!=='saving')),15000).then(()=>sleep(250));
+  const settled=p=>until(()=>p.evaluate(()=>!fsIdle()&&!kpBusy()&&storeFsBase&&(!kpSt||kpSt.st!=='saving')),15000).then(()=>sleep(250));
   const box=id=>`.lc[data-ev="${id}"]`;
   /* 打開卡片（還沒開的話點膠囊；1300 在右邊） */
   const expand=async(p,id)=>{if(await p.evaluate(id=>lvOpen!==id,id)){await p.click(`#events .cp[data-cp="${id}"]`);await p.waitForTimeout(700)}};

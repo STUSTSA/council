@@ -13,7 +13,7 @@ async function persist(msg,o={}){const ok=await persistTo(msg,o);Sfx.result(ok);
 async function persistTo(msg,o={}){
   const done=t=>{if(!o.quiet)toast(t);return true};
   persistErr="";
-  if(fsMode())return fsPersist(msg);   /* 02D：firestore 模式寫進新資料庫（store.js） */
+  if(fsMode())return fsPersist(msg,{block:o.block});   /* 02D：firestore 模式寫進新資料庫（store.js） */
   const fail=m=>{persistErr=m;toast(m);return false};
   if(storeLocked())return fail(STORE_NOTE[storeSource()]);   /* 搬家中或已搬到新資料庫：不寫資料檔（store.js） */
   if(artifactNS){
@@ -47,6 +47,7 @@ async function fsSave(){
   if(await persist()){if(CFG.meeting)mtPushAll();return}   /* 秘書處：改過的其他部門各自寫回（2026-11-20 起 firestore 模式也是） */
   if(!key){dirty=true;return}
   const id=key.slice(2),alive=key.startsWith("s:")||(key[0]==="e"?state.events:state.issues).some(x=>x.id===id);
+  if(editing){dirty=true;return}   /* 背景儲存途中已經開始編輯別張：不搶回來，沒存進去的修改留在畫面上 */
   if(!alive){state=normalize(JSON.parse(snap));render();return}
   editing=true;cardEdit=key;snapshot=snap;dirty=true;render();
 }

@@ -32,7 +32,11 @@ const safeUrl=u=>!u?"#":/^https?:\/\//i.test(u)?u:"https://"+u;
 const clamp=(v,a=0,b=100)=>Math.min(b,Math.max(a,v));
 /* 關掉動態（prefers-reduced-motion）時直接跳到結果 */
 const reduceMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
-const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2000)};
+/* 提示訊息：每次都重新放到最上層（popover；剛打開的對話框、全螢幕頁也蓋不住），淡出後才收起。樣式與位置在 board.css「提示訊息」段 */
+const toast=m=>{const t=$("#toast");if(!t)return;t.textContent=m;
+  try{if(!t.popover)t.popover="manual";if(t.matches(":popover-open"))t.hidePopover();t.showPopover()}catch(_){}
+  void t.offsetWidth;t.classList.add("show");clearTimeout(t._h);clearTimeout(t._h2);
+  t._h=setTimeout(()=>{t.classList.remove("show");t._h2=setTimeout(()=>{try{t.hidePopover()}catch(_){}},300)},2000)};
 /* ===== 處理中（防呆，2026-11-24）：會寫入資料、要等的動作一律包在 busyRun 裡 =====
    一開始就蓋一層透明的擋住點按與鍵盤（不能連按、不能在寫到一半時改別的）；超過 BUSY_SHOW 還沒好才淡入遮罩與「處理中…」膠囊（很快就好的不閃）；
    超過 BUSY_LONG 還沒好：改寫「還在處理…」並出現「先關掉」（只收起這一層，動作繼續；沒連上網路時寫入可能一直等，不能把人鎖死）。

@@ -24,7 +24,7 @@ async function remLogin(){
 const loggedIn=()=>fsMode()?fsWriter():!!meMember();
 /* 需要登入的操作（進入編輯、設定頁各項）共用：這次已經登入就直接通過 */
 async function ensureLogin(){
-  if(fsMode()){if(fsBusy)toast("儲存中，請稍候");return fsWriter()&&!fsBusy}
+  if(fsMode())return fsWriter();
   if(loggedIn())return true;
   if(await remLogin()){toast(`已用這台裝置記住的身分登入：${meName()}`);return true}
   return unlockEdit();
