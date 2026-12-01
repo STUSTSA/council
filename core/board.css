@@ -2663,6 +2663,8 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-chips .wk-d.is-alert{background:var(--prog-lo);border-color:var(--prog-lo);color:#fff}   /* 沒交報告的部門：整顆膠囊亮紅色 */
 .ag-chips .wk-d.is-alert[aria-pressed="true"]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
 .ag-chips .wk-d.is-drag{position:relative;z-index:3;pointer-events:none;transition:none;box-shadow:0 8px 22px color-mix(in srgb,#000 38%,transparent)}   /* 長按浮起、拖曳換報告順序 */
+.ag-pres{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--hair)}   /* 會長室要報告：部門膠囊下面一列小開關（.sw，樣式在「秘書處會議編輯的授權」段），預設關 */
+.ag-pres-t{font-size:12.5px;line-height:1.35;color:var(--muted)}
 .ag-left.is-dragging{overflow:hidden}
 .ag-n{margin-left:6px}
 .ag-right{display:flex;flex-direction:column;gap:12px;min-height:0}
