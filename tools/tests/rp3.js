@@ -14,6 +14,7 @@ for(const [w,h,tag,sc,touch] of [[1300,1250,'desk','light',false],[412,915,'mob'
   console.log(tag,JSON.stringify(r));
   A(r.secs.join()==='本期重點與議題進度,檢討、需要支援與下期規劃,附錄：期間時程與處理經過',tag+' chapters '+r.secs);
   A(r.rows===4,tag+' issue rows');A(/^共 4 件議題/.test(r.lead),tag+' lead');
+  A(r.cv==='stripe',tag+' 預設封面是條紋 '+r.cv);A(await p.evaluate(()=>document.querySelector('.cv-tools .on').dataset.cvs)==='stripe',tag+' 小鈕亮在條紋');
   const sc2=async name=>{const el=await p.$(name);await el.scrollIntoViewIfNeeded();await p.waitForTimeout(250)};
   for(const cv of ['band','curve','stripe']){
     await p.evaluate(()=>document.querySelector('.rpt-scroll').scrollTo(0,0));
@@ -22,7 +23,7 @@ for(const [w,h,tag,sc,touch] of [[1300,1250,'desk','light',false],[412,915,'mob'
     const el=await p.$('.rpt-cover');
     await el.screenshot({path:`${OUT}/rpt_${tag}_cover_${cv}.png`});
   }
-  await p.evaluate(()=>document.querySelector('[data-cvs=band]').click());
+  await p.evaluate(()=>document.querySelector('[data-cvs=stripe]').click());
   for(const [k,n] of [['sum','sum'],['free','plan'],['app','app']]){
     const sel='.rpt-ch[data-k='+k+']';
     await p.evaluate(s=>{const e=document.querySelector(s)||document.querySelectorAll('.rpt-ch')[3];e.scrollIntoView({block:'start'})},sel);await p.waitForTimeout(300);

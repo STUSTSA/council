@@ -2308,7 +2308,7 @@ body.ag-open{overflow:hidden}
 .rpt-paper [contenteditable="true"]:focus{background:color-mix(in srgb,var(--ink) 5%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 8%,transparent)}
 .rpt-paper [data-ph]:empty::before{content:attr(data-ph);color:color-mix(in srgb,var(--muted) 62%,var(--blk))}
 /* --- 封面：上（logo＋部門｜日期）、中（英文小字＋大標題＋期間）、下（製作人｜看板網址）三段撐滿一頁；
-   .cv-art 是底下的圖案（data-cv：band 斜帶、curve 曲線、stripe 條紋；字在圖案上面）。顏色只用 --cv-c（＝部門主色）的深淺。
+   .cv-art 是底下的圖案（data-cv：stripe 條紋＝預設（report.js 的 RPT_CV）、band 斜帶、curve 曲線；字在圖案上面）。顏色只用 --cv-c（＝部門主色）的深淺。
    會議紀錄的封面（meeting.js）沒有 data-cv、沒有 .cv-art，維持單純白底 --- */
 .rpt-cover{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:40px;--cv-c:var(--accent-light)}
 .cv-top,.cv-mid,.cv-foot{position:relative;z-index:1}
