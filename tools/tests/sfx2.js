@@ -9,6 +9,7 @@
    6. resume 卡死：連點 40 次不丟例外、同時開著的 context 不超過上限；等 2 秒以上之後的下一次點擊重建一個新的就恢復有聲
    7. 只用滾輪：操作後 3 秒不點，context 被暫停、滾輪（不是手勢）照樣喚醒有聲；輸出裝置死掉（running 但 currentTime 不走）時滾輪／下一次操作重建後恢復有聲
    8. 音效關閉：全程不建立 context
+   9. 電腦寬度、這一頁還沒點過就滾滾輪：瀏覽器放行時有聲、只建立一個；不放行（建立後一直 suspended）時不出錯，第一次點擊喚醒同一個、不重建；音效關閉時滾輪不建立
    失敗會印 FAIL 並以非 0 結束 */
 const {chromium}=require('playwright');
 const U='http://127.0.0.1:8300/';
@@ -97,4 +98,27 @@ const sound=async(p,sel,ms=220)=>{const a=(await st(p)).starts;await p.click(sel
   /* 8 */
   const r=await mk({off:true});await r.click('#hmPub').catch(()=>{});await r.waitForTimeout(400);
   ok((await st(r)).made===0,'8. 音效關閉：沒有建立 context');
+  /* 9：還沒操作過就滾滾輪（電腦） */
+  const mkD=async(o={})=>{const ctx=await b.newContext({viewport:{width:1366,height:768},serviceWorkers:'block'});
+    await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
+    if(o.off)await ctx.addInitScript(()=>{try{localStorage.setItem('stustsa-ui',JSON.stringify({pal:'fin',sound:false}))}catch(_){}});
+    await ctx.addInitScript(STUB);if(o.block)await ctx.addInitScript(()=>{window.__ac.mode='hang'});
+    const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));await p.goto(U+'home.html');await p.waitForTimeout(3300);await p.mouse.move(650,430);return p};
+  const d1=await mkD();
+  ok((await st(d1)).made===0,'9. 還沒操作：沒有 context');
+  await d1.mouse.wheel(0,120);await d1.waitForTimeout(400);await d1.mouse.wheel(0,120);await d1.waitForTimeout(400);
+  s=await st(d1);ok(s.starts>0&&s.made===1&&s.state==='running','9. 沒點過直接滾滾輪（瀏覽器放行）：有聲、只建立一個：'+JSON.stringify(s));
+  a=s.starts;for(let i=0;i<10;i++){await d1.mouse.wheel(0,i<5?120:-120);await d1.waitForTimeout(190)}
+  s=await st(d1);ok(s.starts>a&&s.made===1&&d1.errs.length===0,'9. 繼續滾：每格有聲、沒有重建、沒有 JS 錯誤：'+JSON.stringify(s)+d1.errs.join('|'));
+  const d2=await mkD({block:true});
+  for(let i=0;i<12;i++){await d2.mouse.wheel(0,120);await d2.waitForTimeout(190)}
+  await d2.waitForTimeout(2300);
+  s=await st(d2);ok(s.made===1&&s.starts===0&&s.errs===0&&d2.errs.length===0,'9. 瀏覽器不放行：只試一次、不出聲、不出錯：'+JSON.stringify(s));
+  await d2.evaluate(()=>{window.__ac.mode='ok'});
+  ok(await sound(d2,'#hmPub',400),'9. 不放行之後第一次點擊有聲');
+  s=await st(d2);ok(s.made===1&&s.state==='running','9. 點擊喚醒的是同一個 context（沒有重建）：'+JSON.stringify(s));
+  await d2.keyboard.press('Escape');await d2.waitForTimeout(500);a=(await st(d2)).starts;await d2.mouse.move(650,430);await d2.mouse.wheel(0,-120);await d2.waitForTimeout(400);
+  ok((await st(d2)).starts>a,'9. 之後滾輪有聲');
+  const d3=await mkD({off:true});await d3.mouse.wheel(0,120);await d3.waitForTimeout(400);
+  ok((await st(d3)).made===0,'9. 音效關閉：滾輪不建立 context');
   await b.close();console.log(fails?`${fails} 項失敗`:'全部通過');process.exit(fails?1:0)})();
