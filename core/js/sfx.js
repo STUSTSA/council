@@ -8,7 +8,8 @@
    節流：同一種 40ms 內只響一次。音量：各音 .03–.22 照模擬頁，總音量 1（模擬頁 .5，2026-11-20 使用者反映太小而加倍）、後面接 DynamicsCompressor 防止疊音削波。
    開關是設定 → 外觀的「音效」（theme.js 的 UI.get().sound，存在這台裝置，預設開）；關閉時不建立 AudioContext、不出聲。
    AudioContext 只在使用者操作（按下、放開、點擊、按鍵）時建立或 resume，或在操作後 1 秒內要出聲時建立；不用 <audio> 播靜音檔之類的方式解除系統靜音。
-   不出聲的情況：音效關閉；第一次按下或按鍵之前；分頁在背景（document.hidden）；瀏覽器沒有 Web Audio；iPhone 靜音開關開著（Web Audio 跟著系統靜音）。
+   例外：還沒操作過就先滾滾輪（電腦從部門回到主頁＝新的一頁，直接滾）時，這一頁試著建立一次——瀏覽器允許（同網站點過後換頁過來、安裝成 App）就有聲，不允許就停在 suspended 等第一次按下。
+   不出聲的情況：音效關閉；第一次按下或按鍵之前（上面滾輪的例外除外）；分頁在背景（document.hidden）；瀏覽器沒有 Web Audio；iPhone 靜音開關開著（Web Audio 跟著系統靜音）。
    減少動態（prefers-reduced-motion）不影響音效。 */
 const Sfx=(()=>{
   let ctx=null,out=null,nz=null,pend=null,gestAt=-1e9,fired=false,down=null,waiting=[],stuck=false,dead=false,probeT=0,probeC=0,lastBuild=-1e9;
@@ -88,7 +89,7 @@ const Sfx=(()=>{
     /* 還沒在跑（剛開的 context 一開始是 suspended；被系統暫停後也是）：等它真的跑起來（drain）才排音，resume 的同時排會被吃掉。
        等超過 WAIT 還沒起來＝卡住：這些音不要了，標記卡住，下一次使用者操作才重建（wake） */
     const c=ctx;waiting.push({go,t,c});c.resume().then(drain,()=>{});
-    setTimeout(()=>{if(ctx===c&&c.state!=="running"){waiting=waiting.filter(x=>x.c!==c);stuck=true}},WAIT);
+    setTimeout(()=>{if(ctx===c&&c.state!=="running"){waiting=waiting.filter(x=>x.c!==c);if(gestAt>0)stuck=true}},WAIT);   /* 還沒操作過（滾輪先建立、瀏覽器不放行）不算卡住：第一次按下 resume 就好，不用重建 */
   }
   function flush(){const p=pend;pend=null;if(p)fire(p.k)}
   /* 收著，這個工作結束才播；pri：1＝點擊預設音、2＝功能呼叫、3＝慶祝。比收著的高才換掉（同級先到先播） */
@@ -113,8 +114,9 @@ const Sfx=(()=>{
   /* 切回前景、從返回／快取還原頁面：喚醒（沒有操作時瀏覽器可能拒絕，下一次操作的 begin 會再喚醒）；不丟掉 context */
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)wake(false)});addEventListener("pageshow",()=>wake(false));addEventListener("focus",()=>wake(false));
   /* 滾輪、滑鼠移動不是「使用者啟用」手勢，但頁面操作過就有粘性啟用，resume() 照樣有效：電腦上只用滾輪的時候，context 被暫停或輸出裝置死掉也要能救回來（以前只有按下、按鍵才喚醒，滾輪響完後面就一路沒聲音）。
-     沒有 context（還沒操作過）不處理；100ms 節流 */
-  let wheelT=0;addEventListener("wheel",()=>{const t=now();if(!ctx||t-wheelT<100)return;wheelT=t;wake(true)},{capture:true,passive:true});
+     沒有 context（這一頁還沒操作過，例如電腦從部門回到主頁就直接滾）：試著建立一次（wheelTry，每頁只試一次）。同網站點過後換頁過來或安裝成 App 時瀏覽器會放行；
+     不放行就停在 suspended，等第一次按下喚醒同一個，不重建。100ms 節流 */
+  let wheelT=0,wheelTry=false;addEventListener("wheel",()=>{const t=now();if(t-wheelT<100)return;wheelT=t;if(!ctx){if(wheelTry)return;wheelTry=true}wake(true)},{capture:true,passive:true});
   addEventListener("pointerdown",e=>{fired=false;down={x:e.clientX,y:e.clientY};begin()},true);
   addEventListener("keydown",e=>{if(!e.repeat)fired=false;down=null;begin()},true);
   addEventListener("pointerup",begin,true);addEventListener("touchend",begin,true);   /* 觸控：瀏覽器把放開當成「使用者操作」，在這裡才能喚醒 */
