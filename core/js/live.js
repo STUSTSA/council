@@ -32,7 +32,7 @@ const liveOrder=()=>{const a=state.events.filter(ev=>!ev.doneAt&&inProj(ev));ret
 /* ===== 畫面 ===== */
 /* 一顆膠囊（高 54）：燈號、名稱、右邊紅字「報告」。o.sel＝寬螢幕右邊打開的那張（細框）；o.away＝全螢幕卡片從這顆長出去（位置留著、看不到） */
 function cpHTML(ev,o={}){const st=evStatus(ev);
-  return `<button type="button" class="cp${o.sel?" sel":""}${o.away?" away":""}" data-cp="${esc(ev.id)}" data-ev="${esc(ev.id)}" data-st="${st}"${o.sel?' aria-current="true"':""}><span class="live-dot" aria-hidden="true"></span><b>${esc(ev.name)}</b>${ev.report?'<span class="cp-rp">報告</span>':""}</button>`}
+  return `<button type="button" class="cp${o.sel?" sel":""}${o.away?" away":""}" data-cp="${esc(ev.id)}" data-ev="${esc(ev.id)}" data-st="${st}"${o.sel?' aria-current="true"':""}><span class="live-dot" aria-hidden="true"></span><b>${esc(ev.name)}</b>${reportOn(ev)?'<span class="cp-rp">報告</span>':""}</button>`}
 /* 卡片外框（即時回報、完成紀錄共用）：第一排（全螢幕時返回鍵）燈號、名稱、編輯次數；第二排上一張／下一張、報告；第三排狀態、負責人、時間；
    內容；儲存回饋（role=status）；底部工具列（母議題選單在工具列裡、往上長）。o＝{k,id,key,st,ids,full,ro,ed,sec,attr,title,cnt,rep,meta,body,view,tail,save,tools} */
 function lcFrame(o){
@@ -647,7 +647,7 @@ const lvDrag=(()=>{
     if(d.hot||k>.6){if(d.over){d.over.classList.remove("over");d.over=null}return}
     if(Math.hypot(x-d.hx,y-d.hy)<4)return;d.hx=x;d.hy=y;
     const me=state.events.find(e=>e.id===d.id),ov=document.elementsFromPoint(x,y).map(n=>n.closest&&n.closest("#events .cp")).find(n=>n&&n!==el);
-    const oe=ov&&state.events.find(e=>e.id===ov.dataset.cp),ok=oe&&me&&!!oe.report===!!me.report?ov:null;
+    const oe=ov&&state.events.find(e=>e.id===ov.dataset.cp),ok=oe&&me&&reportOn(oe)===reportOn(me)?ov:null;
     if(d.over!==ok){d.over&&d.over.classList.remove("over");ok&&ok.classList.add("over");d.over=ok}
   }
   /* 這次拖曳結束（放開或被打斷）：交出狀態、停掉計時與觸控監聽；角落與「換位置」的框收掉 */

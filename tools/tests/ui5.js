@@ -42,6 +42,12 @@ const seed=(p,id)=>p.evaluate(id=>{const ev=state.events.find(e=>e.id===id);
     ok(r.first===ids[2]&&r.rp==='報告'&&r.rpC===r.late,`標了報告的排第一、右邊紅字「報告」（${r.rpC}）`);
     ok(r.sep===1&&r.sepH===1,`報告與其他之間一條 1px 細線（位置 ${r.sep}）`);
     ok(r.bg==='none',`膠囊是平面色塊（沒有漸層）`);
+    /* 過期的報告標記（reportAt 在本週三 00:00 以前；每週三自動失效）：排在細線下面、膠囊上也不寫「報告」（2026-12-02：膠囊原本只看 ev.report，過期的還寫著「報告」卻排在下面） */
+    {await p.evaluate(id=>{const e=state.events.find(e=>e.id===id);e.report=true;e.reportAt='2020-01-01 00:00';render()},ids[3]);await p.waitForTimeout(400);
+      const x=await p.evaluate(id=>{const kids=[...document.querySelector('#events .cps').children],sep=kids.findIndex(k=>k.classList.contains('sepr')),i=kids.findIndex(k=>k.dataset.cp===id);
+        return {below:i>sep,rp:!!kids[i].querySelector('.cp-rp'),top:kids.slice(0,sep).every(k=>k.querySelector('.cp-rp')),bot:kids.slice(sep+1).every(k=>!k.querySelector('.cp-rp'))}},ids[3]);
+      ok(x.below&&!x.rp&&x.top&&x.bot,`過期的報告標記排在細線下面、不寫「報告」；線上面全有「報告」、下面全沒有（${JSON.stringify(x)}）`);
+      await p.evaluate(id=>{const e=state.events.find(e=>e.id===id);e.report=false;delete e.reportAt;render()},ids[3]);await p.waitForTimeout(300);}
     await p.evaluate(id=>{state.events.find(e=>e.id===id).report=false;render()},ids[2]);await p.waitForTimeout(400);ids=await live(p);}
 
   /* 2. 卡片三排 */
