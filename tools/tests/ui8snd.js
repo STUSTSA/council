@@ -1,7 +1,7 @@
 /* ui8snd：ui-08 F 音效（docs/DESIGN-next.md 第十五節；core/js/sfx.js）。github 模式，固定 8300 埠（run-tests.sh 換埠時會一起換）。
    開頁前把 AudioContext 換成記錄用的替身：記下建立幾次、每個 oscillator 的波形與頻率（start 時），同一個工作裡建立的算一組＝一次出聲；
    用第一個 oscillator 的「波形:起始頻率:結束頻率」與這組的 oscillator 數認出是哪一種（參數照模擬頁）。
-   1. 主頁桌面：開頁、滾輪（不是使用者手勢）都不建立 AudioContext；方向鍵＝移動焦點、滾輪＝滾動、點別張＝移動焦點（只一種）、
+   1. 主頁桌面：開頁不建立 AudioContext，還沒點過就滾滾輪會試著建立一次（2026-12-01 改：電腦回主頁直接滾要有聲）；方向鍵＝移動焦點、滾輪＝滾動、點別張＝移動焦點（只一種）、
       全會行事曆＝展開、月份選單＝展開、換月＝滾動、Esc 關層＝返回、點焦點那張＝進入；同一個工作裡兩次呼叫只響一種（慶祝優先）、
       同一種 40ms 內只響一次、分頁在背景不響；設定裡關掉音效不響
    2. 主頁音效關閉（開頁前就關）：操作後也沒有建立 AudioContext
@@ -50,8 +50,8 @@ const ESC=async(p,ms=360)=>{await p.keyboard.press('Escape');return take(p,ms)};
   {const p=await mk(1300,860);
     ok(await made(p)===0,'主頁開頁：還沒有使用者操作，沒有建立 AudioContext');
     await p.mouse.move(650,430);await p.mouse.wheel(0,120);
-    is(await take(p,500),[],'操作前的滾輪不出聲');ok(await made(p)===0,'滾輪不算使用者手勢：沒有建立 AudioContext');
-    await p.keyboard.press('ArrowRight');is(await take(p),['move'],'方向鍵換焦點＝移動焦點');ok(await made(p)===1,'按鍵後建立一個 AudioContext');
+    is(await take(p,500),['roll'],'還沒點過就滾滾輪：試著建立（瀏覽器放行就有聲）');ok(await made(p)===1,'滾輪先建立一個 AudioContext（每頁只試一次）');
+    await p.keyboard.press('ArrowRight');is(await take(p),['move'],'方向鍵換焦點＝移動焦點');ok(await made(p)===1,'按鍵後還是同一個 AudioContext');
     await p.mouse.wheel(0,120);is(await take(p,400),['roll'],'滾輪一格＝滾動');
     const t0=await p.$('.hm-tile[data-i="0"]');await t0.scrollIntoViewIfNeeded();await p.waitForTimeout(400);await p.evaluate(()=>{window.__snd.groups=[]});
     await t0.click();is(await take(p,400),['move'],'點沒有焦點的色塊＝移動焦點（沒有另外的一般按鈕音）');
