@@ -77,14 +77,14 @@ function rptHTML(d){
   const staffJoin=ids=>staffNames(ids).join("、");
   const dot=s=>esc(fmt(s).replaceAll("/","."));
   const md=s=>esc(fmt(s).slice(5));
-  /* 封面（data-cv：band 斜帶｜curve 曲線｜stripe 條紋；顏色是 --cv-c＝設定檔的部門主色，只用這一個顏色的深淺）。圖案 .cv-art 只是背景，不能編輯、不影響斷頁 */
-  const cover=`<section class="rpt-page rpt-cover" data-cv="band">
+  /* 封面（data-cv：stripe 條紋（預設，RPT_CV）｜band 斜帶｜curve 曲線；顏色是 --cv-c＝設定檔的部門主色，只用這一個顏色的深淺）。圖案 .cv-art 只是背景，不能編輯、不影響斷頁 */
+  const cover=`<section class="rpt-page rpt-cover" data-cv="${RPT_CV}">
     <div class="cv-art" contenteditable="false" aria-hidden="true">${rptCoverArt()}</div>
     <div class="cv-top"><div class="cv-org"><span class="cv-logo">${suLogoColor("南臺科大學生會")}</span><span class="cv-name"><b contenteditable="true">${esc(dept)}</b>${en?`<small class="num" contenteditable="true">${esc(en)}</small>`:""}</span></div><span class="cv-date num" contenteditable="true">${dot(today())}</span></div>
     <div class="cv-mid"><p class="cv-k num">WORK REPORT</p><h1 contenteditable="true">工作報告</h1><p class="cv-sub" contenteditable="true">${termCfg().yearLabel?esc(termCfg().yearLabel)+"・":""}${dot(d.from)} – ${dot(d.to)}</p></div>
     <div class="cv-foot"><div class="cv-col"><span contenteditable="true">${esc(meName())}</span><span contenteditable="true" data-ph="職稱（可留白）"></span><span contenteditable="true">南臺科技大學學生會　${esc(dept)}</span></div>
       <div class="cv-col"><span>線上即時動態</span><a class="rpt-live num" href="${esc(boardURL())}" target="_blank" rel="noopener">${esc(boardURL().replace(/^https?:\/\//,""))}</a><span class="num">製表 ${dot(today())}</span></div></div>
-    <span class="rpt-ct cv-tools" contenteditable="false" role="group" aria-label="封面樣式">${[["band","斜帶"],["curve","曲線"],["stripe","條紋"]].map(([k,n])=>`<button type="button" data-cvs="${k}"${k==="band"?' class="on"':""}>${n}</button>`).join("")}</span></section>`;
+    <span class="rpt-ct cv-tools" contenteditable="false" role="group" aria-label="封面樣式">${[["stripe","條紋"],["band","斜帶"],["curve","曲線"]].map(([k,n])=>`<button type="button" data-cvs="${k}"${k===RPT_CV?' class="on"':""}>${n}</button>`).join("")}</span></section>`;
   const toc=`<section class="rpt-page rpt-toc"><header class="toc-h"><span class="num">CONTENTS</span><h2>目錄</h2></header><ol class="toc-list"></ol></section>`;
   /* 一、本期重點：一句結論＋四格數字（每格附對照；數字都是從看板資料算的，可以直接改字） */
   const stat=(n,t,s)=>`<div><b class="num">${n}</b><span>${t}</span><small>${s}</small></div>`;
@@ -115,6 +115,8 @@ function rptHTML(d){
   const app=d.issues.length?rptCh("app","附錄：期間時程與處理經過",(rptGantt(d)?rptAuto(`<h3 class="rpt-subh" contenteditable="false">期間時程</h3>`+rptGantt(d)):"")+rptAuto(`<h3 class="rpt-subh" contenteditable="false">處理經過</h3><div class="rpt-body" contenteditable="true">${d.issues.map(issue).join("")}</div>`)):"";
   return cover+toc+sum+rptCh("free","檢討、需要支援與下期規劃",rptTextBlk("工作檢討、需要支援（沒有就留白，空白不會印出）…")+rptPlanTbl())+app;
 }
+/* 封面預設款（DievE 2026-12-01 定：固定用條紋；另外兩款仍可在封面下方的小鈕換，只影響當次這一份） */
+const RPT_CV="stripe";
 /* 封面圖案（三款都是 svg，顏色 currentColor＝部門主色；顯示哪一款由 .rpt-cover 的 data-cv 決定，board.css 的封面段） */
 function rptCoverArt(){
   const bars=Array.from({length:76},(_,i)=>{const t=i/75,h=10+150*Math.pow(t,1.7);return `<rect x="${(i*2.75).toFixed(2)}" y="${(297-h).toFixed(1)}" width=".5" height="${h.toFixed(1)}" fill="url(#cvg-s)"/>`}).join("");
