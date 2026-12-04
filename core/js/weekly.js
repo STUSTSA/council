@@ -77,8 +77,11 @@ function weekDotSync(){
 setInterval(weekDotSync,6e5);document.addEventListener("visibilitychange",()=>{if(!document.hidden)weekDotSync()});
 /* 生成週報（2026-11-05 改；2026-11-21 改成議程式版面）：只列兩區、只寫標題，不寫說明與議題進度
    （一）報告事項：還沒完成、標了「報告」（ev.report）的即時回報標題（照畫面順序）；一筆都沒標就寫一行說明
-   （二）完成事項：完成紀錄裡這一整週（今天往前 7 天）完成、或完成後在這七天內編輯過（touchedAt）的項目標題（議題結案、即時回報結案、完成一段都算；議題沒有編輯時間，只看結案日），由新到舊 */
-function buildWeekly(){
+   （二）完成事項：完成紀錄裡這一整週（今天往前 7 天）完成、或完成後在這七天內編輯過（touchedAt）的項目標題（議題結案、即時回報結案、完成一段都算；議題沒有編輯時間，只看結案日），由新到舊。
+   2026-12-04（DievE）：還沒結案的卡片裡，這七天內勾起來的核取行、時間行也算，寫成「卡片標題：項目、項目」（一張卡一行；卡片這週已經列在完成事項的不再重複）。
+   哪幾行是這七天勾的：base＝weeklyBuild 從版本歷史讀來的 {卡片 ID: {at, checked: [七天前就勾著的行]}}；現在勾著、七天前沒勾著（行 ID 與文字都對不上）的就是。
+   沒有 base（舊的 GitHub 模式、讀不到版本歷史）＝不列勾選項目，跟以前一樣 */
+function buildWeekly(base){
   const end=today(),start=addDays(end,-7);   /* 一整週：start 之後到今天（含），共 7 天 */
   const inP=d=>!!d&&d.slice(0,10)>start&&d.slice(0,10)<=end;   /* 完成時間可能帶時間（2026-11-21 07:54）：只比日期，否則最後一天的不算 */
   const dept=CFG.dept.name;
@@ -87,11 +90,21 @@ function buildWeekly(){
   const dm=new Map(),add=(k,d,t)=>{const o=dm.get(k);if(!o)dm.set(k,{d,t});else if(d>o.d)o.d=d};
   state.issues.filter(i=>inP(i.doneAt)).forEach(i=>add("i:"+i.id,i.doneAt,i.title));
   state.events.filter(e=>e.doneAt&&(inP(e.doneAt)||inP((e.touchedAt||"").slice(0,10))&&e.touchedAt.slice(0,10)>e.doneAt)).forEach(e=>add("e:"+(e.fromEv||e.id),inP(e.doneAt)?e.doneAt:e.touchedAt.slice(0,10),e.name));
+  state.events.filter(e=>!e.doneAt&&base&&base[e.id]&&!dm.has("e:"+e.id)).forEach(e=>{
+    const o=base[e.id],ids=new Set(o.checked.map(x=>x.id)),txt=new Set(o.checked.map(x=>x.text.trim()));
+    const got=[...new Set((e.blocks||[]).filter(b=>b.check&&!ids.has(b.id)).map(b=>String(b.text||"").trim()).filter(t=>t&&!txt.has(t)))];
+    if(got.length)add("e:"+e.id,ymd(new Date(o.at)),e.name+"："+got.join("、"))});
   const done=[...dm.values()].sort((a,b)=>b.d.localeCompare(a.d));
   /* 議程式版面（秘書處行政會議議程的寫法，使用者 2026-11-21 給的標準）：部門標題一行（CFG.dept.agenda，例「三、學權部」；沒設就用部門名稱），
      下面縮排：（一）週例行政工作回報＝有「報告」標記的卡片標題、（二）完成事項＝完成紀錄往前七天（標題後面不加說明，項目直接分行）；編號清單、只列標題，沒有符號與段數 */
   const list=(items,none)=>items.length?items.map((x,i)=>`        ${i+1}. ${x}`):[`        ${none}`];
   const L=[CFG.dept.agenda||dept,"    （一）週例行政工作回報","    說 明：本週行政工作相關執行狀況如下：",...list(rep.map(e=>e.name),"本週沒有標記報告的項目"),"    （二）完成事項",...list(done.map(x=>x.t),"本週沒有完成項目")];
   return {start,end,text:L.join("\n")};
+}
+/* 按「生成」時用：firestore 模式先讀版本歷史（這七天勾了哪些行）再排；讀不到（沒權限、離線）照舊只列完成的卡片，並回 miss 讓畫面說一聲 */
+async function weeklyBuild(){
+  if(!fsMode()||!loggedIn())return buildWeekly();
+  try{return buildWeekly(await busyRun(()=>storeCheckedBefore(pd(addDays(today(),-6)).getTime()),"讀取這週勾選的項目…"))}
+  catch(e){console.error(e);return {...buildWeekly(),miss:true}}
 }
 
