@@ -12,11 +12,11 @@ document.addEventListener("click",async e=>{
   if(t.closest("[data-edsave]")){if(!fldCommitOpen())return;await saveFlow();return}   /* 還開著的那一欄先存回（填錯就停在原欄） */
   if(t.closest("[data-copyweek]")){const bt=t.closest("[data-copyweek]");const w=state.weeks.find(x=>x.id===t.closest("[data-week]").dataset.week);copyText(w.text);bt.classList.add("copied");bt.innerHTML="已複製"+ico("check","sm");clearTimeout(bt._t);bt._t=setTimeout(()=>{bt.classList.remove("copied");bt.textContent="複製文字"},1500);return}
   if(t.closest("[data-genweek]")&&readOnly()){
-    const r=buildWeekly();
+    const r=await weeklyBuild();if(r.miss)toast("讀不到這週的勾選紀錄，完成事項只列已完成的卡片");
     const v=await ask("生成每週報告",[{name:"text",label:`統計期間 ${fmt(r.start)} 之後 – ${fmt(r.end)}（唯讀版不會儲存，按確定即複製全文）`,type:"textarea",value:r.text}],{wide:true});
     if(v&&v.text)copyText(v.text);return}
   if(t.closest("[data-genweek]")&&!readOnly()){
-    const r=buildWeekly();
+    const r=await weeklyBuild();if(r.miss)toast("讀不到這週的勾選紀錄，完成事項只列已完成的卡片");
     const v=await ask("生成每週報告",[{name:"date",label:"日期",type:"date",value:r.end},{name:"text",label:`內容（${fmt(r.start)} 之後 – ${fmt(r.end)}）`,type:"textarea",value:r.text}],{wide:true});
     if(v&&v.text){{const nw={id:uid("w"),date:v.date||r.end,text:v.text,auto:true};state.weeks.push(nw);newWeekId=nw.id;(openWeeks=openWeeks||new Set()).add(nw.id);setTimeout(()=>{newWeekId=null},1500)}snapshotBase(v.date||r.end);if(editing)changed();else save();toast("已產生並存成每週報告")}return}
   /* 每週報告（完成紀錄的週頁，views.js 的 repHTML）：登入就能新增、修改、刪除，按確定直接儲存（沒有編輯階段） */
