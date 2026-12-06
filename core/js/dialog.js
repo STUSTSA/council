@@ -22,7 +22,8 @@ function fieldHTML(x){
   if(x.type==="select")return `<div class="fld"><span class="fld-l">${esc(x.label)}</span>${cselHTML(x)}</div>`;
   if(x.type==="color")return `<label>${esc(x.label)}<span class="swatches">${(x.palette||COLORS).map(c=>`<button type="button" style="background:${c}" data-sw="${c}" aria-pressed="${c===x.value}" aria-label="顏色 ${c}"></button>`).join("")}<input type="color" name="${x.name}" value="${esc(x.value)}" style="width:46px;height:32px;padding:2px" aria-label="自訂顏色"></span></label>`;
   const t=x.type==="url"||x.type==="time"?"text":(x.type||"text");
-  return `<label>${esc(x.label)}<input name="${x.name}" type="${t}" value="${esc(x.value??"")}" ${x.ph?`placeholder="${esc(x.ph)}"`:""} ${x.type==="url"?'inputmode="url"':x.type==="time"?'inputmode="numeric" autocomplete="off"':""} ${t==="number"?'min="0" max="100"':""}></label>`;
+  /* hint(值)＝標題右邊跟著欄位的值變的短字（例如日期是第幾週；ask 綁 input／change 更新，文字用 textContent 寫入） */
+  return `<label>${x.hint?`<span class="fld-t">${esc(x.label)}<b class="fld-hint" data-hint="${x.name}">${esc(x.hint(x.value??"")||"")}</b></span>`:esc(x.label)}<input name="${x.name}" type="${t}" value="${esc(x.value??"")}" ${x.ph?`placeholder="${esc(x.ph)}"`:""} ${x.type==="url"?'inputmode="url"':x.type==="time"?'inputmode="numeric" autocomplete="off"':""} ${t==="number"?'min="0" max="100"':""}></label>`;
 }
 /* 對話框開在哪裡：設定頁桌面版有右側面板時，一般表單畫在面板裡（非強制回應）；
    modal＝確認、輸入密碼這類要打斷操作的（沒有欄位，或只有密碼欄），一律跳出 */
@@ -52,6 +53,7 @@ function dlgPaneCancel(){
 }
 /* ask(標題, 欄位, 選項)：
    note＝標題下面的使用提示（一般文字，可以多行）；
+   欄位的 hint(值)＝標題右邊跟著值變的短字（見 fieldHTML）；
    validate(值)＝按「確定」時先檢查，回傳錯誤文字就在視窗裡用紅字顯示、視窗不關（可以是 async）；回傳空值才關掉並回傳結果 */
 function ask(title,fields,{danger,wide,alt,note,validate}={}){
   return new Promise(res=>{
@@ -66,6 +68,7 @@ function ask(title,fields,{danger,wide,alt,note,validate}={}){
       const inp=st.querySelector("input"),n=st.querySelector(".stepper-n"),d=+b.dataset.step,v=Math.min(+st.dataset.max,Math.max(+st.dataset.min,(+inp.value||0)+d));
       if(v===+inp.value)return;inp.value=v;n.textContent=v;
       if(!reduceMotion())n.animate([{transform:`translateY(${d>0?60:-60}%)`,opacity:0},{transform:"none",opacity:1}],{duration:220,easing:"cubic-bezier(.2,.9,.25,1)"})}));
+    fields.filter(x=>x.hint).forEach(x=>{const i=f.querySelector(`input[name="${x.name}"]`),h=f.querySelector(`[data-hint="${x.name}"]`);if(i&&h)i.oninput=i.onchange=()=>{h.textContent=x.hint(i.value)||""}});
     f.querySelectorAll("[data-sw]").forEach(b=>b.onclick=()=>{f.querySelectorAll("[data-sw]").forEach(x=>x.setAttribute("aria-pressed",x===b));f.querySelector("input[type=color]").value=b.dataset.sw});
     /* no form submission: works inside sandboxed previews too */
     const collect=()=>{const o={},fd=new FormData(f);fd.forEach((val,k)=>o[k]=f.querySelector(`textarea[name="${k}"]`)?String(val).replace(/\s+$/,""):String(val).trim());fields.filter(x=>x.type==="multi"||x.type==="labels").forEach(x=>o[x.name]=fd.getAll(x.name).map(String));return o};
