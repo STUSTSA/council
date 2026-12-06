@@ -2817,8 +2817,8 @@ $("#mmFields").addEventListener("click",async e=>{
 $("#mmListPick").addEventListener("click",async()=>{const [f]=await pickFile(".txt,.csv,.tsv,text/plain,text/csv");if(!f)return;
   $("#mmList").value=mmDecode(new Uint8Array(await f.arrayBuffer()));mmParse();mmTable();mmGen();mmFieldsUI();toast(`讀到 ${MM.rows.length} 筆`)});
 $("#mmSample").addEventListener("click",async()=>{
-  const csv="\uFEFF姓名,系級,職稱\r\n王小明,資工三甲,會長\r\n林小華,企管二乙,副會長\r\n陳大同,視傳四甲,活動部部長\r\n";
-  await deliverFile(new Blob([csv],{type:"text/csv;charset=utf-8"}),"名單範例.csv");setTimeout(()=>toast("範例第一列是標題，套用時記得勾「第一列是標題」"),1600)});
+  const csv="\uFEFF1,2,3\r\n王小明,資工三甲,會長\r\n林小華,企管二乙,副會長\r\n陳大同,視傳四甲,活動部部長\r\n";
+  await deliverFile(new Blob([csv],{type:"text/csv;charset=utf-8"}),"名單範例.csv");setTimeout(()=>toast("範例第一列是欄位編號 1、2、3，套用時記得勾「第一列是標題」"),1600)});
 let listT;$("#mmList").addEventListener("input",()=>{clearTimeout(listT);listT=setTimeout(()=>{mmParse();mmTable();mmGen();mmFieldsUI();if(MM.mode==="preview")mmView()},250)});
 $("#mmHead").addEventListener("change",()=>{mmParse();mmTable();mmGen();mmFieldsUI()});
 function mmTable(){
