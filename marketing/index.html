@@ -417,6 +417,7 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .mm-cell{position:absolute;outline:1px dashed color-mix(in srgb,var(--ink) 35%,transparent);outline-offset:-1px;pointer-events:none}
 .tb.ghost{outline-style:dashed;pointer-events:none}
 .mm-gridpick{display:grid;gap:8px;margin-top:14px}.mm-gridpick .lab{font-size:13px;color:var(--muted)}.mm-gridpick p{margin:0}
+.mm-guide{margin:0 0 14px}
 .mm-draft{position:absolute;outline:2px dashed var(--acc2);background:color-mix(in srgb,var(--acc2) 12%,transparent);pointer-events:none}
 .mm-texts{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;max-height:220px;overflow:auto}
 .mm-texts .chip span{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -587,6 +588,7 @@ button:disabled:hover,button:disabled:active{transform:none}
             <div class="stepper" id="mmPageStep" hidden><button data-d="-1" aria-label="上一頁"><svg class="ico" viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6"/></svg></button><span></span><button data-d="1" aria-label="下一頁"><svg class="ico" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></svg></button></div>
             <div class="stepper" id="mmRecStep" hidden><button data-d="-1" aria-label="上一筆"><svg class="ico" viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6"/></svg></button><span></span><button data-d="1" aria-label="下一筆"><svg class="ico" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></svg></button></div>
           </div>
+          <p class="sub mm-guide" id="mmGuide"></p>
           <div id="mmView">
             <button class="mm-drop" id="mmDrop" data-sfx="open"><svg class="ico" viewBox="0 0 24 24"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M14 3v4h4M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg><span>上傳 PDF</span></button>
           </div>
@@ -2455,7 +2457,7 @@ async function xlsxRows(buf){
 const MM_SAMPLE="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";
 const getPdfLib=()=>loadLib("pdflib",["https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js","https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"],()=>window.PDFLib);
 /* 網頁字型：用到才載入，並等需要的字元下載好（canvas 才畫得出來） */
-const FONTS={sans:{fam:'"Noto Sans TC"',css:null},serif:{fam:'"Noto Serif TC"',css:"Noto+Serif+TC:wght@400;700"},kai:{fam:'"LXGW WenKai TC"',css:"LXGW+WenKai+TC:wght@400;700"}};
+const FONTS={line:{fam:'"LINE Seed JP","Noto Sans TC"',css:"LINE+Seed+JP:wght@400;700"},sans:{fam:'"Noto Sans TC"',css:null},serif:{fam:'"Noto Serif TC"',css:"Noto+Serif+TC:wght@400;700"},kai:{fam:'"LXGW WenKai TC"',css:"LXGW+WenKai+TC:wght@400;700"}};
 const fontLinks={};
 async function ensureFont(key,weight,text){
   const f=FONTS[key]||FONTS.sans;
@@ -2561,8 +2563,8 @@ addEventListener("resize",igFit);igFit();
 /* ================= 2. 合併列印 ================= */
 const MM={name:"",bytes:null,pages:[],page:0,fields:[],cur:0,rows:[],mode:"pick",rec:0,draw:false,grid:[1,1]};
 const GRIDS=[[1,1,"1 格"],[2,1,"2 格左右"],[1,2,"2 格上下"],[2,2,"4 格"],[2,3,"6 格"],[2,4,"8 格"],[3,3,"9 格"]];
-const ALIGNS=[["left","靠左"],["center","置中"],["right","靠右"]],FAMS=[["sans","黑體"],["serif","明體"],["kai","楷體"]];
-const newField=()=>({id:"f"+Math.random().toString(36).slice(2,8),items:[],rects:[],align:"center",font:"sans",bold:false});
+const ALIGNS=[["left","靠左"],["center","置中"],["right","靠右"]],FAMS=[["line","LINE Seed"],["sans","黑體"],["serif","明體"],["kai","楷體"]];
+const newField=()=>({id:"f"+Math.random().toString(36).slice(2,8),items:[],rects:[],align:"center",font:"line",bold:false});
 MM.fields=[newField()];
 
 /* 讀 PDF：每頁畫成圖、抓出所有文字和位置 */
@@ -2582,6 +2584,9 @@ async function mmOpen(file){
       await p.render({canvasContext:g,viewport:vpR}).promise;
       const tc=await p.getTextContent();
       const pg={vp,vpR,R,c,items:[],raw:mmRaw(tc.items,vp)};mmSmall(pg);pages.push(pg);
+      /* 原字是不是粗體：看 PDF 裡的字型名稱 */
+      pg.raw.forEach(it=>{try{const fo=it.fn&&p.commonObjs.has(it.fn)&&p.commonObjs.get(it.fn);
+        it.bold=!!fo&&(fo.bold||fo.black||/bold|black|heavy|semi|demi|w[6-9]\b|[6-9]00/i.test(fo.name||""))}catch(_){}});
     }
     MM.name=file.name;MM.bytes=buf;MM.pages=pages;MM.page=0;MM.fields=[newField()];MM.cur=0;MM.rec=0;MM.draw=false;MM.grid=mmDetect(pages[0]);
   },"讀取 PDF…");}catch(e){console.error(e);Sfx.result(false);toast(e.message==="lib"?"需要網路才能讀取 PDF":"這個 PDF 無法讀取");return}
@@ -2594,7 +2599,7 @@ async function mmOpen(file){
 function mmRaw(raw,vp){
   return raw.filter(it=>it.str&&it.str.trim()&&it.transform&&Math.abs(it.transform[1])<.01&&Math.abs(it.transform[2])<.01&&it.width>0).map(it=>{
     const [a,b,c,d,e,f]=it.transform,fh=Math.abs(d)||it.height||10;
-    const o={s:it.str,x1:e,x2:e+it.width,y1:f-fh*.22,y2:f+fh*.88,base:f,fh,pw:it.width};return Object.assign(o,mmPct(vp,o))});
+    const o={s:it.str,x1:e,x2:e+it.width,y1:f-fh*.22,y2:f+fh*.88,base:f,fh,pw:it.width,fn:it.fontName};return Object.assign(o,mmPct(vp,o))});
 }
 /* 同一行、緊貼的文字塊合併成一段；位置換算成頁面百分比 */
 function mmItems(raw,vp){
@@ -2716,6 +2721,123 @@ function mmColors(pg,g){
   }
   colCache.set(key,res);return res;
 }
+/* 真的拿掉 PDF 裡原本的字：落在欄位範圍的文字指令改成「不畫出來」（3 Tr，排版不動）。
+   改完重畫一次跟原頁比對：範圍外有變＝拿太多，整頁退回原檔；範圍內沒拿乾淨的才用底色蓋 */
+const L1=u=>{let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return s};
+const U8=s=>{const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i)&255;return u};
+const mMul=(m,n)=>[m[0]*n[0]+m[1]*n[2],m[0]*n[1]+m[1]*n[3],m[2]*n[0]+m[3]*n[2],m[2]*n[1]+m[3]*n[3],m[4]*n[0]+m[5]*n[2]+n[4],m[4]*n[1]+m[5]*n[3]+n[5]],mI=[1,0,0,1,0,0];
+function pdfOps(s){
+  const ops=[],n=s.length,WS=c=>c===32||c===10||c===13||c===9||c===12||c===0,DL=c=>c===40||c===41||c===60||c===62||c===91||c===93||c===123||c===125||c===47||c===37;
+  let args=[],a0=-1,i=0;
+  while(i<n){const c=s.charCodeAt(i);
+    if(WS(c)){i++;continue}
+    if(c===37){while(i<n&&s.charCodeAt(i)!==10&&s.charCodeAt(i)!==13)i++;continue}
+    const st=i;let tok;
+    if(c===40){let d=1;i++;while(i<n&&d){const h=s.charCodeAt(i);if(h===92){i+=2;continue}if(h===40)d++;else if(h===41)d--;i++}tok={t:"s"}}
+    else if(c===60&&s.charCodeAt(i+1)===60){i+=2;tok={t:"d"}}
+    else if(c===62&&s.charCodeAt(i+1)===62){i+=2;tok={t:"d"}}
+    else if(c===60){while(i<n&&s.charCodeAt(i)!==62)i++;i++;tok={t:"s"}}
+    else if(c===47){i++;while(i<n&&!WS(s.charCodeAt(i))&&!DL(s.charCodeAt(i)))i++;tok={t:"n",v:s.slice(st+1,i)}}
+    else if(DL(c)){i++;tok={t:"p"}}
+    else{while(i<n&&!WS(s.charCodeAt(i))&&!DL(s.charCodeAt(i)))i++;const w=s.slice(st,i);
+      if(/^[+-]?(\d+\.?\d*|\.\d+)$/.test(w))tok={t:"#",v:parseFloat(w)};
+      else if(w==="true"||w==="false"||w==="null")tok={t:"k"};
+      else{ops.push({op:w,args,start:a0<0?st:a0,end:i});args=[];a0=-1;
+        if(w==="BI"){const re=/\sEI(?=\s|$)/g;re.lastIndex=i;const r=re.exec(s);i=r?r.index+3:n;ops[ops.length-1].end=i}
+        continue}}
+    if(a0<0)a0=st;args.push(tok);
+  }
+  return ops;
+}
+function mmScan(P,doc,s,res,ctm,tr,boxes,xo,depth){
+  const hides=[],stack=[];let Tm=mI,Tlm=mI,TL=0;
+  const hit=(x,y)=>boxes.some(b=>x>=b.x1-b.fh*.3&&x<=b.x2-b.fh*.15&&y>=b.y1-b.fh*.15&&y<=b.y1+b.fh*.6);
+  const ops=pdfOps(s);
+  /* 後面先重新定位才會再畫字＝這段字刪掉也不影響其他字的位置，可以直接刪；否則只設成不畫出來 */
+  const free=n=>{for(let k=n+1;k<ops.length;k++){const q=ops[k].op;if(/^(Td|TD|Tm|T\*|ET|BT)$/.test(q))return true;if(/^(Tj|TJ|'|")$/.test(q))return false}return true};
+  for(const [oi,o] of ops.entries()){const a=o.args.filter(t=>t.t==="#").map(t=>t.v);
+    switch(o.op){
+      case"q":stack.push([ctm,tr]);break;
+      case"Q":if(stack.length)[ctm,tr]=stack.pop();break;
+      case"cm":if(a.length>=6)ctm=mMul(a.slice(-6),ctm);break;
+      case"BT":Tm=Tlm=mI;break;
+      case"Tr":if(a.length)tr=a[a.length-1];break;
+      case"TL":TL=a[0]||0;break;
+      case"Td":Tlm=Tm=mMul([1,0,0,1,a[0]||0,a[1]||0],Tlm);break;
+      case"TD":TL=-(a[1]||0);Tlm=Tm=mMul([1,0,0,1,a[0]||0,a[1]||0],Tlm);break;
+      case"Tm":if(a.length>=6)Tlm=Tm=a.slice(-6);break;
+      case"T*":Tlm=Tm=mMul([1,0,0,1,0,-TL],Tlm);break;
+      case"'":case'"':Tlm=Tm=mMul([1,0,0,1,0,-TL],Tlm);
+      case"Tj":case"TJ":{const m=mMul(Tm,ctm);if(tr!==3&&hit(m[4],m[5]))hides.push({start:o.start,end:o.end,tr,del:(o.op==="Tj"||o.op==="TJ")&&free(oi)});break}
+      case"Do":{if(depth>6)break;const nm=o.args.find(t=>t.t==="n");if(!nm||!res)break;
+        const xd=res.lookupMaybe(P.PDFName.of("XObject"),P.PDFDict),ref=xd&&xd.get(P.PDFName.of(nm.v));
+        const st=ref instanceof P.PDFRef?doc.context.lookup(ref):null;if(!st||!st.dict)break;
+        if(String(st.dict.lookup(P.PDFName.of("Subtype")))!=="/Form")break;
+        const k=ref.toString();let e=xo.get(k);
+        if(!e){let src;try{src=L1(st instanceof P.PDFRawStream?P.decodePDFRawStream(st).decode():st.getContents())}catch(_){break}
+          e={ref,st,s:src,hides:new Map()};xo.set(k,e)}
+        const ma=st.dict.lookupMaybe(P.PDFName.of("Matrix"),P.PDFArray),mat=ma?ma.asArray().map(x=>x.asNumber?x.asNumber():0):mI;
+        const r2=st.dict.lookupMaybe(P.PDFName.of("Resources"),P.PDFDict)||res;
+        mmScan(P,doc,e.s,r2,mMul(mat.length===6?mat:mI,ctm),tr,boxes,xo,depth+1).forEach(h=>{if(!e.hides.has(h.start))e.hides.set(h.start,h)});break}
+    }
+  }
+  return hides;
+}
+function mmApplyHides(s,hides){
+  let out="",at=0;[...hides].sort((p,q)=>p.start-q.start).forEach(h=>{if(h.start<at)return;out+=s.slice(at,h.start)+(h.del?" ":" 3 Tr "+s.slice(h.start,h.end)+` ${h.tr} Tr `);at=h.end});
+  return out+s.slice(at);
+}
+const MMC={key:"",res:null};
+async function mmClean(){
+  const fl=mmValid(),boxes=MM.pages.map((_,pi)=>fl.flatMap(({f})=>mmGeos(f,pi)).filter(Boolean));
+  const key=MM.name+MM.bytes.length+JSON.stringify(boxes.map(bs=>bs.map(b=>[b.x1,b.y1,b.x2,b.y2].map(v=>Math.round(v*10)))));
+  if(MMC.key===key&&MMC.res)return MMC.res;
+  const res={bytes:null,pages:MM.pages.map(()=>({ok:false,c:null,removed:[]}))};
+  try{
+    const P=await getPdfLib(),doc=await P.PDFDocument.load(MM.bytes,{ignoreEncryption:true}),xo=new Map();
+    const pages=doc.getPages().slice(0,MM.pages.length);let any=false;
+    pages.forEach((page,pi)=>{if(!boxes[pi].length)return;
+      const ct=page.node.Contents();if(!ct)return;
+      const sts=ct instanceof P.PDFArray?ct.asArray().map(r=>doc.context.lookup(r)):[ct];
+      const s=sts.map(st=>L1(st instanceof P.PDFRawStream?P.decodePDFRawStream(st).decode():st.getContents())).join("\n");
+      const hides=mmScan(P,doc,s,page.node.Resources(),mI,0,boxes[pi],xo,0);
+      if(!hides.length)return;any=true;
+      page.node.set(P.PDFName.of("Contents"),doc.context.register(doc.context.flateStream(U8(mmApplyHides(s,hides)))));
+    });
+    xo.forEach(e=>{if(!e.hides.size)return;any=true;
+      const ns=doc.context.flateStream(U8(mmApplyHides(e.s,[...e.hides.values()])));
+      for(const [k,v] of e.st.dict.entries()){const n=String(k);if(n!=="/Filter"&&n!=="/DecodeParms"&&n!=="/Length")ns.dict.set(k,v)}
+      doc.context.assign(e.ref,ns)});
+    if(any){
+      const bytes=await doc.save(),L=await getPdfjs();
+      const pd=await L.getDocument({data:bytes.slice(),cMapUrl:pdfjsBase+"cmaps/",cMapPacked:true,standardFontDataUrl:pdfjsBase+"standard_fonts/"}).promise;
+      for(let pi=0;pi<MM.pages.length;pi++){if(!boxes[pi].length)continue;
+        const pg=MM.pages[pi],p=await pd.getPage(pi+1),c=document.createElement("canvas");c.width=pg.c.width;c.height=pg.c.height;
+        const g=c.getContext("2d",{willReadFrequently:true});g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);
+        await p.render({canvasContext:g,viewport:pg.vpR}).promise;
+        res.pages[pi]=mmCompare(pg,c,boxes[pi]);
+      }
+      res.bytes=bytes;
+    }
+  }catch(e){console.warn("mmClean",e)}
+  MMC.key=key;MMC.res=res;return res;
+}
+/* 比對：範圍外（各框外擴 2pt）有明顯不同＝拿太多，整頁不用；範圍內原本的字有八成五以上不見＝算拿乾淨 */
+function mmCompare(pg,c,boxes){
+  const W=pg.c.width,H=pg.c.height,A=pg.c.getContext("2d",{willReadFrequently:true}).getImageData(0,0,W,H).data,B=c.getContext("2d").getImageData(0,0,W,H).data;
+  const px=boxes.map(b=>{const r=pg.vpR.convertToViewportRectangle([b.x1-2,b.y1-2,b.x2+2,b.y2+2]);return [Math.min(r[0],r[2]),Math.min(r[1],r[3]),Math.max(r[0],r[2]),Math.max(r[1],r[3])]});
+  const D=k=>Math.max(Math.abs(A[k]-B[k]),Math.abs(A[k+1]-B[k+1]),Math.abs(A[k+2]-B[k+2]));
+  let bad=0,m=0;
+  for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){if(px.some(r=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3]))continue;m++;if(D((y*W+x)*4)>40)bad++}
+  if(bad>Math.max(6,m*.0004))return {ok:false,c:null,removed:[]};
+  const removed=boxes.map(b=>{const r=pg.vpR.convertToViewportRectangle([b.x1-.5,b.y1-.5,b.x2+.5,b.y2+.5]);
+    const X1=Math.max(0,Math.floor(Math.min(r[0],r[2]))),Y1=Math.max(0,Math.floor(Math.min(r[1],r[3]))),X2=Math.min(W,Math.ceil(Math.max(r[0],r[2]))),Y2=Math.min(H,Math.ceil(Math.max(r[1],r[3])));
+    let ink=0,gone=0;const bg=b.bg||[255,255,255];
+    for(let y=Y1;y<Y2;y++)for(let x=X1;x<X2;x++){const k=(y*W+x)*4;
+      if(Math.hypot(A[k]-bg[0],A[k+1]-bg[1],A[k+2]-bg[2])>60){ink++;if(D(k)>40)gone++}}
+    return ink>0&&gone/ink>.85});
+  return {ok:true,c,removed};
+}
 /* 名單 */
 function mmDecode(buf){try{return new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(_){try{return new TextDecoder("big5").decode(buf)}catch(__){return new TextDecoder().decode(buf)}}}
 function splitLine(l,sep){if(!sep)return [l.trim()];const out=[];let cur="",q=false;
@@ -2750,7 +2872,7 @@ function mmView(){
   const v=$("#mmView");
   $("#mmDraw").hidden=!MM.bytes||MM.mode!=="pick";
   $("#mmDraw").setAttribute("aria-pressed",MM.draw);$("#mmDraw").classList.toggle("primary",MM.draw);
-  const ps=$("#mmPageStep");ps.hidden=MM.pages.length<2;ps.querySelector("span").textContent=`${MM.page+1} / ${MM.pages.length} 頁`;
+  mmGuide();const ps=$("#mmPageStep");ps.hidden=MM.pages.length<2;ps.querySelector("span").textContent=`${MM.page+1} / ${MM.pages.length} 頁`;
   ps.querySelector('[data-d="-1"]').disabled=MM.page<=0;ps.querySelector('[data-d="1"]').disabled=MM.page>=MM.pages.length-1;
   const K=mmSets(),rs=$("#mmRecStep");rs.hidden=MM.mode!=="preview"||!MM.rows.length;rs.querySelector("span").textContent=`${MM.rec+1} / ${K} ${mmPer()>1?"張":"份"}`;
   rs.querySelector('[data-d="-1"]').disabled=MM.rec<=0;rs.querySelector('[data-d="1"]').disabled=MM.rec>=K-1;
@@ -2774,7 +2896,7 @@ function mmView(){
       const all=[...f.items.filter(r=>r.p===MM.page).map(r=>pg2.items[r.i]),...f.rects.filter(r=>r.p===MM.page)].filter(Boolean);
       const home=all.length?C.at((all[0].x1+all[0].x2)/2,(all[0].y1+all[0].y2)/2):-1;
       gs.forEach((g,j)=>{if(!g||j===home)return;const o=mmPct(pg2.vp,g);
-        boxes.push(`<div class="tb ghost ${fi===MM.cur?"on":"as"}" style="left:${o.l}%;top:${o.t}%;width:${o.w}%;height:${o.h}%"></div>`)})})}
+        boxes.push(`<div class="tb ghost ${fi===MM.cur?"on":"as"}" data-n="${fi+1}" style="left:${o.l}%;top:${o.t}%;width:${o.w}%;height:${o.h}%"></div>`)})})}
   ov.innerHTML=boxes.join("");
   /* 文字層：透明字疊在原字上，可以直接反白 */
   const k=st.clientWidth/pg.vp.width;
@@ -2797,8 +2919,8 @@ function mmReadSel(){
     const sr=sp.getBoundingClientRect(),r=document.createRange();r.setStart(tn,a);r.setEnd(tn,b);const pr=r.getBoundingClientRect();
     const x1=it.x1+(pr.left-sr.left)/sr.width*it.pw,x2=it.x1+(pr.right-sr.left)/sr.width*it.pw;
     const last=pieces[pieces.length-1];
-    if(last&&Math.abs(last.base-it.base)<it.fh*.25&&x1-last.x2<it.fh*1.2&&x1>last.x1){last.x2=Math.max(last.x2,x2);last.s+=txt;last.fh=Math.max(last.fh,it.fh);return}
-    pieces.push({s:txt,x1,x2,base:it.base,fh:it.fh})});
+    if(last&&Math.abs(last.base-it.base)<it.fh*.25&&x1-last.x2<it.fh*1.2&&x1>last.x1){last.x2=Math.max(last.x2,x2);last.s+=txt;last.fh=Math.max(last.fh,it.fh);last.bold=last.bold||!!it.bold;return}
+    pieces.push({s:txt,x1,x2,base:it.base,fh:it.fh,bold:!!it.bold})});
   if(!pieces.length)return null;
   pieces.forEach((o,j)=>{o.y1=o.base-o.fh*.22;o.y2=o.base+o.fh*.88;o.p=MM.page;o.first=j===0;Object.assign(o,mmPct(pg.vp,o))});
   return {pieces,text:pieces.map(x=>x.s).join("")};
@@ -2810,28 +2932,33 @@ function mmPend(p){
   mmSel=p;
   if(!p||curTab!=="mm"){if(!mmCfm.hidden){mmCfm.hidden=true}return}
   const cur=MM.fields[MM.cur],empty=!cur.rects.length&&!cur.items.length,nxt=empty?MM.cur+1:MM.fields.length+1;
-  const was=mmCfm.hidden;
-  mmCfm.innerHTML=`<b>${esc(p.text)}</b>${empty?"":`<button data-cf="add">加到欄位 ${MM.cur+1}</button>`}<button class="primary" data-cf="new" data-sfx="">確認為欄位 ${nxt}</button>`;
+  const was=mmCfm.hidden,p0=p.pieces[0],cx=(p0.x1+p0.x2)/2,cy=(p0.y1+p0.y2)/2;
+  /* 多格：選到的是別格自動套用的位置 */
+  const auto=mmPer()>1&&MM.fields.findIndex(f=>mmGeos(f,MM.page).some(g=>g&&cx>=g.x1&&cx<=g.x2&&cy>=g.y1&&cy<=g.y2));
+  if(auto>=0&&auto!==false){mmCfm.innerHTML=`<b>這格已經自動套用欄位 ${auto+1}</b><button class="primary" data-cf="ok" data-sfx="">知道了</button>`}
+  else mmCfm.innerHTML=`<b>「${esc(p.text)}」</b>${empty?"":`<button data-cf="add">跟欄位 ${MM.cur+1} 一起換</button>`}<button class="primary" data-cf="new" data-sfx="">換成名單第 ${nxt} 欄</button>`;
   mmCfm.hidden=false;
   if(was&&!reduceMotion())mmCfm.animate([{opacity:0,transform:"translate(-50%,10px)"},{opacity:1,transform:"translate(-50%,0)"}],{duration:MO.base,easing:MO.out});
 }
 let selT;document.addEventListener("selectionchange",()=>{clearTimeout(selT);selT=setTimeout(()=>mmPend(mmReadSel()),120)});
 mmCfm.addEventListener("click",e=>{const b=e.target.closest("[data-cf]");if(!b||!mmSel)return;
+  if(b.dataset.cf==="ok"){getSelection().removeAllRanges();mmPend(null);return}
   const cur=MM.fields[MM.cur],empty=!cur.rects.length&&!cur.items.length;
   if(b.dataset.cf==="new"&&!empty){MM.fields.push(newField());MM.cur=MM.fields.length-1}
-  const n=MM.cur+1;MM.fields[MM.cur].rects.push(...mmSel.pieces);
-  getSelection().removeAllRanges();mmPend(null);Sfx.play("ok");toast(`已設為欄位 ${n}，對應名單第 ${n} 欄`);
+  const n=MM.cur+1,F=MM.fields[MM.cur];if(!F.rects.length&&!F.items.length)F.bold=mmSel.pieces.some(x=>x.bold);F.rects.push(...mmSel.pieces);
+  getSelection().removeAllRanges();mmPend(null);Sfx.play("ok");toast(`這裡會換成名單第 ${n} 欄`);
   mmView();mmFieldsUI();mmTable();mmGen()});
 /* 預覽：蓋掉原字、畫上名單內容 */
 async function mmPaintPreview(cv,pi,rec){
   const tok=(mmPaintPreview.t=(mmPaintPreview.t||0)+1);
-  const N=mmPer(),jobs=mmValid().flatMap(({f,i})=>mmGeos(f,pi).map((g,j)=>({f,i,g,v:mmVal(rec*N+j,i)}))).filter(j=>j.g);
+  const N=mmPer(),jobs=mmValid().flatMap(({f,i})=>mmGeos(f,pi).map((g,j)=>({f,i,g,v:mmVal(mmRec(rec,j),i)}))).filter(j=>j.g);
   await Promise.all(jobs.map(j=>ensureFont(j.f.font,j.f.bold?700:400,j.v)));
+  const C=(await mmClean()).pages[pi]||{};
   if(tok!==mmPaintPreview.t)return;
-  const pg=MM.pages[pi],g=cv.getContext("2d");g.drawImage(pg.c,0,0);
-  jobs.forEach(j=>{
+  const pg=MM.pages[pi],g=cv.getContext("2d");g.drawImage(C.ok?C.c:pg.c,0,0);
+  jobs.forEach((j,k)=>{
     const r=pg.vpR.convertToViewportRectangle([j.g.x1-.8,j.g.y1-.8,j.g.x2+.8,j.g.y2+.8]);
-    g.fillStyle=`rgb(${j.g.bg})`;g.fillRect(Math.min(r[0],r[2]),Math.min(r[1],r[3]),Math.abs(r[2]-r[0]),Math.abs(r[3]-r[1]));
+    if(!(C.ok&&C.removed[k])){g.fillStyle=`rgb(${j.g.bg})`;g.fillRect(Math.min(r[0],r[2]),Math.min(r[1],r[3]),Math.abs(r[2]-r[0]),Math.abs(r[3]-r[1]))}
     if(!j.v)return;
     const fam=FONTS[j.f.font].fam,w=j.f.bold?700:400;
     let fs=j.g.fh;g.font=`${w} ${fs*pg.R}px ${fam}`;
@@ -2930,7 +3057,17 @@ function mmTable(){
     ${show.map(r=>`<tr>${Array.from({length:cols},(_,c)=>`<td>${esc(r[c]??"")}</td>`).join("")}</tr>`).join("")}</table>${MM.rows.length>5?`<p class="sub" style="margin:8px 0 0">還有 ${MM.rows.length-5} 筆</p>`:""}`;
 }
 const mmSets=()=>Math.ceil(MM.rows.length/mmPer());
-function mmGen(){
+/* 第 k 張第 j 格放誰：名單比一頁的格數少就重複填滿；否則依序，最後一張多的格子留空 */
+const mmRec=(k,j)=>{const n=MM.rows.length,N=mmPer();return n&&n<N?j%n:k*N+j};
+function mmGuide(){
+  const N=mmPer(),t=!MM.bytes?"第 1 步：上傳要套用的 PDF（例如卡片、名牌、感謝狀）。"
+    :!mmValid().length?`第 2 步：在頁面上用滑鼠反白要換成名單內容的字（例如名字），再按下面跳出來的「換成名單第 1 欄」。${N>1?`這頁有 ${N} 格，選其中一格就好，其他格會自動跟著換。`:""}沒有可以反白的字，就按「畫框」拖出要換的區域。`
+    :!MM.rows.length?"第 3 步：到「名單」上傳 Excel 或直接貼上，第 1 欄會填進欄位 1，第 2 欄填進欄位 2。要再換其他字就繼續反白。"
+    :MM.mode==="preview"?`${N>1&&MM.rows.length<N?`名單只有 ${MM.rows.length} 筆，會重複填滿這一頁的 ${N} 格。`:""}這是第 ${MM.rec+1} ${N>1?"張":"份"}的樣子，用右上的箭頭翻下一${N>1?"張":"份"}；沒問題就按「一鍵產生 PDF」。`
+    :"都設定好了。切到「預覽」看看每一份，再按「一鍵產生 PDF」。";
+  const el=$("#mmGuide");if(el&&el.textContent!==t)el.textContent=t;
+}
+function mmGen(){mmGuide();
   const n=MM.rows.length,ok=!!MM.bytes&&n>0&&mmValid().length>0;
   $("#mmN").textContent=n;$("#mmNs").textContent=MM.bytes?`份，共 ${mmSets()*MM.pages.length} 頁`:"份";
   $("#mmGo").disabled=!ok;
@@ -2948,20 +3085,21 @@ $("#mmGo").addEventListener("click",async()=>{
   const fl=mmValid(),rows=MM.rows.length;
   try{const blob=await busyRun(async()=>{
     const P=await getPdfLib(),label=Busy.el&&Busy.el.querySelector(".busy-t");
-    const src=await P.PDFDocument.load(MM.bytes,{ignoreEncryption:true}),out=await P.PDFDocument.create();
+    const CL=await mmClean(),src=await P.PDFDocument.load(MM.bytes,{ignoreEncryption:true}),out=await P.PDFDocument.create();
+    const cln=CL.bytes?await P.PDFDocument.load(CL.bytes,{ignoreEncryption:true}):null;
     const sp=src.getPages().slice(0,MM.pages.length);
-    const boxes=sp.map(p=>p.getCropBox());
-    const emb=await out.embedPages(sp,boxes.map(b=>({left:b.x,bottom:b.y,right:b.x+b.width,top:b.y+b.height})));
+    const boxes=sp.map(p=>p.getCropBox()),use=sp.map((_,pi)=>!!(cln&&CL.pages[pi].ok));
+    const emb=[];for(let pi=0;pi<sp.length;pi++){const b=boxes[pi];emb.push(await out.embedPage((use[pi]?cln.getPages()[pi]:sp[pi]),{left:b.x,bottom:b.y,right:b.x+b.width,top:b.y+b.height}))}
     const N=mmPer(),sets=mmSets(),geos=sp.map((_,pi)=>fl.flatMap(({f,i})=>mmGeos(f,pi).map((g,j)=>({f,i,g,j}))).filter(x=>x.g));
     for(const {f,i} of fl)await ensureFont(f.font,f.bold?700:400,MM.rows.map(r=>(r[i]||"")).join(""));
     for(let r=0;r<sets;r++){
       for(let pi=0;pi<sp.length;pi++){
         const b=boxes[pi],pg=out.addPage([b.width,b.height]);pg.drawPage(emb[pi],{x:0,y:0});
         const rot=sp[pi].getRotation().angle;if(rot)pg.setRotation(P.degrees(rot));
-        for(const {f,i,g,j} of geos[pi]){
+        for(const [k,{f,i,g,j}] of geos[pi].entries()){
           const ox=-b.x,oy=-b.y;
-          pg.drawRectangle({x:g.x1-.8+ox,y:g.y1-.8+oy,width:g.x2-g.x1+1.6,height:g.y2-g.y1+1.6,color:P.rgb(g.bg[0]/255,g.bg[1]/255,g.bg[2]/255)});
-          const v=mmVal(r*N+j,i);if(!v)continue;
+          if(!(use[pi]&&CL.pages[pi].removed[k]))pg.drawRectangle({x:g.x1-.8+ox,y:g.y1-.8+oy,width:g.x2-g.x1+1.6,height:g.y2-g.y1+1.6,color:P.rgb(g.bg[0]/255,g.bg[1]/255,g.bg[2]/255)});
+          const v=mmVal(mmRec(r,j),i);if(!v)continue;
           let fh=g.fh;const fam=FONTS[f.font].fam,w=f.bold?700:400;
           let t=await textPng(v,fam,w,fh,g.fg);
           const mw=g.maxW||b.width-24;if(t.tw>mw){fh*=mw/t.tw;t=await textPng(v,fam,w,fh,g.fg)}
