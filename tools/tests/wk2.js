@@ -9,24 +9,26 @@ for(const [w,h,touch,tag] of [[390,780,true,'mob'],[1366,800,false,'desk']]){
  const p=await mk(w,h,'light',touch);await p.context().clock.setFixedTime(NOW);await p.reload();await p.waitForTimeout(1800);
  await p.waitForFunction(()=>!document.getElementById('splash'),null,{timeout:8000}).catch(()=>{});
  await p.evaluate(()=>setSection('done',{instant:true}));await p.waitForTimeout(600);
+ /* 電腦三欄（2026-12-06）：每週報告在中間那欄 #doneRep、直接攤開（標題列 .wk-hd，不是可收合的 summary）；手機照舊在 #doneList 裡、可收合 */
+ const R=touch?'#doneList .wk-rep':'#doneRep .wk-rep',HD=touch?'summary':'.wk-hd';
  const weeks=await p.$$eval('#wksWal .hm-wc',x=>x.map(e=>e.dataset.week));
  ok(weeks.includes('2026-09-21'),tag+'：沒有完成紀錄、但有每週報告的週（9/21）也列得出來：'+weeks.join(','));
  /* 2026-12-06：週五起下一週那張卡先出現、排最前面（這一週做的事是下一週開會用的），「生成」在那張卡；週一到週四不提前 */
  ok(weeks[0]==='2026-11-02',tag+'：週五：下一週（11/02）的卡先出現在最前面：'+weeks[0]);
  ok(await p.evaluate(()=>repWeek('2026-10-28')==='2026-10-26'&&repWeek('2026-10-29')==='2026-10-26'&&repWeek('2026-10-30')==='2026-11-02'&&repWeek('2026-11-01')==='2026-11-02'&&repWeek('2026-11-02')==='2026-11-02'),tag+'：報告歸哪一週：週一到週四當週、週五到週日下一週');
  await p.evaluate(()=>doneWeekShow('2026-10-26',{instant:true}));await p.waitForTimeout(1200);
- ok(await p.evaluate(()=>(doneWeek||doneWeeks(doneItems())[0][0])==='2026-10-26')&&!!(await p.$('#doneList .wk-rep .week')),tag+'：進到本週：最上方有每週報告卡');
- const top=await p.evaluate(()=>{const r=document.querySelector('#doneList .wk-rep').getBoundingClientRect(),c=document.querySelector('#doneList .cps').getBoundingClientRect();return r.top<c.top});
+ ok(await p.evaluate(()=>(doneWeek||doneWeeks(doneItems())[0][0])==='2026-10-26')&&!!(await p.$(R+' .week')),tag+'：進到本週：最上方有每週報告卡');
+ const top=await p.evaluate(R=>{const r=document.querySelector(R).getBoundingClientRect(),c=document.querySelector('#doneList .cps').getBoundingClientRect();return r.top<c.top||r.right<=c.left},R);   /* 手機在上面、電腦三欄在左邊 */
  ok(top,tag+'：每週報告在完成紀錄卡片上面');
- ok(/每週報告/.test(await p.$eval('#doneList .wk-rep .week summary',e=>e.textContent)),tag+'：卡片標題寫「每週報告」');
- await p.click('#doneList .wk-rep .week summary');await p.waitForTimeout(900);
- ok(await p.$eval('#doneList .wk-rep .week',e=>e.open&&e.querySelector('.week-text').textContent.includes('權益部')),tag+'：點開看到那一週的報告內容');
- ok(await p.$$eval('#doneList .wk-rep [data-addweek]',x=>x.length&&x.every(e=>getComputedStyle(e).display==='none')),tag+'：沒登入看不到「新增」');
- ok(!(await p.$('#doneList .wk-rep [data-genweek]')),tag+'：週五：本週那張沒有「生成」（改在下一週那張）');
+ ok(/每週報告/.test(await p.$eval(R+' .week '+HD,e=>e.textContent)),tag+'：卡片標題寫「每週報告」');
+ if(touch){await p.click(R+' .week summary');await p.waitForTimeout(900)}
+ ok(await p.$eval(R+' .week',e=>(e.open||e.classList.contains('flat'))&&e.querySelector('.week-text').textContent.includes('權益部')),tag+'：點開看到那一週的報告內容');
+ ok(await p.$$eval(R+' [data-addweek]',x=>x.length&&x.every(e=>getComputedStyle(e).display==='none')),tag+'：沒登入看不到「新增」');
+ ok(!(await p.$(R+' [data-genweek]')),tag+'：週五：本週那張沒有「生成」（改在下一週那張）');
  await p.screenshot({path:`wk2_${tag}_rep.png`});
  /* 沒有報告的週 */
  await p.evaluate(()=>{state.weeks=state.weeks.filter(x=>wkStart(x.date)!=='2026-10-26');renderDone();weekDotSync()});await p.waitForTimeout(400);
- ok(/這週還沒有報告/.test(await p.$eval('#doneList .wk-rep',e=>e.textContent)),tag+'：沒有報告的週寫「這週還沒有報告」');
+ ok(/這週還沒有報告/.test(await p.$eval(R,e=>e.textContent)),tag+'：沒有報告的週寫「這週還沒有報告」');
  ok(await p.$eval('#tabbar [data-tab=done]',e=>e.classList.contains('due')),tag+'：週五起還沒產出：完成紀錄分頁鈕有紅點');
  await p.screenshot({path:`wk2_${tag}_none.png`});
  /* 自動更新（登入後；2026-12-06：不用再按「生成」，做過的事自動出現，可以手動調整、改回自動） */
@@ -35,7 +37,7 @@ for(const [w,h,touch,tag] of [[390,780,true,'mob'],[1366,800,false,'desk']]){
  await p.evaluate(()=>{const e=state.events.find(x=>!x.doneAt);e.report=true;e.reportAt=nowStr();window.__ev=e.name});
  const repOk=await p.evaluate(()=>reportOn(state.events.find(x=>x.name===window.__ev)));
  await p.evaluate(()=>doneWeekShow('2026-11-02',{instant:true}));await p.waitForTimeout(1200);
- const a1=await p.evaluate(()=>{const c=document.querySelector('#doneList .wk-rep [data-weekauto]');return {card:!!c,badge:!!c&&/自動更新/.test(c.querySelector('summary').textContent),txt:c?c.querySelector('.week-text').textContent:'',gen:!!document.querySelector('[data-genweek]'),n:state.weeks.length}});
+ const a1=await p.evaluate(([R,HD])=>{const c=document.querySelector(R+' [data-weekauto]');return {card:!!c,badge:!!c&&/自動更新/.test(c.querySelector(HD).textContent),txt:c?c.querySelector('.week-text').textContent:'',gen:!!document.querySelector('[data-genweek]'),n:state.weeks.length}},[R,HD]);
  ok(a1.card&&a1.badge&&!a1.gen&&a1.n===n0&&/週例行政工作回報/.test(a1.txt)&&(!repOk||a1.txt.includes(await p.evaluate(()=>window.__ev))),tag+'：下一週那張：直接看到自動更新的報告（還沒存任何東西）、沒有「生成」鈕 '+JSON.stringify({...a1,txt:a1.txt.length}));
  if(tag==='mob')await p.screenshot({path:'wk2_mob_next.png'});
  await p.evaluate(()=>settingSave(()=>{},'已儲存'));await p.waitForTimeout(1500);
@@ -47,13 +49,13 @@ for(const [w,h,touch,tag] of [[390,780,true,'mob'],[1366,800,false,'desk']]){
  ok(await p.evaluate(()=>{const w=state.weeks.filter(x=>x.date==='2026-11-02');return w.length===1&&w[0].text.includes(window.__ev2)}),tag+'：完成一張卡片後再存：同一份報告跟著更新，不會多一份');
  /* 手動調整：存了就照自己寫的，不再自動改；改回自動更新 */
  await p.evaluate(()=>{window.__asked=null;window.__ask0=ask;ask=async(t,f)=>{window.__asked={t,v:f[0].value};return {text:'我自己寫的報告'}}});
- await p.evaluate(()=>{const d=document.querySelector('#doneList .wk-rep [data-weekauto]');d.open=true});await p.waitForTimeout(300);
- await p.click('#doneList .wk-rep [data-weekauto] [data-editweek]');await p.waitForTimeout(1500);
+ await p.evaluate(R=>{const d=document.querySelector(R+' [data-weekauto]');d.open=true},R);await p.waitForTimeout(300);
+ await p.click(R+' [data-weekauto] [data-editweek]');await p.waitForTimeout(1500);
  await p.evaluate(()=>{state.events.filter(x=>!x.doneAt)[0].doneAt=today()});await p.evaluate(()=>settingSave(()=>{},'已儲存'));await p.waitForTimeout(1500);
- const a3=await p.evaluate(()=>({t:window.__asked&&window.__asked.t,w:state.weeks.filter(x=>x.date==='2026-11-02').map(x=>[x.auto,x.text]),badge:!!document.querySelector('#doneList .wk-rep [data-weekauto]'),back:!!document.querySelector('#doneList .wk-rep [data-autoweek]')}));
+ const a3=await p.evaluate(R=>({t:window.__asked&&window.__asked.t,w:state.weeks.filter(x=>x.date==='2026-11-02').map(x=>[x.auto,x.text]),badge:!!document.querySelector(R+' [data-weekauto]'),back:!!document.querySelector(R+' [data-autoweek]')}),R);
  ok(a3.t==='調整每週報告'&&a3.w.length===1&&a3.w[0][0]===false&&a3.w[0][1]==='我自己寫的報告'&&!a3.badge&&a3.back,tag+'：手動調整後照自己寫的，之後存檔不再自動改，出現「改回自動更新」 '+JSON.stringify(a3));
- await p.click('#doneList .wk-rep [data-autoweek]');await p.waitForTimeout(1500);
- ok(await p.evaluate(()=>{const w=state.weeks.filter(x=>x.date==='2026-11-02');return w.length===1&&wkLive(w[0])&&/週例行政工作回報/.test(w[0].text)&&!!document.querySelector('#doneList .wk-rep [data-weekauto]')}),tag+'：按「改回自動更新」：變回自動、內容重排');
+ await p.click(R+' [data-autoweek]');await p.waitForTimeout(1500);
+ ok(await p.evaluate(R=>{const w=state.weeks.filter(x=>x.date==='2026-11-02');return w.length===1&&wkLive(w[0])&&/週例行政工作回報/.test(w[0].text)&&!!document.querySelector(R+' [data-weekauto]')},R),tag+'：按「改回自動更新」：變回自動、內容重排');
  await p.evaluate(()=>{ask=window.__ask0});
  await p.screenshot({path:`wk2_${tag}_auto.png`});
  /* 設定與全站字樣 */
