@@ -1,93 +1,130 @@
-/* 核心｜即時回報新手引導（2026-11-24，DievE：新手只看介面，不知道怎麼完成、刪除）
-   第一次用的人（這台裝置沒看完過）：即時回報還沒有卡片時，右下角「＋」跳動並旁邊一句話；有卡片了，在第一張卡片上依序三個提示——
-   ①完成（右上角出現綠角、卡片朝那邊輕點兩下）②刪除（左上角、紅角）③點卡片編輯（寫完不用按完成：點外面就存好；做完的事才拖到右上角。卡片上的「完成」鈕 2026-11-25 拿掉）；氣泡都在第一張卡片下面。
-   看完或按「略過」就記在這台裝置（localStorage，只存一個「看過了」的記號，不上傳），不再出現；碰了卡片也算看過。設定頁「重看新手引導」把記號清掉再來一次。
-   只有能編輯的人看得到（跟 nav.js 的 fabSync 同一個條件）：fabSync 每次重畫後把「現在能不能出現」交進來（tourSync），這裡自己等畫面穩了再判斷。
-   提示氣泡 #tour 是 fixed 的一個節點，位置每次現量；不碰卡片的樣式（卡片被框起來用 .tour-hl）。 */
-const TOUR_KEY="workboard:tour-live2",TOUR_N=3;   /* 記號 2026-11-25 換成 -live2：卡片上的「完成」鈕拿掉，看過舊引導的人再看一次拖曳完成（舊記號 workboard:tour-live 不再讀） */
-/* 讀不到儲存空間（無痕、被擋）：當作看過，不要每次開頁都跳。自動化測試（navigator.webdriver）也當作看過：舊測試各自開頁、不會先點掉引導；引導自己的測試 tr1.js 把這個旗標蓋掉 */
+/* 核心｜跟著做一次的新手引導（2026-12-06 重寫，DievE：教學重點兩個——①開新卡片、打字、收回、自動儲存、刪除、拖到右上角完成；②到完成紀錄看每一週自己做了什麼）
+   在真的畫面上一步一步帶著做：每一步一個氣泡指著要按的地方，使用者真的做了才進下一步（「下一步」只出現在只要看的那幾步），隨時可以「結束」。
+   練習模式（tourSand）：引導一開始把整份資料記下來；引導進行中 persist／fsPersist／prepareSave 不寫任何東西（save.js、store.js 的入口各自先問 tourSand），
+   所以練習建的卡片、刪除、完成都只在這個畫面上；結束（做完、按「結束」）就換回開始時那一份，練習的卡片全部消失。重新整理或離開頁面也一樣什麼都沒存。
+   - 誰看得到：能編輯即時回報的人（跟 nav.js 的 fabSync 同一個條件）。第一次用（這台裝置沒看過）時＋鈕旁邊先問一句「要不要跟著做一次」；
+     設定「重看新手引導」與使用說明頁最上面「跟著做一次」直接開始。看過的記號只存在這台裝置（localStorage），不上傳。
+   - 氣泡 #tour 是 fixed 的一個節點，每 300ms 對一次位置與「這一步做完了沒」（只在引導中）；不碰卡片的樣式，指著的那個元素加 .tour-hl。
+   - 自動化測試（navigator.webdriver）不自動問；引導自己的測試 tr1.js 把旗標蓋掉。 */
+const TOUR_KEY="workboard:tour-live3";   /* 2026-12-06 換成 -live3：改成跟著做的引導，看過舊三步提示的人再問一次 */
 const tourDone=()=>{try{return navigator.webdriver||localStorage.getItem(TOUR_KEY)==="1"}catch(_){return true}};
 const tourMark=on=>{try{on?localStorage.setItem(TOUR_KEY,"1"):localStorage.removeItem(TOUR_KEY)}catch(_){}};
-let tourI=-1,tourOn=false,tourTm=0,tourAn=null,tourAt=null;   /* tourI＝目前第幾步（-1＝沒在跑；切到別頁、開設定時只藏起來，步數留著，回來接著看） */
+const TR={i:-1,snap:null,mine:"",del:"",typed:0,tm:0,ask:false,on:false,at:null};   /* i＝第幾步（-1＝沒在跑）；snap＝開始時的整份資料；mine＝使用者開的那張；del＝練習刪除用的那張；typed＝最後一次打字的時間 */
+const tourSand=()=>TR.i>=0&&!!TR.snap;   /* 練習模式：所有儲存入口不寫入 */
 const tourCoarse=()=>matchMedia("(pointer:coarse)").matches;
-const TOUR_TXT=[()=>tourCoarse()?"長按卡片，拖到右上角＝完成":"把卡片拖到右上角＝完成",()=>"拖到左上角＝刪除（會先確認）",()=>"點一下卡片＝編輯，離開卡片就存好，不用按完成。事情做完了再拖到右上角"];
-const tourBox=()=>{let t=$("#tour");if(!t){document.body.insertAdjacentHTML("beforeend",`<div class="tour" id="tour" role="status" hidden><p class="tour-t"></p><div class="tour-bar"><span class="tour-n num"></span><button type="button" class="tour-skip" data-tourskip>略過</button><button type="button" class="tour-go" data-tournext></button></div></div>`);t=$("#tour")}return t};
-const tourFirst=()=>document.querySelector("#events .cp:not(.lc-ghost)");
-
-/* 示範：角落亮起來，第一張卡片在原位朝那一角輕輕點兩下就停（最多移 14px、歪 3 度，不離開清單、不蓋到別的東西；
-   2026-11-24 實機回報：原本整張飛到角落、無限循環，看起來像卡住，還蓋住標題）。減少動態時只亮角落 */
-function tourStopAnim(){
-  if(tourAn){tourAn.cancel();tourAn=null}
-  if(!document.documentElement.classList.contains("ev-drag-on")){$("#lzDel")?.classList.remove("show");$("#lzOk")?.classList.remove("show")}   /* 真的在拖卡片時角落是拖曳在用的（live.js），不收 */
-  document.querySelectorAll(".tour-hl").forEach(x=>x.classList.remove("tour-hl"));
-}
-function tourDemo(k,el){
-  const [zd,zo]=lvZone(),z=k==="ok"?zo:zd;z.style.setProperty("--k","1");z.classList.add("show");
-  if(reduceMotion())return;
-  const sx=k==="ok"?1:-1,to=`translate(${sx*14}px,-8px) rotate(${sx*3}deg)`;
-  const an=tourAn=el.animate([{transform:"none",easing:"cubic-bezier(.4,0,.2,1)"},{transform:to,offset:.35,easing:"cubic-bezier(.4,0,.2,1)"},{transform:"none",offset:.7},{transform:"none"}],{duration:1300,iterations:2});
-  an.onfinish=()=>{if(tourAn===an)tourAn=null};
-}
-/* 氣泡位置：第一張卡片下面（放不下就在上面），三步都在同一個地方、不蓋住示範的卡片與角落；＋鈕的提示在圓鈕左邊（CSS） */
-function tourPlace(k,el){
-  const b=tourBox();b.dataset.k=k;
-  const r=el.getBoundingClientRect(),h=b.offsetHeight,room=innerHeight-r.bottom;
-  const below=room>h+120||r.top<h+130;
-  b.style.left=Math.max(16,Math.min(r.left+16,innerWidth-b.offsetWidth-16))+"px";
-  b.style.top=(below?r.bottom+14:r.top-h-14)+"px";b.dataset.at=below?"b":"t";
+const tourPhone=()=>!lvWide();
+const TOUR_NEW="新的即時回報";   /* 新卡片的預設名稱（events.js 的 [data-fabadd]） */
+const tourEv=id=>id&&state.events.find(e=>e.id===id);
+const tourPill=id=>id&&document.querySelector(`#events [data-cp="${CSS.escape(id)}"]`);
+const tourWeek=()=>wkStart(today());
+/* 每一步：txt＝氣泡文字、at＝指著哪裡（找不到就放在畫面下方中間）、done＝做完了沒（沒有＝只要看，按「下一步」）、in＝進到這一步時做的事 */
+const TOUR_STEPS=[
+  {txt:()=>fabOn?"選「文字」，開一張新卡片":"按右下角的 ＋，開一張新卡片",
+   at:()=>fabOn?$('[data-fabadd="text"]'):$("#addEvent"),
+   done:()=>{if(kp&&!TR.snap.ids.has(kp.id)){TR.mine=kp.id;return true}return false}},
+  {txt:()=>"直接打字，幫這張卡片取個名字",
+   at:()=>document.querySelector(".lc-ed [data-kptitle]"),
+   in:()=>{const f=document.querySelector(".lc-ed [data-kptitle]");if(f&&document.activeElement!==f){f.focus();f.select()}},
+   done:()=>{const ev=tourEv(TR.mine);return !!ev&&!!ev.name.trim()&&ev.name.trim()!==TOUR_NEW&&performance.now()-TR.typed>1400}},
+  {txt:()=>tourPhone()?"寫好了：按左上角的返回，卡片就收回清單":"寫好了：點卡片外面的空白處，卡片就收起來",
+   at:()=>tourPhone()?$(".lc [data-lcback]")||document.querySelector(".lc-ed [data-kptitle]"):document.querySelector(".lc-ed"),
+   done:()=>!kp&&!editing&&!!tourEv(TR.mine)&&(!tourPhone()||!lvOpen)},
+  {txt:()=>"這樣就存好了。每次編輯完、離開卡片，系統會自己儲存，不用按儲存（練習中不會真的存）",
+   at:()=>tourPill(TR.mine),next:"下一步"},
+  {txt:()=>`這張「練習刪除」不要了：點開它按「刪除」，或${tourCoarse()?"長按":"按住"}拖到左上角`,
+   in:()=>{if(TR.del)return;const ev={id:uid("e"),name:"練習刪除",desc:"",blocks:[],createdAt:today(),staff:[],links:[],times:[],round:1,touched:[],...(projCur()?{issueId:PROJ_ID}:{})};
+     evTouch(ev);state.events.push(ev);TR.del=ev.id;render()},
+   at:()=>lvOpen===TR.del?$("[data-lcdel]")||tourPill(TR.del):tourPill(TR.del),
+   done:()=>!!TR.del&&!tourEv(TR.del)},
+  {txt:()=>lvOpen?"先回到清單":`你那張的事做完了：${tourCoarse()?"長按":"按住"}它，拖到右上角＝完成`,
+   at:()=>lvOpen?null:tourPill(TR.mine),
+   done:()=>{const ev=tourEv(TR.mine);return !!ev&&!!ev.doneAt}},
+  {txt:()=>"做完的事都在「完成紀錄」：按這個分頁",
+   at:()=>$('.tab[data-tab="done"]'),
+   done:()=>curSec==="done"},
+  {txt:()=>"一週一張卡：點這一週",
+   skip:()=>!WKPHONE.matches,
+   at:()=>document.querySelector(`#doneList .hm-wc[data-week="${tourWeek()}"]`),
+   done:()=>doneWeek===tourWeek()},
+  {txt:()=>"這一週完成的事都在這裡，剛剛那張也在。"+(repWeek()===tourWeek()?"這一週的每週報告也自動把它寫進去了，不用按生成":"它也自動寫進最上面那一週的每週報告（下週開會用），不用按生成"),
+   in:()=>{if(!WKPHONE.matches&&doneWeek!==tourWeek())doneWeekShow(tourWeek())},   /* 電腦：右邊換到這一週（週五起最上面是下一週） */
+   at:()=>document.querySelector(`#doneList [data-done="${CSS.escape(TR.mine)}"]`)||document.querySelector("#doneList .wk-rep"),next:"結束練習"},
+];
+const tourBox=()=>{let t=$("#tour");if(!t){document.body.insertAdjacentHTML("beforeend",`<div class="tour" id="tour" role="status" hidden><p class="tour-t"></p><div class="tour-bar"><span class="tour-n num"></span><button type="button" class="tour-skip" data-tourskip></button><button type="button" class="tour-go" data-tournext></button></div></div>`);t=$("#tour")}return t};
+/* 氣泡位置：指著的東西下面（放不下就上面）；沒有指著的東西就在畫面下方中間。被指著的加 .tour-hl */
+function tourPlace(el){
+  const b=tourBox();document.querySelectorAll(".tour-hl").forEach(x=>{if(x!==el)x.classList.remove("tour-hl")});
+  if(!el||!el.getClientRects().length){b.dataset.at="n";b.style.left=Math.max(16,(innerWidth-b.offsetWidth)/2)+"px";b.style.top=Math.max(16,innerHeight-b.offsetHeight-140)+"px";return}
+  el.classList.add("tour-hl");
+  const r=el.getBoundingClientRect(),h=b.offsetHeight,w=b.offsetWidth;
+  const below=innerHeight-r.bottom>h+24||r.top<h+24;
+  b.style.left=Math.max(16,Math.min(r.left+r.width/2-w/2,innerWidth-w-16))+"px";
+  b.style.top=Math.max(8,Math.min(below?r.bottom+14:r.top-h-14,innerHeight-h-8))+"px";b.dataset.at=below?"b":"t";
+  b.style.setProperty("--ax",Math.max(18,Math.min(r.left+r.width/2-parseFloat(b.style.left)-7,w-32))+"px");
 }
 function tourDraw(){
-  const b=tourBox(),el=tourFirst();
-  if(!el){tourHide();return}
-  const k=["ok","del","edit"][tourI];
-  if(!b.hidden&&tourAt&&tourAt[0]===tourI&&tourAt[1]===el){if(!tourAn)tourPlace(k,el);return}   /* 同一步、同一張卡片只是畫面重畫：只對位置，不重播示範 */
-  tourStopAnim();tourAt=[tourI,el];
-  b.querySelector(".tour-t").textContent=TOUR_TXT[tourI]();
-  b.querySelector(".tour-n").textContent=`${tourI+1}/${TOUR_N}`;
-  b.querySelector("[data-tournext]").textContent=tourI===TOUR_N-1?"知道了":"下一步";
-  const was=b.hidden;b.hidden=false;
-  tourPlace(k,el);   /* 先量位置（卡片還在原位）再開始示範 */
-  if(k==="edit")el.classList.add("tour-hl");else tourDemo(k,el);
+  const b=tourBox(),s=TOUR_STEPS[TR.i],was=b.hidden;
+  b.querySelector(".tour-t").textContent=s.txt();
+  b.querySelector(".tour-n").textContent=`練習 ${TR.i+1}／${TOUR_STEPS.length}`;
+  b.querySelector("[data-tourskip]").textContent="結束";
+  const go=b.querySelector("[data-tournext]");go.hidden=!s.next;go.textContent=s.next||"";
+  b.hidden=false;b.classList.add("tour-run");tourPlace(s.at());
   if(was&&!reduceMotion())b.animate([{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],{duration:MO.base,easing:MO.out});
 }
-function tourShow(i){tourI=i;tourDraw()}
-/* 藏起來（切到別頁、開設定、搜尋中）：步數留著；結束＝看完、略過、碰了卡片，記在這台裝置 */
-function tourHide(){tourAt=null;tourStopAnim();const b=$("#tour");if(b)b.hidden=true}
-function tourEnd(){tourI=-1;tourHide();tourFab(false);tourMark(true)}
-/* ＋鈕的提示（還沒有任何卡片）：圓鈕跳動、旁邊一句話；選單打開（.fab.open）時 CSS 藏起來 */
-function tourFab(on){
-  const fb=$("#addEvent");if(!fb)return;let h=$("#tourFab");
-  fb.classList.toggle("tour-pulse",on);
-  if(!on){if(h)h.hidden=true;return}
-  if(!h){fb.insertAdjacentHTML("afterend",`<div class="tour tour-fab" id="tourFab" role="status">按這裡，新增第一張回報</div>`);h=$("#tourFab")}
-  h.hidden=false;
+function tourGo(i){
+  while(i<TOUR_STEPS.length&&TOUR_STEPS[i].skip&&TOUR_STEPS[i].skip())i++;
+  if(i>=TOUR_STEPS.length){tourEnd(true);return}
+  TR.i=i;const s=TOUR_STEPS[i];if(s.in)s.in();tourDraw();
 }
-/* 判斷現在該不該出現（畫面穩了才算：render 剛畫完時卡片還在進場）。條件變了就收掉 */
-function tourEval(){
-  tourTm=0;
-  if(!tourOn||tourDone()||setOpen){tourFab(false);tourHide();return}
-  if(!tourFirst()){tourHide();tourFab(true);return}
-  tourFab(false);
-  tourShow(Math.max(0,tourI));
+/* 每 300ms：這一步做完了就進下一步；練習的卡片不見了（沒取名就收回＝不留）回到開卡片那一步；順便對位置 */
+function tourTick(){
+  if(TR.i<0)return;const s=TOUR_STEPS[TR.i];
+  if(TR.i>=1&&TR.i<=5&&!tourEv(TR.mine)&&!(kp&&kp.id===TR.mine)){TR.mine="";tourGo(0);return}
+  if(s.done&&s.done()){Sfx.play&&Sfx.play("move");tourGo(TR.i+1);return}
+  tourDraw();
 }
-/* fabSync（nav.js）每次重畫後呼叫：on＝圓鈕現在能出現＝能編輯、在即時回報、沒有卡片打開或編輯中 */
+/* 開始：記下整份資料（結束時換回來）、收掉設定與疊層、回到即時回報 */
+function tourStart(){
+  if(TR.i>=0||!canEdit()||editing)return;
+  tourAsk(false);
+  if(setOpen)closeSettings();
+  if(curSec!=="live")setSection("live");
+  if(lvOpen){lcSet("live",null);lcGone();render()}
+  TR.snap={json:JSON.stringify(state),ids:new Set(state.events.map(e=>e.id))};TR.mine="";TR.del="";TR.typed=0;
+  tourGo(0);clearInterval(TR.tm);TR.tm=setInterval(tourTick,300);
+}
+/* 結束：換回開始時那一份資料（練習的卡片、刪除、完成全部不算），收掉打開的卡片；all＝做完全部 */
+function tourEnd(all){
+  if(TR.i<0)return;
+  clearInterval(TR.tm);TR.tm=0;TR.i=-1;tourMark(true);
+  const b=$("#tour");if(b){b.hidden=true;b.classList.remove("tour-run")}document.querySelectorAll(".tour-hl").forEach(x=>x.classList.remove("tour-hl"));
+  if(fabOn)fabClose(true);
+  const snap=TR.snap;TR.snap=null;
+  if(snap){kp=null;editing=false;dirty=false;cardEdit="";lcSet("live",null);lcSet("done",null);lcGone();state=normalize(JSON.parse(snap.json));render()}
+  toast(all?"練習完成，剛剛練習的卡片都清掉了":"已結束練習，剛剛練習的卡片都清掉了");
+}
+/* 第一次用：＋鈕旁邊問一句。fabSync（nav.js）每次重畫後交進來「現在圓鈕能不能出現」 */
+function tourAsk(on){
+  TR.ask=on;const b=tourBox();if(TR.i>=0)return;
+  if(!on){if(!b.classList.contains("tour-run"))b.hidden=true;document.querySelectorAll(".tour-hl").forEach(x=>x.classList.remove("tour-hl"));return}
+  b.querySelector(".tour-t").textContent="第一次用嗎？花一分鐘跟著做一次。練習的卡片最後會清掉，不會存。";
+  b.querySelector(".tour-n").textContent="";b.querySelector("[data-tourskip]").textContent="略過";
+  const go=b.querySelector("[data-tournext]");go.hidden=false;go.textContent="開始";
+  b.hidden=false;tourPlace($("#addEvent"));
+}
 function tourSync(on){
-  tourOn=on;clearTimeout(tourTm);
-  if(!on){tourFab(false);if(tourI>=0&&lvOpen)tourEnd();else tourHide();return}   /* 引導中打開了卡片（鍵盤也算）＝已經在用了，算看完 */
-  tourTm=setTimeout(tourEval,700);
+  TR.on=on;clearTimeout(TR.at);
+  if(TR.i>=0)return;
+  if(!on||tourDone()){tourAsk(false);return}
+  TR.at=setTimeout(()=>{if(TR.on&&!tourDone()&&TR.i<0)tourAsk(true)},700);
 }
-/* 設定頁「重看新手引導」：清掉記號，關掉設定、回到即時回報重新開始 */
-function tourReplay(){
-  tourMark(false);tourI=-1;
-  closeSettings();
-  if(secTab("live")&&curSec!=="live")setSection("live");
-  fabSync();   /* 圓鈕現在能不能出現重算一次，tourSync 接著排判斷 */
-}
+/* 設定「重看新手引導」、使用說明頁「跟著做一次」：直接開始 */
+function tourReplay(){tourMark(false);const was=setOpen;if(was)closeSettings();setTimeout(tourStart,was?450:0)}
 document.addEventListener("click",e=>{
-  if(e.target.closest("#setOv [data-tour-replay]")){tourReplay();return}
-  if(e.target.closest("[data-tourskip]")){tourEnd();return}
-  if(e.target.closest("[data-tournext]")){tourI>=TOUR_N-1?tourEnd():tourShow(tourI+1);return}
+  const t=e.target;if(!t.closest)return;
+  if(t.closest("[data-tour-replay]")){tourReplay();return}
+  if(t.closest("[data-tourskip]")){if(TR.i>=0)tourEnd(false);else{tourMark(true);tourAsk(false)}return}
+  if(t.closest("[data-tournext]")){if(TR.i<0)tourStart();else tourGo(TR.i+1);return}
 });
-/* 碰了卡片（點、按、拖）＝已經在用了：結束引導並記下，示範的動畫不要跟真的拖曳打架 */
-document.addEventListener("pointerdown",e=>{if(tourI>=0&&e.target.closest&&e.target.closest("#events .cp"))tourEnd()},true);
-addEventListener("resize",()=>{if(tourI>=0)tourDraw()});
+document.addEventListener("input",e=>{if(TR.i>=0&&e.target.closest&&e.target.closest(".lc-ed"))TR.typed=performance.now()},true);
+addEventListener("resize",()=>{if(TR.i>=0)tourDraw();else if(TR.ask)tourPlace($("#addEvent"))});

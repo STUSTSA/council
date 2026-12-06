@@ -13,6 +13,7 @@ async function persist(msg,o={}){const ok=await persistTo(msg,o);Sfx.result(ok);
 async function persistTo(msg,o={}){
   const done=t=>{if(!o.quiet)toast(t);return true};
   persistErr="";
+  if(typeof tourSand==="function"&&tourSand())return done(msg||"已儲存");   /* 新手引導的練習模式（tour.js）：什麼都不寫，結束時整份換回開始時那一份 */
   if(fsMode())return fsPersist(msg,{block:o.block});   /* 02D：firestore 模式寫進新資料庫（store.js） */
   weekAutoSync();   /* 這一週的每週報告跟著這次儲存重排（weekly.js；firestore 模式在 fsPersist 裡） */
   const fail=m=>{persistErr=m;toast(m);return false};
@@ -125,6 +126,7 @@ async function cloudSettings(){
 }
 /* 儲存前：這台裝置還沒有權杖就先問；順手把權杖加密存進身分／共用密碼。取消就回傳 null */
 async function prepareSave(){
+  if(typeof tourSand==="function"&&tourSand())return {weak:false};   /* 練習模式不會寫入，不用問雲端、權杖 */
   if(cloudOn()&&!ghToken()){
     const c=cloudCfg();
     /* 一般成員沒有權杖：說清楚是部門還沒開通（或要重新登入），不要讓人以為存到雲端了；有權杖的管理員才貼上 */
