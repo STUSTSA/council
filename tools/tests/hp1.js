@@ -1,8 +1,8 @@
 /* hp1：主頁「部門／專案」切換與活動專案卡片（2026-11-24）。固定 8300 埠；活動部的資料用 route 模擬，不連 GitHub、不連 Firebase。
-   1. 上排有切換；切到專案：桌面一排色塊、手機卡片堆，只列還沒結案的、照開始日期排、沒日期的排最後；名稱照字面顯示（跳脫）
+   1. 上排有切換；切到專案：桌面一排色塊、手機卡片堆，分三區：進行中（照開始日期排、沒日期的排最後、小標有倒數）、已結案（字淡一階）、最後一張「管理專案」（到活動部的「專案」分頁）；名稱照字面顯示（跳脫）
    2. 連結到這個專案自己的專案頁（index.html?d=events&proj=ID，見 hp2.js）；切回部門：部門數量與原本的焦點都還在
    3. 活動部在新資料庫：用替身模組讀 issues（帶 open），沒登入也讀
-   4. 沒有專案、讀不到：顯示一行說明，方向鍵不出錯
+   4. 沒有專案：只有「管理專案」一張；讀不到：顯示一行說明，方向鍵不出錯
    失敗會印 FAIL 並以非 0 結束。node hp1.js shot 另存截圖 */
 const {chromium}=require('playwright');
 let fails=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(!v)fails++};
@@ -24,8 +24,10 @@ const ISS=[{id:'i3',title:'沒日期的專案',start:'',end:'',tags:['籌備'],c
     await p.click('#hmSeg [data-k="proj"]');await p.waitForTimeout(1500);
     const a=await p.evaluate(c=>({t:[...document.querySelectorAll(c)].map(x=>x.querySelector('.hm-nm').textContent),d:[...document.querySelectorAll(c)].map(x=>(x.querySelector('.hm-n')||{}).textContent||''),
       en:[...document.querySelectorAll(c)].map(x=>x.querySelector('.hm-en').textContent),href:document.querySelector(c).getAttribute('href'),img:document.querySelectorAll('#hmStage img').length,x:window.__xss,sel:document.querySelector('#hmSeg [data-k="proj"]').getAttribute('aria-selected')}),card);
-    ok(a.t.length===3&&/^校慶園遊會/.test(a.t[0])&&a.t[1]==='聖誕點燈'&&a.t[2]==='沒日期的專案',`${nm}：專案三張（結案的不列），照日期排、沒日期的最後（${a.t.map(x=>x.slice(0,5))}）`);
-    ok(a.d[0]==='11/28'&&a.d[1]==='12/16–12/18'&&a.d[2]===''&&a.en[1]==='執行',`${nm}：日期與目前階段（${a.d}｜${a.en}）`);
+    ok(a.t.length===5&&/^校慶園遊會/.test(a.t[0])&&a.t[1]==='聖誕點燈'&&a.t[2]==='沒日期的專案'&&a.t[3]==='結案的'&&a.t[4]==='管理專案',`${nm}：進行中三張（照日期排、沒日期的最後）→ 已結案 → 管理專案（${a.t.map(x=>x.slice(0,5))}）`);
+    ok(a.d[0]==='11/28'&&a.d[1]==='12/16–12/18'&&a.d[2]===''&&/^執行　D[−+]\d+$|^執行　D-DAY$/.test(a.en[1])&&a.en[2]==='籌備'&&a.en[3]==='已結案'&&a.en[4]==='活動部',`${nm}：日期、目前階段＋倒數、已結案（${a.d}｜${a.en}）`);
+    const z=await p.evaluate(c=>{const x=[...document.querySelectorAll(c)];return {end:x.map(e=>e.classList.contains('hm-end')).join(),last:x[4].getAttribute('href')}},card);
+    ok(z.end==='false,false,false,true,false'&&z.last==='index.html?d=events&tab=progress',`${nm}：只有已結案那張淡一階；管理專案連到活動部的專案分頁（${z.last}）`);
     ok(a.img===0&&!a.x,`${nm}：名稱裡的 <img onerror> 照字面顯示`);
     ok(a.href==='index.html?d=events&proj=i1'&&a.sel==='true',`${nm}：連到這個專案自己的專案頁（${a.href}）`);
     if(SHOT)await p.screenshot({path:`/mnt/project-files/home-projects/${nm==='桌面'?'desk':'mob'}_proj.png`});
@@ -36,8 +38,9 @@ const ISS=[{id:'i3',title:'沒日期的專案',start:'',end:'',tags:['籌備'],c
   {const p=await mk(1366,768,false,ISS);
     const r=await p.evaluate(async I=>{BOARD_DEPTS.find(d=>d.id==='events').source='firestore';window.__o=[];storeFsMod=Promise.resolve({issuesOf:async(cfg,d,o)=>{__o.push([d,!!(o&&o.open)]);return I}});
       document.querySelector('#hmSeg [data-k="proj"]').click();await new Promise(r=>setTimeout(r,1500));return {o:JSON.stringify(__o),n:document.querySelectorAll('.hm-tile').length}},ISS);
-    ok(r.o==='[["events",true]]'&&r.n===3,`新資料庫：讀活動部的 issues（帶 open，${r.o}），${r.n} 張`);await p.context().close()}
-  for(const [iss,txt] of [[[],'目前沒有進行中的專案'],[null,'讀不到專案，稍後再試']]){
+    ok(r.o==='[["events",true]]'&&r.n===5,`新資料庫：讀活動部的 issues（帶 open，${r.o}），${r.n} 張`);await p.context().close()}
+  for(const [iss,txt] of [[[],undefined],[null,'讀不到專案，稍後再試']]){
     const p=await mk(1366,768,false,iss);await p.click('#hmSeg [data-k="proj"]');await p.waitForTimeout(1500);await p.keyboard.press('ArrowRight');await p.waitForTimeout(300);
-    const t=await p.evaluate(()=>(document.querySelector('.hm-none')||{}).textContent);ok(t===txt&&!p.errs.length,`空的／讀不到：顯示「${t}」，沒有錯誤`);await p.context().close()}
+    const t=await p.evaluate(()=>(document.querySelector('.hm-none')||{}).textContent);const one=await p.evaluate(()=>[...document.querySelectorAll('.hm-tile .hm-nm')].map(x=>x.textContent).join());
+    ok(t===txt&&(iss?one==='管理專案':one==='')&&!p.errs.length,iss?`沒有專案：只有「${one}」一張，沒有錯誤`:`讀不到：顯示「${t}」，沒有錯誤`);await p.context().close()}
   await b.close();console.log(fails?`\n${fails} 項失敗`:'\n全部通過');process.exit(fails?1:0)})();
