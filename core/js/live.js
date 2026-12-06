@@ -557,12 +557,12 @@ async function lvReport(ev,btn){
 }
 
 /* ===== 點擊 =====
-   捕獲階段：編輯中點卡片外面＝存檔並離開編輯（對話框、下拉選單、提示訊息、編輯紀錄不算外面）；點的是別的膠囊＝存好後打開那一張。
+   捕獲階段：編輯中點卡片外面＝存檔並離開編輯（對話框、下拉選單、提示訊息、編輯紀錄、新手引導的氣泡不算外面）；點的是別的膠囊＝存好後打開那一張。
    冒泡階段：膠囊（打開／收回）、卡片上的東西、沒在編輯時點外面＝卡片收回（寬螢幕；全螢幕的卡片蓋住整頁，用返回鍵）。 */
 let lvJust=null;
 document.addEventListener("click",e=>{
   if(!kp||!editing||cardEdit!=="e:"+kp.id)return;
-  const t=e.target;if(!t.closest||t.closest("#dlg,.csel-list,#toast,#logOv"))return;
+  const t=e.target;if(!t.closest||t.closest("#dlg,.csel-list,#toast,#logOv,#tour"))return;
   if(t.closest(`[data-edbox="e:${CSS.escape(kp.id)}"]`))return;
   lvJust=e;const cp=t.closest("[data-cp]"),p=kpCommit();
   if(cp){e.preventDefault();e.stopPropagation();const k=lcKind(cp),id=cp.dataset.cp;
