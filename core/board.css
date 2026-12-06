@@ -1124,7 +1124,7 @@ a.link:active{transform:scale(.96)}
 /* 對話視窗（dialog.js 的 #dlg；2026-12-06 DievE 選定「底部疊卡」，取代置中的小視窗）：沒有外框、沒有一整張視窗。
    頁面淡掉（遮罩 --scrim），標題直接是大字（區塊標題 .sec-h：英文小標在上、26px 700），下面每個欄位各自一張卡（--pop、圓角 --r-xl、陰影 --wal-sh），
    卡片裡的輸入框沒有自己的底色與框（焦點畫在整張卡的外框）；最下面一列大膠囊按鈕（高 60）：主要動作佔兩份、取消一份，刪除／其他選項照字寬放最左。
-   #dlg 本身是鋪滿畫面的透明層（內容太高時整層可以捲）：手機（640px 以下）內容貼著畫面底部往上疊（讓出安全區與螢幕鍵盤 --kb）；
+   #dlg 本身是鋪滿畫面的透明層（內容太高時多行文字那張卡先縮短、自己捲，按鈕留在畫面裡）：手機（640px 以下）內容貼著畫面底部往上疊（讓出安全區與螢幕鍵盤 --kb）；
    電腦（641px 以上）內容置中，寬 460（wide＝760）。進場：每一塊由下往上錯開疊上來（stkIn）；關閉：dialog.js 做一個分身（.dlg-ghost）往下淡出（dlgOut）。
    畫在設定頁面板裡的（.in-pane）是面板本身的內容，見下面「放在設定頁右側面板裡」 */
 dialog{border:0;color:var(--ink)}
@@ -1132,14 +1132,18 @@ dialog:not(.in-pane){inset:0;width:auto;height:auto;max-width:none;max-height:no
 dialog[open]:not(.in-pane),dialog.dlg-ghost{display:flex;flex-direction:column}
 dialog[open]::backdrop{animation:fade .3s ease}
 dialog form{display:grid;gap:18px}
-dialog:not(.in-pane) form{gap:8px;width:100%;margin-top:auto}   /* margin auto＝貼底（電腦在下面改成置中）；內容比畫面高時從頂端排起、可以捲 */
+/* 表單是一直排（flex）：整組最高就是畫面高，裝不下時只有多行文字那張卡縮短、字在卡片裡自己捲（最矮 160），標題與按鈕永遠看得到；
+   連這樣都裝不下（很矮的畫面）才整層捲。margin auto＝貼底（電腦在下面改成置中） */
+dialog:not(.in-pane) form{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;gap:8px;width:100%;margin-top:auto}
+dialog:not(.in-pane) form>*{flex:none}
+dialog:not(.in-pane) form>label:has(>textarea){display:flex;flex-direction:column;flex:0 1 auto;min-height:160px}
+dialog:not(.in-pane) form>label>textarea{flex:1 1 auto;min-height:0;resize:none}
 dialog:not(.in-pane) form>.sec-h{padding:0 10px 10px;font-size:26px;letter-spacing:.06em;line-height:1.3}   /* 面板裡的標題照區塊標題原本的大小 */
 dialog:not(.in-pane) form>.dlg-note{padding:0 10px 6px}
 dialog:not(.in-pane) form>:is(label,.fld,fieldset,.sub,div:not(.dlg-actions)){padding:14px 20px 16px;border-radius:var(--r-xl);background:var(--pop);box-shadow:0 10px 24px var(--wal-sh);transition:box-shadow var(--mo-fast)}
 dialog:not(.in-pane) form>:is(label,.fld):focus-within{box-shadow:0 10px 24px var(--wal-sh),0 0 0 2px var(--ink)}
 dialog:not(.in-pane) form>:is(label,.fld){gap:6px}
 dialog:not(.in-pane) form>label:not(.fld-check)>:is(input,textarea),dialog:not(.in-pane) form>.fld .csel-btn{min-height:30px;padding:0;border-radius:0;background:transparent;font-size:16px;outline:none}
-dialog:not(.in-pane) form>label>textarea{resize:none}
 dialog:not(.in-pane) form>.dlg-err{border-radius:var(--r-lg)}
 @media (min-width:641px){
   dialog:not(.in-pane){padding-block:20px}

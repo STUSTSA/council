@@ -1,7 +1,7 @@
 /* dlg1：跳出的對話視窗（dialog.js 的 ask／#dlg，board.css「對話框與下拉選單」段；2026-12-06 改成「底部疊卡」）。不用登入，直接在頁面裡呼叫 ask。
    手機 412：#dlg 是鋪滿畫面的透明層，內容（表單）貼著畫面底部（左右 12、下 14）；標題是區塊標題（沒有欄位的確認有英文小標 CONFIRM／NOTICE）；
    每個欄位各自一張卡（有底色、圓角 26），裡面的輸入框沒有底色；按鈕高 60，主要動作比取消寬；欄位的 hint（生成週報日期旁的「第 N 週」）跟著值變；
-   內容比畫面高時整層可以捲；取消／刪除／確定各回傳 null／"delete"／欄位值；validate 回錯誤時不關；關閉後分身會拿掉。
+   內容比畫面高時多行文字那張卡縮短、字在卡片裡捲，標題與按鈕留在畫面裡（很矮才整層捲）；取消／刪除／確定各回傳 null／"delete"／欄位值；validate 回錯誤時不關；關閉後分身會拿掉。
    桌面 1366：內容置中、寬 460（wide＝760）；設定頁開著時有欄位的表單畫在面板裡（.in-pane），不套跳出視窗的外觀。預設 8300 埠（common.js） */
 const C=require('./common.js');
 let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;process.exitCode=1}console.log((c?'通過 ':'失敗 ')+m)};
@@ -34,8 +34,13 @@ try{
   /* 內容比畫面高 */
   await p.setViewportSize({width:412,height:520});
   await open(p,`ask("生成每週報告",[{name:"date",label:"日期",type:"date",value:"2026-12-06",hint:d=>"H"+d.slice(8)},{name:"text",label:"內容",type:"textarea",value:"a"}],{wide:true})`);g=await geo(p);
-  ok(g.en==='WEEKLY REPORT'&&g.sh>g.ch&&near(g.ch,520),`矮畫面：內容比畫面高，整層可以捲（${g.sh}>${g.ch}）`);
-  ok(await p.evaluate(()=>{$('#dlg').scrollTop=0;return $('#dlgForm>b').getBoundingClientRect().top>=0}),'矮畫面：捲到頂看得到標題');
+  const fit=()=>p.evaluate(()=>{const a=$('#dlg .dlg-actions').getBoundingClientRect(),h=$('#dlgForm>b').getBoundingClientRect(),t=$('#dlgForm textarea');return {ab:a.bottom,ht:h.top,th:t.getBoundingClientRect().height,tscroll:t.scrollHeight>t.clientHeight,vh:innerHeight}});
+  let ft=await fit();
+  ok(g.en==='WEEKLY REPORT'&&ft.ab<=ft.vh&&ft.ht>=0&&g.sh<=g.ch+1,`矮畫面 520：整組裝在畫面裡，標題與按鈕都看得到（按鈕底 ${Math.round(ft.ab)}／${ft.vh}）`);
+  ok(ft.th<300,`矮畫面 520：多行文字那張卡縮短（文字區高 ${Math.round(ft.th)}）`);
+  await p.setViewportSize({width:412,height:330});await p.waitForTimeout(300);g=await geo(p);
+  ok(g.sh>g.ch,`很矮的畫面 330：裝不下才整層可以捲（${g.sh}>${g.ch}）`);
+  await p.setViewportSize({width:412,height:520});await p.waitForTimeout(200);
   ok(await p.evaluate(()=>$('#dlgForm [data-hint=date]').textContent)==='H06','欄位的 hint 顯示在標題右邊');
   await p.evaluate(()=>{const i=$('#dlgForm input[name=date]');i.value='2026-12-15';i.dispatchEvent(new Event('input',{bubbles:true}))});
   ok(await p.evaluate(()=>$('#dlgForm [data-hint=date]').textContent)==='H15','改了值 hint 跟著變');
@@ -48,6 +53,9 @@ try{
   await p.evaluate(()=>$('#dlg').close('cancel'));await p.waitForTimeout(600);
   await open(p,`ask("生成每週報告",[{name:"text",label:"內容",type:"textarea",value:"a"}],{wide:true})`);g=await geo(p);
   ok(near(g.w,760)&&g.bw[0]>g.bw[1],`桌面寬版：內容寬 760（${g.w}）`);
+  await p.evaluate(()=>{$('#dlgForm textarea').value=Array(40).fill('一行').join('\n')});
+  {const r=await p.evaluate(()=>{const a=$('#dlg .dlg-actions').getBoundingClientRect(),h=$('#dlgForm>b').getBoundingClientRect(),t=$('#dlgForm textarea');return {ab:a.bottom,ht:h.top,ts:t.scrollHeight>t.clientHeight,vh:innerHeight}});
+   ok(r.ab<=r.vh&&r.ht>=0&&r.ts,`桌面 1366×768 寬版、內容很長：按鈕與標題都在畫面裡，文字在卡片裡自己捲（按鈕底 ${Math.round(r.ab)}／${r.vh}）`)}
   await p.evaluate(()=>$('#dlg').close('cancel'));await p.waitForTimeout(600);
   /* 設定頁面板裡的表單不套跳出視窗的外觀 */
   await p.click('#setBtn');await p.waitForTimeout(900);await p.click('#setOv [data-set=look]');await p.waitForTimeout(900);   /* 選一個有右側面板的項目（外觀），面板開著時表單畫在面板裡 */
