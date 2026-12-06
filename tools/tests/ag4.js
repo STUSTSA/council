@@ -1,0 +1,56 @@
+/* 會議資料一鍵生成與存成 PDF（2026-12-06）：還沒存的草稿一打開就帶好；按「一鍵生成」把每個部門這一輪（會議日往前最近的週五起七天）的週報放進文件；上一輪的舊週報不算、那個部門標「還沒交」；
+   秘書手動打的文字不被蓋掉；文字跟最新週報不一樣會先問；紙上印出週報文字（HTML 不變標籤）；「會議記錄」沒有這兩顆鈕；列印只印白紙。
+   GitHub API 用 common.js 模擬，固定 8300 埠。SHOTS＝截圖與 PDF 的資料夾（預設目前資料夾）。壞了以非 0 結束 */
+const c=require('./common');c.q='?d=secretariat';const OUT=process.env.SHOTS||'.';(async()=>{const {b,mk,login,st,remote}=await c.setup();
+let bad=0;const A=(x,m)=>{if(!x){bad++;console.log('FAIL',m)}else console.log('ok',m)};
+const API=c.API,ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,d0=new Date(),T=ymd(d0);
+const fri=new Date(d0);fri.setDate(d0.getDate()-((d0.getDay()-5+7)%7));const OLD=ymd(new Date(fri.getTime()-3*864e5));   /* 上一輪的日期 */
+const wk=(id,date,text)=>({id,date,text});const ev=(id,name)=>({id,name,desc:'',report:true,times:[],links:[],staff:[],labels:[],touched:[T],createdAt:T});
+const WT='二、公關部\n    （一）週例行政工作回報\n    說 明：本週行政工作相關執行狀況如下：\n        1. 美髮店合作<b id=zz>粗</b>\n    （二）完成事項\n        1. 交流活動回覆';
+st.puts[API+'data-marketing.json']={schemaVersion:11,id:'board-marketing',members:[],issues:[],events:[],weeks:[wk('w1',T,WT),wk('w0',OLD,'舊的公關週報')]};
+st.puts[API+'data-finance.json']={schemaVersion:11,id:'board-finance',members:[],issues:[],events:[ev('f1','請款進度')],weeks:[wk('w9',OLD,'上一輪的財務週報')]};
+st.puts[API+'data-works.json']={schemaVersion:11,id:'board-works',members:[],issues:[],events:[],weeks:[wk('w5',T,'工務部\n    （一）週例行政工作回報\n        1. 器材盤點')]};
+st.puts[API+'data-secretariat.json']={schemaVersion:14,id:'board-secretariat',members:[],issues:[],events:[],weeks:[],savedAt:'2026-11-14 10:00',agendas:[]};
+for(const [w,h,sc,touch,tag] of [[1366,820,'light',false,'1366'],[412,860,'light',true,'mob']]){
+const p=await mk(w,h,sc,touch);
+st.puts[API+'data-marketing.json'].weeks[0].text=WT;
+await p.context().route(/127\.0\.0\.1:8300\/data-.*\.json/,r=>r.fulfill({status:404,body:''}));
+await p.evaluate(([o,r])=>{localStorage.setItem('workboard:ghtoken','T');localStorage.setItem('workboard:board-secretariat',JSON.stringify({id:'board-secretariat',issues:[],events:[],members:[],weeks:[],savedAt:'2000-01-01 00:00',sync:{owner:o,repo:r,branch:'main',path:'data-secretariat.json'}}))},API.split('/repos/')[1].split('/').slice(0,2).map(decodeURIComponent));await p.reload();await p.waitForTimeout(3500);await login(p);await p.waitForTimeout(800);
+await p.click('#tabbar [data-tab=ext]');await p.waitForTimeout(1500);await p.click('#agPeek');await p.waitForTimeout(900);
+A(await p.evaluate(()=>['#agPull','#agPdf'].every(s=>getComputedStyle(document.querySelector(s)).display!=='none')),tag+'：會議資料頁首有「一鍵生成」「存成 PDF」');
+A(await p.evaluate(()=>{const r=document.querySelector('#agOv .anim-ctl').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1}),tag+'：頁首按鈕沒有超出畫面');
+A(await p.evaluate(()=>agItemOf('works').text.includes('器材盤點')&&agItemOf('finance').text===''),tag+'：還沒存的草稿一打開就帶好這一輪的週報');
+await p.evaluate(()=>{agItemOf('events').text='活動部手動打的文字';agItemOf('marketing').text='';agItemOf('marketing').weekDate=''});   /* 秘書手動打的；行銷部清空 */
+await p.click('#agPull');await p.waitForTimeout(2500);
+const r=await p.evaluate(()=>({mk:agItemOf('marketing').text,fin:agItemOf('finance').text,wo:agItemOf('works').weekDate,ev:agItemOf('events').text,toast:(document.querySelector('.toast')||{}).textContent||''}));
+A(r.mk.includes('美髮店合作')&&!r.mk.includes('舊的公關'),tag+'：這一輪的週報放進文件（不是舊的那份）');
+A(r.fin===''&&r.wo===T,tag+'：只有上一輪舊週報的部門不放舊的');
+A(r.ev==='活動部手動打的文字',tag+'：手動打的文字沒有被蓋掉');
+A(/已放進 1 個部門的週報/.test(r.toast)&&/還沒交：/.test(r.toast)&&!/行銷|工務|活動/.test(r.toast.split('還沒交')[1]),tag+'：提示放了幾個、誰還沒交 '+r.toast);
+const d=await p.evaluate(()=>{const s=x=>document.querySelector(`#agDoc [data-md=${x}]`);return {wk:s('marketing').querySelector('.md-wk').textContent,dup:[...s('marketing').querySelectorAll('.md-wl')].some(x=>x.textContent.includes('二、公關部')),zz:!!document.querySelector('#zz'),late:/本週週報還沒交/.test(s('finance').textContent),alert:s('affairs')?s('affairs').classList.contains('is-alert'):true,ind:getComputedStyle(s('marketing').querySelector('.md-wl:nth-child(3)')).paddingLeft}});
+A(d.wk.includes('美髮店合作<b id=zz>粗</b>')&&!d.zz,tag+'：紙上印出週報文字，HTML 不變標籤');
+A(!d.dup,tag+'：週報第一行的部門標題不重複印');
+A(d.late&&d.alert,tag+'：沒交的部門紙上標紅字（有卡片的寫「本週週報還沒交」、什麼都沒有的整段紅）');
+A(parseFloat(d.ind)>20,tag+'：行首空白變成縮排 '+d.ind);
+await p.evaluate(()=>{document.querySelector('#agDoc [data-md=marketing]').scrollIntoView()});await p.waitForTimeout(500);
+await p.screenshot({path:`${OUT}/ag4_${tag}.png`});
+/* 部門重新生成週報：先問要不要換 */
+st.puts[API+'data-marketing.json'].weeks[0].text=WT+'\n        2. 新增的一項';
+await p.evaluate(()=>{window.__q=null;const a0=ask;ask=async(t,f,o)=>{window.__q={t,note:o&&o.note};return null}});
+await p.click('#agPull');await p.waitForTimeout(2500);
+A(await p.evaluate(()=>window.__q&&/行銷部/.test(window.__q.note)&&!agItemOf('marketing').text.includes('新增的一項')),tag+'：文字跟最新週報不一樣：先問，按取消保留原本的');
+await p.evaluate(()=>{ask=async()=>({})});await p.click('#agPull');await p.waitForTimeout(2500);
+A(await p.evaluate(()=>agItemOf('marketing').text.includes('新增的一項')&&agItemOf('events').text==='活動部手動打的文字'),tag+'：按確定換成最新的');
+/* 列印：只印白紙 */
+await p.emulateMedia({media:'print'});
+const pr=await p.evaluate(()=>{const v=s=>{const e=document.querySelector(s);return !!e&&getComputedStyle(e).display!=='none'&&e.getClientRects().length>0};return {top:v('#agOv>.anim-top'),left:v('#agLeft'),right:v('#agRight'),more:v('#agMore'),paper:v('#agDoc'),other:[...document.body.children].filter(e=>e.id!=='agOv'&&getComputedStyle(e).display!=='none'&&e.getClientRects().length).map(e=>e.id||e.className)}});
+A(pr.paper&&!pr.top&&!pr.left&&!pr.right&&!pr.more&&!pr.other.length,tag+'：列印只印白紙 '+JSON.stringify(pr));
+if(tag==='1366'){await p.pdf({path:`${OUT}/ag4.pdf`,preferCSSPageSize:true,printBackground:true});}
+await p.emulateMedia({media:'screen'});
+/* 會議記錄沒有這兩顆鈕 */
+await p.click('#agClose');await p.waitForTimeout(900);await p.click('#mnPeek');await p.waitForTimeout(900);
+A(await p.evaluate(()=>['#agPull','#agPdf'].every(s=>getComputedStyle(document.querySelector(s)).display==='none')&&!document.querySelector('#agDoc .md-wk')),tag+'：會議記錄沒有這兩顆鈕、紙上照舊只有標題');
+{const e=p.errs.filter(x=>!x.startsWith('console:Failed to load resource'));A(!e.length,tag+'：沒有程式錯誤 '+JSON.stringify(e))}
+await p.context().close();
+}
+await b.close();process.exit(bad?1:0)})();

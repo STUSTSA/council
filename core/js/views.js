@@ -79,9 +79,17 @@ function repHTML(w){
       <summary><b class="wk-rt">每週報告</b><span class="num">${esc(fmt(x.date).slice(5))}</span>${fsDelOk()?`<button type="button" class="icon danger auth-only week-del" data-delweek aria-label="刪除 ${esc(fmt(x.date))} 的每週報告">刪除</button>`:""}</summary>
       <div class="week-tools"><button type="button" class="icon" data-copyweek>複製文字</button><button type="button" class="icon auth-only" data-editweek>${ico("edit")}編輯</button></div>
       <div class="week-text">${lines(x.text)}</div></details>`;
-  const gen=cur?`<button type="button" class="gen-btn" data-genweek="${esc(w)}"><svg class="spark" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z"/><path fill="currentColor" d="M18.5 2l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>生成</button>`:"";
-  const add=`<button type="button" class="ghost auth-only" data-addweek="${esc(w)}">+ 新增</button>`;
-  return `<div class="wk-rep" aria-label="每週報告">${rs.map(card).join("")||`<p class="wk-rn"><b>每週報告</b><span>${next?"下週開會用的報告，現在可以先生成":"這週還沒有報告"}</span></p>`}${gen||add?`<div class="wk-rtools">${gen}${add}</div>`:""}</div>`;
+  /* 這一輪那一週（cur）：報告自動更新（weekly.js 的 weekAutoSync）。一張「自動更新」卡：編輯者看到的是當下重排的內容，其他人看到存起來的那一份；
+     手動調整過（或這一週本來就有別的報告）＝照一般卡片畫，可以「改回自動更新」。其他週照舊可以「+ 新增」 */
+  const live=cur?rs.filter(wkLive):[],man=rs.filter(x=>!live.includes(x)),ed=cur&&canEdit();
+  const auto=cur&&!man.length&&(live.length||ed)?{id:live[0]?live[0].id:"",date:live[0]?live[0].date:w,text:ed?weekLive().text:live[0].text}:null;
+  const acard=x=>`<details class="week" data-week="${esc(x.id)}" data-weekauto ${openWeeks&&openWeeks.has(x.id)?"open":""}>
+      <summary><b class="wk-rt">每週報告</b><span class="num">${esc(fmt(x.date).slice(5))}</span><span class="wk-auto">自動更新</span></summary>
+      <div class="week-tools"><button type="button" class="icon" data-copyweek>複製文字</button><button type="button" class="icon auth-only" data-editweek>${ico("edit")}編輯</button></div>
+      <div class="week-text">${lines(x.text)}</div></details>`;
+  const back=cur&&man.length&&man.every(x=>String(x.id).startsWith("wauto"))?`<button type="button" class="ghost auth-only" data-autoweek>改回自動更新</button>`:"";
+  const add=cur?back:`<button type="button" class="ghost auth-only" data-addweek="${esc(w)}">+ 新增</button>`;
+  return `<div class="wk-rep" aria-label="每週報告">${(auto?acard(auto):"")+man.map(card).join("")||`<p class="wk-rn"><b>每週報告</b><span>${next?"下週開會用的報告，有進度就會自動出現":"這週還沒有報告"}</span></p>`}${add?`<div class="wk-rtools">${add}</div>`:""}</div>`;
 }
 
 /* 細刻度（會長室追蹤、工作報告的期間甘特圖用；看板的甘特圖從 ui-12 起改用滑桿式時程條 sliderHTML）：n 根細直線排滿整條；s～e＝議題期間（%），t＝今天（%；在範圍外就給 -1 或 101）。

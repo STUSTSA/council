@@ -25,7 +25,7 @@ A(await p.evaluate(()=>!window.__xss&&!document.querySelector('#agDoc img')),'�
 await p.click('#agLeft [data-md-sel=events]');await p.waitForTimeout(800);
 /* 就地編輯：點文字 → 輸入框 → 點別處收回 */
 await p.fill('#agTx','四、活動部\n        1. 改過的內容 <u id=uu>u</u>');await p.waitForTimeout(600);
-A(await p.evaluate(()=>/改過的內容/.test(agItemOf('events').text)&&!document.querySelector('#uu')&&!/改過的內容/.test(document.querySelector('#agDoc [data-md=events]').textContent)),'右邊「週報文字」：改了存進議程，文件上只放大標題、HTML 照字面');
+A(await p.evaluate(()=>/改過的內容/.test(agItemOf('events').text)&&!document.querySelector('#uu')&&/改過的內容/.test(document.querySelector('#agDoc [data-md=events]').textContent)),'右邊「週報文字」：改了存進議程，會議資料的紙上印出來（2026-12-06 起）、HTML 照字面');
 if(!await p.$('#agDoc .md-title input')){await p.click('#agDoc .md-title');await p.waitForTimeout(400)}
 await p.fill('#agDoc .md-title input','第十二次行政會議');await p.keyboard.press('Enter');await p.waitForTimeout(400);
 A(await p.evaluate(()=>/第十二次/.test(document.querySelector('#agDoc .md-title').textContent)),'名稱：點一下改、Enter 收回');

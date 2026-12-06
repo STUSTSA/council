@@ -57,9 +57,9 @@ document.addEventListener("toggle",e=>{const d=e.target;if(!d.matches||!d.matche
    上面一排有報告事項的部門（件數；改過還沒儲存的部門有小圓點），一次看一個；下面上一個／下一個部門。
    會長室今天開放時，按這張的「編輯」就能改（每個部門都能改，切換部門不會丟掉；按「儲存」才一起寫回）。沒有報告事項的部門列在最下面一行 */
 function renderMeet(){
-  const edp=$("#meetEdPanel");if(!edp)return;
-  edp.hidden=!CFG.meeting;if(!CFG.meeting)return;
+  const edp=$("#meetEdPanel");if(edp)edp.hidden=!CFG.meeting;if(!CFG.meeting)return;
   if(!MT.depts.size&&!MT.loading){mtLoadAll();return}
+  if(!edp){renderAgenda();return}   /* 2026-12-06：「會議報告事項」「各部門週報」從畫面拿掉了（shell.js）；各部門資料照舊要讀，會議資料頁要用 */
   const ms=[...MT.depts.values()],has=ms.filter(m=>mtEvs(m).length),none=ms.filter(m=>m.data&&!mtEvs(m).length),errs=ms.filter(m=>!m.data&&m.err!=="還沒有資料");
   if(!has.some(m=>m.id===MTS.sel))MTS.sel=has[0]?has[0].id:"";
   const g=mtGrant(),btn=edp.querySelector("[data-edit]");
@@ -285,6 +285,34 @@ function agItems(){
     return {dept:d.id,name:d.name,w,fresh:!!w&&wkThisWeek(w.date)};
   }).filter(Boolean);
 }
+/* 一鍵生成（2026-12-06，DievE：秘書處一鍵生成會議資料）：把每個部門「這場會議那一輪」的週報一次放進文件。
+   哪一輪：跟每週報告的紅點同一個算法（weekly.js 的 weekDue）——會議日期往前最近的週五起算七天，日期落在裡面的最新一份（週五到週日提前生成、歸在下週一的，與週一到會議前補交的都算）。
+   沒交的部門不放舊週報：紙上那一段寫紅字、左邊膠囊照舊亮紅。秘書手動打的文字不會被蓋掉；文字跟最新週報不一樣（改過，或部門重新生成）先問要不要換。只動文件上的文字，不改部門資料。 */
+const agCycle=date=>addDays(date,-((pd(date).getDay()-WEEK_DUE_DAY+7)%7));
+function agWeekOf(dept,date){
+  const d=mnData(dept),from=agCycle(date),to=addDays(from,7);
+  return d&&d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()&&w.date>=from&&w.date<to).sort((a,b)=>b.date.localeCompare(a.date))[0]||null:null;
+}
+const agLate=it=>!String(it.text||"").trim()&&!agWeekOf(it.dept,AG.doc.date);   /* 這一輪沒交週報，文件上也沒有手動補的文字 */
+async function agPull(){
+  if(!(await agLogin()))return;
+  MT.at=0;await busyRun(()=>mtLoadAll(true),"讀取各部門週報…");agFill();
+  const date=AG.doc.date,rows=agList(AG.doc).map(it=>{const w=agWeekOf(it.dept,date);return {it,w,tx:w?agCut(String(w.text),6000):""}});
+  const cur=r=>String(r.it.text||"").trim(),diff=rows.filter(r=>r.w&&cur(r)&&r.it.text!==r.tx);   /* 已經有字、跟最新週報不一樣的 */
+  let over=false;
+  if(diff.length){const v=await ask("換成最新週報？",[],{note:`${diff.map(r=>r.it.deptName).join("、")}文件上的文字跟部門最新的週報不一樣（可能是你改過，或部門重新生成）。\n確定＝換成最新週報；取消＝這幾個部門保留現在的文字。`});over=!!v&&v!=="alt"}
+  let n=0;rows.forEach(r=>{if(!r.w||r.it.text===r.tx||(cur(r)&&!over))return;r.it.text=r.tx;r.it.weekDate=r.w.date;n++});
+  const miss=rows.filter(r=>agLate(r.it)).map(r=>r.it.deptName);
+  if(!AG.doc.attend&&typeof atSummary==="function")try{const a=await atSummary(date);if(a&&a.line){AG.doc.attend=agCut(a.line,200);n=n||0;agChanged()}}catch(_){}   /* 封面「出席人員」還空著：帶入當天點名的統計（attendance.js；沒有點名就不動） */
+  if(n)agChanged();renderAgenda();
+  toast((n?`已放進 ${n} 個部門的週報`:"沒有新的週報要放")+(miss.length?`；還沒交：${miss.join("、")}`:"；每個部門都交了"));
+}
+/* 存成 PDF：用瀏覽器列印另存（跟工作報告同一種做法；列印樣式在 board.css「行政會議資料」段），檔名＝行政會議資料_日期 */
+function agPrint(){
+  const t=document.title,back=()=>{document.title=t;removeEventListener("afterprint",back)};
+  document.title=`行政會議資料_${AG.doc.date.replaceAll("-","")}`;addEventListener("afterprint",back);
+  try{window.print()}catch(_){dispatchEvent(new Event("afterprint"));toast("這個環境不能列印：請用瀏覽器打開網站再匯出")}
+}
 const agProjects=()=>[];   /* 活動專案：活動部專案卡片（另一個工作）做好後，回傳 [{id,name,text}]；現在沒有資料 */
 /* 上次決議追蹤：議程最前面列「日期更早、而且有寫決議的最近一份議程」的各部門決議（沒有決議的部門不列）；存的時候把那份存成 a.prev 快照 */
 function agPrev(date){
@@ -346,14 +374,20 @@ function agCardView(it,e){
       staff:staffNames(e.staff).join("、"),labels:(e.labels||[]).map(labelById).filter(Boolean).map(l=>l.name).join("、"),links:(e.links||[]).map(l=>l.name).join("\n")}});
   const v={};[...AGK,"stk"].forEach(k=>{v[k]=o[k]!=null?o[k]:d[k]});v.st=EV_ST[v.stk]||"";v.edited=Object.keys(o).length>0;return v;
 }
-const AG_N="壹貳參肆伍陸柒捌玖拾";
+/* 紙上的週報文字（只有「會議資料」；「會議記錄」的紙照舊只放大標題）：照週報原樣一行一行排，行首的空白換成縮排（--in，換行後不會頂到最左邊）；
+   第一行是週報自己帶的部門標題（頂格、下一行才縮排，例「三、學權部」）就不重複印 */
+function agWkHTML(it){
+  const L=String(it.text||"").replace(/\s+$/,"").split("\n");
+  if(L.length>1&&/^[^\s（(]/.test(L[0])&&/^[\s（(]/.test(L[1]))L.shift();
+  return L.filter((x,i)=>x.trim()||i).map(x=>{const n=x.match(/^[ \u3000]*/)[0].replace(/\u3000/g,"  ").length;return `<p class="md-wl" style="--in:${Math.min(n,24)}">${esc(x.trim())||"&nbsp;"}</p>`}).join("");
+}
 function agSecHTML(it){
   const evs=agEvs(it.dept),extra=(it.extra||[]).filter(y=>y.title);
-  const empty=agEmpty(it);   /* 沒有報告事項可以呈現：整段紅色警示；要補內容在右邊「文字備註」手動輸入 */
+  const empty=agEmpty(it),ag=AG.mode!=="minutes",wk=ag&&String(it.text||"").trim()?`<div class="md-wk">${agWkHTML(it)}</div>`:"",late=ag&&!empty&&agLate(it);   /* 沒有報告事項可以呈現：整段紅色警示；要補內容在右邊「文字備註」手動輸入 */
   /* 文件上只放大標題（部門、報告事項的編號與名稱、臨時項目名稱）；說明、結論、記錄這些細部內容都在右邊區塊編輯，複製文字時才一起帶出 */
   const cards=evs.map((e,i)=>{const c=agCardView(it,e);
     return `<div class="md-item${AG.card===e.id&&it.dept===AG.sel?" is-sel":""}" data-agc="${esc(e.id)}"><p class="md-it"><span class="num">${i+1}.</span> <b>${esc(c.name)}</b><span class="md-ist">${esc(c.st)}</span></p></div>`}).join("");
-  return `<section class="md-sec${it.dept===AG.sel?" is-sel":""}${empty?" is-alert":""}" data-md="${esc(it.dept)}"><h5 class="md-h">${esc(it.deptName)}</h5>${empty?`<p class="md-alert">${esc(it.deptName)}還沒有報告事項可以呈現：請在右邊「文字備註」手動輸入。</p>`:""}
+  return `<section class="md-sec${it.dept===AG.sel?" is-sel":""}${empty?" is-alert":""}" data-md="${esc(it.dept)}"><h5 class="md-h">${esc(it.deptName)}</h5>${empty?`<p class="md-alert">${esc(it.deptName)}還沒有報告事項可以呈現<span class="md-hint">：請在右邊「文字備註」手動輸入</span>。</p>`:""}${late?`<p class="md-alert">本週週報還沒交。</p>`:""}${wk}
     ${cards}${extra.map((y,j)=>`<div class="md-item"><p class="md-it"><span class="num">${evs.length+j+1}.</span> <b>${esc(y.title)}</b><span class="md-ist">臨時項目</span></p></div>`).join("")}</section>`;
 }
 const agEd=(k,v,ph,cls="")=>`<span class="md-e${cls?" "+cls:""}" data-ed="${k}" tabindex="0">${v?esc(v):agPh(ph)}</span>`;
@@ -474,14 +508,15 @@ function renderAgenda(){
    $("#agNoteT").textContent=mn?"會議記錄":"議程內容";$("#agRight").dataset.focus=mn?($("#agRight").dataset.focus||"card"):"note"}
   const y=$("#agDoc"),top=$("#agOv .ag-scroll").scrollTop;y.innerHTML=agDocHTML();$("#agOv .ag-scroll").scrollTop=top;agRenderTools();
   const ok=agList(AG.doc).some(agKeep);
-  $("#agGo").disabled=AG.busy||!ok;$("#agCopy").disabled=!ok;{const d=$("#agDrive");d.hidden=!driveReady();d.disabled=!ok}
+  $("#agGo").disabled=AG.busy||!ok;$("#agCopy").disabled=!ok;$("#agPdf").disabled=!ok;{const d=$("#agDrive");d.hidden=!driveReady();d.disabled=!ok}
   $("#agSt").textContent=AG.busy?"儲存中…":agSaved()?`已存（${(AG.doc.at||"").slice(5,16)}${AG.doc.by?"　"+AG.doc.by:""}）；之後每改一處會自動存。`:"草稿：還沒存。點文字就地修改，按「儲存」存成這一天的議程。";
 }
 /* ---- 就地編輯 ---- */
 /* 預設把所有部門都放進文件（順序可以在左邊長按拖曳改）：有要報告的卡片就印卡片，什麼都沒有的整塊紅色警示；資料晚到的部門之後自動補上 */
 function agFill(){
   const have=new Set(AG.doc.items.map(i=>i.dept));
-  agItems().forEach(x=>{if(!have.has(x.dept))AG.doc.items.push({dept:x.dept,deptName:x.name,weekDate:"",text:""})});
+  const fresh=!agSaved();   /* 還沒存過的草稿：部門一放進文件就先帶這一輪的週報（打開就是整理好的，不用再按）；存過的議程不自動改，要更新按「一鍵生成」 */
+  agItems().forEach(x=>{if(have.has(x.dept))return;const w=fresh?agWeekOf(x.dept,AG.doc.date):null;AG.doc.items.push({dept:x.dept,deptName:x.name,weekDate:w?w.date:"",text:w?agCut(String(w.text),6000):""})});
 }
 /* 每種欄位：目前的值、寫回、輸入元件（title／date／xt／dec 是單行，其餘多行） */
 const AGF={
@@ -565,6 +600,8 @@ document.addEventListener("click",async e=>{
   if(t.closest("#agDrive")){const d=t.closest("#agDrive");if(d.disabled)return;const n=`行政會議資料_${AG.doc.date.replaceAll("-","")}`;driveSave(n,driveText(n,agDocText(AG.doc)));return}
   if(t.closest("#agCopy")){navigator.clipboard.writeText(agDocText(AG.doc)).then(()=>toast("已複製議程與會議紀錄"),()=>toast("複製失敗"));return}
   if(t.closest("#agGo")){clearTimeout(AG.t);agSaveDoc(false);return}
+  if(t.closest("#agPull")){agPull();return}
+  if(t.closest("#agPdf")){if(!t.closest("#agPdf").disabled)agPrint();return}
   const ed=t.closest("[data-ed]");if(ed&&!t.closest("summary"))agEditStart(ed);
 });
 document.addEventListener("keydown",e=>{const el=e.target;if(e.key==="Enter"&&el.matches&&el.matches("#agDoc .md-e")&&!el.querySelector("input,textarea")){e.preventDefault();agEditStart(el)}});
