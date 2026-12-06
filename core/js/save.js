@@ -14,6 +14,7 @@ async function persistTo(msg,o={}){
   const done=t=>{if(!o.quiet)toast(t);return true};
   persistErr="";
   if(fsMode())return fsPersist(msg,{block:o.block});   /* 02D：firestore 模式寫進新資料庫（store.js） */
+  weekAutoSync();   /* 這一週的每週報告跟著這次儲存重排（weekly.js；firestore 模式在 fsPersist 裡） */
   const fail=m=>{persistErr=m;toast(m);return false};
   if(storeLocked())return fail(STORE_NOTE[storeSource()]);   /* 搬家中或已搬到新資料庫：不寫資料檔（store.js） */
   if(artifactNS){
