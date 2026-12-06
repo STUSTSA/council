@@ -180,7 +180,7 @@ document.addEventListener("keydown",e=>{
     const bd=document.createElement("div");bd.className="dlg-ghost-bd";
     (document.fullscreenElement||document.body).append(bd,g);
     nativeClose.call(this,v);
-    /* 分身的退場寫在 board.css（.dlg-ghost：電腦 dlgOut、手機 sheetOut）；播完拿掉，動畫沒跑（分頁在背景）也在 600ms 後拿掉 */
+    /* 分身的退場寫在 board.css（.dlg-ghost 的 dlgOut）；播完拿掉，動畫沒跑（分頁在背景）也在 600ms 後拿掉 */
     g.addEventListener("animationend",e=>{if(e.target===g)g.remove()});setTimeout(()=>g.remove(),600);
     bd.animate([{opacity:1},{opacity:0}],{duration:220,fill:"forwards"}).onfinish=()=>bd.remove();
   };
