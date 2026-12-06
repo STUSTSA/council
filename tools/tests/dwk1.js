@@ -14,36 +14,36 @@ const dir=process.env.SHOTS||'.';
 for(const [w,h,sc,touch,tag] of [[1366,800,'light',false,'desk'],[390,780,'light',true,'mob'],[390,780,'dark',true,'mobdark'],[1366,800,'dark',false,'deskdark']]){
  const p=await open(w,h,sc,touch);const exp=await expected(p);const weeks=Object.keys(exp).sort().reverse();
  ok(weeks.length>=3,tag+'：測試資料至少跨三週：'+weeks.join(','));
-if(!touch){   /* 電腦：跟電腦版主頁一樣的一排方塊（.wks-rail／.hm-tile／.hm-ring），焦點週的內容畫在下面；不登記 Back */
-  const ds=await p.$$eval('#doneRail .hm-tile',x=>x.map(e=>e.dataset.wk));
-  ok(weeks.every(k=>ds.includes(k))&&JSON.stringify(ds)===JSON.stringify([...ds].sort().reverse())&&ds[0]===weeks[0],tag+'：一排方塊、最新在最左，有完成紀錄的週都在（另外會多列有每週報告的週與當週）');
-  ok(await p.$eval('#doneList',e=>true)&&!(await p.$('#doneList .wks')),tag+'：電腦版沒有手機那種疊卡');
-  ok(await p.$eval('#doneRail .hm-tile.on',e=>e.dataset.wk)===weeks[0]&&!!(await p.$('#wksRing')),tag+'：焦點在最新一週，有焦點框');
-  const t0=await p.$eval('#doneRail .hm-tile',e=>e.textContent);ok(t0.includes('第 8 週')&&t0.includes('10/26 – 11/01')&&t0.includes('WEEK 8'),tag+'：方塊寫第幾週與日期：'+t0.slice(0,40));
-  ok(await p.$$eval('#doneList .cp.done',x=>x.length)===exp[weeks[0]]&&!!(await p.$('#doneList .wk-rep')),tag+'：下面是焦點週：每週報告＋該週所有卡片');
+if(!touch){   /* 電腦（2026-12-06）：左右兩欄——左邊是跟手機同一套的週疊卡（#doneRail 裡的 .hm-wc），右邊是焦點週的內容；不登記 Back */
+  const ds=await p.$$eval('#doneRail .hm-wc',x=>x.map(e=>e.dataset.week));
+  ok(weeks.every(k=>ds.includes(k))&&JSON.stringify(ds)===JSON.stringify([...ds].sort().reverse())&&ds[0]===weeks[0],tag+'：左邊一疊週卡、最新在最上，有完成紀錄的週都在（另外會多列有每週報告的週與當週）');
+  ok(!(await p.$('#doneList .wks,#doneList .hm-wc'))&&await p.evaluate(()=>{const a=document.querySelector('#doneRail').getBoundingClientRect(),b=document.querySelector('#doneMD').getBoundingClientRect();return a.right<=b.left&&a.width>=240&&a.width<=320&&b.width>a.width}),tag+'：左右兩欄：週疊卡在左（240～320px）、那一週的內容在右，右邊沒有疊卡');
+  ok(await p.$eval('#doneRail .hm-wc.on',e=>e.dataset.week)===weeks[0],tag+'：焦點在最新一週');
+  const t0=await p.$eval('#doneRail .hm-wc',e=>e.textContent);ok(t0.includes('第 8 週')&&t0.includes('10/26 – 11/01')&&t0.includes('WEEK 8'),tag+'：週卡寫第幾週與日期：'+t0.slice(0,40));
+  ok(await p.$$eval('#doneList .cp.done',x=>x.length)===exp[weeks[0]]&&!!(await p.$('#doneList .wk-rep')),tag+'：右邊是焦點週：每週報告＋該週所有卡片');
   ok(!(await homeUp(p))&&await p.evaluate(()=>Back.depth())===0,tag+'：只換焦點，左上角還是首頁鍵、沒登記 Back');
   await p.screenshot({path:`${dir}/dwk_${tag}_rail.png`});
-  await p.click('#doneRail .hm-tile:nth-child(3)');await p.waitForTimeout(900);
-  ok(await p.evaluate(()=>doneWeek)===weeks[2]&&await p.$eval('#doneRail .hm-tile.on',e=>e.dataset.wk)===weeks[2]&&await p.$$eval('#doneList .cp.done',x=>x.length)===exp[weeks[2]],tag+'：點第三個方塊，焦點與下面內容換成那一週');
+  await p.click('#doneRail .hm-wc:nth-child(3)',{position:{x:60,y:18}});await p.waitForTimeout(1100);
+  ok(await p.evaluate(()=>doneWeek)===weeks[2]&&await p.$eval('#doneRail .hm-wc.on',e=>e.dataset.week)===weeks[2]&&await p.$$eval('#doneList .cp.done',x=>x.length)===exp[weeks[2]],tag+'：點第三張週卡，焦點與右邊內容換成那一週');
   await p.keyboard.press('ArrowLeft');await p.waitForTimeout(700);
-  ok(await p.$eval('#doneRail .hm-tile.on',e=>e.dataset.wk)===weeks[1],tag+'：左方向鍵移到前一週');
+  ok(await p.$eval('#doneRail .hm-wc.on',e=>e.dataset.week)===weeks[1],tag+'：左方向鍵移到前一週');
   const rb=await p.$eval('#doneRail',e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}});
   await p.mouse.move(rb.x,rb.y);await p.mouse.wheel(0,120);await p.waitForTimeout(700);
-  ok(await p.$eval('#doneRail .hm-tile.on',e=>e.dataset.wk)===weeks[2],tag+'：滑鼠在方塊列上往下滾，換到較舊的一週');
+  ok(await p.$eval('#doneRail .hm-wc.on',e=>e.dataset.week)===weeks[2],tag+'：滑鼠在週疊卡上往下滾，換到較舊的一週');
   await p.mouse.wheel(0,-120);await p.waitForTimeout(700);
-  ok(await p.$eval('#doneRail .hm-tile.on',e=>e.dataset.wk)===weeks[1],tag+'：往上滾回較新的一週');
+  ok(await p.$eval('#doneRail .hm-wc.on',e=>e.dataset.week)===weeks[1],tag+'：往上滾回較新的一週');
   await p.mouse.wheel(0,120);await p.mouse.wheel(0,120);await p.mouse.wheel(0,120);await p.waitForTimeout(700);
-  ok(await p.$eval('#doneRail .hm-tile.on',e=>e.dataset.wk)===weeks[2],tag+'：連滾三下被節流，只換一週');
+  ok(await p.$eval('#doneRail .hm-wc.on',e=>e.dataset.week)===weeks[2],tag+'：連滾三下被節流，只換一週');
   await p.mouse.wheel(0,-120);await p.waitForTimeout(700);
-  /* 滾輪換週時整頁不能抖：方塊列的上緣、頁面的回彈位移要一直不動 */
+  /* 滾輪換週時整頁不能抖：週疊卡的上緣、頁面的回彈位移要一直不動 */
   await p.evaluate(()=>{window.__wob=[];(function f(){window.__wob.push([Math.round(document.querySelector('#doneRail').getBoundingClientRect().top),document.querySelector('#pageMain .wrap').style.transform]);requestAnimationFrame(f)})()});
   await p.mouse.move(rb.x,rb.y);for(let k=0;k<3;k++){await p.mouse.wheel(0,100);await p.waitForTimeout(250)}await p.waitForTimeout(500);
-  const wob=await p.evaluate(()=>window.__wob);ok(new Set(wob.map(x=>x[0])).size===1&&wob.every(x=>!x[1]),tag+'：滾輪換週時方塊列位置不動、頁面沒有被回彈拉動（'+new Set(wob.map(x=>x[0])).size+' 種位置）');
+  const wob=await p.evaluate(()=>window.__wob);ok(new Set(wob.map(x=>x[0])).size===1&&wob.every(x=>!x[1]),tag+'：滾輪換週時週疊卡位置不動、頁面沒有被回彈拉動（'+new Set(wob.map(x=>x[0])).size+' 種位置）');
   for(let k=0;k<3;k++){await p.mouse.wheel(0,-100);await p.waitForTimeout(250)}await p.waitForTimeout(500);
-  await p.mouse.move(rb.x,700);const y0=await p.evaluate(()=>document.querySelector('#donePanel').closest('.page').scrollTop);await p.mouse.wheel(0,200);await p.waitForTimeout(500);
-  ok(await p.$eval('#doneRail .hm-tile.on',e=>e.dataset.wk)===weeks[1],tag+'：滑鼠不在方塊列上，滾輪不換週');
+  await p.mouse.move(rb.x+500,600);const y0=await p.evaluate(()=>document.querySelector('#donePanel').closest('.page').scrollTop);await p.mouse.wheel(0,200);await p.waitForTimeout(500);
+  ok(await p.$eval('#doneRail .hm-wc.on',e=>e.dataset.week)===weeks[1],tag+'：滑鼠不在週疊卡上，滾輪不換週');
   await p.click('#doneList .cp.done');await p.waitForTimeout(900);
-  ok(await p.evaluate(()=>!!dnOpen&&$('#doneMD').classList.contains('split')),tag+'：點膠囊開卡片，分兩欄、方塊還在上面');
+  ok(await p.evaluate(()=>!!dnOpen&&$('#doneMD').classList.contains('split')),tag+'：點膠囊開卡片，分兩欄、週疊卡還在左邊');
   await p.screenshot({path:`${dir}/dwk_${tag}_card.png`});
   await p.keyboard.press('Escape');await p.waitForTimeout(800);
   await p.evaluate(()=>setSection('live',{instant:true}));await p.waitForTimeout(400);await p.evaluate(()=>setSection('done',{instant:true}));await p.waitForTimeout(500);
