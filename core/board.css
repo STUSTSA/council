@@ -2356,7 +2356,8 @@ body.ag-open{overflow:hidden}
 .cv-org b{font-size:15px;font-weight:700;letter-spacing:.14em}
 .cv-name{display:grid;gap:1px}
 .cv-name small{font-size:10.5px;letter-spacing:.22em;color:var(--muted)}
-.cv-logo .su-logo-c{display:block;height:34px;width:auto}   /* 封面一律原檔彩色 logo（shell.js 的 suLogoColor，不跟深淺色） */
+.cv-logo .su-logo-c{display:block;height:34px;width:auto}   /* 會議紀錄封面：原檔彩色的學生會 logo（shell.js 的 suLogoColor，不跟深淺色） */
+.cv-logo img{display:block;width:40px;height:40px;object-fit:contain}   /* 工作報告封面：部門自己的標誌（dept/icons，原檔彩色；report.js） */
 .cv-date{font-size:12px;letter-spacing:.08em;color:var(--muted)}
 .cv-mid{margin-top:12%}
 .cv-k{margin:0 0 10px;font-size:12px;letter-spacing:.32em;color:var(--muted)}
