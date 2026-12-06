@@ -1,9 +1,9 @@
-/* dwk1：完成紀錄的週疊卡（views.js 的 renderDone／doneWeekShow）。用 data_test.json，頁面時間固定在 2026-10-30（那一週＝10/26 – 11/01）。
+/* dwk1：完成紀錄的週疊卡（views.js 的 renderDone／doneWeekShow）。用 data_test.json，頁面時間固定在 2026-10-29（週四，那一週＝10/26 – 11/01）。
    週疊卡（週一到週日、最新在最上面、每張露出第幾週、日期範圍與張數）→ 點一張就地展開那一週的膠囊清單，再點收起、點別週換那張 → 開卡片；左上鍵變「上一頁」（不另放返回鈕）、
    手機的系統返回鍵一層一層退（卡片 → 那一週 → 總覽）；切換分頁會離開那一週；搜尋完成紀錄會直接進到那一週並打開卡片；標題裡的 HTML 要被跳脫。
    截圖：桌面、手機、淺色、深色，輸出在目前資料夾（dwk_*.png） */
 const c=require('./common');
-const NOW=new Date('2026-10-30T10:00:00');
+const NOW=new Date('2026-10-29T10:00:00');   /* 週四：週五起會多一張下一週的卡（wk2.js 測），這裡測的是一般的週清單 */
 (async()=>{let bad=0;const ok=(x,m)=>{console.log((x?'OK  ':'FAIL')+' '+m);if(!x)bad++};
 const {b,mk}=await c.setup(__dirname+'/data_test.json');
 const open=async(w,h,sc,touch)=>{const p=await mk(w,h,sc,touch);await p.context().clock.setFixedTime(NOW);await p.reload();await p.waitForTimeout(1800);
