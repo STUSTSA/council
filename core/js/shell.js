@@ -124,8 +124,10 @@ const SHELL_HTML=`<div class="pager" id="pager">
         <div class="sgroup" data-sec="done">
           <aside class="panel" id="donePanel" aria-labelledby="doneH">
             <div class="panel-head"><h2 class="sec-h" id="doneH" data-en="DONE">完成紀錄<span class="count" id="doneCount">0</span></h2></div>
-            <div class="wks-rail" id="doneRail" data-own-gesture hidden></div>
-            <div class="md" id="doneMD"><div class="ev-list" id="doneList" data-flip></div><div class="lc-pane" id="doneDetail" hidden></div></div>
+            <div class="wks-cols">
+              <div class="wks-rail" id="doneRail" hidden></div>
+              <div class="md" id="doneMD"><div class="ev-list" id="doneList" data-flip></div><div class="lc-pane" id="doneDetail" hidden></div></div>
+            </div>
           </aside>
         </div>
         <!-- 通知與行事曆（DESIGN-next 第九節）：標題列的通知鈕進到這一頁（不是工具列的分頁，鏡片留在原分頁）；內容由 notify.js 的 renderNoti 畫 -->

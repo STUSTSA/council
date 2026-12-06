@@ -447,12 +447,27 @@ const wkLabel=s=>wkNo(s)?`第 ${wkNo(s)} 週`:`${fmt(s).slice(5)} 當週`,wkEn=s
 /* 列出的週：從開學那一週（第 1 週，開學日沒設或還沒到就不補）一路到這一週，每週一張（沒有完成紀錄也在，進去可以補每週報告）；加上有完成紀錄、有每週報告的週（開學前的也留著）；週五起再加下一週那張（repWeek：這一週做的事是下一週開會用的，報告先在那裡生成）。全在前端用既有資料算，不多讀 */
 function doneWeeks(items){const m=new Map();items.forEach(x=>{const w=wkStart(x.d);if(!m.has(w))m.set(w,[]);m.get(w).push(x)});const t=termCfg().termStart||CFG.term.start,cur=wkStart(today());for(let w=t&&t<=today()?wkStart(t):cur,n=0;w<=cur&&n<60;w=addDays(w,7),n++)if(!m.has(w))m.set(w,[]);[...state.weeks.map(x=>x.date).filter(Boolean),today(),repWeek()].forEach(d=>{const w=wkStart(d);if(!m.has(w))m.set(w,[])});return [...m].sort((a,b)=>b[0].localeCompare(a[0]))}
 /* 進去／離開那一週（只改狀態與 Back 登記，不畫） */
-/* 手機（640px 以下，跟主頁同一條線）＝整寬疊卡；電腦＝跟電腦版主頁一樣的一排方塊（.wks-rail，用主頁的 .hm-tile、焦點框 .hm-ring）：焦點那一週的內容畫在下面。
-   手機展開一週比主頁更深（登記 Back）；電腦只是換焦點，不登記 Back（doneWeek＝焦點週，null 時焦點在最新的一週） */
+/* 手機（640px 以下，跟主頁同一條線）＝整寬疊卡，點焦點卡進那一週的獨立檢視（登記 Back）。
+   電腦＝左右兩欄（2026-12-06，DievE：不要比照電腦版主頁的一排方塊，一起用卡片）：左邊 #doneRail 是同一套週疊卡（同一個引擎），右邊 #doneMD 是焦點那一週的每週報告與膠囊；
+   電腦只是換焦點，不登記 Back（doneWeek＝焦點週，null 時焦點在最新的一週） */
 const WKPHONE=matchMedia("(max-width:640px)");
 WKPHONE.addEventListener("change",()=>renderDone());
-/* 手機整疊週卡＝主頁手機部門卡片的同一個動作引擎（core/js/wallet.js）：拖、甩、點露出的一條叫到焦點、點焦點卡＝進那一週的獨立檢視 */
-let wkWal=null,wkWeeks=[],wkFocW=null,wkSig="";
+/* 整疊週卡＝主頁手機部門卡片的同一個動作引擎（core/js/wallet.js）：拖、甩、點露出的一條叫到焦點；手機點焦點卡＝進那一週的獨立檢視，電腦焦點換到哪一週右邊就畫哪一週 */
+let wkWal=null,wkWeeks=[],wkFocW=null,wkSig="",wkFocT=0;
+/* 電腦：疊卡的焦點換了，右邊跟著換。等疊卡停在那一張（120ms 沒再換）才畫，甩過中間幾週時不逐週重畫；開著的卡片屬於原本那一週，先收起來 */
+function wkFocLater(){clearTimeout(wkFocT);wkFocT=setTimeout(()=>{
+  if(WKPHONE.matches||!wkFocW||wkFocW===(doneWeek||(wkWeeks[0]||[])[0]))return;
+  if(dnOpen){if(!lvWide())Back.closed("card");lcSet("done",null)}
+  wkSet(wkFocW);renderDone()},120)}
+/* 把整疊週卡畫進 host（手機＝#doneList、電腦＝#doneRail）；週與張數沒變、疊卡還在原處就不重畫（動作引擎正在寫 transform），回傳有沒有重畫 */
+function wkStack(host,wks,at){
+  const sig=wks.map(([w,a])=>w+":"+a.length).join("|");
+  if(wkSig===sig&&wkWal&&wkWal.nav&&host.contains(wkWal.nav))return false;
+  if(!wkWal)wkWal=Wallet.make({onShow:rf=>{const x=wkWeeks[rf];if(!x)return;wkFocW=x[0];if(!WKPHONE.matches)wkFocLater()},onEnter:i=>{const x=wkWeeks[i];if(x&&WKPHONE.matches)doneWeekShow(x[0])}});
+  cancelAnimationFrame(wkWal.raf);wkWal.raf=0;
+  host.innerHTML=`<nav class="hm-wal wks-wal" id="wksWal" data-own-gesture aria-label="完成紀錄的週">${wks.map(([w,a],i)=>`<button type="button" class="hm-wc" data-i="${i}" data-week="${esc(w)}" tabindex="-1" aria-label="${esc(wkLabel(w))}（${esc(wkRange(w))}），完成 ${a.length} 張"><span class="hm-tt"><i class="hm-en">${esc(wkEn(w))}</i><b class="hm-nm num">${esc(wkLabel(w))}</b><span class="wks-r num">${esc(wkRange(w))}</span></span><b class="hm-n num">${a.length}</b></button>`).join("")}</nav>`;
+  wkWal.bind(host.firstChild,at);wkSig=sig;return true;
+}
 function wkWalOff(){if(wkWal){cancelAnimationFrame(wkWal.raf);wkWal.raf=0;wkWal.d=null}wkSig=""}
 function wkSet(w){
   if(w===doneWeek)return;const was=doneWeek;doneWeek=w;
@@ -460,17 +475,8 @@ function wkSet(w){
   if(w&&!was)Back.opened("doneweek",()=>doneWeekShow(null));else if(!w&&was)Back.closed("doneweek");
 }
 /* 點某一週：手機＝展開／收起；電腦＝焦點移到那一週 */
-let wkRingAnim=false,wkScroll=false;
 let wkEnterAt=0;   /* 手指放開那一刻進了獨立檢視，緊接著的那個點擊會落在新畫面的標題上（同一個位置）：進去後 450ms 內的標題點擊不算，不然一進去就被收回 */
-function wkPick(w){if(WKPHONE.matches){if(w===doneWeek&&performance.now()-wkEnterAt<450)return;doneWeekShow(w===doneWeek?null:w)}else{wkScroll=true;doneWeekShow(w)}}
-/* 電腦版的焦點框：大小固定（量焦點方塊），換焦點時只用 transform 滑過去（同主頁 home.js 的 ringTo） */
-function wkRing(anim){
-  const r=$("#wksRing"),t=document.querySelector("#doneRail .hm-tile.on");if(!r||!t)return;
-  const w=t.offsetWidth,h=t.offsetHeight,W=Math.round(w*1.13+14),H=Math.round(h*1.13+14),tf=`translate(${(t.offsetLeft+w/2-W/2).toFixed(1)}px,${(t.offsetTop+h/2-H/2).toFixed(1)}px)`;
-  r.style.width=W+"px";r.style.height=H+"px";if(r.style.transform===tf)return;
-  if(!anim||reduceMotion()){r.style.transition="none";r.style.transform=tf;void r.offsetWidth;r.style.transition="";return}
-  r.style.transform=tf;
-}
+function wkPick(w){if(WKPHONE.matches){if(w===doneWeek&&performance.now()-wkEnterAt<450)return;doneWeekShow(w===doneWeek?null:w)}else doneWeekShow(w)}
 function doneWeekShow(w,{instant}={}){
   if(w===doneWeek)return;
   if(!w&&dnOpen){if(!lvWide())Back.closed("card");lcSet("done",null)}   /* 離開這一週時卡片一起收起來 */
@@ -487,22 +493,22 @@ document.addEventListener("keydown",e=>{
   if(!$("#donePanel")||$("#donePanel").offsetParent===null)return;
   e.preventDefault();doneWeekShow(null);
 });
-/* 電腦版：左右方向鍵移動焦點週（同主頁）；輸入中、對話框、設定、通知開著、卡片開著時不處理 */
+/* 電腦版：換焦點週（d＝+1 較舊、-1 較新） */
+function wkStep(d){const i=wkWeeks.findIndex(([w])=>w===(doneWeek||(wkWeeks[0]||[])[0])),n=wkWeeks[i+d];if(i<0||!n)return false;wkPick(n[0]);return true}
+/* 電腦版：左右方向鍵移動焦點週；輸入中、對話框、設定、通知開著、卡片開著時不處理 */
 document.addEventListener("keydown",e=>{
   if(WKPHONE.matches||(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||dnOpen||setOpen||notiOpen||$("#dlg").open||document.querySelector(".csel.open"))return;
   const a=document.activeElement;if(a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;
   const r=$("#doneRail");if(!r||r.offsetParent===null)return;
-  const ts=[...r.querySelectorAll(".hm-tile")],i=ts.findIndex(t=>t.classList.contains("on")),n=ts[i+(e.key==="ArrowRight"?1:-1)];
-  if(n){e.preventDefault();wkPick(n.dataset.wk)}
+  if(wkStep(e.key==="ArrowRight"?1:-1))e.preventDefault();
 });
-/* 電腦版：滑鼠停在方塊列的高度範圍內時，滾輪也換週（同主頁：往下滾＝往右、較舊的週；觸控板橫滑取較大的那軸；每 170ms 最多換一週）；不在這一列時照常捲頁面 */
+/* 電腦版：滑鼠停在左邊週疊卡上時，滾輪也換週（往下滾＝較舊的週；每 170ms 最多換一週）；不在疊卡上時照常捲頁面 */
 let wkWheelAt=0;
 document.addEventListener("wheel",e=>{
   if(WKPHONE.matches||e.ctrlKey||dnOpen||!e.target.closest||!e.target.closest("#doneRail"))return;
   const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(!d)return;e.preventDefault();
   const now=performance.now();if(now-wkWheelAt<170)return;wkWheelAt=now;
-  const ts=[...$("#doneRail").querySelectorAll(".hm-tile")],i=ts.findIndex(t=>t.classList.contains("on")),n=ts[i+(d>0?1:-1)];
-  if(n)wkPick(n.dataset.wk);
+  wkStep(d>0?1:-1);
 },{passive:false});
 /* 要開某一筆（搜尋、其他地方跳過來）：先進到它那一週 */
 function doneWeekFor(id){const x=doneItems().find(y=>y.id===id);if(x){wkSet(wkStart(x.d));renderDone()}}
@@ -520,28 +526,18 @@ function renderDone(){
   /* 一週一張：標題（data-wk 只放在標題鈕上，點膠囊不會被當成點週）＋那一週的內容（每週報告在最上面）；內容的 HTML 手機與電腦共用（wkBody） */
   const wkBody=(w,a)=>`${repHTML(w)}${a.length?`<div class="cps">${a.map(cp).join("")}</div>`:""}`;
   const wks=doneWeeks(items),phone=WKPHONE.matches,rail=$("#doneRail"),foc=doneWeek||wks[0][0];
-  rail.hidden=phone;
-  if(!rail._ro){rail._ro=new ResizeObserver(()=>wkRing(false));rail._ro.observe(rail)}   /* 分頁切過來、視窗改變時重量焦點框 */
+  rail.hidden=phone;wkWeeks=wks;
   if(phone){
     rail.textContent="";
     const week=([w,a])=>{const on=w===doneWeek;return `<section class="wks-c${on?" on":""}"><button type="button" class="wks-h" data-wk="${esc(w)}" aria-expanded="${on}" aria-label="${esc(wkLabel(w))}（${esc(wkRange(w))}），完成 ${a.length} 張"><span class="hm-tt"><i class="hm-en">${esc(wkEn(w))}</i><b class="hm-nm num">${esc(wkLabel(w))}</b><span class="wks-r num">${esc(wkRange(w))}</span></span><b class="wks-n num">${a.length}</b></button>${on?`<div class="wks-bi">${wkBody(w,a)}</div>`:""}</section>`};
-    wkWeeks=wks;
     if(doneWeek){wkWalOff();morphTo($("#doneList"),`<div class="wks">${wks.filter(([w])=>w===doneWeek).map(week).join("")}</div>`)}   /* 獨立檢視：只畫那一週（原位更新） */
-    else{
-      const list=$("#doneList"),sig=wks.map(([w,a])=>w+":"+a.length).join("|");
-      if(!(wkSig===sig&&wkWal&&wkWal.nav&&list.contains(wkWal.nav))){   /* 週與張數沒變就不重畫：動作引擎正在寫 transform */
-        if(!wkWal)wkWal=Wallet.make({onShow:rf=>{const x=wkWeeks[rf];if(x)wkFocW=x[0]},onEnter:i=>{const x=wkWeeks[i];if(x)doneWeekShow(x[0])}});
-        cancelAnimationFrame(wkWal.raf);wkWal.raf=0;
-        list.innerHTML=`<nav class="hm-wal wks-wal" id="wksWal" data-own-gesture aria-label="完成紀錄的週">${wks.map(([w,a],i)=>`<button type="button" class="hm-wc" data-i="${i}" data-week="${esc(w)}" tabindex="-1" aria-label="${esc(wkLabel(w))}（${esc(wkRange(w))}），完成 ${a.length} 張"><span class="hm-tt"><i class="hm-en">${esc(wkEn(w))}</i><b class="hm-nm num">${esc(wkLabel(w))}</b><span class="wks-r num">${esc(wkRange(w))}</span></span><b class="hm-n num">${a.length}</b></button>`).join("")}</nav>`;
-        wkWal.bind(list.firstChild,Math.max(0,wks.findIndex(([w])=>w===wkFocW)));wkSig=sig;
-      }
-    }
+    else wkStack($("#doneList"),wks,Math.max(0,wks.findIndex(([w])=>w===wkFocW)));
   }else{
-    const tile=([w,a])=>{const on=w===foc;return `<button type="button" class="hm-tile wks-t${on?" on":""}" data-wk="${esc(w)}" aria-pressed="${on}" aria-label="${esc(wkLabel(w))}（${esc(wkRange(w))}），完成 ${a.length} 張"><span class="hm-tt"><i class="hm-en">${esc(wkEn(w))}</i><b class="hm-nm num">${esc(wkLabel(w))}</b><span class="wks-r num">${esc(wkRange(w))}</span></span><span class="hm-n num">${a.length}</span></button>`};
-    morphTo(rail,`${wks.map(tile).join("")}<i class="hm-ring" id="wksRing" aria-hidden="true"></i>`);
+    /* 左邊週疊卡停在焦點週：焦點是從別處換的（搜尋跳過來、方向鍵、滾輪）才把疊卡帶過去；疊卡自己換的（點、拖）已經在那一張 */
+    const at=Math.max(0,wks.findIndex(([w])=>w===foc));
+    if(!wkStack(rail,wks,at)&&wkFocW!==foc){wkWal.f=at;wkWal.run()}
+    wkFocW=foc;
     morphTo($("#doneList"),wkBody(foc,(wks.find(([w])=>w===foc)||[0,[]])[1]));
-    wkRing(wkRingAnim);wkRingAnim=true;
-    const t=rail.querySelector(".hm-tile.on");if(t&&wkScroll){wkScroll=false;t.scrollIntoView({inline:"center",block:"nearest",behavior:reduceMotion()?"auto":"smooth"})}
   }
   if(split){morphTo(pane,doneCardHTML(dnOpen,false));pane.hidden=false}else{pane.textContent="";pane.hidden=true}
   prevDone=ids;lcFullSync();Anim.syncPings();fabSync();   /* 打開的那一筆不見了（移回、刪除）時圓鈕要回來：renderEvents 先跑，這裡再對一次 */

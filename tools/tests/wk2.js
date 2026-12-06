@@ -9,7 +9,7 @@ for(const [w,h,touch,tag] of [[390,780,true,'mob'],[1366,800,false,'desk']]){
  const p=await mk(w,h,'light',touch);await p.context().clock.setFixedTime(NOW);await p.reload();await p.waitForTimeout(1800);
  await p.waitForFunction(()=>!document.getElementById('splash'),null,{timeout:8000}).catch(()=>{});
  await p.evaluate(()=>setSection('done',{instant:true}));await p.waitForTimeout(600);
- const weeks=await p.$$eval('#wksWal .hm-wc,#doneRail .hm-tile',x=>x.map(e=>e.dataset.week||e.dataset.wk));
+ const weeks=await p.$$eval('#wksWal .hm-wc',x=>x.map(e=>e.dataset.week));
  ok(weeks.includes('2026-09-21'),tag+'：沒有完成紀錄、但有每週報告的週（9/21）也列得出來：'+weeks.join(','));
  /* 2026-12-06：週五起下一週那張卡先出現、排最前面（這一週做的事是下一週開會用的），「生成」在那張卡；週一到週四不提前 */
  ok(weeks[0]==='2026-11-02',tag+'：週五：下一週（11/02）的卡先出現在最前面：'+weeks[0]);
