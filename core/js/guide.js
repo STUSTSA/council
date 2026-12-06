@@ -148,10 +148,10 @@ const GUIDE=[
 
   /* 5 完成紀錄：記了什麼、怎麼看 */
   {k:"done",ic:"done",t:"完成紀錄",
-    steps:["完成紀錄是自動記的：即時回報按完成、議題結案，就會搬到這裡，不用另外登記。","按下面第三個分頁進完成紀錄，一週一張卡。","點一週，看那一週完成了哪些事；再點一項看當時的內容。","記下來的有：名稱、完成時間、當時寫的內容與負責的人。"],
+    steps:["完成紀錄是自動記的：即時回報按完成、議題結案，就會搬到這裡，不用另外登記。","按下面第二個分頁進完成紀錄，一週一張卡。","點一週，看那一週完成了哪些事；再點一項看當時的內容。","記下來的有：名稱、完成時間、當時寫的內容與負責的人。"],
     init:()=>({view:"board",open:"",did:{}}),
     items:()=>[["d1","迎新茶會",gdMD(-1),"場地、餐點都確認完成"],["d2","校車時刻調整",gdMD(-2),"總務處同意加開一班"],["d3","宿舍門禁時間（議題結案）",gdMD(-4),"門禁延後到 12 點"]],
-    tabs:on=>`<div class="gd-tabs">${[["live","即時回報"],["progress","進度"],["done","完成紀錄"]].map(([ic,t])=>`<button type="button" class="gd-tab${ic===on?" on":""}"${ic==="done"?' data-gd="tab"':""} aria-label="${t}">${ico(ic,"solo")}</button>`).join("")}</div>`,
+    tabs:on=>`<div class="gd-tabs">${[["live","即時回報"],["done","完成紀錄"],["progress","進度"]].map(([ic,t])=>`<button type="button" class="gd-tab${ic===on?" on":""}"${ic==="done"?' data-gd="tab"':""} aria-label="${t}">${ico(ic,"solo")}</button>`).join("")}</div>`,
     html(s){
       if(s.view==="board")return `<div class="gd-view" data-key="board">${gdBar("即時回報")}${gdCps(GD_BOARD)}${this.tabs("live")}</div>`;
       if(s.view==="weeks")return `<div class="gd-view" data-key="weeks">${gdBar("完成紀錄")}<div class="gd-ncs gd-wks">${[["本週",0,3],["上週",-7,5],["兩週前",-14,2]].map(([t,d,n],i)=>
@@ -165,8 +165,8 @@ const GUIDE=[
       else if(a==="back"){s.view="weeks";s.open=""}
       else if(a==="item"){s.open=s.open===el.dataset.key?"":el.dataset.key;s.did.item=true}
     },
-    tasks:[["按下面第三個分頁（完成紀錄）",s=>s.did.tab],["點「本週」那張卡",s=>s.did.week],["點一項，看當時記了什麼",s=>s.did.item]],
-    demo:[{do:"tap",on:"[data-gd=tab]",say:"按第三個分頁"},{do:"tap",on:"[data-gd=week]",say:"一週一張卡，點本週"},{do:"tap",on:".gd-dn:nth-child(1)",say:"點一項看當時的內容"},{do:"tap",on:".gd-dn:nth-child(3)",say:"議題結案也記在這裡"}]},
+    tasks:[["按下面第二個分頁（完成紀錄）",s=>s.did.tab],["點「本週」那張卡",s=>s.did.week],["點一項，看當時記了什麼",s=>s.did.item]],
+    demo:[{do:"tap",on:"[data-gd=tab]",say:"按第二個分頁"},{do:"tap",on:"[data-gd=week]",say:"一週一張卡，點本週"},{do:"tap",on:".gd-dn:nth-child(1)",say:"點一項看當時的內容"},{do:"tap",on:".gd-dn:nth-child(3)",say:"議題結案也記在這裡"}]},
 
   /* 6 每週報告：在完成紀錄的本週裡按「生成」 */
   {k:"weekly",ic:"doc",t:"產生每週報告",

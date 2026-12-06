@@ -10,7 +10,8 @@ const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==
      - 點分頁＝「按下 → 鏡片移過去（彈簧 1／1000）→ 接近目標或 400ms 後放開」
    設定鍵：按下放大 4px、被指標拖著微微偏移與拉伸（tanh 阻尼），放開彈回 */
 let setOpen=false;
-const TABS=()=>[["live","即時回報","live"],["progress",ISS==="專案"?"專案":"進度","progress"],["done","完成紀錄","done"],["ext",CFG.ext,CFG.extIcon||"flag"]].filter(([k])=>secTab(k));
+/* 分頁順序（2026-12-06 DievE：完成紀錄排在進度前面）。換分頁的方向（render.js 的 setSection）也照這個順序 */
+const TABS=()=>[["live","即時回報","live"],["done","完成紀錄","done"],["progress",ISS==="專案"?"專案":"進度","progress"],["ext",CFG.ext,CFG.extIcon||"flag"]].filter(([k])=>secTab(k));
 /* 設定打開時，三個分頁都不亮；點任一個就關掉並回到那一區 */
 const tbActive=()=>setOpen?"":curSec;
 const RAIL_MQ=matchMedia("(min-width:900px)");
@@ -26,6 +27,9 @@ const lens={
 };
 const gearSt={p:spring(0,.5,300),ox:spring(0,.5,300),oy:spring(0,.5,300),down:false};
 function tabEls(){return [...$("#tabbar").querySelectorAll(".tab")]}
+/* 桌面（左側直排只有圖示）：按下、拖過、點到某個分頁時，名稱在那一格右邊浮出來約 1.4 秒（.tip，樣式在 board.css 桌面那段；手機的文字本來就在鏡片那一格，.tip 沒作用） */
+let tipTimer=0;
+function tabTip(k){clearTimeout(tipTimer);tabEls().forEach(b=>b.classList.toggle("tip",!!k&&b.dataset.tab===k));if(k)tipTimer=setTimeout(tabTip,1400)}
 /* 鏡片動畫每一格要用的版面量測（分頁中心、列長、鏡片與設定鍵大小），量一次記著：這些只跟排版有關，動畫只動 transform／scale，播的途中不會變。
    每一格都重量的話，上一格剛寫的樣式會逼瀏覽器當場重算樣式與排版（手機上一格多花好幾毫秒，換分頁時整段都在卡）。
    排版真的變了才丟掉重量（tbGeoDrop）：動畫從靜止起跑、列的大小變了（ResizeObserver）、分頁重排、直接定位（lensTo instant） */
@@ -168,6 +172,7 @@ function setupTabbar(tb){
   /* 只有按在鏡片那一格才拖；按下立刻放大（手機、桌面一樣） */
   main.addEventListener("pointerdown",e=>{
     if(e.button>0||lens.drag||!e.target.closest(".tab"))return;
+    tabTip(e.target.closest(".tab").dataset.tab);
     const cs=tabCenters();if(!cs.length||lens.press.t===0&&$("#tabbar .tb-lens").classList.contains("off"))return;
     const rail=isRail(),ax=rail?"y":"x",r=main.getBoundingClientRect();
     const slot=cs.length>1?Math.abs(cs[1][ax]-cs[0][ax]):(rail?main.offsetHeight:main.offsetWidth);
@@ -183,7 +188,7 @@ function setupTabbar(tb){
     d.raw+=dx/d.slot;sprSnap(lens.val,clampV(d.raw,0,d.n-1));sprSnap(lens.off,(d.raw-lens.val.x)*d.slot);   /* 拖過兩端：鏡片停在端點，超出的部分讓整條列跟著偏 */
     const now=performance.now(),dt=Math.max(8,now-lastT)/1000;sprSnap(lens.vel,(lens.val.x-lastV)/dt/Math.max(1,d.n-1));lastV=lens.val.x;lastT=now;d.t=now;lastX=c;
     const near=Math.round(lens.val.x);tabEls().forEach((b,i)=>b.classList.toggle("hov",i===near));
-    if(near!==d.near){if(d.near!==undefined)Sfx.play("move");d.near=near}   /* 鏡片拖過一格＝移動焦點 */
+    if(near!==d.near){if(d.near!==undefined)Sfx.play("move");d.near=near;tabTip(tabEls()[near]?.dataset.tab)}   /* 鏡片拖過一格＝移動焦點 */
     tbKick();
   });
   function dragEnd(){
@@ -217,7 +222,7 @@ document.addEventListener("click",e=>{
   const t=e.target;if(!t.closest)return;
   /* 用滑鼠／手指點的：先放掉焦點，關掉對話框後才不會在按鈕上留下焦點框 */
   const tbBtn=t.closest("#tabbar button");if(tbBtn&&e.detail>0)tbBtn.blur();
-  const tab=t.closest("#tabbar .tab");if(tab){tabGo(tab.dataset.tab);return}
+  const tab=t.closest("#tabbar .tab");if(tab){tabTip(tab.dataset.tab);tabGo(tab.dataset.tab);return}
   if(t.closest("#setBtn")){
     /* 通知頁開著：把它那一筆瀏覽紀錄直接換成設定（Back.replace），不先 history.back() 再推一筆——非同步的退一筆會跟設定推的那筆打架，紀錄變 null、系統返回直接離站（ui-06 審查 P2-7） */
     if(notiOpen&&!setOpen){Back.replace("noti","settings",i=>closeSettings(i));closeNoti(true)}

@@ -126,9 +126,9 @@ const vis=(p,sel)=>p.evaluate(s=>{const e=document.querySelector(s);return !!e&&
 
   /* 5. 工具列位置與尺寸 */
   {const tb=await box(p,'#tabbar'),ln=await box(p,'#tabbar .tb-lens'),g=await box(p,'#setBtn');
-    const lab=await p.evaluate(()=>[...document.querySelectorAll('#tabbar .tab-l')].every(l=>getComputedStyle(l).position==='absolute'&&getComputedStyle(l).clipPath==='inset(50%)'));
+    const lab=await p.evaluate(()=>[...document.querySelectorAll('#tabbar .tab-l')].every(l=>getComputedStyle(l).position==='absolute'&&getComputedStyle(l).opacity==='0'));
     ok(tb.l===14&&Math.abs(tb.t+tb.h/2-450)<=1,`1300：左側距左 14（${tb.l}）、垂直置中（${tb.t+tb.h/2}）`);
-    ok(ln.w===50&&ln.h===44&&g.w===62&&g.h===62&&lab,`1300：鏡片 50×44（${ln.w}×${ln.h}）、設定鍵 62（${g.w}×${g.h}）、只有圖示（文字只給讀屏：${lab}）`);
+    ok(ln.w===50&&ln.h===44&&g.w===62&&g.h===62&&lab,`1300：鏡片 50×44（${ln.w}×${ln.h}）、設定鍵 62（${g.w}×${g.h}）、只有圖示（名稱平常不顯示：${lab}）`);
     const sh=await p.evaluate(()=>getComputedStyle(document.querySelector('#tabbar .tb-main')).boxShadow);
     ok(/0px 0px 0px 1px/.test(sh)&&(sh.match(/rgba?\(|color\(/g)||[]).length>=2,`工具列帶陰影加一圈 1px 細線（${sh.slice(0,60)}）`);
     const lit=await p.evaluate(()=>{const t=document.querySelector('#tabbar .tab.lit .tab-ind');return t&&getComputedStyle(t).color===getComputedStyle(document.body).getPropertyValue('--pri-ink').trim().replace(/^#(..)(..)(..)$/,(m,a,b,c)=>`rgb(${parseInt(a,16)}, ${parseInt(b,16)}, ${parseInt(c,16)})`)});
