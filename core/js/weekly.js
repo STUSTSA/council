@@ -136,3 +136,29 @@ function weekAutoSync(){
   live.forEach(w=>{w.text=r.text});
 }
 
+/* 完成紀錄電腦版右欄的「勾選項目」（2026-12-06，DievE：被勾起來的核取行、時間行也要跟完成的卡片放在一起）：某一週（週一 w 到週日）裡勾起來的行，標明來自哪張卡。
+   不另存勾選時間：從版本歷史比「週一 00:00 那時勾著的」與「下週一 00:00 那時勾著的」（這一週還沒過完＝現在勾著的）。某個時刻 T 勾著哪些行＝
+   storeCheckedBefore(T) 有那張卡就用它（T 之後改過的卡，回傳 T 之前那一版勾著的行；T 之後才建的卡是空的），沒有就是 T 之後沒改過＝現在的樣子。
+   同一個 T 讀過就記著（WKC，10 分鐘內不重讀；換週來回不多讀）；只有登入的部門編輯者讀得到（跟 weekBase 同一個條件），其他人回 null＝不列。
+   這週已經列在完成紀錄的卡片（那一週完成）不重複列；分段完成留下的紀錄（fromEv）是那時的副本，不算 */
+const WKC=new Map();
+function wkCkAt(t){
+  const k=String(t),c=WKC.get(k);if(c&&(c.busy||Date.now()-c.got<6e5))return c.data;
+  WKC.set(k,{busy:true,data:c?c.data:null,got:0});
+  storeCheckedBefore(t).then(b=>{WKC.set(k,{data:b,got:Date.now()})}).catch(e=>{console.error(e);WKC.set(k,{data:c?c.data:null,got:Date.now()})}).finally(()=>{if(typeof renderDone==="function")renderDone()});
+  return c?c.data:null;
+}
+function wkChecks(w){
+  if(!fsMode()||!fsWriter())return null;
+  const S=pd(w).getTime(),E=pd(addDays(w,7)).getTime(),now=Date.now();if(S>now)return [];
+  const bs=wkCkAt(S),be=E>now?{}:wkCkAt(E);if(!bs||!be)return null;
+  const out=[];
+  state.events.filter(e=>!e.fromEv&&inProj(e)&&!(e.doneAt&&wkStart(e.doneAt)===w)).forEach(e=>{
+    const was=bs[e.id]?bs[e.id].checked:(e.blocks||[]).filter(b=>b.check).map(b=>({id:b.id,text:String(b.text||"")}));
+    const ids=new Set(was.map(x=>x.id)),txt=new Set(was.map(x=>x.text.trim()));
+    const cur=new Map((e.blocks||[]).map(b=>[b.id,b])),tm=new Map((e.times||[]).map(t=>[t.id,t]));
+    const at=be[e.id]?be[e.id].checked:(e.blocks||[]).filter(b=>b.check).map(b=>({id:b.id,text:String(b.text||"")}));
+    at.filter(x=>x.text.trim()&&!ids.has(x.id)&&!txt.has(x.text.trim())).forEach(x=>{const b=cur.get(x.id),t=b&&b.timeId&&tm.get(b.timeId);out.push({ev:e,text:x.text.trim(),time:t?evTimeText(t).when:""})});
+  });
+  return out;
+}
