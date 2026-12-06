@@ -3,8 +3,8 @@
    這裡只管讀寫。三個集合：
    - attendanceMembers/{id}：名冊 {name, dept（部門名稱）, role（職稱）, active}；停用＝active:false（不刪）
    - attendanceSessions/{id}：場次 {title, date（YYYY-MM-DD，台灣時間）, at（那天 00:00 的時間戳，排序用）}
-   - attendanceRecords/{場次ID}_{成員ID}：每人每場一份 {sessionId, memberId, status: present｜leave｜absent, sessionAt}；ID 決定性，快速連點只會覆寫同一份
-   規則不讓秘書處刪除文件，所以點過的人只能在三種狀態間改，不能退回「未點」。
+   - attendanceRecords/{場次ID}_{成員ID}：每人每場一份 {sessionId, memberId, status: present｜leave｜absent｜none, sessionAt}；ID 決定性，快速連點只會覆寫同一份
+   規則不讓秘書處刪除文件，所以「退回還沒點」是把 status 寫成 none（2026-12-06）；讀的時候 none 當成沒有這份紀錄。
    錯誤一律丟出帶 code 的 Error（permission-denied、unavailable…）。 */
 import { fb, authReady } from "./fb-app.js";
 import { doc, collection, query, where, orderBy, limit, getDocs, setDoc, updateDoc, writeBatch, serverTimestamp, Timestamp }
@@ -33,15 +33,6 @@ async function updateMember(cfg, id, f) {
   const { db, me } = await ctx(cfg);
   await updateDoc(doc(db, "attendanceMembers", id), { name: f.name, dept: f.dept, role: f.role, active: f.active, updatedAt: NOW(), updatedBy: me });
 }
-/* 停用／恢復（不刪文件：規則只讓總管理員刪）：changes＝[{id, active}] */
-async function setActive(cfg, changes) {
-  const { db, me } = await ctx(cfg);
-  for (let i = 0; i < changes.length; i += 400) {
-    const b = writeBatch(db);
-    changes.slice(i, i + 400).forEach(c => b.update(doc(db, "attendanceMembers", c.id), { active: c.active, updatedAt: NOW(), updatedBy: me }));
-    await b.commit();
-  }
-}
 /* 場次：最近的 40 場，新的在前 */
 async function sessions(cfg) {
   const { db } = await ctx(cfg);
@@ -52,17 +43,39 @@ async function addSession(cfg, title, date) {
   await setDoc(doc(db, "attendanceSessions", id), { title, date, at: dayStart(date), createdAt: NOW(), createdBy: me, updatedAt: NOW(), updatedBy: me });
   return id;
 }
-/* 某場次的點名結果（Q28）→ { 成員ID: 狀態 } */
-async function records(cfg, sid) {
+/* 改場次的名稱、日期（at 跟著日期；已經點的紀錄用場次 ID 連著，不受影響） */
+async function updateSession(cfg, id, title, date) {
+  const { db, me } = await ctx(cfg);
+  await updateDoc(doc(db, "attendanceSessions", id), { title, date, at: dayStart(date), updatedAt: NOW(), updatedBy: me });
+}
+/* 幾個場次的點名結果 → { 場次ID: { 成員ID: 狀態 } }（none＝退回還沒點，不放進結果）。一次查最多 30 個場次（in 的上限） */
+async function recordsFor(cfg, sids) {
   const { db } = await ctx(cfg), out = {};
-  (await getDocs(query(collection(db, "attendanceRecords"), where("sessionId", "==", sid)))).docs.forEach(s => { out[s.data().memberId] = s.data().status; });
+  sids.forEach(id => { out[id] = {}; });
+  for (let i = 0; i < sids.length; i += 30)
+    (await getDocs(query(collection(db, "attendanceRecords"), where("sessionId", "in", sids.slice(i, i + 30))))).docs.forEach(s => { const r = s.data(); if (STATUS.includes(r.status) && out[r.sessionId]) out[r.sessionId][r.memberId] = r.status; });
   return out;
 }
+/* 某場次的點名結果（Q28）→ { 成員ID: 狀態 } */
+const records = async (cfg, sid) => (await recordsFor(cfg, [sid]))[sid];
+const STATUS = ["present", "leave", "absent"];
+const recDoc = (session, mid, status, me) => ({ sessionId: session.id, memberId: mid, status, sessionAt: dayStart(session.date), updatedAt: NOW(), updatedBy: me });
+const okStatus = status => { if (status !== "none" && !STATUS.includes(status)) throw Object.assign(new Error("bad-status"), { code: "bad-status" }); };
 async function mark(cfg, session, mid, status) {
-  if (!["present", "leave", "absent"].includes(status)) throw Object.assign(new Error("bad-status"), { code: "bad-status" });
+  okStatus(status);
   const { db, me } = await ctx(cfg);
-  await setDoc(doc(db, "attendanceRecords", `${session.id}_${mid}`), { sessionId: session.id, memberId: mid, status, sessionAt: dayStart(session.date), updatedAt: NOW(), updatedBy: me });
+  await setDoc(doc(db, "attendanceRecords", `${session.id}_${mid}`), recDoc(session, mid, status, me));
+}
+/* 一次把很多人記成同一個狀態（「其餘都出席」）：400 筆一批 */
+async function markMany(cfg, session, mids, status) {
+  okStatus(status);
+  const { db, me } = await ctx(cfg);
+  for (let i = 0; i < mids.length; i += 400) {
+    const b = writeBatch(db);
+    mids.slice(i, i + 400).forEach(mid => b.set(doc(db, "attendanceRecords", `${session.id}_${mid}`), recDoc(session, mid, status, me)));
+    await b.commit();
+  }
 }
 
-window.BoardAttendance = { members, addMembers, updateMember, setActive, sessions, addSession, records, mark };
+window.BoardAttendance = { members, addMembers, updateMember, sessions, addSession, updateSession, records, recordsFor, mark, markMany };
 dispatchEvent(new Event("board-attendance-ready"));

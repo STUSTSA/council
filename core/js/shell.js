@@ -45,7 +45,7 @@ const SHELL_HTML=`<div class="pager" id="pager">
       </section>
       <!-- 秘書處：點名（07，attendance.js）：名冊、場次、逐人點名；只有秘書處編輯者以上與總管理員看得到 -->
       <section class="panel at-panel" id="attPanel" aria-labelledby="atH" hidden>
-        <div class="panel-head"><h2 class="sec-h" id="atH" data-en="ATTENDANCE">點名</h2><span class="at-tools"><button type="button" class="icon" data-at="roster" disabled>名冊</button><button type="button" class="icon" data-at="copy" disabled>複製結果</button><button type="button" class="icon" data-at="addsess" disabled>+ 場次</button></span></div>
+        <div class="panel-head"><h2 class="sec-h" id="atH" data-en="ATTENDANCE">點名</h2><span class="at-tools"><button type="button" class="icon" data-at="roster" disabled>名冊</button><button type="button" class="icon" data-at="stats" disabled>統計</button><button type="button" class="icon" data-at="copy" disabled>複製結果</button><button type="button" class="icon" data-at="addsess" disabled>+ 場次</button></span></div>
         <div id="attBody"></div>
       </section>
       <!-- 秘書處：會議資料入口（2026-11-23：「會議」分頁只有「點名」「會議資料」兩個區塊；點進會議資料才打開自己一個頁面 #agOv，文件預覽＋左右工具＋會議報告事項＋各部門週報都整合在那一頁，meeting.js 的 renderAgenda） -->
