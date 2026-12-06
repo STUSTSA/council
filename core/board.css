@@ -653,9 +653,10 @@ body:not(.authed) .ev-edrow,body.edit .ev-edrow{display:none}
   .sgroup-ext>#docsPanel:not(.sec-edit) .panel-head{margin:0;flex:none}
   .sgroup-ext>#docsPanel:not(.sec-edit) .docs{flex:1;min-width:0}
 }
-/* 秘書處「會議」分頁：點名、會議資料左右兩區（641px 以上），手機上下排 */
+/* 秘書處「會議」分頁（2026-12-06，DievE：區塊越少越好）：只有「會議資料」「點名」兩塊，電腦手機同一個順序。
+   電腦（1000px 以上）左右並排：會議資料是一張入口小卡、左邊窄欄（1 份）；點名名單長、右邊寬欄（2 份）。1000px 以下上下排（會議資料在上，不會被長名單擠到最底） */
 .ag-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
-@media (min-width:641px){.ag-cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1000px){.ag-cols{grid-template-columns:minmax(260px,1fr) minmax(0,2fr)}}
 
 /* ===== 文件（會長室，follow.js 的 renderDocs） =====
    平常：一排膠囊按鈕（外框、文件 icon、名稱、右邊 ↗），點了新分頁打開；按下微縮、滑過 ↗ 往右上推。
@@ -2684,7 +2685,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 
 
 /* ===== 行政會議資料（meeting.js 的 renderAgenda；2026-11-23 第四版：白紙文件預覽＋左右工具，跟工作報告預覽同一個感覺） =====
-   「會議」分頁只有「點名」「會議資料」兩個區塊：會議資料是入口卡（.ag-entry／.ag-peek，一張白紙縮圖），點了打開自己一頁（#agOv，外殼樣式跟工作報告預覽 .rpt-ov 同一條規則），頁裡有文件預覽與左右工具、下面是會議報告事項與各部門週報（.ag-more）。
+   「會議」分頁只有「會議資料」「點名」兩個區塊（2026-12-06 起沒有「會議記錄」入口）：會議資料是入口卡（.ag-entry／.ag-peek，一張白紙縮圖），點了打開自己一頁（#agOv，外殼樣式跟工作報告預覽 .rpt-ov 同一條規則），頁裡有文件預覽與左右工具、下面是會議報告事項與各部門週報（.ag-more）。
    頁首列：「複製文字」「存到雲端」「儲存」「關閉」。三欄（.ag-wrap）：左 .ag-left（切換會議、加入部門報告）、中 .ag-paper（白紙，配色變數跟工作報告的白紙同一組，見「工作報告」段）、右 .ag-right（目前選到那一段的工具）；
    編輯頁排版照 DievE 畫的：最左窄欄（.ag-left：會議與部門膠囊）、中間白紙（.ag-center／.ag-paper）、右邊上下兩塊（.ag-right 裡的 .ag-rb：文字備註、卡片編輯）；三欄各自捲動，高度跟視窗。
    右邊兩塊平常 1:5，點哪一塊哪一塊放大（#agRight 的 data-focus，flex-grow 過渡）。要改的地方（.md-e）平常看起來就是文字，滑過淡底色提示、點了就地變輸入框（.md-in），點別處／Enter／Esc 收回。

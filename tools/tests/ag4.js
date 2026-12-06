@@ -16,7 +16,9 @@ const p=await mk(w,h,sc,touch);
 st.puts[API+'data-marketing.json'].weeks[0].text=WT;
 await p.context().route(/127\.0\.0\.1:8300\/data-.*\.json/,r=>r.fulfill({status:404,body:''}));
 await p.evaluate(([o,r])=>{localStorage.setItem('workboard:ghtoken','T');localStorage.setItem('workboard:board-secretariat',JSON.stringify({id:'board-secretariat',issues:[],events:[],members:[],weeks:[],savedAt:'2000-01-01 00:00',sync:{owner:o,repo:r,branch:'main',path:'data-secretariat.json'}}))},API.split('/repos/')[1].split('/').slice(0,2).map(decodeURIComponent));await p.reload();await p.waitForTimeout(3500);await login(p);await p.waitForTimeout(800);
-await p.click('#tabbar [data-tab=ext]');await p.waitForTimeout(1500);await p.click('#agPeek');await p.waitForTimeout(900);
+await p.click('#tabbar [data-tab=ext]');await p.waitForTimeout(1500);
+A(await p.evaluate(()=>{const x=document.querySelector('.sgroup-ext');return !x.querySelector('#docsPanel,#grantPanel,#bkPanel,#mnEntry')&&x.querySelector('.ag-cols').firstElementChild.id==='agEntry'&&[...x.querySelectorAll('.panel')].filter(e=>e.getClientRects().length).every(e=>['agEntry','attPanel'].includes(e.id))}),tag+'：會議分頁只有會議資料、點名兩塊（沒有文件、會議編輯開關、會議記錄）');
+await p.click('#agPeek');await p.waitForTimeout(900);
 A(await p.evaluate(()=>['#agPull','#agPdf'].every(s=>getComputedStyle(document.querySelector(s)).display!=='none')),tag+'：會議資料頁首有「一鍵生成」「存成 PDF」');
 A(await p.evaluate(()=>{const r=document.querySelector('#agOv .anim-ctl').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1}),tag+'：頁首按鈕沒有超出畫面');
 A(await p.evaluate(()=>agItemOf('works').text.includes('器材盤點')&&agItemOf('finance').text===''),tag+'：還沒存的草稿一打開就帶好這一輪的週報');
@@ -48,7 +50,7 @@ A(pr.paper&&!pr.top&&!pr.left&&!pr.right&&!pr.more&&!pr.other.length,tag+'：列
 if(tag==='1366'){await p.pdf({path:`${OUT}/ag4.pdf`,preferCSSPageSize:true,printBackground:true});}
 await p.emulateMedia({media:'screen'});
 /* 會議記錄沒有這兩顆鈕 */
-await p.click('#agClose');await p.waitForTimeout(900);await p.click('#mnPeek');await p.waitForTimeout(900);
+await p.click('#agClose');await p.waitForTimeout(900);await p.evaluate(()=>openAgenda('minutes'));await p.waitForTimeout(900);   /* 2026-12-06 起會議記錄沒有畫面入口，直接開 */
 A(await p.evaluate(()=>['#agPull','#agPdf'].every(s=>getComputedStyle(document.querySelector(s)).display==='none')&&!document.querySelector('#agDoc .md-wk')),tag+'：會議記錄沒有這兩顆鈕、紙上照舊只有標題');
 {const e=p.errs.filter(x=>!x.startsWith('console:Failed to load resource'));A(!e.length,tag+'：沒有程式錯誤 '+JSON.stringify(e))}
 await p.context().close();

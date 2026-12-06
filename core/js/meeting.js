@@ -438,7 +438,7 @@ function agNoteHTML(it){
     const miss=agList(AG.doc).filter(agEmpty).map(i=>i.deptName);
     return `<label class="ag-fl">${esc(it.deptName)}的議程文字</label><textarea class="ag-rec" id="agTx" data-agd="${d}" maxlength="6000" rows="6" placeholder="沒有要報告的卡片時，可以在這裡手動輸入／貼上這個部門的文字">${esc(it.text||"")}</textarea>
     <div class="ag-btns ag-btns2"><button type="button" class="wk-d" data-md-refresh${last&&last.w?"":" disabled"}>換成最新週報</button><button type="button" class="wk-d" data-md-clear${String(it.text||"").trim()?"":" disabled"}>清空文字</button></div>
-    <p class="sub">${miss.length?`還沒有議程的部門：${esc(miss.join("、"))}（紅色）`:"每個部門都有議程了"}。議程合併好之後，到下面的「會議記錄」寫結論與記錄。</p>`;
+    <p class="sub">${miss.length?`還沒有議程的部門：${esc(miss.join("、"))}（紅色）`:"每個部門都有議程了"}。</p>`;
   }
   return `<label class="ag-fl">${esc(it.deptName)}的記錄</label><textarea class="ag-rec" id="agRec" data-agd="${d}" maxlength="2000" rows="4" placeholder="會議中的純文字記錄（複製文字時帶出）">${esc(it.rec||"")}</textarea>
     <label class="ag-fl">臨時項目</label>
@@ -501,7 +501,7 @@ function renderAgenda(){
   const e=$("#agEntry");if(!e||!$("#agOv"))return;e.hidden=!CFG.meeting;if(!CFG.meeting)return;
   if(!AG.doc)AG.doc=agDraftOf(today());
   agFill();
-  $("#agPeek").innerHTML=agPeekHTML();{const m=$("#mnEntry");if(m){m.hidden=false;$("#mnPeek").innerHTML=mnPeekHTML()}}
+  $("#agPeek").innerHTML=agPeekHTML();
   if($("#agOv").hidden)return;   /* 還沒打開文件頁：只更新入口縮圖 */
   if(AG.ed)return;   /* 就地編輯中不重畫（游標才不會跳） */
   {const mn=AG.mode==="minutes",ov=$("#agOv");ov.dataset.mode=AG.mode;$("#agTitle").textContent=mn?"會議記錄":"行政會議資料";$("#agTitle").dataset.en=mn?"MINUTES":"AGENDA";
@@ -572,7 +572,6 @@ async function agSave(a,okMsg,failMsg,denyMsg){
 document.addEventListener("click",async e=>{
   const t=e.target;if(!t.closest)return;
   if(t.closest("#agPeek")){openAgenda("agenda");return}
-  if(t.closest("#mnPeek")){openAgenda("minutes");return}
   if(t.closest("#agClose")){closeAgenda();return}
   if(!t.closest("#agOv"))return;
   if(t.closest("#agRight button")&&document.activeElement&&document.activeElement.blur)document.activeElement.blur();   /* 按鈕按下去後右邊要能重畫 */
@@ -618,7 +617,7 @@ function closeAgenda(instant){
   if(instant===true||reduceMotion())return done();
   PageFx.swap(ov,pageUnder(ov),{done});
 }
-document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&(e.target.id==="agPeek"||e.target.id==="mnPeek")){e.preventDefault();openAgenda(e.target.id==="mnPeek"?"minutes":"agenda");return}if(e.key==="Escape"&&$("#agOv")&&!$("#agOv").hidden&&!AG.ed&&!rptOpen&&!$("#dlg").open)closeAgenda()});
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.id==="agPeek"){e.preventDefault();openAgenda("agenda");return}if(e.key==="Escape"&&$("#agOv")&&!$("#agOv").hidden&&!AG.ed&&!rptOpen&&!$("#dlg").open)closeAgenda()});
 
 document.addEventListener("focusin",e=>{const rb=e.target.closest&&e.target.closest("#agRight [data-rb]");if(rb)agFocus(rb.dataset.rb)});
 
