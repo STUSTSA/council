@@ -492,11 +492,6 @@ function agPeekHTML(){
   const has=agList(d).filter(i=>!agEmpty(i)),rows=has.slice(0,4).map(i=>{const e=agEvs(i.dept)[0];return `<p><b>${esc(i.deptName)}</b>${esc(e?agCardView(i,e).name:String(i.text||i.rec||"").trim().split("\n")[0].slice(0,40))}</p>`}).join("");
   return `<span class="ag-pk-p"><span class="ag-pk-t">${esc(d.title||"行政會議")}</span><span class="ag-pk-m">${when}</span>${rows||'<span class="ag-pk-e">還沒有部門報告</span>'}</span><span class="ag-pk-s">${agSaved()?`已存　${esc((d.at||"").slice(5,16))}`:"草稿：還沒存"}・${has.length} 個部門有報告</span>`;
 }
-/* 會議記錄入口：一張小白紙（有幾項寫了結論、幾個部門有記錄、臨時項目幾個） */
-function mnPeekHTML(){
-  const d=AG.doc,its=agList(d),evs=its.reduce((n,i)=>n+agEvs(i.dept).length,0),nc=its.reduce((n,i)=>n+Object.values(i.notes||{}).filter(v=>String(v).trim()).length,0),nr=its.filter(i=>String(i.rec||"").trim()).length,nx=its.reduce((n,i)=>n+(i.extra||[]).filter(y=>y.title||y.note).length,0);
-  return `<span class="ag-pk-p"><span class="ag-pk-t">${esc(d.title||"行政會議")} 會議記錄</span><span class="ag-pk-m">${esc(fmt(d.date))}</span><p><b>結論</b>${nc} / ${evs} 項已寫</p><p><b>記錄</b>${nr} 個部門</p><p><b>臨時項目</b>${nx} 個</p></span><span class="ag-pk-s">專注編輯整理好的會議資料：結論、記錄、臨時項目、卡片欄位</span>`;
-}
 function renderAgenda(){
   const e=$("#agEntry");if(!e||!$("#agOv"))return;e.hidden=!CFG.meeting;if(!CFG.meeting)return;
   if(!AG.doc)AG.doc=agDraftOf(today());
