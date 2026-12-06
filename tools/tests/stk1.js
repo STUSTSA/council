@@ -1,6 +1,6 @@
 /* stk1：功能列的擴充套組（2026-12-06，DievE：會長室、秘書處改成各部門一樣的功能列，長按功能列再滑＝換到自己的擴充套組；nav.js 的換組手勢、config.js 的 EXT_TABS）。
    1. 一般部門（權益部）只有一組、沒有小點；長按滑動不會換組
-   2. 秘書處：第一組沒有擴充分頁；按住（0.42 秒起）列浮起（.stacking）、小點出現；手機往上滑＝換到「點名｜會議資料」，畫面到點名頁（第一次＝第一格），鏡片在點名
+   2. 秘書處：第一組跟各部門一樣（即時回報、完成紀錄、進度）；按住（0.42 秒起）列浮起（.stacking）、小點出現；手機往上滑＝換到「點名｜會議資料」，畫面到點名頁（第一次＝第一格），鏡片在點名
    3. 往下滑回一般組＝回到原本那一頁（即時回報）；滑不夠（10px）彈回、不換組；按住 0.42 秒內移動＝照舊拖鏡片，不換組
    4. 桌面 1366：直立列往左滑＝換組；列的高度在兩組之間不變
    5. 會長室：擴充組＝預約審核｜收藏一覽；舊網址 ?tab=ext 到預約審核；首頁「預約會長」連到 ?tab=book
@@ -23,7 +23,7 @@ const swipe=async(p,d,hold=760)=>{const r=await ctr(p);await p.mouse.move(r.x,r.
  ok(p.errs.length===0,'權益部沒有錯誤 '+p.errs.join('|'));await p.close()}
 /* 2、3 秘書處手機 */
 {const p=await open('secretariat',390,844,true);
- const t0=await tabs(p);ok(!/attend|agenda|ext/.test(t0),'秘書處第一組沒有擴充分頁：'+t0);
+ const t0=await tabs(p);ok(t0==='live,done,progress','秘書處第一組跟各部門一樣三格（完成紀錄自己一格，2026-12-07）：'+t0);
  const st=await swipe(p,-60);ok(st.s&&st.dots==='1','按住：列浮起、小點出現');
  if(out)await p.screenshot({path:out+'/秘書處_手機_點名.png'});
  ok(await tabs(p)==='attend,agenda','往上滑：換到擴充組（點名、會議資料）：'+await tabs(p));

@@ -47,8 +47,8 @@ const BOARD_BASE = {
    --------------------------------------------------------- */
 const BOARD_DEPTS = [
   { id: "rights",      name: "權益部", path: "data.json", boardId: "board-main", logo: true, source: "firestore" },
-  { id: "president",   name: "會長室", adminTitle: "會長／副會長", follow: true, grant: true, ext: "會長室", extIcon: "flag", mergeDone: true, source: "firestore" },
-  { id: "secretariat", name: "秘書處", adminTitle: "處長", meeting: true, ext: "會議", extIcon: "calendar", mergeDone: true, source: "firestore" },
+  { id: "president",   name: "會長室", adminTitle: "會長／副會長", follow: true, grant: true, source: "firestore" },
+  { id: "secretariat", name: "秘書處", adminTitle: "處長", meeting: true, source: "firestore" },
   { id: "marketing",   name: "行銷部", source: "firestore" },
   { id: "finance",     name: "財務部", source: "firestore" },
   { id: "events",      name: "活動部", source: "firestore" },
