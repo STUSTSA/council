@@ -2,7 +2,7 @@
    1. 標題列是專案名稱＋PROJECT 小標（日期、倒數）；只有即時回報、完成紀錄兩個分頁，只列這個專案的；結案後唯讀
    2. 沒帶 proj、proj 找不到：照一般的活動部看板（全部都列）
    3. 登入後在專案頁新增卡片：自動掛在這個專案底下
-   4. 主頁的專案卡片連到專案頁
+   4. 主頁的專案卡片連到專案頁；活動部看板的專案詳情有「進入專案頁」
    失敗會印 FAIL 並以非 0 結束。node hp2.js shot 另存截圖 */
 const c=require('./common');c.serveDept=true;
 let fails=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(!v)fails++};
@@ -42,4 +42,12 @@ const read=p=>p.evaluate(()=>({nm:$('#dhName').textContent,en:$('#dhEn').textCon
   {c.q='?d=events&proj='+PID;const S=await c.setup(),p=await S.mk(1366,900,'light',false);await S.login(p);await p.waitForTimeout(400);
     const r=await p.evaluate(P=>{const a=readOnly();state.issues.find(i=>i.id===P).doneAt=today();render();return {a,b:readOnly(),en:$('#dhEn').textContent}},PID);
     ok(!r.a&&r.b&&/已結案/.test(r.en),`專案結案後整頁唯讀（${r.en}）`);await S.b.close()}
+  /* 活動部看板的專案詳情：有「進入專案頁」；專案頁裡沒有 */
+  {c.q='?d=events&tab=progress';const S=await c.setup(),p=await S.mk(1366,900,'light',false);
+    await p.evaluate(P=>progShow(P),PID);await p.waitForTimeout(800);
+    const r=await p.evaluate(()=>{const b=document.querySelector('#cardDetail [data-projgo]');return {sec:curSec,go:b&&b.dataset.projgo,t:b&&b.textContent}});
+    ok(r.sec==='progress'&&r.go===PID&&r.t==='進入專案頁',`活動部專案詳情有「${r.t}」（分頁 ${r.sec}）`);
+    await Promise.all([p.waitForNavigation(),p.click('#cardDetail [data-projgo]')]);await p.waitForTimeout(2500);
+    const u=await p.evaluate(()=>({q:location.search,nm:$('#dhName').textContent,btn:document.querySelectorAll('[data-projgo]').length}));
+    ok(u.q==='?d=events&proj='+PID&&u.nm==='六宿停車場雜物'&&!u.btn,`按了進到專案頁（${u.q}｜${u.nm}）`);await S.b.close()}
   console.log(fails?`\n${fails} 項失敗`:'\n全部通過');process.exit(fails?1:0)})();

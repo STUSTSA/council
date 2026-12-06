@@ -2,6 +2,7 @@
 /* ---------- events ---------- */
 document.addEventListener("click",async e=>{
   const t=e.target;
+  {const pg=t.closest("[data-projgo]");if(pg){location.href=`index.html?d=events&proj=${encodeURIComponent(pg.dataset.projgo)}`;return}}   /* 活動部「專案」詳情的「進入專案頁」：這個專案自己的一整頁（config.js 的 PROJ_ID） */
   const jump=t.closest("[data-jump]");
   /* 進度卡片：點甘特圖的議題列換成該議題詳情，按返回回到甘特圖 */
   const wkf=t.closest("[data-wk]");if(wkf){e.preventDefault();Sfx.play("enter");wkPick(wkf.dataset.wk);return}   /* 完成紀錄：點週資料夾進去那一週（views.js） */
