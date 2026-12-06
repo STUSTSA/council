@@ -16,8 +16,8 @@ for(const [w,h,touch,tag] of [[1366,800,false,'desk'],[390,780,true,'mob']]){
  await p.evaluate(k=>{doneWeekShow(k,{instant:true})},'2026-09-14');await p.waitForTimeout(900);
  ok(await p.evaluate(()=>doneWeek)==='2026-09-14'||!touch,tag+'：能進到過去的週');
  await p.waitForTimeout(700);
- const rn=await p.$eval('#doneList',e=>e.textContent);
- ok(rn.includes('這週還沒有報告')||!!(await p.$('#doneList .wk-rep .week')),tag+'：那週有每週報告區（空的寫「這週還沒有報告」）');
+ const box=touch?'#doneList':'#doneRep',rn=await p.$eval(box,e=>e.textContent);   /* 電腦三欄：報告在中間那欄（#doneRep） */
+ ok(rn.includes('這週還沒有報告')||!!(await p.$(box+' .wk-rep .week')),tag+'：那週有每週報告區（空的寫「這週還沒有報告」）');
  await p.screenshot({path:`${dir}/dwk2_${tag}.png`});
 }
 await b.close();console.log(bad?'FAILED '+bad:'ALL OK');process.exit(bad?1:0)})();

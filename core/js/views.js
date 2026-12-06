@@ -72,21 +72,21 @@ function renderHero(){
 /* ---------- 每週報告（原「每週概述」，2026-11-21 搬進完成紀錄）：進到某一週時，最上方固定一張「每週報告」卡，點開就是那一週的報告；
    一週裡有幾份就列幾份（報告的日期落在那一週）。沒有報告的週也看得到這一張：寫「這週還沒有報告」，登入後可以新增；「生成」只在一張卡上（weekly.js 的 repWeek：週一到週四＝當週，週五到週日＝提前出現的下一週那張，生成的報告日期填下週一）。
    卡片本身沿用 .week（details：複製、編輯、刪除、展開動畫都在原處），按鈕事件在 events.js */
-function repHTML(w){
+function repHTML(w,flat){   /* flat＝電腦版三欄的中間那一欄（2026-12-06，DievE）：報告直接攤開，不是可收合的卡片（沒有箭頭；複製、編輯、刪除照舊） */
   const rs=state.weeks.filter(x=>x.date&&wkStart(x.date)===w).sort((a,b)=>b.date.localeCompare(a.date)),cur=w===repWeek(),next=w>today();
   const lines=t=>String(t||"").split("\n").map(l=>`<span class="wl">${l.trim()?esc(l):"&nbsp;"}</span>`).join("");
-  const card=x=>`<details class="week ${x.id===newWeekId?"new":""}" data-week="${esc(x.id)}" ${openWeeks&&openWeeks.has(x.id)?"open":""}>
-      <summary><b class="wk-rt">每週報告</b><span class="num">${esc(fmt(x.date).slice(5))}</span>${fsDelOk()?`<button type="button" class="icon danger auth-only week-del" data-delweek aria-label="刪除 ${esc(fmt(x.date))} 的每週報告">刪除</button>`:""}</summary>
-      <div class="week-tools"><button type="button" class="icon" data-copyweek>複製文字</button><button type="button" class="icon auth-only" data-editweek>${ico("edit")}編輯</button></div>
-      <div class="week-text">${lines(x.text)}</div></details>`;
+  const box=(x,a,head)=>flat?`<section class="week flat${x.id===newWeekId?" new":""}" ${a}><div class="wk-hd">${head}</div>`:`<details class="week ${x.id===newWeekId?"new":""}" ${a} ${openWeeks&&openWeeks.has(x.id)?"open":""}><summary>${head}</summary>`;
+  const tools=`<div class="week-tools"><button type="button" class="icon" data-copyweek>複製文字</button><button type="button" class="icon auth-only" data-editweek>${ico("edit")}編輯</button></div>`;
+  const card=x=>`${box(x,`data-week="${esc(x.id)}"`,`<b class="wk-rt">每週報告</b><span class="num">${esc(fmt(x.date).slice(5))}</span>${fsDelOk()?`<button type="button" class="icon danger auth-only week-del" data-delweek aria-label="刪除 ${esc(fmt(x.date))} 的每週報告">刪除</button>`:""}`)}
+      ${tools}
+      <div class="week-text">${lines(x.text)}</div></${flat?"section":"details"}>`;
   /* 這一輪那一週（cur）：報告自動更新（weekly.js 的 weekAutoSync）。一張「自動更新」卡：編輯者看到的是當下重排的內容，其他人看到存起來的那一份；
      手動調整過（或這一週本來就有別的報告）＝照一般卡片畫，可以「改回自動更新」。其他週照舊可以「+ 新增」 */
   const live=cur?rs.filter(wkLive):[],man=rs.filter(x=>!live.includes(x)),ed=cur&&canEdit();
   const auto=cur&&!man.length&&(live.length||ed)?{id:live[0]?live[0].id:"",date:live[0]?live[0].date:w,text:ed?weekLive().text:live[0].text}:null;
-  const acard=x=>`<details class="week" data-week="${esc(x.id)}" data-weekauto ${openWeeks&&openWeeks.has(x.id)?"open":""}>
-      <summary><b class="wk-rt">每週報告</b><span class="num">${esc(fmt(x.date).slice(5))}</span><span class="wk-auto">自動更新</span></summary>
-      <div class="week-tools"><button type="button" class="icon" data-copyweek>複製文字</button><button type="button" class="icon auth-only" data-editweek>${ico("edit")}編輯</button></div>
-      <div class="week-text">${lines(x.text)}</div></details>`;
+  const acard=x=>`${box(x,`data-week="${esc(x.id)}" data-weekauto`,`<b class="wk-rt">每週報告</b><span class="num">${esc(fmt(x.date).slice(5))}</span><span class="wk-auto">自動更新</span>`)}
+      ${tools}
+      <div class="week-text">${lines(x.text)}</div></${flat?"section":"details"}>`;
   const back=cur&&man.length&&man.every(x=>String(x.id).startsWith("wauto"))?`<button type="button" class="ghost auth-only" data-autoweek>改回自動更新</button>`:"";
   const add=cur?back:`<button type="button" class="ghost auth-only" data-addweek="${esc(w)}">+ 新增</button>`;
   return `<div class="wk-rep" aria-label="每週報告">${(auto?acard(auto):"")+man.map(card).join("")||`<p class="wk-rn"><b>每週報告</b><span>${next?"下週開會用的報告，有進度就會自動出現":"這週還沒有報告"}</span></p>`}${add?`<div class="wk-rtools">${add}</div>`:""}</div>`;
@@ -526,6 +526,12 @@ document.addEventListener("wheel",e=>{
   const now=performance.now();if(now-wkWheelAt<170)return;wkWheelAt=now;
   wkStep(d>0?1:-1);
 },{passive:false});
+/* 電腦版右欄的勾選項目：打開它來自的那張卡（結案了＝完成紀錄那一筆、還沒結案＝即時回報；走搜尋結果的同一條路 search.js 的 hsGo） */
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest("[data-ckev]");if(!b)return;
+  const ev=state.events.find(x=>x.id===b.dataset.ckev);if(!ev)return;
+  hsGo({k:ev.doneAt?"done":"live",id:ev.id});
+});
 /* 要開某一筆（搜尋、其他地方跳過來）：先進到它那一週 */
 function doneWeekFor(id){const x=doneItems().find(y=>y.id===id);if(x){wkSet(wkStart(x.d));renderDone()}}
 function renderDone(){
@@ -540,8 +546,15 @@ function renderDone(){
   $("#doneCount").textContent=items.length;
   const cp=x=>`<button type="button" class="cp done${dnew(x.id)}${split&&x.id===dnOpen?" sel":""}${!wide&&x.id===dnOpen?" away":""}" data-cp="${esc(x.id)}" data-done="${esc(x.id)}" ${x.k==="e"?`data-ev="${esc(x.id)}"`:`data-issue="${esc(x.id)}"`} data-st="done"${split&&x.id===dnOpen?' aria-current="true"':""}><span class="live-dot" aria-hidden="true"></span><b>${esc(x.title)}</b><span class="cp-d num">${esc(fmt(x.d).slice(5))}</span></button>`;
   /* 一週一張：標題（data-wk 只放在標題鈕上，點膠囊不會被當成點週）＋那一週的內容（每週報告在最上面）；內容的 HTML 手機與電腦共用（wkBody） */
-  const wkBody=(w,a)=>`${repHTML(w)}${a.length?`<div class="cps">${a.map(cp).join("")}</div>`:""}`;
+  /* 勾選項目（電腦版，weekly.js 的 wkChecks）：那一週勾起來的核取行、時間行，接在完成的膠囊後面（小標「勾選項目」），右邊寫來自哪張卡；點了打開那張卡（還沒結案的到即時回報） */
+  const ck=x=>`<button type="button" class="cp done ck" data-st="done" data-ckev="${esc(x.ev.id)}" aria-label="${esc(x.text)}（${esc(x.time?x.time+"，":"")}來自 ${esc(evName(x.ev))}）"><span class="cp-ic" aria-hidden="true">${ico(x.time?"calendar":"check","sm")}</span><b>${esc(x.text)}</b><span class="cp-d">${esc(evName(x.ev))}</span></button>`;
+  const list=(w,a,cks)=>a.length||cks.length?`<div class="cps">${a.map(cp).join("")}${cks.length?`<div class="cps-h">勾選項目</div>${cks.map(ck).join("")}`:""}</div>`:"";
+  const wkBody=(w,a,cks=[])=>`${repHTML(w)}${list(w,a,cks)}`;
   const wks=doneWeeks(items),phone=WKPHONE.matches,rail=$("#doneRail"),foc=doneWeek||wks[0][0];
+  /* 電腦版夠寬（lvWide，同即時回報分欄的門檻）＝三欄（2026-12-06，DievE）：週疊卡｜那一週的每週報告（攤開）｜完成的卡片＋勾選項目；打開一張卡片時中間那欄讓出來，變成週疊卡｜膠囊｜詳情卡。
+     不夠寬＝兩欄，報告照舊在膠囊上面 */
+  const tri=!phone&&wide,cols=rail.parentNode,repEl=$("#doneRep");
+  cols.classList.toggle("tri",tri);cols.classList.toggle("open",tri&&split);repEl.hidden=!tri||split;
   rail.hidden=phone;wkWeeks=wks;
   if(phone){
     rail.textContent="";
@@ -553,7 +566,9 @@ function renderDone(){
     const at=Math.max(0,wks.findIndex(([w])=>w===foc));
     if(!wkStack(rail,wks,at)&&wkFocW!==foc){wkWal.f=at;wkWal.run()}
     wkFocW=foc;
-    morphTo($("#doneList"),wkBody(foc,(wks.find(([w])=>w===foc)||[0,[]])[1]));
+    const a=(wks.find(([w])=>w===foc)||[0,[]])[1],cks=wkChecks(foc)||[];
+    if(tri){if(!split)morphTo(repEl,repHTML(foc,true));morphTo($("#doneList"),list(foc,a,cks)||`<p class="wk-none">這週沒有完成的項目</p>`)}
+    else{repEl.textContent="";morphTo($("#doneList"),wkBody(foc,a,cks))}
   }
   if(split){morphTo(pane,doneCardHTML(dnOpen,false));pane.hidden=false}else{pane.textContent="";pane.hidden=true}
   prevDone=ids;lcFullSync();Anim.syncPings();fabSync();   /* 打開的那一筆不見了（移回、刪除）時圓鈕要回來：renderEvents 先跑，這裡再對一次 */
