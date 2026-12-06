@@ -114,12 +114,14 @@ const XSS='<img src=x onerror="window.__xss=1">';
   ok(r&&r.status==='present'&&r.sessionId===s1&&r.memberId===lin&&r.updatedBy===eUid&&r.sessionAt.toMillis()===ss[0].at.toMillis(),'點一下＝出席；文件 ID＝場次＿成員，帶 sessionAt、updatedBy');
   await pe.waitForTimeout(400);await tap(pe,lin);await until(async()=>(await rec(s1,lin)).status==='leave');
   await tap(pe,lin);await until(async()=>(await rec(s1,lin)).status==='absent');
+  await tap(pe,lin);await until(async()=>(await rec(s1,lin)).status==='none');
+  ok((await rec(s1,lin)).status==='none'&&await pe.evaluate(l=>!AT.recs[l]&&!/ (on|lv|ab)/.test($(`#attPanel [data-id="${l}"]`).className)&&/還沒點/.test($(`#attPanel [data-id="${l}"]`).textContent),lin),'再點：請假、缺席，第四下退回還沒點（紀錄寫成 none、畫面是平面）');
   await tap(pe,lin);await until(async()=>(await rec(s1,lin)).status==='present');
-  ok(true,'再點：請假、缺席、回到出席');
-  await tap(pe,hua);await tap(pe,hua);await tap(pe,hua);await tap(pe,hua);await tap(pe,hua);   /* 快速連點五下：出席→請假→缺席→出席→請假 */
+  ok((await rec(s1,lin)).status==='present','退回之後再點＝出席');
+  await tap(pe,hua);await tap(pe,hua);await tap(pe,hua);await tap(pe,hua);await tap(pe,hua);await tap(pe,hua);   /* 快速連點六下：出席→請假→缺席→還沒點→出席→請假 */
   await pe.waitForTimeout(1500);
   r=await rec(s1,hua);const nrec=(await list('attendanceRecords')).filter(x=>x.memberId===hua).length;
-  ok(r&&r.status==='leave'&&nrec===1,'快速連點五下：只有一份文件，最後是請假');
+  ok(r&&r.status==='leave'&&nrec===1,'快速連點六下：只有一份文件，最後是請假');
   ok(await pe.evaluate(h=>$(`#attPanel [data-id="${h}"]`).classList.contains('lv'),hua),'畫面同步：請假＝外框');
   const sum=await pe.evaluate(()=>[...document.querySelectorAll('#attPanel .at-sum b')].map(x=>+x.textContent));
   ok(sum.join()==='1,1,0,2','四個數字：出席 1、請假 1、缺席 0、還沒點 2（'+sum+'）');
@@ -195,14 +197,72 @@ const XSS='<img src=x onerror="window.__xss=1">';
   ok(await pe.evaluate(()=>AT.members.filter(m=>m.active).length===5),'勾回來＝恢復');
   await pe.click('#attPanel [data-at=roster]');
 
+  /* ---------- 8. 其餘都出席、改場次、統計、CSV、atSummary（2026-12-06） ---------- */
+  await pe.waitForTimeout(300);
+  const st0=await pe.evaluate(()=>({sel:AT.sel,rest:atRest().map(m=>m.id),btn:($('#attPanel [data-at=rest]')||{}).textContent||''}));
+  ok(st0.rest.length>0&&st0.btn===`其餘 ${st0.rest.length} 人都出席`,'還有人沒點：出現「'+st0.btn+'」');
+  /* 退回還沒點的人重新整理後還是「還沒點」 */
+  const before=(await list('attendanceRecords')).filter(x=>x.sessionId===st0.sel);
+  await pe.click('#attPanel [data-at=rest]');await pe.waitForSelector('#dlgForm [data-act=cancel]');await pe.click('#dlgForm [data-act=cancel]');await pe.waitForTimeout(400);
+  ok((await list('attendanceRecords')).filter(x=>x.sessionId===st0.sel).length===before.length,'其餘都出席：按取消＝沒有寫入');
+  /* 只看一個部門時只記那個部門 */
+  const d1=await pe.evaluate(()=>{const m=atRest()[0];return m.dept});
+  await pe.evaluate(d=>[...document.querySelectorAll('#attPanel .at-dept .wk-d')].find(b=>b.dataset.d===d).click(),d1);await pe.waitForTimeout(200);
+  const n1=await pe.evaluate(()=>atRest().length);
+  ok(n1>0&&n1<st0.rest.length&&await pe.evaluate(n=>$('#attPanel [data-at=rest]').textContent===`其餘 ${n} 人都出席`,n1),'選了部門：只算那個部門還沒點的（'+n1+'/'+st0.rest.length+'）');
+  await pe.click('#attPanel [data-at=rest]');await pe.waitForSelector('#dlgForm [data-act=ok]');await pe.click('#dlgForm [data-act=ok]');
+  await until(()=>pe.evaluate(()=>!AT.busy&&!AT.loading&&atRest().length===0));
+  await pe.evaluate(()=>[...document.querySelectorAll('#attPanel .at-dept .wk-d')][0].click());await pe.waitForTimeout(200);
+  ok(await pe.evaluate(n=>atRest().length===n,st0.rest.length-n1),'那個部門都出席了，別的部門沒動');
+  await pe.click('#attPanel [data-at=rest]');await pe.waitForSelector('#dlgForm [data-act=ok]');await pe.click('#dlgForm [data-act=ok]');
+  await until(()=>pe.evaluate(()=>!AT.busy&&!AT.loading&&atRest().length===0&&!$('#attPanel [data-at=rest]')));
+  const after=(await list('attendanceRecords')).filter(x=>x.sessionId===st0.sel);
+  ok(st0.rest.every(id=>{const r=after.find(x=>x.memberId===id);return r&&r.status==='present'&&r.updatedBy===eUid&&r.id===`${st0.sel}_${id}`})&&before.filter(x=>x.status!=='none').every(b=>after.find(x=>x.id===b.id).status===b.status),'全部記成出席（決定性 ID）；原本點過的不變；按鈕消失');
+  /* 改場次 */
+  await pe.click('#attPanel [data-at=editsess]');await pe.waitForSelector('#dlgForm [name=title]');await pe.fill('#dlgForm [name=title]','');await pe.click('#dlgForm [data-act=ok]');await pe.waitForTimeout(300);
+  ok(await pe.evaluate(()=>/請填名稱/.test($('#dlgForm .dlg-err').textContent)),'改場次：名稱空白＝提示');
+  await pe.fill('#dlgForm [name=title]','第十二次<b>行政</b>會議');await pe.fill('#dlgForm [name=date]','2026-11-26');await pe.click('#dlgForm [data-act=ok]');
+  await until(()=>pe.evaluate(()=>!AT.busy&&!AT.loading&&atSess()&&atSess().date==='2026-11-26'));
+  const es=(await list('attendanceSessions')).find(x=>x.id===st0.sel);
+  ok(es.title==='第十二次<b>行政</b>會議'&&es.date==='2026-11-26'&&es.at.toMillis()===Date.parse('2026-11-26T00:00:00+08:00')&&es.updatedBy===eUid&&await pe.evaluate(()=>AT.sel===atSess().id&&atRest().length===0&&!document.querySelector('#attPanel .at-pick b')),'改場次：名稱、日期、at 寫入；點名結果還在；名稱帶 HTML 不當標籤');
+  /* 統計 */
+  await pe.click('#attPanel [data-at=stats]');await until(()=>pe.evaluate(()=>AT.stats&&!!AT.all&&!!document.querySelector('#attPanel .at-r')));
+  const stt=await pe.evaluate(()=>{const {ss,by}=atStats();return {n:ss.length,rows:document.querySelectorAll('#attPanel .at-r').length,act:AT.members.filter(m=>m.active).length,by,noMark:!document.querySelector('#attPanel [data-at=mark]'),btn:$('#attPanel [data-at=stats]').textContent}});
+  ok(stt.n===2&&stt.rows===stt.act&&stt.noMark&&stt.btn==='完成','統計：2 場、每個在名冊的人一列、沒有點名按鈕、按鈕變「完成」');
+  const allRecs=await list('attendanceRecords'),cnt=(m,s)=>allRecs.filter(x=>x.memberId===m&&x.status===s).length;
+  ok([lin,hua,gao].every(m=>stt.by[m].present===cnt(m,'present')&&stt.by[m].leave===cnt(m,'leave')&&stt.by[m].absent===cnt(m,'absent')),'統計次數跟資料庫一致（none 不算）');
+  const g=stt.by[gao];ok(g.rate===Math.round(g.present/(g.present+g.leave+g.absent)*100)+'%','出席率＝出席 ÷ 已點名的次數：'+g.rate);
+  const csv=await pe.evaluate(()=>atCSV());const lines=csv.replace(/^\ufeff/,'').split('\r\n');
+  ok(csv.charCodeAt(0)===0xFEFF&&lines.length===stt.act+1&&/^"部門","職稱","姓名",".+ 2026-11-18",".+ 2026-11-26","出席","請假","缺席","出席率"$/.test(lines[0]),'CSV：BOM、標題列（場次舊的在左）、每人一列');
+  await admin(d=>d.doc('attendanceMembers/mcsv').set({name:'=1+1',dept:'權益部',role:'部員',active:true}));
+  await pe.evaluate(()=>atLoad());await until(()=>pe.evaluate(()=>!AT.loading&&AT.members.some(m=>m.id==='mcsv')&&!!AT.all));
+  ok(/"'=1\+1"/.test(await pe.evaluate(()=>atCSV())),'CSV：開頭是 = 的名字前面加單引號（不當公式）');
+  await admin(d=>d.doc('attendanceMembers/mcsv').delete());
+  await pe.click('#attPanel [data-at=stats]');await pe.evaluate(()=>atLoad());await until(()=>pe.evaluate(()=>!AT.loading&&!AT.stats&&!AT.members.some(m=>m.id==='mcsv')&&!!document.querySelector('#attPanel [data-at=mark]')));
+  ok(true,'再按一次「完成」：回到點名');
+  /* atSummary：會議資料用的介面 */
+  const sm=await pe.evaluate(()=>atSummary('2026-11-26')),sm0=await pe.evaluate(()=>atSummary('2020-01-01')),smo=await po.evaluate(()=>atSummary('2026-11-26'));
+  ok(sm&&sm.date==='2026-11-26'&&sm.total===sm.present.length+sm.leave.length+sm.absent.length+sm.none.length&&sm.none.length===0&&/^應到 \d+ 人，出席 \d+、請假 \d+、缺席 \d+$/.test(sm.line)&&sm.present.every(m=>m.name&&m.dept),'atSummary(日期)：人數、名單、一行摘要（'+(sm&&sm.line)+'）');
+  ok(sm0===null&&smo===null,'atSummary：那天沒有場次、或看不到點名的人＝null');
+  ok(/\n出席：.*林昱辰/.test(await pe.evaluate(()=>atText())),'複製結果：多一行出席名單');
+
   ok(![ps,pe,po,pv].some(p=>p.errs.length),'沒有頁面錯誤：'+[ps,pe,po,pv].flatMap(p=>p.errs).join('|'));
-  if(process.env.SHOTS){
-    await pe.evaluate(()=>{BoardAttendance.mark=window.__orig});await pe.evaluate(()=>atLoad());await pe.waitForTimeout(800);
-    for(const [n,w,h,cs] of [['desk',1100,900,'light'],['mob',390,844,'light'],['dark',390,844,'dark']]){
+  if(process.env.SHOTS){   /* 截圖：換成一份像樣的假名冊（六個部門 24 人）、點到一半 */
+    await admin(async d=>{for(const c of ['attendanceMembers','attendanceSessions','attendanceRecords'])for(const x of (await d.collection(c).get()).docs)await x.ref.delete()});
+    const fam='林陳黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周徐蘇葉莊'.split(''),giv=['昱辰','柏叡','苡安','品妤','宥廷','子晴','承恩','詠晴','冠宇','宜蓁','家豪','思妤'];
+    const dn=await pe.evaluate(()=>BOARD_DEPTS.map(d=>d.name).slice(0,6));let k=0;
+    const roster=dn.flatMap(d=>['部長','副部長','部員','部員'].map(r=>({dept:d,role:r,name:fam[k%fam.length]+giv[k++%giv.length]})));
+    await pe.evaluate(async r=>{const B=await atMod();await B.addMembers(CFG.firebase,r);for(const [t,d] of [['第十次行政會議','2026-11-18'],['第十一次行政會議','2026-11-25'],['第十二次行政會議','2026-12-02']]){const id=await B.addSession(CFG.firebase,t,d);const ms=await B.members(CFG.firebase);
+      if(d!=='2026-12-02')await B.markMany(CFG.firebase,{id,date:d},ms.map(m=>m.id),'present');
+      const pickN=(n,st)=>Promise.all(ms.filter((_,i)=>i%n===(d.endsWith('18')?1:2)).slice(0,st==='leave'?3:1).map(m=>B.mark(CFG.firebase,{id,date:d},m.id,st)));
+      await pickN(7,'leave');if(d!=='2026-12-02')await pickN(11,'absent')}AT.sel='';AT.dept='';await atLoad()},roster);
+    await until(()=>pe.evaluate(()=>!AT.loading&&AT.members.length===24&&AT.sessions.length===3));
+    const shot=async n=>{await pe.evaluate(()=>document.getElementById('attPanel').scrollIntoView());await pe.waitForTimeout(400);await pe.screenshot({path:path.join(process.env.SHOTS,n+'.png')})};
+    for(const [n,w,h,cs] of [['mob',412,915,'light'],['dark',412,915,'dark'],['desk',1366,768,'light']]){
       await pe.setViewportSize({width:w,height:h});await pe.evaluate(m=>UI.set({mode:m}),cs);await pe.waitForTimeout(500);
-      await pe.evaluate(()=>document.getElementById('attPanel').scrollIntoView());await pe.waitForTimeout(300);
-      await pe.locator('#attPanel').screenshot({path:path.join(process.env.SHOTS,`att_${n}.png`)});
-      await pe.click('#attPanel [data-at=roster]');await pe.waitForTimeout(400);await pe.locator('#attPanel').screenshot({path:path.join(process.env.SHOTS,`att_${n}_edit.png`)});await pe.click('#attPanel [data-at=roster]');await pe.waitForTimeout(300)}}
+      await shot(`att_${n}_1點名`);
+      if(n==='mob'){await pe.click('#attPanel [data-at=rest]');await pe.waitForSelector('#dlgForm [data-act=cancel]');await pe.waitForTimeout(600);await pe.screenshot({path:path.join(process.env.SHOTS,'att_mob_2其餘都出席.png')});await pe.click('#dlgForm [data-act=cancel]');await pe.waitForTimeout(500)}
+      await pe.click('#attPanel [data-at=stats]');await until(()=>pe.evaluate(()=>!!document.querySelector('#attPanel .at-r')));await shot(`att_${n}_3統計`);await pe.click('#attPanel [data-at=stats]');await pe.waitForTimeout(300)}}
   for(const p of pages)await p.context().close().catch(()=>{});
   await b.close();await t.cleanup();srv.close();
   console.log(fails?`失敗 ${fails} 項（通過 ${passes}）`:`全部通過（${passes} 項）`);process.exit(fails?1:0);

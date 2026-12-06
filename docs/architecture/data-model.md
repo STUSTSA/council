@@ -157,7 +157,7 @@
 全部 L3（秘書處管理員／編輯者與總管理員；刪除只有總管理員）。欄位（07 第一個 PR 定稿）：
 - `attendanceMembers/{id}`：`name`、`dept`（部門名稱）、`role`（職稱）、`active`、`updatedAt`、`updatedBy`。名冊由秘書處貼上匯入，不從帳號帶。
 - `attendanceSessions/{id}`：`title`、`date`（YYYY-MM-DD，台灣時間）、`at`（那天 00:00 的時間戳，排序用）、`createdAt/By`、`updatedAt/By`。
-- `attendanceRecords/{sessionId}_{memberId}`：`sessionId`、`memberId`、`status`（`present`｜`leave`｜`absent`，沒有文件＝還沒點）、`sessionAt`（Q29 用）、`updatedAt/By`。決定性 ID，快速連點只會覆寫同一份。
+- `attendanceRecords/{sessionId}_{memberId}`：`sessionId`、`memberId`、`status`（`present`｜`leave`｜`absent`｜`none`；沒有文件或 `none`＝還沒點。`none` 是 2026-12-06 加的「退回還沒點」，因為規則不讓秘書處刪文件；讀的時候一律當成沒有紀錄）、`sessionAt`（Q29 用）、`updatedAt/By`。決定性 ID，快速連點只會覆寫同一份。
 規則目前只擋「誰能讀寫」，不檢查欄位形狀與紀錄 ID（待辦，另開規則 PR）。
 
 ## 6. 遷移管理

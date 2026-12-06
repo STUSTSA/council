@@ -60,9 +60,8 @@ async function exportBackup(){
   const doc=JSON.stringify(s,null,1);
   await saveJsonFile(`${CFG.dept.name.replace(/[\\/:*?"<>|]/g,"_")}_備份_${today()}.json`,doc,"備份");
 }
-/* 存一個 JSON 檔：看板「匯出備份」與系統管理「匯出全部資料」（02D D-c）共用 */
-async function saveJsonFile(name,doc,label){
-  const kind={mime:"application/json",ext:".json",desc:"JSON"};
+/* 存一個文字檔（預設 JSON）：看板「匯出備份」、系統管理「匯出全部資料」（02D D-c）與點名統計的 CSV（kind 給 mime、副檔名、名稱）共用 */
+async function saveJsonFile(name,doc,label,kind={mime:"application/json",ext:".json",desc:"JSON"}){
   if(HOSTED){
     const dl=await window.claude.use("downloads");
     if(dl){try{await dl.save({filename:name,data:new Blob([doc],{type:kind.mime})});toast(`已下載${label}`)}catch(e){if(e&&e.code!=="declined")toast("下載失敗："+(e&&e.code||""))}return}
