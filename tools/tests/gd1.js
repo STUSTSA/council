@@ -1,4 +1,4 @@
-/* 使用說明（設定 →「使用說明」，core/js/guide.js）：不用登入就看得到；十項教學（即時回報卡片、進度與專案、看過期的事、看今天要處理的事、完成紀錄、產生每週報告、產生工作報告）；
+/* 使用說明（設定 →「使用說明」，core/js/guide.js）：不用登入就看得到；十三項教學（即時回報卡片、進度與專案、看過期的事、看今天要處理的事、完成紀錄、每週報告（自動更新）、產生工作報告、清單與會議報告、行事曆、登入申請、秘書處會議資料、秘書處點名、活動專案）；
    示範會自己播（畫面會變、手指出現）；練習照題目做完顯示「練習完成」；練習的內容不進 state、不打 GitHub API；名稱輸入 HTML 不會變成節點。
    手機 412 與桌面 1366；截圖寫到 OUT（預設 /tmp/gd1）。準備：照 CLAUDE.md 開 8300，在 tools/tests/ 執行 node gd1.js */
 const c=require('./common.js'),fs=require('fs');const OUT=process.env.OUT||'/tmp/gd1';fs.mkdirSync(OUT,{recursive:true});
@@ -14,7 +14,7 @@ for(const [name,w,h,touch] of [['m',412,880,true],['d',1366,768,false]]){
   await p.click('#setBtn');await p.waitForTimeout(900);
   ok(await p.locator('#setOv [data-set=guide]').count()===1,name+' 沒登入也有「使用說明」一列');
   await p.click('#setOv [data-set=guide]');await p.waitForTimeout(900);
-  ok(await p.locator(host+' [data-gdl]').count()===10,name+' 教學清單十項');
+  ok(await p.locator(host+' [data-gdl]').count()===13,name+' 教學清單十三項');
   await p.screenshot({path:`${OUT}/${name}_list.png`});
 
   /* 1 即時回報卡片 */
@@ -52,7 +52,7 @@ for(const [name,w,h,touch] of [['m',412,880,true],['d',1366,768,false]]){
   await p.click('.gd-in [data-gd=ask-no]');await p.waitForTimeout(300);await p.click('[data-gdreset]');await p.waitForTimeout(400);
   ok(await p.locator('.gd-in .gd-cp').count()===3&&(await tip(p)).includes('練習 1／4'),name+' 重來回到原本三張');
   await p.goBack();await p.waitForTimeout(700);
-  ok(await p.locator(host+' [data-gdl]').count()===10,name+' 上一頁回到教學清單');
+  ok(await p.locator(host+' [data-gdl]').count()===13,name+' 上一頁回到教學清單');
 
   /* 3 看過期的事 */
   await p.click(host+' [data-gdl=overdue]');await p.waitForTimeout(400);await p.click('[data-gdmode=practice]');await p.waitForTimeout(400);
@@ -93,18 +93,25 @@ for(const [name,w,h,touch] of [['m',412,880,true],['d',1366,768,false]]){
 
   /* 5 完成紀錄 */
   await p.click(host+' [data-gdl=done]');await p.waitForTimeout(400);await p.click('[data-gdmode=practice]');await p.waitForTimeout(400);
-  await tap('[data-gd=tab]');await p.screenshot({path:`${OUT}/${name}_done_weeks.png`});
+  await tap('[data-gd=tab-done]');await p.screenshot({path:`${OUT}/${name}_done_weeks.png`});
   ok((await p.locator('.gd-in .gd-wks .gd-nc b').first().textContent())==='第 14 週',name+' 完成紀錄：週卡寫第幾週');await tap('[data-gd=week]');await tap('.gd-dn >> nth=1');
   ok(await p.locator('.gd-in .gd-dnote').count()===1&&(await tip(p)).includes('練習完成'),name+' 完成紀錄：進週、點一項看到內容');
   await p.screenshot({path:`${OUT}/${name}_done.png`});
   await p.goBack();await p.waitForTimeout(600);
 
-  /* 6 每週報告 */
+  /* 6 每週報告（自動更新）：沒有「生成」；勾一項報告就跟著變；編輯後不再自動更新；改回自動更新 */
   await p.click(host+' [data-gdl=weekly]');await p.waitForTimeout(400);await p.click('[data-gdmode=practice]');await p.waitForTimeout(400);
-  await tap('[data-gd=gen]');await tap('[data-gd=rep]');
-  ok(await p.locator('.gd-in .gd-rtext span').count()===8,name+' 每週報告：生成後點開有全文');
-  await p.screenshot({path:`${OUT}/${name}_weekly.png`});await tap('[data-gd=copy]');
-  ok((await tip(p)).includes('練習完成'),name+' 每週報告教學做完');
+  ok(await p.locator('.gd-in [data-gd=gen]').count()===0,name+' 每週報告：畫面上沒有「生成」');
+  await tap('[data-gd=open]');await tap('.gd-ck >> nth=1');await tap('[data-gd=close]');
+  ok((await tip(p)).includes('練習 2／4'),name+' 每週報告：勾一項、回上一頁');
+  await tap('[data-gd=tab-done]');await tap('[data-gd=rep]');
+  ok(await p.locator('.gd-in .gd-autotag').count()===1&&(await p.locator('.gd-in .gd-rtext .hl').allTextContents()).join('').includes('發給各班代表'),name+' 每週報告：寫著自動更新，剛勾的已經列進去');
+  await p.screenshot({path:`${OUT}/${name}_weekly.png`});
+  await tap('[data-gd=edit]');await p.fill('.gd-in [data-gdin=wtext]','<img src=x onerror=window.__y=1>自己寫的');await tap('[data-gd=e-ok]');
+  ok(await p.locator('.gd-in .gd-autotag').count()===0&&await p.locator('.gd-in [data-gd=auto]').count()===1&&await p.locator('.gd-in img').count()===0&&!(await p.evaluate(()=>window.__y)),name+' 每週報告：編輯存檔後不再寫自動更新、出現「改回自動更新」，HTML 只當文字');
+  await p.screenshot({path:`${OUT}/${name}_weekly_man.png`});
+  await tap('[data-gd=auto]');
+  ok(await p.locator('.gd-in .gd-autotag').count()===1&&(await tip(p)).includes('練習完成'),name+' 每週報告：改回自動更新，教學做完');
   await p.goBack();await p.waitForTimeout(600);
 
   /* 7 工作報告 */
@@ -150,6 +157,55 @@ for(const [name,w,h,touch] of [['m',412,880,true],['d',1366,768,false]]){
   ok((await p.locator('.gd-in [data-key=wait]').textContent()).includes('等待活動部總管理員審核')&&await p.locator('.gd-in [data-gd=apply]').count()===0&&(await tip(p)).includes('練習完成'),name+' 申請：送出後寫等誰審核（部長由總管理員審）');
   await p.screenshot({path:`${OUT}/${name}_join.png`});
   ok(await p.evaluate(()=>!(window.acct&&acct.user)),name+' 練習的登入不會真的登入');
+  await p.goBack();await p.waitForTimeout(600);
+
+  /* 11 秘書處會議資料 */
+  await p.click(host+' [data-gdl=agenda]');await p.waitForTimeout(400);await p.waitForTimeout(3000);await p.screenshot({path:`${OUT}/${name}_agenda_demo.png`});
+  await p.click('[data-gdmode=practice]');await p.waitForTimeout(400);
+  await tap('[data-gd=doc]');
+  ok(await p.locator('.gd-in .gd-agp .gd-late').count()===2,name+' 會議資料：打開就有各部門報告，沒交的兩個部門寫紅字');
+  await p.screenshot({path:`${OUT}/${name}_agenda.png`});
+  await tap('[data-gd=pull]');
+  ok(await p.locator('.gd-in .gd-agp .gd-late').count()===1&&(await p.locator('.gd-in .gd-msg').textContent()).includes('還沒交：公關部'),name+' 會議資料：一鍵生成帶進後來交的部門，提示還沒交的');
+  await tap('[data-gd=pdf]');await tap('[data-gd=save]');
+  ok((await tip(p)).includes('練習完成'),name+' 會議資料教學做完');
+  await p.goBack();await p.waitForTimeout(600);
+
+  /* 12 秘書處點名 */
+  await p.click(host+' [data-gdl=attend]');await p.waitForTimeout(400);await p.waitForTimeout(6500);await p.screenshot({path:`${OUT}/${name}_attend_demo.png`});
+  await p.click('[data-gdmode=practice]');await p.waitForTimeout(400);
+  await tap('.gd-at >> nth=0');
+  ok(await p.locator('.gd-in .gd-at[data-v=present]').count()===1&&(await tip(p)).includes('練習 2／4'),name+' 點名：點一下＝出席');
+  await tap('.gd-at >> nth=0');ok(await p.locator('.gd-in .gd-at[data-v=present]').count()===0,name+' 點名：再點一下＝取消');
+  await tap('.gd-at >> nth=0');
+  await drag(p,'.gd-in .gd-at >> nth=2',10,10);
+  ok(await p.locator('.gd-in .gd-at[data-v=leave]').count()===0,name+' 點名：沒往上滑到三格就不改');
+  {const [x,y]=await mid(p,'.gd-in .gd-at >> nth=2');await p.mouse.move(x,y);await p.mouse.down();for(let i=1;i<=10;i++){await p.mouse.move(x,y-48*i/10);await p.waitForTimeout(16)}await p.waitForTimeout(200);
+   ok(await p.locator('.gd-in .gd-at.gd-drag .gd-atm').isVisible()&&await p.locator('.gd-in .gd-at[data-pick=leave]').count()===1,name+' 點名：長按跳出三格，手指下的「請假」亮起');
+   await p.screenshot({path:`${OUT}/${name}_attend_hold.png`});await p.mouse.up();await p.waitForTimeout(700)}
+  ok(await p.locator('.gd-in .gd-at[data-v=leave]').count()===1&&(await tip(p)).includes('練習 3／4'),name+' 點名：滑到請假放開＝請假');
+  await drag(p,'.gd-in .gd-at >> nth=3',64,-48);
+  ok(await p.locator('.gd-in .gd-at[data-v=absent]').count()===1&&(await p.locator('.gd-in .gd-atn').textContent()).includes('請假 1　缺席 1'),name+' 點名：滑到缺席＝缺席，上面人數跟著變');
+  await p.screenshot({path:`${OUT}/${name}_attend.png`});
+  await tap('[data-gd=pdf]');await tap('[data-gd=save]');
+  ok(await p.locator('.gd-in .gd-msg').textContent()==='先在紙上打標題',name+' 點名：沒打標題先提醒');
+  await p.fill('.gd-in [data-gdin=title]','第 14 週行政會議');await tap('[data-gd=save]');await p.screenshot({path:`${OUT}/${name}_attend_pdf.png`});
+  await tap('[data-gd=back]');await tap('[data-gd=menu]');await tap('[data-gd=roster]');await tap('[data-gd=up]');
+  ok((await tip(p)).includes('練習完成'),name+' 點名教學做完');
+  await p.goBack();await p.waitForTimeout(600);
+
+  /* 13 活動專案 */
+  await p.click(host+' [data-gdl=proj]');await p.waitForTimeout(400);await p.click('[data-gdmode=practice]');await p.waitForTimeout(400);
+  await tap('[data-k=proj]');
+  ok(await p.locator('.gd-in .gd-pj').count()===4&&await p.locator('.gd-in .gd-pj.end').count()===1,name+' 專案：切到專案，進行中兩個、已結案一個、最後是管理專案');
+  await p.screenshot({path:`${OUT}/${name}_proj_home.png`});
+  await tap('[data-key=x]');await tap('[data-gd=fab]');await tap('.gd-fo >> nth=2');await p.fill('.gd-in [data-gdin=name]','點燈彩排');await tap('[data-gd=close]');
+  ok(await p.locator('.gd-in .gd-cp').count()===3&&(await tip(p)).includes('練習 4／5'),name+' 專案：專案頁新增一張卡片');
+  await p.screenshot({path:`${OUT}/${name}_proj_page.png`});
+  await tap('[data-gd=home]');await tap('[data-gd=admin]');await tap('[data-gd=new]');await p.fill('.gd-in [data-gdin=pname]','耶誕交換禮物');await tap('[data-k=calendar]');
+  await p.screenshot({path:`${OUT}/${name}_proj_new.png`});await tap('[data-gd=n-close]');
+  ok(await p.locator('.gd-in .gd-row').count()===3&&(await tip(p)).includes('練習完成'),name+' 專案：管理專案新增一個，教學做完');
+  await tap('[data-gd=back]');ok(await p.locator('.gd-in .gd-pj').count()===5,name+' 專案：主頁多一張新專案');
   await p.goBack();await p.waitForTimeout(600);await p.goBack();await p.waitForTimeout(900);
   ok(await p.locator('.gd-stage').count()===0,name+' 離開後教學畫面收掉');
   ok(await p.evaluate(()=>JSON.stringify(state))===before,name+' 看板資料沒有被練習改到');
