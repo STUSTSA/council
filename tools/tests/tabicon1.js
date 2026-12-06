@@ -1,5 +1,5 @@
 /* 分頁圖示（2026-12-06）：index.html、home.html 都指向單色的 tab-icon.svg＋深淺兩張 PNG 後備；
-   SVG 跟著瀏覽器深淺色：淺色全黑、深色全白。用法：node tabicon1.js（網站開在 http://localhost:8300） */
+   SVG 跟著瀏覽器深淺色：淺色全黑、深色全白；左邊小人是線稿（不填色）、右邊小人實心。用法：node tabicon1.js（網站開在 http://localhost:8300） */
 const {chromium}=require('playwright');
 const BASE=process.env.BASE||'http://localhost:8300/';
 let pass=0,fail=0;const ok=(c,m)=>{c?pass++:fail++;console.log((c?'  ok  ':'FAIL  ')+m)};
@@ -20,11 +20,13 @@ let pass=0,fail=0;const ok=(c,m)=>{c?pass++:fail++;console.log((c?'  ok  ':'FAIL
       for(let i=0;i<d.length;i+=4){if(d[i+3]<200)continue;n++;if(d[i]<8&&d[i+1]<8&&d[i+2]<8)blk++;if(d[i]>247&&d[i+1]>247&&d[i+2]>247)wht++}
       return{n,blk,wht}},BASE+'dept/icons/'+file);
     await p.close();return r};
+  {const svg=await (await fetch(BASE+'dept/icons/tab-icon.svg')).text();
+   ok((svg.match(/class="l"/g)||[]).length===2&&(svg.match(/class="m"/g)||[]).length===1&&/\.l\{fill:none/.test(svg),'SVG：左邊小人與眼睛是線稿（不填色）、右邊小人實心')}
   for(const [scheme,key,name] of [['light','blk','全黑'],['dark','wht','全白']]){
     const s=await ink(scheme,'tab-icon.svg');
-    ok(s.n>600&&s[key]===s.n,`SVG 在瀏覽器${scheme==='light'?'淺色':'深色'}時${name}（${JSON.stringify(s)}）`);
+    ok(s.n>400&&s[key]===s.n,`SVG 在瀏覽器${scheme==='light'?'淺色':'深色'}時${name}（${JSON.stringify(s)}）`);
     const g=await ink('light',`tab-icon-${scheme}-32.png`);
-    ok(g.n>600&&g[key]===g.n,`後備 PNG（${scheme}）${name}（${JSON.stringify(g)}）`);
+    ok(g.n>400&&g[key]===g.n,`後備 PNG（${scheme}）${name}（${JSON.stringify(g)}）`);
   }
   await b.close();console.log(`\n${pass} 通過、${fail} 失敗`);process.exit(fail?1:0);
 })();
