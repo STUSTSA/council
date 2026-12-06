@@ -4,14 +4,14 @@
    英文名寫在 data-en，由 board.css「區塊標題」段的 .sec-h::before 畫出來（標題元素的文字不變）。
    模擬頁有的照模擬頁（REPORT、ACCOUNT、TAGS、HISTORY、BACKUP），其他是這次暫定的（交接說明一百零五「待決定」）；
    「紀錄・某某」這種帶名字的標題看「・」前面那段。表上沒有的不放 */
-const PANEL_EN={"工作報告":"REPORT","匯出工作報告":"REPORT","編輯紀錄":"HISTORY",
+const PANEL_EN={"工作報告":"REPORT","生成每週報告":"WEEKLY REPORT","匯出工作報告":"REPORT","編輯紀錄":"HISTORY",
   "身分與專員":"MEMBERS","人員":"MEMBERS","標籤":"TAGS","學年與開學日":"TERM","學年":"ACADEMIC YEAR","開學日":"TERM START","備份":"BACKUP",
   "這台裝置":"DEVICE","外觀":"APPEARANCE","網站管理":"SITE ADMIN","雲端同步設定（GitHub）":"CLOUD SYNC",
   "帳號":"ACCOUNT","部門成員":"DEPT MEMBERS","系統管理":"SYSTEM ADMIN","名稱":"NAME","申請編輯權限":"REQUEST ACCESS","匯入":"IMPORT","QR 邀請":"QR INVITE","申請":"REQUESTS",
   "使用說明":"GUIDE","紀錄":"AUDIT LOG","權限歷史":"ROLE HISTORY"};
 const panelEn=t=>PANEL_EN[t]||PANEL_EN[String(t).split("・")[0]]||"";
-/* 面板標題：<b class="sec-h" data-en="英文">中文</b>（標題文字一律在這裡跳脫） */
-const panelHead=t=>{const en=panelEn(t);return `<b class="sec-h"${en?` data-en="${esc(en)}"`:""}>${esc(t)}</b>`};
+/* 面板與對話視窗的標題：<b class="sec-h" data-en="英文">中文</b>（標題文字一律在這裡跳脫）；fb＝表上沒有時用的英文小標（跳出的對話視窗用，見 ask） */
+const panelHead=(t,fb)=>{const en=panelEn(t)||fb||"";return `<b class="sec-h"${en?` data-en="${esc(en)}"`:""}>${esc(t)}</b>`};
 /* ---------- dialog ---------- */
 function fieldHTML(x){
   if(x.type==="labels")return `<fieldset class="multi"><legend>${esc(x.label)}</legend>${labelPickerHTML(x.name,x.value)}</fieldset>`;
@@ -22,7 +22,8 @@ function fieldHTML(x){
   if(x.type==="select")return `<div class="fld"><span class="fld-l">${esc(x.label)}</span>${cselHTML(x)}</div>`;
   if(x.type==="color")return `<label>${esc(x.label)}<span class="swatches">${(x.palette||COLORS).map(c=>`<button type="button" style="background:${c}" data-sw="${c}" aria-pressed="${c===x.value}" aria-label="顏色 ${c}"></button>`).join("")}<input type="color" name="${x.name}" value="${esc(x.value)}" style="width:46px;height:32px;padding:2px" aria-label="自訂顏色"></span></label>`;
   const t=x.type==="url"||x.type==="time"?"text":(x.type||"text");
-  return `<label>${esc(x.label)}<input name="${x.name}" type="${t}" value="${esc(x.value??"")}" ${x.ph?`placeholder="${esc(x.ph)}"`:""} ${x.type==="url"?'inputmode="url"':x.type==="time"?'inputmode="numeric" autocomplete="off"':""} ${t==="number"?'min="0" max="100"':""}></label>`;
+  /* hint(值)＝標題右邊跟著欄位的值變的短字（例如日期是第幾週；ask 綁 input／change 更新，文字用 textContent 寫入） */
+  return `<label>${x.hint?`<span class="fld-t">${esc(x.label)}<b class="fld-hint" data-hint="${x.name}">${esc(x.hint(x.value??"")||"")}</b></span>`:esc(x.label)}<input name="${x.name}" type="${t}" value="${esc(x.value??"")}" ${x.ph?`placeholder="${esc(x.ph)}"`:""} ${x.type==="url"?'inputmode="url"':x.type==="time"?'inputmode="numeric" autocomplete="off"':""} ${t==="number"?'min="0" max="100"':""}></label>`;
 }
 /* 對話框開在哪裡：設定頁桌面版有右側面板時，一般表單畫在面板裡（非強制回應）；
    modal＝確認、輸入密碼這類要打斷操作的（沒有欄位，或只有密碼欄），一律跳出 */
@@ -52,12 +53,13 @@ function dlgPaneCancel(){
 }
 /* ask(標題, 欄位, 選項)：
    note＝標題下面的使用提示（一般文字，可以多行）；
+   欄位的 hint(值)＝標題右邊跟著值變的短字（見 fieldHTML）；
    validate(值)＝按「確定」時先檢查，回傳錯誤文字就在視窗裡用紅字顯示、視窗不關（可以是 async）；回傳空值才關掉並回傳結果 */
 function ask(title,fields,{danger,wide,alt,note,validate}={}){
   return new Promise(res=>{
     const d=$("#dlg"),f=$("#dlgForm"),modal=!fields.length||fields.every(x=>x.type==="password"||x.type==="check");
     d.classList.toggle("wide",!!wide);
-    f.innerHTML=(dlgHost(modal)?panelHead(title):`<b>${esc(title)}</b>`)   /* 畫在設定面板裡＝面板標題（英文小標＋標題） */+(note?`<p class="dlg-note">${esc(note).replace(/\n/g,"<br>")}</p>`:"")+`<p class="dlg-err" role="alert" hidden></p>`+fields.map(fieldHTML).join("")
+    f.innerHTML=panelHead(title,dlgHost(modal)||fields.length?"":danger?"CONFIRM":"NOTICE")   /* 標題＝區塊標題（英文小標＋標題）；跳出、沒有欄位的：確認刪除＝CONFIRM、只有訊息＝NOTICE */+(note?`<p class="dlg-note">${esc(note).replace(/\n/g,"<br>")}</p>`:"")+`<p class="dlg-err" role="alert" hidden></p>`+fields.map(fieldHTML).join("")
       +(!fields.length&&danger
         ?`<div class="dlg-actions"><button type="button" data-act="delete" class="danger-solid">${esc(danger)}</button><button type="button" data-act="cancel">取消</button></div>`
         :`<div class="dlg-actions"><button type="button" data-act="ok" class="primary">確定</button><button type="button" data-act="cancel">取消</button>${danger?`<button type="button" data-act="delete" class="danger-btn">${esc(danger)}</button>`:""}${alt?`<button type="button" data-act="alt" class="ghost alt-btn">${esc(alt)}</button>`:""}</div>`);
@@ -66,6 +68,7 @@ function ask(title,fields,{danger,wide,alt,note,validate}={}){
       const inp=st.querySelector("input"),n=st.querySelector(".stepper-n"),d=+b.dataset.step,v=Math.min(+st.dataset.max,Math.max(+st.dataset.min,(+inp.value||0)+d));
       if(v===+inp.value)return;inp.value=v;n.textContent=v;
       if(!reduceMotion())n.animate([{transform:`translateY(${d>0?60:-60}%)`,opacity:0},{transform:"none",opacity:1}],{duration:220,easing:"cubic-bezier(.2,.9,.25,1)"})}));
+    fields.filter(x=>x.hint).forEach(x=>{const i=f.querySelector(`input[name="${x.name}"]`),h=f.querySelector(`[data-hint="${x.name}"]`);if(i&&h)i.oninput=i.onchange=()=>{h.textContent=x.hint(i.value)||""}});
     f.querySelectorAll("[data-sw]").forEach(b=>b.onclick=()=>{f.querySelectorAll("[data-sw]").forEach(x=>x.setAttribute("aria-pressed",x===b));f.querySelector("input[type=color]").value=b.dataset.sw});
     /* no form submission: works inside sandboxed previews too */
     const collect=()=>{const o={},fd=new FormData(f);fd.forEach((val,k)=>o[k]=f.querySelector(`textarea[name="${k}"]`)?String(val).replace(/\s+$/,""):String(val).trim());fields.filter(x=>x.type==="multi"||x.type==="labels").forEach(x=>o[x.name]=fd.getAll(x.name).map(String));return o};
@@ -151,7 +154,7 @@ document.addEventListener("keydown",e=>{
   else if(e.key==="Tab")cselClose(c);
 },true);
 
-/* ---------- 對話框：開關都有過渡（外觀在 board.css「對話框與下拉選單」段；ui-09 起不再掛 .glass） ---------- */
+/* ---------- 對話視窗：開關都有過渡（外觀與進退場動畫在 board.css「對話框與下拉選單」段） ---------- */
 (function(){
   const d=$("#dlg");if(!d)return;
   d.addEventListener("cancel",e=>{if(e.isTrusted)Sfx.play("no")});   /* Esc＝取消（設定子頁返回送的 cancel 不是使用者按的，那一下由返回自己響） */
@@ -177,7 +180,8 @@ document.addEventListener("keydown",e=>{
     const bd=document.createElement("div");bd.className="dlg-ghost-bd";
     (document.fullscreenElement||document.body).append(bd,g);
     nativeClose.call(this,v);
-    g.animate([{opacity:1,transform:"none"},{opacity:0,transform:"translateY(8px) scale(.96)"}],{duration:200,easing:"cubic-bezier(.4,0,1,1)",fill:"forwards"}).onfinish=()=>g.remove();
+    /* 分身的退場寫在 board.css（.dlg-ghost 的 dlgOut）；播完拿掉，動畫沒跑（分頁在背景）也在 600ms 後拿掉 */
+    g.addEventListener("animationend",e=>{if(e.target===g)g.remove()});setTimeout(()=>g.remove(),600);
     bd.animate([{opacity:1},{opacity:0}],{duration:220,fill:"forwards"}).onfinish=()=>bd.remove();
   };
 })();
