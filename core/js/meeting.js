@@ -374,48 +374,81 @@ function agCardView(it,e){
       staff:staffNames(e.staff).join("、"),labels:(e.labels||[]).map(labelById).filter(Boolean).map(l=>l.name).join("、"),links:(e.links||[]).map(l=>l.name).join("\n")}});
   const v={};[...AGK,"stk"].forEach(k=>{v[k]=o[k]!=null?o[k]:d[k]});v.st=EV_ST[v.stk]||"";v.edited=Object.keys(o).length>0;return v;
 }
-/* 紙上的週報文字（只有「會議資料」；「會議記錄」的紙照舊只放大標題）：照週報原樣一行一行排，行首的空白換成縮排（--in，換行後不會頂到最左邊）；
-   第一行是週報自己帶的部門標題（頂格、下一行才縮排，例「三、學權部」）就不重複印 */
+/* 紙上的週報文字（只有「會議資料」；「會議記錄」的紙照舊只放大標題）：照週報原樣一行一行排，每一行照開頭的寫法對到範例的縮排層（2026-12-06 比照範例 PDF）：
+   「（一）」→ is-h 粗體、「說 明：」→ is-say、「1.」→ is-li（編號凸出）、「(1)」→ is-li2、其他依行首空白：8 格以上 is-tx（清單那一層的字），其餘跟（一）同一層。樣式在 board.css「行政會議資料」段。
+   第一行是週報自己帶的部門標題（頂格、下一行才縮排，例「三、學權部」）就不重複印（紙上的部門標題由文件自己編號） */
+function agWkCls(x){
+  const t=x.trim(),n=x.match(/^[ \u3000]*/)[0].replace(/\u3000/g,"  ").length;
+  if(/^[（(][一二三四五六七八九十]+[）)]/.test(t))return "is-h";
+  if(/^說\s*明\s*[：:]/.test(t))return "is-say";
+  if(/^\d+\s*[.、．]/.test(t))return "is-li";
+  if(/^[（(]\d+[）)]/.test(t))return "is-li2";
+  return n>=8?"is-tx":"";
+}
 function agWkHTML(it){
   const L=String(it.text||"").replace(/\s+$/,"").split("\n");
   if(L.length>1&&/^[^\s（(]/.test(L[0])&&/^[\s（(]/.test(L[1]))L.shift();
-  return L.filter((x,i)=>x.trim()||i).map(x=>{const n=x.match(/^[ \u3000]*/)[0].replace(/\u3000/g,"  ").length;return `<p class="md-wl" style="--in:${Math.min(n,24)}">${esc(x.trim())||"&nbsp;"}</p>`}).join("");
+  return L.filter((x,i)=>x.trim()||i).map(x=>{const c=agWkCls(x);return `<p class="md-wl${c?" "+c:""}">${esc(x.trim())||"&nbsp;"}</p>`}).join("");
 }
-function agSecHTML(it){
+/* 中文編號（一、二、…十一）與民國日期（範例的寫法：115 年 12 月 6 日（日）） */
+const agCn=i=>{const d="一二三四五六七八九十";i++;return i<=10?d[i-1]:i<20?"十"+d[i-11]:String(i)};
+const agRoc=(ymd,half)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(ymd||""))return fmt(ymd);const [y,m,d]=ymd.split("-").map(Number),w="日一二三四五六"[pd(ymd).getDay()];return `${y-1911} 年 ${m} 月 ${d} 日${half?` (${w})`:`（${w}）`}`};
+function agSecHTML(it,n){
   const evs=agEvs(it.dept),extra=(it.extra||[]).filter(y=>y.title);
   const empty=agEmpty(it),ag=AG.mode!=="minutes",wk=ag&&String(it.text||"").trim()?`<div class="md-wk">${agWkHTML(it)}</div>`:"",late=ag&&!empty&&agLate(it);   /* 沒有報告事項可以呈現：整段紅色警示；要補內容在右邊「文字備註」手動輸入 */
   /* 文件上只放大標題（部門、報告事項的編號與名稱、臨時項目名稱）；說明、結論、記錄這些細部內容都在右邊區塊編輯，複製文字時才一起帶出 */
   const cards=evs.map((e,i)=>{const c=agCardView(it,e);
     return `<div class="md-item${AG.card===e.id&&it.dept===AG.sel?" is-sel":""}" data-agc="${esc(e.id)}"><p class="md-it"><span class="num">${i+1}.</span> <b>${esc(c.name)}</b><span class="md-ist">${esc(c.st)}</span></p></div>`}).join("");
-  return `<section class="md-sec${it.dept===AG.sel?" is-sel":""}${empty?" is-alert":""}" data-md="${esc(it.dept)}"><h5 class="md-h">${esc(it.deptName)}</h5>${empty?`<p class="md-alert">${esc(it.deptName)}還沒有報告事項可以呈現<span class="md-hint">：請在右邊「文字備註」手動輸入</span>。</p>`:""}${late?`<p class="md-alert">本週週報還沒交。</p>`:""}${wk}
+  return `<section class="md-sec${it.dept===AG.sel?" is-sel":""}${empty?" is-alert":""}" data-md="${esc(it.dept)}"><h5 class="md-h">${agCn(n)}、 ${esc(it.deptName)}</h5>${empty?`<p class="md-alert">${esc(it.deptName)}還沒有報告事項可以呈現<span class="md-hint">：請在右邊「文字備註」手動輸入</span>。</p>`:""}${late?`<p class="md-alert">本週週報還沒交。</p>`:""}${wk}
     ${cards}${extra.map((y,j)=>`<div class="md-item"><p class="md-it"><span class="num">${evs.length+j+1}.</span> <b>${esc(y.title)}</b><span class="md-ist">臨時項目</span></p></div>`).join("")}</section>`;
 }
 const agEd=(k,v,ph,cls="")=>`<span class="md-e${cls?" "+cls:""}" data-ed="${k}" tabindex="0">${v?esc(v):agPh(ph)}</span>`;
 function agDocHTML(){
   const d=AG.doc,its=agItems(),prev=agPrev(d.date),proj=agProjects(),secs=agList(d).map(i=>its.find(x=>x.dept===i.dept)).filter(Boolean),org="南臺科技大學學生會",title=d.title||"行政會議";
-  const hd=`<header class="ag-hd"><span class="ag-stamp">機密文件</span><span class="ag-hdt"><b>${org}${d.term?" "+esc(d.term):""} ｜ ${esc(title)} 會議資料</b><span class="num">${esc(fmt(d.date))}</span></span></header>`;
-  const ft=n=>`<footer class="ag-ft"><span class="ag-logo">${suLogoColor("南臺科大學生會")}</span><span class="ag-pn num">－ ${n} －</span></footer>`;
-  const cover=`<section class="ag-sheet ag-cover"><div class="ag-cv-mid"><p class="ag-cv-org">－ ${org} ${agEd("term",d.term,"加上學年度學期")} －</p>
+  const hdt=`${org}${d.term?" "+d.term:""} | ${title} 會議資料`;
+  const hd=`<header class="ag-hd"><span class="ag-stamp">機密文件</span><span class="ag-hdt"><b>${esc(hdt)}</b><span class="num">${esc(agRoc(d.date,true))}</span></span></header>`;
+  const ft=n=>`<footer class="ag-ft"><span class="ag-pn">- ${n} -</span><span class="ag-logo">${suLogoColor("南臺科大學生會")}</span></footer>`;
+  const cover=`<section class="ag-sheet ag-cover"><div class="ag-cv-mid"><p class="ag-cv-org">- ${org} ${agEd("term",d.term,"加上學年度學期")} -</p>
       <h3 class="ag-cv-h"><span class="md-title md-e" data-ed="title" tabindex="0">${esc(title)}</span> 會議資料</h3><hr>
-      <p class="ag-cv-f"><b>會議日期／時間：</b><span class="md-date md-e" data-ed="date" tabindex="0">${esc(fmt(d.date))}</span>${agEd("time",d.time,"加上時間","md-date")}</p>
+      <p class="ag-cv-f"><b>會議日期/時間：</b><span class="md-date md-e" data-ed="date" tabindex="0">${esc(agRoc(d.date))}</span>${agEd("time",d.time,"加上時間","md-date")}</p>
       <p class="ag-cv-f"><b>會議地點：</b>${agEd("place",d.place,"加上地點","md-date")}</p>
       <p class="ag-cv-f"><b>會議主席：</b>${agEd("chair",d.chair,"加上主席")}</p>
       <p class="ag-cv-f"><b>出席人員：</b>${agEd("attend",d.attend,"加上出席人員")}</p></div>
     <footer class="ag-ft"><span class="ag-logo">${suLogoColor("南臺科大學生會")}</span></footer></section>`;
-  const toc=`<section class="ag-sheet ag-toc">${hd}<h3 class="ag-toc-h">－ 目錄 －</h3><hr>
-    <p class="ag-toc-i"><b>壹、 主席致詞</b><span>（請參見資料 第 3 頁）</span></p>
-    <p class="ag-toc-i"><b>貳、 各部門工作報告</b><span>（請參見資料 第 3 頁）</span></p>
-    ${secs.map((x,i)=>`<p class="ag-toc-s">${"一二三四五六七八九十"[i]||i+1}、${esc(x.name)}</p>`).join("")}${ft(2)}</section>`;
-  const when=[fmt(d.date),d.time].filter(Boolean).map(esc).join(" ");
+  const toc=`<section class="ag-sheet ag-toc">${hd}<h3 class="ag-toc-h">- 目錄 -</h3><hr>
+    <p class="ag-toc-i">壹、 會議議程及說明<span>（請參見資料 第 03 頁）</span></p>
+    <p class="ag-toc-s">（一）主席致詞</p><p class="ag-toc-s">（二）各部門工作報告</p>
+    ${secs.map((x,i)=>`<p class="ag-toc-s is-d">${agCn(i)}、 ${esc(x.name)}</p>`).join("")}
+    <p class="ag-toc-s">（三）臨時動議</p>${ft(2)}</section>`;
+  const when=[agRoc(d.date),d.time].filter(Boolean).map(esc).join(" ");
   const body=`<section class="ag-sheet ag-body">${hd}<h3 class="ag-h1">會議議程及說明</h3>
     <p class="ag-intro">本中心於 ${when} 召集本會指定幹部成員，${d.chair?`由學生會${esc(d.chair)}擔任主席，`:""}進行重點議案討論、本會工作進度追蹤報告並執行，以下為本次會議程序及說明摘述：</p>
     <div class="ag-bar"><h4 class="ag-h2">壹、 主席致詞</h4>
-    ${prev&&prev.items.length?`<section class="md-sec"><h5 class="md-h">上次決議追蹤<span class="md-chip">${esc(fmt(prev.date))}</span></h5>${prev.items.map(i=>`<p class="md-trk"><b>${esc(i.deptName)}</b>${esc(i.decision)}</p>`).join("")}</section>`:""}
+    ${prev&&prev.items.length?`<section class="md-sec"><h5 class="md-h">上次決議追蹤<span class="md-chip">（${esc(agRoc(prev.date))}）</span></h5>${prev.items.map(i=>`<p class="md-trk"><b>${esc(i.deptName)}</b>${esc(i.decision)}</p>`).join("")}</section>`:""}
     <h4 class="ag-h2">貳、 各部門工作報告</h4>
-    ${secs.map(x=>agSecHTML(agItemOf(x.dept))).join("")}
+    ${secs.map((x,i)=>agSecHTML(agItemOf(x.dept),i)).join("")}
     ${proj.length?`<section class="md-sec"><h5 class="md-h">活動專案</h5>${proj.map(x=>`<p class="md-trk"><b>${esc(x.name)}</b>${esc(x.text||"")}</p>`).join("")}</section>`:""}
-    ${secs.length?"":`<p class="md-empty">還在讀取各部門的資料…</p>`}</div>${ft(3)}</section>`;
+    ${secs.length?"":`<p class="md-empty">還在讀取各部門的資料…</p>`}
+    <h4 class="ag-h2 is-end">參、 臨時動議</h4><h4 class="ag-h2">肆、 散會</h4></div>${ft(3)}</section>`;
+  agPageCss(hdt,agRoc(d.date,true));
   return cover+toc+body;
+}
+/* 列印的頁首頁尾（2026-12-06）：@page agenda 的邊界框每一頁都會印，內容有會議名稱與日期，所以在這裡產生（文字用 CSS 字串跳脫、換行換成空白；用 textContent 放進 <style>）。
+   左上「機密文件」章、左下標誌用 SVG 圖（data URL；邊界框不能放 HTML）。封面（:first）只放左下大標誌。紙張大小與邊界在 board.css 的 @page agenda */
+const AG_FONT='"DFKai-SB","標楷體","BiauKai","Kaiti TC","AR PL UKai TW","LXGW WenKai TC","Times New Roman",serif';
+const agCss=v=>`"${String(v).replace(/[\\"]/g,"\\$&").replace(/[\r\n]+/g," ")}"`;
+const agSvgUrl=svg=>`url("data:image/svg+xml,${encodeURIComponent(svg).replace(/[()'"]/g,c=>"%"+c.charCodeAt(0).toString(16))}")`;
+function agPageCss(line,date){
+  let st=document.getElementById("agPageCss");if(!st){st=document.createElement("style");st.id="agPageCss";document.head.appendChild(st)}
+  const logo=w=>agSvgUrl(suLogoColor("南臺科大學生會").replace("<svg ",`<svg width="${w}" height="${Math.round(w*186/547)}" `));   /* 標誌的 viewBox 547×186；寬度用 px（1pt＝4/3px） */
+  const stamp=agSvgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="21" viewBox="0 0 60 21"><rect x=".7" y=".7" width="58.6" height="19.6" fill="none" stroke="#c00000" stroke-width="1.3"/><text x="30" y="15.2" text-anchor="middle" font-size="13" font-family='${AG_FONT.replace(/"/g,"")}' fill="#c00000">機密文件</text></svg>`);
+  const css=`@page agenda{
+  @top-left{content:${stamp};vertical-align:top;padding-top:25pt}
+  @top-right{content:${agCss(line)} "\\A" ${agCss(date)};white-space:pre;text-align:right;vertical-align:top;padding-top:30pt;font:700 10.5pt/1.45 ${AG_FONT};color:#000}
+  @bottom-center{content:"- " counter(page) " -";vertical-align:top;padding-top:7pt;font:10pt ${AG_FONT};color:#000}
+  @bottom-left{content:${logo(71)};vertical-align:bottom;padding:0 0 19pt 6.8pt}}
+@page agenda:first{@top-left{content:none}@top-right{content:none}@bottom-center{content:none}@bottom-left{content:${logo(97)};padding:0 0 24pt 13.8pt}}`;
+  if(st.textContent!==css)st.textContent=css;
 }
 /* 編輯頁（2026-11-23 照 DievE 畫的排版）：最左窄欄＝會議與部門膠囊（點一個部門＝加進文件並選到那一段，已在文件裡的＝跳到那一段），中間白紙，
    右邊上下兩塊：文字備註（選到那一段的純文字記錄，印在紙上該段的紅字「記錄」）、卡片編輯（要報告的卡片、改部門卡片的「會議報告事項」）；
@@ -603,6 +636,7 @@ document.addEventListener("keydown",e=>{const el=e.target;if(e.key==="Enter"&&el
 /* 會議資料自己一頁（#agOv，常駐在 body，打開才顯示）：跟編輯紀錄、工作報告同一種全螢幕頁，換頁動畫、返回鍵、Esc 都照那兩個的做法（Back.layers.agenda） */
 function openAgenda(mode){
   const ov=$("#agOv");if(!ov||!ov.hidden)return;AG.mode=mode==="minutes"?"minutes":"agenda";AG.card="";
+  if(!document.getElementById("agFont"))document.head.insertAdjacentHTML("beforeend",'<link id="agFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">');   /* 紙上的楷體：沒有標楷體的裝置（Android）才會真的下載字檔 */
   const from=pageUnder(ov);ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();
   renderAgenda();PageFx.swap(from,ov);
 }

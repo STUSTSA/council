@@ -45,6 +45,6 @@ await p.click('#agNoteBody [data-md-xdel=marketing]');await p.waitForTimeout(350
 A(remote().agendas.find(a=>a.date===T).items.find(i=>i.dept==='marketing').extra.length===0,'刪除臨時項目：自動存');
 await p.evaluate(()=>{AG.doc=agDraftOf(today());renderAgenda()});await p.waitForTimeout(400);await p.evaluate(()=>0);await p.locator('#agOv').screenshot({path:'doc_mob.png'});await p.setViewportSize({width:1100,height:900});await p.waitForTimeout(500);await p.locator('#agOv').screenshot({path:'doc_desk.png'});await p.setViewportSize({width:412,height:860});await p.waitForTimeout(300);
 await p.click('#agPast [data-md-pick="2026-11-13"]');await p.waitForTimeout(600);
-A(await p.evaluate(()=>/2026\/11\/13/.test(document.querySelector('#agDoc .md-date').textContent)),'上面一排可以切到以前的會議');
+A(await p.evaluate(()=>/115 年 11 月 13 日/.test(document.querySelector('#agDoc .md-date').textContent)),'上面一排可以切到以前的會議');
 {const e=p.errs.filter(x=>!x.startsWith('console:Failed to load resource'));A(!e.length,'沒有程式錯誤 '+JSON.stringify(e))}
 await b.close();process.exit(bad?1:0)})();
