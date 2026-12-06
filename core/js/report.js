@@ -77,10 +77,11 @@ function rptHTML(d){
   const staffJoin=ids=>staffNames(ids).join("、");
   const dot=s=>esc(fmt(s).replaceAll("/","."));
   const md=s=>esc(fmt(s).slice(5));
-  /* 封面（data-cv：stripe 條紋（預設，RPT_CV）｜band 斜帶｜curve 曲線；顏色是 --cv-c＝設定檔的部門主色，只用這一個顏色的深淺）。圖案 .cv-art 只是背景，不能編輯、不影響斷頁 */
+  /* 封面左上角放這個部門自己的標誌（2026-12-06，DievE；config.js 的 deptLogo，用 <img> 所以是原檔彩色、不跟主題），不放學生會標誌。
+     封面（data-cv：stripe 條紋（預設，RPT_CV）｜band 斜帶｜curve 曲線；顏色是 --cv-c＝設定檔的部門主色，只用這一個顏色的深淺）。圖案 .cv-art 只是背景，不能編輯、不影響斷頁 */
   const cover=`<section class="rpt-page rpt-cover" data-cv="${RPT_CV}">
     <div class="cv-art" contenteditable="false" aria-hidden="true">${rptCoverArt()}</div>
-    <div class="cv-top"><div class="cv-org"><span class="cv-logo">${suLogoColor("南臺科大學生會")}</span><span class="cv-name"><b contenteditable="true">${esc(dept)}</b>${en?`<small class="num" contenteditable="true">${esc(en)}</small>`:""}</span></div><span class="cv-date num" contenteditable="true">${dot(today())}</span></div>
+    <div class="cv-top"><div class="cv-org"><span class="cv-logo" contenteditable="false"><img src="${esc(deptLogo(CFG.deptId))}" alt="" width="40" height="40"></span><span class="cv-name"><b contenteditable="true">${esc(dept)}</b>${en?`<small class="num" contenteditable="true">${esc(en)}</small>`:""}</span></div><span class="cv-date num" contenteditable="true">${dot(today())}</span></div>
     <div class="cv-mid"><p class="cv-k num">WORK REPORT</p><h1 contenteditable="true">工作報告</h1><p class="cv-sub" contenteditable="true">${termCfg().yearLabel?esc(termCfg().yearLabel)+"・":""}${dot(d.from)} – ${dot(d.to)}</p></div>
     <div class="cv-foot"><div class="cv-col"><span contenteditable="true">${esc(meName())}</span><span contenteditable="true" data-ph="職稱（可留白）"></span><span contenteditable="true">南臺科技大學學生會　${esc(dept)}</span></div>
       <div class="cv-col"><span>線上即時動態</span><a class="rpt-live num" href="${esc(boardURL())}" target="_blank" rel="noopener">${esc(boardURL().replace(/^https?:\/\//,""))}</a><span class="num">製表 ${dot(today())}</span></div></div>
