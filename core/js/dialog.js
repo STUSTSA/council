@@ -4,14 +4,14 @@
    英文名寫在 data-en，由 board.css「區塊標題」段的 .sec-h::before 畫出來（標題元素的文字不變）。
    模擬頁有的照模擬頁（REPORT、ACCOUNT、TAGS、HISTORY、BACKUP），其他是這次暫定的（交接說明一百零五「待決定」）；
    「紀錄・某某」這種帶名字的標題看「・」前面那段。表上沒有的不放 */
-const PANEL_EN={"工作報告":"REPORT","匯出工作報告":"REPORT","編輯紀錄":"HISTORY",
+const PANEL_EN={"工作報告":"REPORT","生成每週報告":"WEEKLY REPORT","匯出工作報告":"REPORT","編輯紀錄":"HISTORY",
   "身分與專員":"MEMBERS","人員":"MEMBERS","標籤":"TAGS","學年與開學日":"TERM","學年":"ACADEMIC YEAR","開學日":"TERM START","備份":"BACKUP",
   "這台裝置":"DEVICE","外觀":"APPEARANCE","網站管理":"SITE ADMIN","雲端同步設定（GitHub）":"CLOUD SYNC",
   "帳號":"ACCOUNT","部門成員":"DEPT MEMBERS","系統管理":"SYSTEM ADMIN","名稱":"NAME","申請編輯權限":"REQUEST ACCESS","匯入":"IMPORT","QR 邀請":"QR INVITE","申請":"REQUESTS",
   "使用說明":"GUIDE","紀錄":"AUDIT LOG","權限歷史":"ROLE HISTORY"};
 const panelEn=t=>PANEL_EN[t]||PANEL_EN[String(t).split("・")[0]]||"";
-/* 面板標題：<b class="sec-h" data-en="英文">中文</b>（標題文字一律在這裡跳脫） */
-const panelHead=t=>{const en=panelEn(t);return `<b class="sec-h"${en?` data-en="${esc(en)}"`:""}>${esc(t)}</b>`};
+/* 面板與對話視窗的標題：<b class="sec-h" data-en="英文">中文</b>（標題文字一律在這裡跳脫）；fb＝表上沒有時用的英文小標（跳出的對話視窗用，見 ask） */
+const panelHead=(t,fb)=>{const en=panelEn(t)||fb||"";return `<b class="sec-h"${en?` data-en="${esc(en)}"`:""}>${esc(t)}</b>`};
 /* ---------- dialog ---------- */
 function fieldHTML(x){
   if(x.type==="labels")return `<fieldset class="multi"><legend>${esc(x.label)}</legend>${labelPickerHTML(x.name,x.value)}</fieldset>`;
@@ -57,7 +57,7 @@ function ask(title,fields,{danger,wide,alt,note,validate}={}){
   return new Promise(res=>{
     const d=$("#dlg"),f=$("#dlgForm"),modal=!fields.length||fields.every(x=>x.type==="password"||x.type==="check");
     d.classList.toggle("wide",!!wide);
-    f.innerHTML=(dlgHost(modal)?panelHead(title):`<b>${esc(title)}</b>`)   /* 畫在設定面板裡＝面板標題（英文小標＋標題） */+(note?`<p class="dlg-note">${esc(note).replace(/\n/g,"<br>")}</p>`:"")+`<p class="dlg-err" role="alert" hidden></p>`+fields.map(fieldHTML).join("")
+    f.innerHTML=panelHead(title,dlgHost(modal)||fields.length?"":danger?"CONFIRM":"NOTICE")   /* 標題＝區塊標題（英文小標＋標題）；跳出、沒有欄位的：確認刪除＝CONFIRM、只有訊息＝NOTICE */+(note?`<p class="dlg-note">${esc(note).replace(/\n/g,"<br>")}</p>`:"")+`<p class="dlg-err" role="alert" hidden></p>`+fields.map(fieldHTML).join("")
       +(!fields.length&&danger
         ?`<div class="dlg-actions"><button type="button" data-act="delete" class="danger-solid">${esc(danger)}</button><button type="button" data-act="cancel">取消</button></div>`
         :`<div class="dlg-actions"><button type="button" data-act="ok" class="primary">確定</button><button type="button" data-act="cancel">取消</button>${danger?`<button type="button" data-act="delete" class="danger-btn">${esc(danger)}</button>`:""}${alt?`<button type="button" data-act="alt" class="ghost alt-btn">${esc(alt)}</button>`:""}</div>`);
@@ -151,7 +151,7 @@ document.addEventListener("keydown",e=>{
   else if(e.key==="Tab")cselClose(c);
 },true);
 
-/* ---------- 對話框：開關都有過渡（外觀在 board.css「對話框與下拉選單」段；ui-09 起不再掛 .glass） ---------- */
+/* ---------- 對話視窗：開關都有過渡（外觀與進退場動畫在 board.css「對話框與下拉選單」段） ---------- */
 (function(){
   const d=$("#dlg");if(!d)return;
   d.addEventListener("cancel",e=>{if(e.isTrusted)Sfx.play("no")});   /* Esc＝取消（設定子頁返回送的 cancel 不是使用者按的，那一下由返回自己響） */
@@ -177,7 +177,8 @@ document.addEventListener("keydown",e=>{
     const bd=document.createElement("div");bd.className="dlg-ghost-bd";
     (document.fullscreenElement||document.body).append(bd,g);
     nativeClose.call(this,v);
-    g.animate([{opacity:1,transform:"none"},{opacity:0,transform:"translateY(8px) scale(.96)"}],{duration:200,easing:"cubic-bezier(.4,0,1,1)",fill:"forwards"}).onfinish=()=>g.remove();
+    /* 分身的退場寫在 board.css（.dlg-ghost：電腦 dlgOut、手機 sheetOut）；播完拿掉，動畫沒跑（分頁在背景）也在 600ms 後拿掉 */
+    g.addEventListener("animationend",e=>{if(e.target===g)g.remove()});setTimeout(()=>g.remove(),600);
     bd.animate([{opacity:1},{opacity:0}],{duration:220,fill:"forwards"}).onfinish=()=>bd.remove();
   };
 })();

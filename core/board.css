@@ -3,11 +3,11 @@
 
 /* ===== 基礎：色彩變數、元素預設 ===== */
 /* 動畫規則的時間與曲線（anim.js 的 MO 同一組數字；新的 transition 也用這些） */
-/* 圓角（DESIGN-next 第三節）：大色塊與卡片 18、內層項目 14、小方塊 12；膠囊與圓鈕全圓（999px／50%） */
+/* 圓角（DESIGN-next 第三節）：大色塊與卡片 18、內層項目 14、小方塊 12；膠囊與圓鈕全圓（999px／50%）；浮在整個頁面上的卡片（對話視窗）28 */
 /* 安全區（瀏海、狀態列、手勢條）：全站一律用 --sa-top／right／bottom／left，不直接寫 env(safe-area-inset-*)。
    一般瀏覽器與安裝版用 env()；安卓 App（tools/android，WebView 滿版）的 WebView 不一定提供 env()，由 App 把系統列高度用 style 寫進 <html> 蓋過這裡的預設值。 */
 :root{--sa-top:env(safe-area-inset-top,0px);--sa-right:env(safe-area-inset-right,0px);--sa-bottom:env(safe-area-inset-bottom,0px);--sa-left:env(safe-area-inset-left,0px)}
-:root{--r-lg:18px;--r-md:14px;--r-sm:12px}
+:root{--r-xl:28px;--r-lg:18px;--r-md:14px;--r-sm:12px}
 :root{--mo-fast:160ms;--mo-base:280ms;--mo-slow:460ms;--mo-out:cubic-bezier(.2,.9,.25,1);--mo-spring:cubic-bezier(.3,1.3,.5,1)}
 /* 主題色彩（--bg、--blk、--blk2、--ink、--muted、--hair、--acc、--acc2、--pri、--ok、--late、--ok-ink、--blk-sh）在 core/theme.css，九組主題 × 淺深色，由 core/js/theme.js 設 <html data-pal／data-theme>。
    下面是舊名稱：一律在這裡引用主題變數（元件沿用舊名稱就會跟著主題變），不在別處另外寫顏色。紅色只給逾期、刪除、「報告」（--late）。
@@ -24,10 +24,14 @@
 :root{--accent-light:#e0342a}
 /* 例外：陰影用的半透明黑 */
 :root{--pop-sh:0 14px 32px rgba(0,0,0,.16)}
+/* 對話視窗後面的遮罩（「對話框與下拉選單」段的 dialog::backdrop、.dlg-ghost-bd）：把頁面壓暗。淺色＝文字色 --ink 的 32%，深色＝底色 --bg 的 72%（下面），都跟著主題 */
+:root{--scrim:color-mix(in srgb,var(--ink) 32%,transparent)}
 /* 深色：只放跟主題無關、只看深淺的值 */
 :root[data-theme="dark"]{--lite:var(--ink);--deep:var(--bg)}
 /* 例外：陰影用的半透明黑 */
 :root[data-theme="dark"]{--pop-sh:0 16px 36px rgba(0,0,0,.5);--stack-sh:rgba(0,0,0,.62)}
+/* 深色的遮罩：底色 --bg 的 72%（跟著主題） */
+:root[data-theme="dark"]{--scrim:color-mix(in srgb,var(--bg) 72%,transparent)}
 *,*::before,*::after{box-sizing:border-box}
 /* 工具列讓出的空間：手機在下方（--bar-in），桌面 900px 以上改成左側細欄（--rail-in）；細欄本身在「底部工具列」段 */
 :root{--bar-in:88px;--rail-in:0px;--fab-in:0px}
@@ -1119,30 +1123,46 @@ a.link:active{transform:scale(.96)}
 
 /* ===== 對話框與下拉選單 ===== */
 .danger-btn{color:var(--warn)}
-/* 對話框（dialog.js 的 #dlg；模擬頁 .dlg；ui-09 把 dialog 與 dialog#dlg 兩套合成這一段）：彈出層＝平面色塊（--pop、四角 18）＋柔和陰影，
-   寬 380（wide＝720）、內距 26、內容之間 18；標題 17px 700；按鈕靠右。進場一種（dlgIn），關閉的淡出在 dialog.js（分身 .dlg-ghost）。
-   畫在設定頁面板裡的（.in-pane）是面板本身的內容，見下面「放在設定頁右側面板裡」 */
-dialog{width:min(380px,calc(100vw - 40px));padding:26px;border:0;border-radius:var(--r-lg);background:var(--pop);color:var(--ink);box-shadow:var(--pop-sh)}
-dialog.wide{width:min(720px,calc(100vw - 40px))}
+/* 對話視窗（dialog.js 的 #dlg；2026-12-06 從底層改寫，取代 ui-09 的置中小視窗）：浮在頁面上的一張大圓角卡片（--pop、圓角 --r-xl）＋柔和陰影，
+   後面的頁面用遮罩壓暗（--scrim）。標題＝區塊標題（.sec-h：英文小標在上，20px 700；dialog.js 的 panelHead）；直接放在表單裡的欄位高 46、圓角 14；
+   按鈕列填滿寬度、每顆高 48，釘在卡片最下面（內容比畫面高時只捲上面的內容）。
+   電腦（641px 以上）：置中，寬 440（wide＝760，按鈕不拉滿、每顆 150），放大淡入（dlgIn）。
+   手機（640px 以下）：貼在畫面底部的卡片（左右與下面各留 10px，再讓出安全區與螢幕鍵盤 --kb），由下往上滑入（sheetIn）。
+   關閉：dialog.js 做一個分身（.dlg-ghost）播 dlgOut／sheetOut。畫在設定頁面板裡的（.in-pane）是面板本身的內容，見下面「放在設定頁右側面板裡」 */
+dialog{border:0;color:var(--ink)}
+dialog:not(.in-pane){--dlg-pad:28px;width:min(440px,calc(100vw - 40px));max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px - var(--sa-top) - var(--sa-bottom));padding:var(--dlg-pad) var(--dlg-pad) 0;border-radius:var(--r-xl);background:var(--pop);box-shadow:var(--pop-sh);overscroll-behavior:contain}
+dialog.wide:not(.in-pane){width:min(760px,calc(100vw - 40px))}
 dialog[open]{animation:dlgIn .4s cubic-bezier(.2,.9,.25,1.12)}
 dialog[open]::backdrop{animation:fade .3s ease}
 dialog form{display:grid;gap:18px}
-dialog:not(.in-pane) form>b:first-child{font-size:17px;font-weight:700;letter-spacing:.04em}   /* 面板裡的標題是面板標題（.sec-h，dialog.js 的 panelHead） */
-/* 遮罩＝底色 --bg 的 78%（所有對話框共用這一條，#dlg 不另寫）。
-   例外：舊瀏覽器 ::backdrop 不繼承變數的後備——Safari 17.4 以前 ::backdrop 拿不到自訂屬性（var 失效、遮罩變透明），16.2 以前不支援 color-mix：
-   先寫一個不用變數的值（米黃淺色 --bg #f5f0e1 的 78%），支援的瀏覽器由下一個宣告蓋過；var 也帶同一個後備值 */
-dialog::backdrop{background:rgba(245,240,225,.78);background:color-mix(in srgb,var(--bg,#f5f0e1) 78%,transparent)}
+dialog:not(.in-pane) form{padding-bottom:var(--dlg-pad)}
+dialog:not(.in-pane) form>.sec-h{font-size:20px;letter-spacing:.06em;line-height:1.35}   /* 面板裡的標題照區塊標題原本的大小 */
+dialog:not(.in-pane) form>label:not(.fld-check)>:is(input,textarea),dialog:not(.in-pane) form>.fld .csel-btn{min-height:46px;padding:10px 16px;border-radius:var(--r-md)}
+dialog:not(.in-pane) form>label>textarea{padding:14px 16px;border-radius:var(--r-lg);resize:none}
+/* 遮罩（所有對話視窗共用這一條，#dlg 不另寫）。
+   例外：舊瀏覽器 ::backdrop 不繼承變數的後備——Safari 17.4 以前 ::backdrop 拿不到自訂屬性（var 失效、遮罩變透明）：
+   先寫一個不用變數的值（米黃淺色 --ink #0a2a4d 的 32%），支援的瀏覽器由下一個宣告蓋過；var 也帶同一個後備值 */
+dialog::backdrop{background:rgba(10,42,77,.32);background:var(--scrim,rgba(10,42,77,.32))}
+@media (max-width:640px){
+  dialog:not(.in-pane){--dlg-pad:22px;inset:auto 10px calc(10px + var(--sa-bottom) + var(--kb,0px)) 10px;width:auto;max-width:none;margin:0;max-height:calc(100vh - 30px);max-height:calc(100dvh - 30px - var(--sa-top) - var(--sa-bottom) - var(--kb,0px));transition:bottom var(--mo-base) var(--mo-out)}
+  dialog.wide:not(.in-pane){width:auto}
+  dialog[open]{animation:sheetIn var(--mo-slow) var(--mo-out)}
+}
 .swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .swatches button{width:30px;height:30px;min-height:0;padding:0;border-radius:50%}
 .swatches button[aria-pressed="true"]{outline:3px solid var(--ink);outline-offset:2px}
 .dlg-actions{display:flex;flex-direction:row-reverse;gap:10px}
-.dlg-actions .danger-btn{margin-right:auto}
+.dlg-actions :is(.danger-btn,.alt-btn){margin-right:auto}
+/* 跳出的對話視窗：按鈕列釘在卡片最下面（負邊距吃掉表單的下內距，自己的底色蓋住捲過去的內容）；主要、取消平分寬度，左邊的刪除／其他選項照字寬 */
+dialog:not(.in-pane) .dlg-actions{position:sticky;bottom:0;z-index:1;margin:-4px 0 calc(-1*var(--dlg-pad));padding:14px 0 var(--dlg-pad);background:var(--pop)}
+dialog:not(.in-pane) .dlg-actions>button{flex:1 1 0;min-width:0;min-height:48px}
+dialog:not(.in-pane) .dlg-actions>:is(.danger-btn,.alt-btn){flex:0 0 auto}
+@media (min-width:641px){dialog.wide:not(.in-pane) .dlg-actions>button{flex:0 0 150px}}
 /* 對話框的使用提示（ask 的 note）與錯誤訊息（ask 的 validate 回傳的文字；視窗不關，紅字留在標題下面） */
 .dlg-note{margin:0;font-size:13px;line-height:1.7;color:var(--muted)}
 .dlg-err{margin:0;padding:8px 12px;border-radius:var(--r-sm);font-size:13px;line-height:1.6;color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent);border:1px solid color-mix(in srgb,var(--red) 40%,transparent)}
 .dlg-err[hidden]{display:none}
 .danger-solid{background:var(--red);border-color:var(--red);color:var(--lite)}
-.dlg-actions .alt-btn{margin-right:auto}
 fieldset.multi{border:0;margin:0;padding:0;display:grid;gap:6px}
 fieldset.multi legend{padding:0;margin-bottom:6px;font-size:13px;color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -1151,8 +1171,10 @@ fieldset.multi legend{padding:0;margin-bottom:6px;font-size:13px;color:var(--mut
 .chip span{display:inline-flex;align-items:center;min-height:30px;padding:3px 14px 4px;border:1px solid transparent;background:var(--blk2);border-radius:999px;font-size:13px;transition:background-color .2s,color .2s}
 .chip input:checked+span{background:var(--pri);color:var(--pri-ink)}
 .chip input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
-dialog.dlg-ghost{animation:none;pointer-events:none;display:block}   /* 關閉時的分身（dialog.js）：外觀照上面的 dialog；不播進場（寫成 dialog.dlg-ghost 才蓋得過前面的 dialog[open]） */
-.dlg-ghost-bd{position:fixed;inset:0;z-index:2147482999;background:color-mix(in srgb,var(--bg) 78%,transparent);pointer-events:none}
+/* 關閉時的分身（dialog.js）：外觀照上面的 dialog，播退場（電腦縮小淡出、手機往下滑走）；寫成 dialog.dlg-ghost 才蓋得過前面的 dialog[open] 進場 */
+dialog.dlg-ghost{animation:dlgOut .2s cubic-bezier(.4,0,1,1) forwards;pointer-events:none;display:block}
+@media (max-width:640px){dialog.dlg-ghost{animation:sheetOut .24s cubic-bezier(.4,0,1,1) forwards}}
+.dlg-ghost-bd{position:fixed;inset:0;z-index:2147482999;background:var(--scrim);pointer-events:none}
 .fld{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
 /* 數字的上下按鈕（dialog.js 的 type:"stepper"，例如學年）：不用打字、不跳鍵盤；數字換的時候往按的方向滾一下 */
 .stepper{display:flex;align-items:center;gap:14px;color:var(--ink)}
@@ -1180,7 +1202,7 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13.5px;color:
 .csel-opt[aria-selected="true"]{background:var(--acc);color:var(--acc-ink)}
 dialog#dlg:has(.csel.open){overflow:visible}
 /* 放在設定頁右側面板裡（.in-pane，非強制回應）：不是浮起來的視窗，而是面板本身的內容 */
-dialog#dlg.in-pane{position:static;width:auto;max-width:640px;margin-inline:0;padding:0;background:none;box-shadow:none;border-radius:0;animation:paneFormIn var(--mo-slow) var(--mo-out) both;overflow:visible}   /* 換項目時：舊表單往右淡出（dialog.js），新表單從右邊滑入淡入，不用跳出視窗那種放大回彈 */
+dialog#dlg.in-pane{position:static;width:auto;max-width:640px;margin-inline:0;padding:0;background:none;animation:paneFormIn var(--mo-slow) var(--mo-out) both;overflow:visible}   /* 換項目時：舊表單往右淡出（dialog.js），新表單從右邊滑入淡入，不用跳出視窗那種放大回彈 */
 /* 表單每一列錯開滑入：只補前段（backwards，等待的時候先藏著），播完就不留動畫值。
    留著（both／forwards）的話每一列都各自成一個疊層，前面一列展開的自製下拉（.csel-list）會被後面的列、標籤、按鈕蓋住、點不到（ui-10 B） */
 dialog#dlg.in-pane>form>*{animation:paneFormIn var(--mo-slow) var(--mo-out) backwards}
@@ -1192,6 +1214,9 @@ dialog#dlg.in-pane>form{gap:14px}
 dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 @keyframes fade{from{opacity:0}}
 @keyframes dlgIn{from{opacity:0;transform:translateY(16px) scale(.94)}}
+@keyframes dlgOut{to{opacity:0;transform:translateY(8px) scale(.96)}}
+@keyframes sheetIn{from{transform:translateY(calc(100% + 40px))}}
+@keyframes sheetOut{to{transform:translateY(calc(100% + 40px))}}
 
 /* ===== 提示訊息 =====
    一律在最上層（util.js 的 toast 用 popover，蓋過底部分頁列、全螢幕卡片、設定、對話框）；不支援 popover 時靠 z-index。
