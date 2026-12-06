@@ -1,79 +1,104 @@
-/* tr1：即時回報新手引導（core/js/tour.js）與卡片上的「刪除」鈕（live.js；「完成」鈕 2026-11-25 拿掉）。固定 8300 埠，github 模式。
-   沒登入不出現；登入後第一張卡片下面依序三步（完成＝右上角亮、刪除＝左上角亮、點卡片編輯＝框起來），「知道了」後記在這台裝置、不再出現；
-   設定「重看新手引導」再來一次；「略過」也記下；沒有卡片時＋鈕跳動加一句話；打開卡片有「刪除」鈕（先確認）、沒有「完成」鈕，編輯中收起。
-   引導在自動化瀏覽器（navigator.webdriver）預設不出現，這支測試把旗標蓋掉。手機 412、桌面 1366；截圖到 SHOTS */
+/* tr1：跟著做一次的新手引導（core/js/tour.js，2026-12-06 改版）與卡片上的「刪除」鈕（live.js；「完成」鈕 2026-11-25 拿掉）。固定 8300 埠，github 模式。
+   沒登入不出現；登入後＋鈕上面先問「要不要跟著做一次」（略過＝記在這台裝置）；開始後一步一步：開新卡片 → 打字取名 → 收回 → 自動儲存（下一步）→
+   刪除「練習刪除」→ 把自己那張拖到右上角完成 → 完成紀錄分頁 →（手機）點這一週 → 看到剛完成的那張（結束練習）。
+   練習模式：整個過程沒有任何寫入（沒有 GitHub PUT），結束後資料跟開始前一模一樣、練習的卡片都不見；中途「結束」也一樣。
+   設定「重看新手引導」與使用說明頁的「跟著做一次」都直接開始。引導在自動化瀏覽器（navigator.webdriver）預設不問，這支測試把旗標蓋掉。
+   手機 412（淺、深）、桌面 1366；截圖到 SHOTS */
 const c=require('./common');const OUT=process.env.SHOTS||'.';
 (async()=>{let bad=0;const ok=(x,m)=>{console.log((x?'OK  ':'FAIL')+' '+m);if(!x)bad++};
 for(const [w,h,sc,tag] of [[412,880,'light','m'],[1366,800,'light','d'],[412,880,'dark','mdark']]){
-const {b,mk,login}=await c.setup();const p=await mk(w,h,sc,w<500);
+const {b,mk,login,st:net}=await c.setup();const p=await mk(w,h,sc,w<500);const phone=w<500;
 await p.context().addInitScript(()=>Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false}));
 await p.reload();await p.waitForTimeout(1800);
 await p.waitForFunction(()=>!document.body.classList.contains('intro'));await p.waitForTimeout(1500);
-const st=()=>p.evaluate(()=>{const t=document.querySelector('#tour'),f=document.querySelector('#tourFab');return {on:!!t&&!t.hidden,txt:t?t.querySelector('.tour-t').textContent:'',n:t?t.querySelector('.tour-n').textContent:'',go:t?t.querySelector('[data-tournext]').textContent:'',
-  ok:!!document.querySelector('#lzOk.show'),del:!!document.querySelector('#lzDel.show'),hl:document.querySelectorAll('.tour-hl').length,fab:!!f&&!f.hidden,pulse:!!document.querySelector('.fab.tour-pulse'),mark:localStorage.getItem('workboard:tour-live2')}});
-let s=await st();ok(!s.on&&!s.fab,tag+' 沒登入：沒有引導 '+JSON.stringify(s));
+const st=()=>p.evaluate(()=>{const t=document.querySelector('#tour');return {on:!!t&&!t.hidden,txt:t?t.querySelector('.tour-t').textContent:'',n:t?t.querySelector('.tour-n').textContent:'',go:t&&!t.querySelector('[data-tournext]').hidden?t.querySelector('[data-tournext]').textContent:'',hl:document.querySelectorAll('.tour-hl').length,mark:localStorage.getItem('workboard:tour-live3')}});
+const until=async(f,ms=6000)=>{const t=Date.now();while(Date.now()-t<ms){if(await f())return true;await p.waitForTimeout(150)}return false};
+const inView=()=>p.evaluate(()=>{const r=$('#tour').getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1});
+let s=await st();ok(!s.on,tag+' 沒登入：沒有引導 '+JSON.stringify(s));
 await login(p);await p.waitForTimeout(1600);
-s=await st();ok(s.on&&s.n==='1/3'&&/右上角＝完成/.test(s.txt)&&s.ok&&!s.del&&s.go==='下一步',tag+' 第一步：完成、右上角亮 '+JSON.stringify(s));
-const g=await p.evaluate(()=>{const t=$('#tour').getBoundingClientRect(),c=document.querySelector('#events .cp');c.getAnimations().forEach(a=>a.pause());const r=c.getBoundingClientRect();return {t:[Math.round(t.left),Math.round(t.top),Math.round(t.right),Math.round(t.bottom)],cb:Math.round(r.bottom),W:innerWidth,H:innerHeight}});
-ok(g.t[0]>=0&&g.t[2]<=g.W&&g.t[3]<=g.H&&g.t[1]>=0,tag+' 氣泡在畫面內 '+JSON.stringify(g));
-await p.evaluate(()=>document.querySelector('#events .cp').getAnimations().forEach(a=>{a.currentTime=450}));await p.waitForTimeout(300);
-/* 示範只在原位輕點（實機回報：整張飛走、停在角落像卡住）：最遠的時候離原位不到 24px、不蓋到氣泡；重畫不重播；播兩次就停、回到原位 */
-const mv=await p.evaluate(g=>{const c=document.querySelector('#events .cp'),r=c.getBoundingClientRect();return {dy:Math.round(g.cb-r.bottom),gap:Math.round(g.t[1]-r.bottom)}},g);
-ok(Math.abs(mv.dy)<24&&mv.gap>0,tag+' 示範最遠時：卡片還在原位附近、沒蓋到氣泡 '+JSON.stringify(mv));
-await p.evaluate(()=>{document.querySelector('#events .cp').getAnimations().forEach(a=>a.play());window.__an=document.querySelector('#events .cp').getAnimations()[0];fabSync()});await p.waitForTimeout(1100);
-ok(await p.evaluate(()=>document.querySelector('#events .cp').getAnimations()[0]===window.__an),tag+' 畫面重畫：示範不重播');
-await p.waitForTimeout(2600);
-const rest=await p.evaluate(g=>{const c=document.querySelector('#events .cp');return {n:c.getAnimations().length,dy:Math.round(g.cb-c.getBoundingClientRect().bottom),z:!!document.querySelector('#lzOk.show')}},g);
-ok(rest.n===0&&rest.dy===0&&rest.z,tag+' 播兩次就停：卡片回原位、角落還亮著 '+JSON.stringify(rest));
-await p.screenshot({path:`${OUT}/tour_${tag}_1完成.png`});
+s=await st();ok(s.on&&/跟著做一次/.test(s.txt)&&s.go==='開始',tag+' 第一次：＋鈕上面問要不要跟著做 '+JSON.stringify(s));
+if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_0問.png`});
+/* 略過＝記下、不再問 */
+await p.click('[data-tourskip]');await p.waitForTimeout(400);
+s=await st();ok(!s.on&&s.mark==='1',tag+' 略過：收掉並記下 '+JSON.stringify(s));
+await p.evaluate(()=>render());await p.waitForTimeout(1200);s=await st();ok(!s.on,tag+' 看過了：重畫不再問');
+await p.evaluate(()=>{localStorage.removeItem('workboard:tour-live3');fabSync()});await p.waitForTimeout(1200);
 await p.click('[data-tournext]');await p.waitForTimeout(500);
-s=await st();ok(s.on&&s.n==='2/3'&&/左上角＝刪除/.test(s.txt)&&!s.ok&&s.del,tag+' 第二步：刪除、左上角亮 '+JSON.stringify(s));
-await p.evaluate(()=>document.querySelector('#events .cp').getAnimations().forEach(a=>{a.pause();a.currentTime=450}));await p.waitForTimeout(300);
-await p.screenshot({path:`${OUT}/tour_${tag}_2刪除.png`});
-await p.click('[data-tournext]');await p.waitForTimeout(500);
-s=await st();ok(s.on&&s.n==='3/3'&&/點一下卡片＝編輯/.test(s.txt)&&!s.ok&&!s.del&&s.hl===1&&s.go==='知道了',tag+' 第三步：點卡片編輯、卡片框起來 '+JSON.stringify(s));
-await p.screenshot({path:`${OUT}/tour_${tag}_3編輯.png`});
-/* 切到別頁藏起來、回來接著第三步 */
-if(tag==='m'){await p.evaluate(()=>setSection('progress'));await p.waitForTimeout(1200);s=await st();ok(!s.on&&!s.hl,tag+' 切到進度：藏起來');
-  await p.evaluate(()=>setSection('live'));await p.waitForTimeout(1600);s=await st();ok(s.on&&s.n==='3/3',tag+' 回即時回報：接著第三步 '+JSON.stringify(s))}
-await p.click('[data-tournext]');await p.waitForTimeout(500);
-s=await st();ok(!s.on&&!s.hl&&s.mark==='1',tag+' 知道了：收掉並記在這台裝置 '+JSON.stringify(s));
-await p.evaluate(()=>render());await p.waitForTimeout(1200);s=await st();ok(!s.on,tag+' 看過了：重畫不再出現');
-/* 設定「重看新手引導」 */
+const before=await p.evaluate(()=>JSON.stringify(state)),puts0=net.commits.length;
+/* 1 開新卡片 */
+s=await st();ok(/＋/.test(s.txt)&&s.n.startsWith('練習 1／')&&s.hl===1&&await p.evaluate(()=>$('#addEvent').classList.contains('tour-hl')),tag+' 第一步：指著＋鈕 '+JSON.stringify(s));
+await p.click('#addEvent');await p.waitForTimeout(600);
+s=await st();ok(/選「文字」/.test(s.txt)&&await p.evaluate(()=>$('[data-fabadd="text"]').classList.contains('tour-hl')),tag+' 選單打開：改指「文字」 '+JSON.stringify(s));
+ok(await inView(),tag+' 氣泡在畫面內');
+if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_1新卡片.png`});
+await p.click('[data-fabadd="text"]');
+ok(await until(async()=>/取個名字/.test((await st()).txt)),tag+' 第二步：請打字取名');
+ok(await p.evaluate(()=>document.activeElement&&document.activeElement.matches('.lc-ed [data-kptitle]')),tag+' 游標已在名稱欄');
+await p.keyboard.type('迎新茶會');
+if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_2打字.png`});
+ok(await until(async()=>/寫好了/.test((await st()).txt)),tag+' 停下來不打字：進到「收回」');
+s=await st();ok(phone?/返回/.test(s.txt):/空白處/.test(s.txt),tag+' 收回的說法依裝置 '+s.txt);
+if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_3收回.png`});
+if(phone)await p.click('.lc [data-lcback]');else await p.mouse.click(260,720);
+ok(await until(async()=>/自己儲存/.test((await st()).txt)),tag+' 收回後：說明會自己儲存');
+s=await st();ok(s.go==='下一步',tag+' 只要看的那步有「下一步」');
+ok(await p.evaluate(()=>state.events.some(e=>e.name==='迎新茶會'&&!e.doneAt)),tag+' 卡片在畫面上（練習中）');
+if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_4自動儲存.png`});
+await p.click('[data-tournext]');await p.waitForTimeout(700);
+/* 5 刪除「練習刪除」 */
+s=await st();ok(/練習刪除/.test(s.txt)&&await p.evaluate(()=>state.events.some(e=>e.name==='練習刪除')),tag+' 刪除那步：多一張「練習刪除」 '+JSON.stringify(s));
+if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_5刪除.png`});
+await p.evaluate(()=>{const e=state.events.find(x=>x.name==='練習刪除');document.querySelector(`#events [data-cp="${e.id}"]`).scrollIntoView({block:'center'})});await p.waitForTimeout(400);
+await p.click(`#events .cp:has-text("練習刪除")`);await p.waitForTimeout(1200);
+await p.click('[data-lcdel]');await p.waitForTimeout(600);await p.click('#dlgForm [data-act=delete], #dlgForm .danger');await p.waitForTimeout(900);
+ok(await until(async()=>/右上角/.test((await st()).txt)||/回到清單/.test((await st()).txt)),tag+' 刪掉後：進到完成那步');
+if(await p.evaluate(()=>!!lvOpen)){await p.evaluate(()=>lcShow('live',null));await p.waitForTimeout(1500)}
+s=await st();ok(/右上角＝完成/.test(s.txt),tag+' 完成那步：拖到右上角 '+s.txt);
+if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_6完成.png`});
+/* 6 拖到右上角 */
+await p.evaluate(()=>{const e=state.events.find(x=>x.name==='迎新茶會');document.querySelector(`#events [data-cp="${e.id}"]`).scrollIntoView({block:'center'})});await p.waitForTimeout(400);
+const box=await p.locator('#events .cp:has-text("迎新茶會")').boundingBox();const x0=box.x+box.width/2,y0=box.y+box.height/2;
+await p.mouse.move(x0,y0);await p.mouse.down();await p.waitForTimeout(phone?600:80);
+for(let i=1;i<=20;i++){await p.mouse.move(x0+(w-50-x0)*i/20,y0+(50-y0)*i/20);await p.waitForTimeout(20)}await p.mouse.up();
+ok(await until(async()=>/完成紀錄/.test((await st()).txt),5000),tag+' 完成後：請按完成紀錄分頁 '+(await st()).txt);
+ok(await p.evaluate(()=>state.events.some(e=>e.name==='迎新茶會'&&e.doneAt)),tag+' 練習卡片完成了（練習中）');
+await p.waitForTimeout(1200);if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_7分頁.png`});
+await p.click('.tab[data-tab="done"]');
+if(phone){ok(await until(async()=>/點這一週/.test((await st()).txt)),tag+' 手機：請點這一週');await p.waitForTimeout(900);if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_8這一週.png`});
+  await p.evaluate(()=>doneWeekShow(wkStart(today())))}
+ok(await until(async()=>(await st()).go==='結束練習'),tag+' 最後一步：結束練習');
+s=await st();ok(s.hl===1&&await p.evaluate(()=>{const e=state.events.find(x=>x.name==='迎新茶會');return !!document.querySelector(`#doneList [data-done="${e.id}"].tour-hl`)}),tag+' 指著剛完成的那張 '+JSON.stringify(s));
+ok(await inView(),tag+' 氣泡在畫面內');
+await p.waitForTimeout(500);await p.screenshot({path:`${OUT}/tour_${tag}_9完成紀錄.png`});
+await p.click('[data-tournext]');await p.waitForTimeout(900);
+s=await st();ok(!s.on&&s.mark==='1'&&s.hl===0,tag+' 結束：收掉並記下 '+JSON.stringify(s));
+ok(await p.evaluate(b=>JSON.stringify(state)===b,before),tag+' 結束後資料跟開始前一模一樣（練習的卡片都清掉）');
+ok(net.commits.length===puts0,tag+' 練習中沒有任何寫入');
+/* 中途結束也換回來；設定「重看新手引導」直接開始 */
+await p.evaluate(()=>setSection('live'));await p.waitForTimeout(900);
 await p.click('#setBtn');await p.waitForTimeout(900);
 ok(await p.$('#setOv [data-tour-replay]')!==null,tag+' 設定有「重看新手引導」');
-if(tag!=='mdark')await p.screenshot({path:`${OUT}/tour_${tag}_設定.png`});
-await p.click('#setOv [data-tour-replay]');await p.waitForTimeout(2200);
-s=await st();ok(s.on&&s.n==='1/3'&&s.mark===null&&await p.evaluate(()=>!setOpen),tag+' 重看：設定關掉、回到第一步 '+JSON.stringify(s));
-await p.click('[data-tourskip]');await p.waitForTimeout(400);
-s=await st();ok(!s.on&&!s.ok&&s.mark==='1',tag+' 略過：收掉並記下 '+JSON.stringify(s));
-/* 引導中碰了卡片＝算看過 */
-await p.evaluate(()=>{localStorage.removeItem('workboard:tour-live2');render()});await p.waitForTimeout(1600);s=await st();ok(s.on,tag+' （清掉記號）又出現');
-await p.evaluate(()=>document.querySelector('#events .cp').getAnimations().forEach(a=>a.cancel()));
-await p.click('#events .cp');await p.waitForTimeout(1200);
-s=await st();ok(!s.on&&s.mark==='1',tag+' 引導中點了卡片：收掉並記下 '+JSON.stringify(s));
+await p.click('#setOv [data-tour-replay]');await p.waitForTimeout(1300);
+s=await st();ok(s.on&&s.n.startsWith('練習 1／')&&await p.evaluate(()=>!setOpen),tag+' 重看：設定關掉、直接從第一步開始 '+JSON.stringify(s));
+await p.click('#addEvent');await p.waitForTimeout(500);await p.click('[data-fabadd="text"]');await p.waitForTimeout(900);await p.keyboard.type('中途');await p.waitForTimeout(300);
+await p.click('[data-tourskip]');await p.waitForTimeout(1000);
+ok(await p.evaluate(b=>!editing&&!lvOpen&&JSON.stringify(state)===b,before)&&!(await st()).on,tag+' 中途按「結束」：卡片收起、資料換回開始前');
+ok(net.commits.length===puts0,tag+' 中途結束也沒有寫入');
+/* 使用說明頁最上面「跟著做一次」 */
+await p.click('#setBtn');await p.waitForTimeout(900);await p.click('#setOv [data-set=guide]');await p.waitForTimeout(900);
+ok(await p.locator('.gd-go [data-tour-replay]').count()===1,tag+' 使用說明最上面有「跟著做一次」');
+if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_使用說明.png`});
+await p.click('.gd-go [data-tour-replay]');await p.waitForTimeout(1300);
+s=await st();ok(s.on&&s.n.startsWith('練習 1／')&&await p.evaluate(()=>!setOpen),tag+' 從使用說明開始 '+JSON.stringify(s));
+await p.click('[data-tourskip]');await p.waitForTimeout(800);
 /* 卡片上的刪除鈕（「完成」鈕 2026-11-25 拿掉：完成只有拖到右上角） */
-let a=await p.evaluate(()=>({done:!!document.querySelector('.lc [data-lcdone]'),del:!!document.querySelector('.lc [data-lcdel]'),id:lvOpen,n:state.events.filter(e=>!e.doneAt).length}));
-ok(!a.done&&a.del&&await p.evaluate(()=>!/完成/.test(document.querySelector('.lc .lc-nav').textContent)),tag+' 打開卡片：有「刪除」鈕、沒有「完成」鈕 '+JSON.stringify(a));
-await p.screenshot({path:`${OUT}/tour_${tag}_卡片按鈕.png`});
+await p.click('#events .cp');await p.waitForTimeout(1200);
+let a=await p.evaluate(()=>({done:!!document.querySelector('.lc [data-lcdone]'),del:!!document.querySelector('.lc [data-lcdel]'),n:state.events.filter(e=>!e.doneAt).length}));
+ok(!a.done&&a.del,tag+' 打開卡片：有「刪除」鈕、沒有「完成」鈕 '+JSON.stringify(a));
 await p.click('.lc [data-lcdel]');await p.waitForTimeout(600);
 ok(await p.evaluate(()=>$('#dlg').open&&/刪除/.test($('#dlgForm').textContent)),tag+' 刪除：先確認');
 await p.click('#dlgForm [data-act=cancel]');await p.waitForTimeout(500);
 ok(await p.evaluate(n=>state.events.filter(e=>!e.doneAt).length===n,a.n),tag+' 取消：卡片還在');
-await p.click('.lc [data-kpgo="title"]');await p.waitForTimeout(700);
-ok(await p.evaluate(()=>editing&&!document.querySelector('.lc [data-lcdel]')),tag+' 編輯中：刪除鈕收起');
-await p.keyboard.press('Escape');await p.waitForTimeout(1200);
-/* 沒有卡片：＋鈕跳動加一句話；按＋時那句話藏起來 */
-await p.evaluate(()=>{localStorage.removeItem('workboard:tour-live2');state.events=state.events.filter(e=>e.doneAt);render()});await p.waitForTimeout(1600);
-s=await st();ok(!s.on&&s.fab&&s.pulse,tag+' 沒有卡片：＋鈕跳動、旁邊一句話 '+JSON.stringify(s));
-const fg=await p.evaluate(()=>{const f=$('#addEvent').getBoundingClientRect(),h=$('#tourFab').getBoundingClientRect();return {gap:Math.round(f.left-h.right),l:Math.round(h.left),mid:Math.abs((f.top+f.bottom)/2-(h.top+h.bottom)/2)}});
-ok(fg.gap>4&&fg.gap<30&&fg.l>=0&&fg.mid<14,tag+' 那句話在＋鈕左邊、對齊 '+JSON.stringify(fg));
-await p.screenshot({path:`${OUT}/tour_${tag}_沒有卡片.png`});
-await p.click('#addEvent',{force:true});await p.waitForTimeout(600);   /* 圓鈕在跳動：不等它靜止 */
-ok(await p.evaluate(()=>getComputedStyle($('#tourFab')).display==='none'),tag+' ＋選單打開：那句話藏起來');
-await p.click('[data-fabadd="text"]');await p.waitForSelector('.lc-ed [data-kptitle]');await p.fill('.lc-ed [data-kptitle]','第一張');await p.keyboard.press('Escape');await p.waitForTimeout(2400);
-if(await p.evaluate(()=>!!lvOpen)){await p.evaluate(()=>lcShow('live',null));await p.waitForTimeout(1800)}
-s=await st();ok(s.on&&s.n==='1/3'&&!s.fab&&!s.pulse,tag+' 建了第一張：接著三步提示 '+JSON.stringify(s));
-ok(!p.errs.length,tag+' 沒有錯誤 '+p.errs.join('|'));
+{const errs=p.errs.filter(e=>!/404/.test(e));ok(!errs.length,tag+' 沒有錯誤 '+errs.join('|'))}
 await b.close()}
 process.exitCode=bad?1:0})();

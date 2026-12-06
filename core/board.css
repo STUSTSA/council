@@ -1423,35 +1423,31 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
   .tb-lens{left:6px;top:0;width:50px;height:44px}
 }
 
-/* ===== 即時回報新手引導（tour.js；DievE 2026-11-24）=====
-   第一次用的人才出現，看完或按「略過」記在這台裝置。沒有卡片時：＋鈕跳動（.tour-pulse）加旁邊一句話（.tour-fab）；
-   有卡片時：#tour 氣泡在第一張卡片下面（位置由 tour.js 量，放不下就在上面）依序三步——①②拖曳用的角落 .lz 亮著、卡片往那邊示範，③把那張卡片框起來（.tour-hl）。
-   氣泡是主要動作色的實心圓角塊（跟＋鈕同色），層級 35：比設定、通知疊層（37、38）低，比＋鈕（36）低；＋鈕的選單打開（.fab.open）時提示藏起來 */
-.tour{position:fixed;z-index:35;width:min(300px,calc(100vw - 32px));padding:14px 16px 12px;border-radius:20px;background:var(--pri);color:var(--pri-ink);box-shadow:0 12px 28px -8px var(--stack-sh);font-size:14px;line-height:1.5}
-.tour[hidden],.tour-fab[hidden]{display:none}
-.tour::before{content:"";position:absolute;width:14px;height:14px;background:var(--pri);transform:rotate(45deg);border-radius:3px}
+/* ===== 跟著做一次的新手引導（tour.js；DievE 2026-11-24，2026-12-06 改成一步步帶著做）=====
+   #tour 氣泡＝主要動作色的實心圓角塊（跟＋鈕同色），指著這一步要按的地方（位置由 tour.js 量：下面放不下就上面，小尖角 --ax 對準那個東西；沒有東西可指＝畫面下方中間、沒有尖角）；
+   被指著的東西加 .tour-hl 外框。層級 49：引導中卡片全螢幕（.lc-host 46）、＋鈕選單（48）打開時都要看得到。第一次用時同一個氣泡在＋鈕上面問「要不要跟著做一次」 */
+.tour{position:fixed;z-index:49;width:min(300px,calc(100vw - 32px));padding:14px 16px 12px;border-radius:20px;background:var(--pri);color:var(--pri-ink);box-shadow:0 12px 28px -8px var(--stack-sh);font-size:14px;line-height:1.5;transition:left var(--mo-base) var(--mo-out),top var(--mo-base) var(--mo-out)}
+.tour[hidden]{display:none}
+.tour::before{content:"";position:absolute;left:var(--ax,30px);width:14px;height:14px;background:var(--pri);transform:rotate(45deg);border-radius:3px}
+.tour[data-at="b"]::before{top:-6px}
+.tour[data-at="t"]::before{bottom:-6px}
+.tour[data-at="n"]::before{display:none}
 .tour-t{margin:0}
 .tour-bar{display:flex;align-items:center;gap:6px;margin-top:10px}
 .tour-n{flex:1;font-size:12px;opacity:.6;letter-spacing:.1em}
 .tour-skip,.tour-go{flex:none;height:32px;min-height:32px;padding:0 14px;border:0;border-radius:999px;font-size:13px;line-height:1;color:inherit}
 .tour-skip{background:none;opacity:.75}
 .tour-go{background:var(--pri-ink);color:var(--pri)}
-.tour[data-at="b"]::before{top:-6px;left:30px}
-.tour[data-at="t"]::before{bottom:-6px;left:30px}
-.tour-fab{width:auto;max-width:210px;padding:10px 16px;right:calc(var(--fab-r) + 74px);bottom:calc(var(--fab-b) + 11px);border-radius:18px;font-size:14px}
-.tour-fab::before{top:calc(50% - 7px);right:-5px}
-.fab.open + .tour-fab{display:none}
+.tour-go[hidden]{display:none}
 .tour-hl{outline:3px solid var(--acc);outline-offset:3px}
-.fab.tour-pulse{animation:tourPulse 1.6s ease-in-out infinite}
-@keyframes tourPulse{0%,100%{transform:scale(1);box-shadow:0 12px 28px -8px var(--stack-sh),0 0 0 0 color-mix(in srgb,var(--pri) 35%,transparent)}50%{transform:scale(1.1);box-shadow:0 12px 28px -8px var(--stack-sh),0 0 0 14px color-mix(in srgb,var(--pri) 0%,transparent)}}
-@media (prefers-reduced-motion:reduce){.fab.tour-pulse{animation:none}}
+@media (prefers-reduced-motion:reduce){.tour{transition:none}}
 @media print{.tour{display:none}}
 
 /* ===== 新增即時回報的浮動圓鈕與展開選項（nav.js 的 fabSync／fabOpen；DESIGN-next 第六節「部門內」） =====
    右下角 60 的圓鈕：主要動作色（--pri／--pri-ink）、加號、浮在內容上面所以帶柔和陰影；手機在工具列上方。
    平常 z-index 在設定、通知疊層（37、38）下面：疊層打開時被蓋住；出現、消失的動畫是 anim.js 的 Anim.toggle（pop）。
    按下展開三個選項（.fab-menu：背景淡暗 .fab-scrim＋往上排的膠囊 .fab-opt，Keep 的做法）：展開時圓鈕（.open）與選項疊在背景上面（連工具列 45 也一起暗掉），加號轉成 ×；動畫在 nav.js（WAAPI），減少動態時不播 */
-.fab,.fab-menu,.tour-fab{--fab-r:calc(max(16px,var(--sa-right)) + clamp(0px,3vw,40px));--fab-b:calc(32px + var(--sa-bottom))}
+.fab,.fab-menu{--fab-r:calc(max(16px,var(--sa-right)) + clamp(0px,3vw,40px));--fab-b:calc(32px + var(--sa-bottom))}
 .fab{position:fixed;right:var(--fab-r);bottom:var(--fab-b);z-index:36;display:grid;place-items:center;width:60px;height:60px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--pri);color:var(--pri-ink);box-shadow:0 12px 28px -8px var(--stack-sh)}
 .fab[hidden]{display:none}
 @media print{.fab,.fab-menu{display:none}}
@@ -1467,7 +1463,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 .fab-opt:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 /* 900px 以下：在工具列上方，跟設定鍵中心對齊（工具列置中、寬＝畫面寬減 24 最寬 480，設定鍵 62 在最右邊；圓鈕 60，所以右緣比設定鍵往內 1px） */
 @media (max-width:899px){
-  .fab,.fab-menu,.tour-fab{--fab-r:calc(max(12px,(100vw - 480px) / 2) + 1px);--fab-b:calc(106px + var(--sa-bottom))}
+  .fab,.fab-menu{--fab-r:calc(max(12px,(100vw - 480px) / 2) + 1px);--fab-b:calc(106px + var(--sa-bottom))}
 }
 
 /* ===== 主頁（home.html，core/js/home.js；DESIGN-next 第六節「主頁」） =====
@@ -1827,6 +1823,7 @@ body.set-open #pageMain{overflow:hidden}
    .gd-tip＝目前示範到哪一步／練習第幾題；寬面板（1200px 以上）畫面在左、文字在右。
    畫面裡的小元件（膠囊、圓鈕、卡片堆、今日層）是照真的元件縮小重畫的，不共用真元件的 class，真元件改版不會被這裡牽動 */
 .gd-hub{max-width:860px}
+.gd-go{margin-bottom:18px}   /* 最上面「跟著做一次」（tour.js）跟教學清單隔開 */
 .gd-lesson{display:grid;gap:14px;min-width:0}
 .gd-side{display:grid;gap:14px;align-content:start;min-width:0}
 @media (min-width:1200px){.gd-lesson{grid-template-columns:380px minmax(0,1fr);column-gap:28px}.gd-lesson>.sec-h{grid-column:1/-1}}
