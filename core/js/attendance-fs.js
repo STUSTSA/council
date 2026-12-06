@@ -33,15 +33,6 @@ async function updateMember(cfg, id, f) {
   const { db, me } = await ctx(cfg);
   await updateDoc(doc(db, "attendanceMembers", id), { name: f.name, dept: f.dept, role: f.role, active: f.active, updatedAt: NOW(), updatedBy: me });
 }
-/* 停用／恢復（不刪文件：規則只讓總管理員刪）：changes＝[{id, active}] */
-async function setActive(cfg, changes) {
-  const { db, me } = await ctx(cfg);
-  for (let i = 0; i < changes.length; i += 400) {
-    const b = writeBatch(db);
-    changes.slice(i, i + 400).forEach(c => b.update(doc(db, "attendanceMembers", c.id), { active: c.active, updatedAt: NOW(), updatedBy: me }));
-    await b.commit();
-  }
-}
 /* 場次：最近的 40 場，新的在前 */
 async function sessions(cfg) {
   const { db } = await ctx(cfg);
@@ -86,5 +77,5 @@ async function markMany(cfg, session, mids, status) {
   }
 }
 
-window.BoardAttendance = { members, addMembers, updateMember, setActive, sessions, addSession, updateSession, records, recordsFor, mark, markMany };
+window.BoardAttendance = { members, addMembers, updateMember, sessions, addSession, updateSession, records, recordsFor, mark, markMany };
 dispatchEvent(new Event("board-attendance-ready"));
