@@ -11,7 +11,10 @@ for(const [w,h,touch,tag] of [[390,780,true,'mob'],[1366,800,false,'desk']]){
  await p.evaluate(()=>setSection('done',{instant:true}));await p.waitForTimeout(600);
  const weeks=await p.$$eval('#wksWal .hm-wc,#doneRail .hm-tile',x=>x.map(e=>e.dataset.week||e.dataset.wk));
  ok(weeks.includes('2026-09-21'),tag+'：沒有完成紀錄、但有每週報告的週（9/21）也列得出來：'+weeks.join(','));
- if(touch){await p.click('#wksWal .hm-wc.on',{position:{x:60,y:18}});await p.waitForTimeout(1200)}   /* 手機要點開本週；電腦的焦點預設就在最新一週 */
+ /* 2026-12-06：週五起下一週那張卡先出現、排最前面（這一週做的事是下一週開會用的），「生成」在那張卡；週一到週四不提前 */
+ ok(weeks[0]==='2026-11-02',tag+'：週五：下一週（11/02）的卡先出現在最前面：'+weeks[0]);
+ ok(await p.evaluate(()=>repWeek('2026-10-28')==='2026-10-26'&&repWeek('2026-10-29')==='2026-10-26'&&repWeek('2026-10-30')==='2026-11-02'&&repWeek('2026-11-01')==='2026-11-02'&&repWeek('2026-11-02')==='2026-11-02'),tag+'：報告歸哪一週：週一到週四當週、週五到週日下一週');
+ await p.evaluate(()=>doneWeekShow('2026-10-26',{instant:true}));await p.waitForTimeout(1200);
  ok(await p.evaluate(()=>(doneWeek||doneWeeks(doneItems())[0][0])==='2026-10-26')&&!!(await p.$('#doneList .wk-rep .week')),tag+'：進到本週：最上方有每週報告卡');
  const top=await p.evaluate(()=>{const r=document.querySelector('#doneList .wk-rep').getBoundingClientRect(),c=document.querySelector('#doneList .cps').getBoundingClientRect();return r.top<c.top});
  ok(top,tag+'：每週報告在完成紀錄卡片上面');
@@ -19,7 +22,7 @@ for(const [w,h,touch,tag] of [[390,780,true,'mob'],[1366,800,false,'desk']]){
  await p.click('#doneList .wk-rep .week summary');await p.waitForTimeout(900);
  ok(await p.$eval('#doneList .wk-rep .week',e=>e.open&&e.querySelector('.week-text').textContent.includes('權益部')),tag+'：點開看到那一週的報告內容');
  ok(await p.$$eval('#doneList .wk-rep [data-addweek]',x=>x.length&&x.every(e=>getComputedStyle(e).display==='none')),tag+'：沒登入看不到「新增」');
- ok(!!(await p.$('#doneList .wk-rep [data-genweek]')),tag+'：當週有「生成」');
+ ok(!(await p.$('#doneList .wk-rep [data-genweek]')),tag+'：週五：本週那張沒有「生成」（改在下一週那張）');
  await p.screenshot({path:`wk2_${tag}_rep.png`});
  /* 沒有報告的週 */
  await p.evaluate(()=>{state.weeks=state.weeks.filter(x=>wkStart(x.date)!=='2026-10-26');renderDone();weekDotSync()});await p.waitForTimeout(400);
@@ -30,9 +33,14 @@ for(const [w,h,touch,tag] of [[390,780,true,'mob'],[1366,800,false,'desk']]){
  await p.evaluate(()=>{localStorage.setItem('workboard:ghtoken','T')});
  await p.evaluate(()=>{window.__asked=null;});
  const n0=await p.evaluate(()=>state.weeks.length);
- await p.evaluate(()=>{ask=async(t,f)=>{window.__asked={t,f};return {date:today(),text:'測試報告內容'}}});
+ await p.evaluate(()=>{ask=async(t,f)=>{window.__asked={t,f};return {date:f[0].value,text:'測試報告內容'}}});
  await p.evaluate(()=>{document.body.classList.add('authed')});
+ await p.evaluate(()=>doneWeekShow('2026-11-02',{instant:true}));await p.waitForTimeout(1200);
+ ok(/下週開會用的報告/.test(await p.$eval('#doneList .wk-rep',e=>e.textContent))&&!(await p.$('#doneList .cps')),tag+'：下一週那張：還沒有完成紀錄，寫下週開會用的報告可以先生成');
+ if(tag==='mob')await p.screenshot({path:'wk2_mob_next.png'});
  await p.click('#doneList .wk-rep [data-genweek]');await p.waitForTimeout(800);
+ ok(await p.evaluate(()=>window.__asked.f[0].value==='2026-11-02'&&state.weeks.some(x=>x.date==='2026-11-02'&&x.auto)),tag+'：提前生成的報告日期是下週一，歸在下一週');
+ ok(await p.evaluate(()=>!weekDue('2026-10-30')&&!weekDue('2026-11-05')&&weekDue('2026-11-06')),tag+'：生成後紅點熄掉，到下個週五再亮');
  const g=await p.evaluate(()=>({t:window.__asked&&window.__asked.t,n:state.weeks.length,card:!!document.querySelector('#doneList .wk-rep .week'),dot:document.querySelector('#tabbar [data-tab=done]').classList.contains('due')}));
  ok(g.t==='生成每週報告'&&g.n===n0+1&&g.card,tag+'：按「生成」存成一份，卡片出現（'+JSON.stringify(g)+'）');
  /* 設定與全站字樣 */

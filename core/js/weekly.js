@@ -62,12 +62,15 @@ function snapshotBase(date){
   const issues={};state.issues.forEach(i=>issues[i.id]={stage:i.tags[i.cur]||"",note:i.note||""});
   state.reportBase={date,issues};
 }
-/* 每週報告的紅點（完成紀錄分頁鈕右上角，週頁裡有每週報告卡）：每週五起亮，直到這一週（週一到週日）有一份週報產出為止；
-   沒產出就一直亮到產出（下週一到週四仍以上週為準），下個週五再開始新的一輪 */
+/* 這一刻生成的報告歸在哪一週（回傳那週的週一）：這一週做的事是下一週開會用的（2026-12-06，DievE），所以週五到週日生成的歸下一週，
+   完成紀錄也從週五起先列出下一週那張卡（views.js 的 doneWeeks），「生成」就放在那張卡裡；週一到週四（補交）歸當週 */
 const WEEK_DUE_DAY=5;
+function repWeek(t=today()){const g=pd(t).getDay(),mon=addDays(t,-((g+6)%7));return g===0||g>=WEEK_DUE_DAY?addDays(mon,7):mon}
+/* 每週報告的紅點（完成紀錄分頁鈕右上角，週頁裡有每週報告卡）：每週五起亮，直到這一輪的週報產出為止（日期在那個週五以後：提前歸在下一週的、下週一到週四才補的都算）；
+   沒產出就一直亮到產出，下個週五再開始新的一輪 */
 function weekDue(t=today()){
-  const d=pd(t),back=(d.getDay()-WEEK_DUE_DAY+7)%7,fri=addDays(t,-back),mon=addDays(fri,-4);
-  return !state.weeks.some(w=>w.date&&w.date>=mon);
+  const fri=addDays(t,-((pd(t).getDay()-WEEK_DUE_DAY+7)%7));
+  return !state.weeks.some(w=>w.date&&w.date>=fri);
 }
 function weekDotSync(){
   const due=weekDue()&&!readOnly();
