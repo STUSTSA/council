@@ -26,9 +26,9 @@ await p.mouse.move(t1.x+t1.width/2,t1.y+t1.height/2);await p.mouse.down();await 
 const s1=await S('press');A(s1.lit==='100'&&+s1.scale>1.03,tag+' press: lens and bar scale up');await p.screenshot({path:`tb_${tag}_1press.png`,clip});
 for(let i=1;i<=12;i++){await p.mouse.move(t1.x+t1.width/2+(t3.x-t1.x)*i/12,t1.y+t1.height/2+(t3.y-t1.y)*i/12);await T(16)}
 await T(60);const s2=await S('drag');A(s2.sec==='live'&&s2.lit==='001'&&+s2.scale>1.03,tag+' drag: third tab lit, section not switched yet');await p.screenshot({path:`tb_${tag}_2drag.png`,clip});
-await p.mouse.up();await T(900);const s3=await S('release');A(s3.sec==='done'&&s3.lit==='001'&&!s3.scale,tag+' release: switched to done');
-await p.click('#tabbar .tab:nth-child(2)');await T(120);const s4=await S('clickmid');A(s4.sec==='progress'&&s4.lit==='010'&&s4.lens!==s3.lens,tag+' click: section switches at once, lens on its way');
-await T(900);const s5=await S('clickend');A(s5.sec==='progress'&&s5.lit==='010'&&!s5.scale,tag+' click end: lens settled');
+await p.mouse.up();await T(900);const s3=await S('release');A(s3.sec==='progress'&&s3.lit==='001'&&!s3.scale,tag+' release: switched to progress');
+await p.click('#tabbar .tab:nth-child(2)');await T(120);const s4=await S('clickmid');A(s4.sec==='done'&&s4.lit==='010'&&s4.lens!==s3.lens,tag+' click: section switches at once, lens on its way');
+await T(900);const s5=await S('clickend');A(s5.sec==='done'&&s5.lit==='010'&&!s5.scale,tag+' click end: lens settled');
 await p.screenshot({path:`tb_${tag}_3.png`,clip});
 await p.click('#setBtn');await T(700);await R();const s6=await st(),gb=await p.evaluate(()=>[getComputedStyle(document.querySelector('#setBtn')).backgroundColor,setOpen]);console.log(tag,'set',JSON.stringify(s6),gb[0]);A(gb[1],tag+' settings open');
 await p.screenshot({path:`tb_${tag}_4set.png`,clip});

@@ -1333,7 +1333,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
   .tb-gear{flex:none}
 }
 /* 桌面：左側直立的分頁列（只有圖示，照手機分頁列的比例：外框 6px、按鈕 50×48、跟設定鍵同寬 62），設定鍵一樣分開放在下面，整組垂直置中。
-   文字標籤只留給讀屏；鏡片 50×44，互動跟手機一樣（按下放大、按住鏡片可上下拖，見 nav.js）。
+   文字標籤平常不顯示，按下時才在右邊浮出來；鏡片 50×44，互動跟手機一樣（按下放大、按住鏡片可上下拖，見 nav.js）。
    內容讓出的寬度是基礎段的 --rail-in */
 @media (min-width:900px){
   .tabbar{left:calc(14px + var(--sa-left));top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column;gap:10px}
@@ -1341,7 +1341,9 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
   .tb-tabs{flex-direction:column;gap:0}
   .tabbar .tab{width:50px;height:48px;padding:0;border-radius:999px;color:var(--tb-muted)}
   .tab-ind{width:auto;height:auto;color:var(--tb-muted)}
-  .tabbar .tab-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  /* 分頁名稱：平常看不到；按下、點到、鍵盤停在那一格時（.tip，nav.js 的 tabTip，約 1.4 秒）在右邊浮出一顆深色小膠囊（跟提示訊息 .toast 同色） */
+  .tabbar .tab .tab-l{position:absolute;left:calc(100% + 18px);top:50%;padding:7px 13px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:500;letter-spacing:.06em;line-height:1.2;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-8px,-50%) scale(.92);transform-origin:0 50%}
+  .tabbar .tab:is(.tip,:focus-visible) .tab-l{opacity:1;transform:translate(0,-50%)}
   .tb-lens{left:6px;top:0;width:50px;height:44px}
 }
 
