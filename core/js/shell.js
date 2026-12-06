@@ -43,9 +43,9 @@ const SHELL_HTML=`<div class="pager" id="pager">
       <section class="panel grant-panel" id="grantPanel" hidden>
         <div class="grant-row"><span class="grant-l" id="grH">秘書處會議編輯</span><button type="button" class="sw" id="grantSw" role="switch" aria-checked="false" aria-labelledby="grH"><i aria-hidden="true"></i></button><p class="sub grant-st" id="grantSt"></p></div>
       </section>
-      <!-- 秘書處：點名（07，attendance.js）：名冊、場次、逐人點名；只有秘書處編輯者以上與總管理員看得到 -->
+      <!-- 秘書處：點名（07，attendance.js）：選場次、點人；其餘在「管理」（標題列唯一一顆按鈕）；只有秘書處編輯者以上與總管理員看得到 -->
       <section class="panel at-panel" id="attPanel" aria-labelledby="atH" hidden>
-        <div class="panel-head"><h2 class="sec-h" id="atH" data-en="ATTENDANCE">點名</h2><span class="at-tools"><button type="button" class="icon" data-at="roster" disabled>名冊</button><button type="button" class="icon" data-at="stats" disabled>統計</button><button type="button" class="icon" data-at="copy" disabled>複製結果</button><button type="button" class="icon" data-at="addsess" disabled>+ 場次</button></span></div>
+        <div class="panel-head"><h2 class="sec-h" id="atH" data-en="ATTENDANCE">點名</h2><button type="button" class="icon" data-at="nav" disabled>管理</button></div>
         <div id="attBody"></div>
       </section>
       <!-- 秘書處：會議資料入口（「會議」分頁只有「會議資料」「點名」兩個區塊；點進會議資料才打開自己一個頁面 #agOv，meeting.js 的 renderAgenda。
