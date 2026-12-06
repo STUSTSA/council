@@ -523,7 +523,7 @@ async function exportAllData(){
   if(exportBusy)return;exportBusy=true;toast("匯出中…");
   try{
     const B=await migLoad(),x=await B.exportAll(CFG.firebase,BOARD_DEPTS);
-    await saveJsonFile(`Working_全部資料_${x.projectId}_${today()}.json`,JSON.stringify(x,null,1),"全部資料");
+    await saveJsonFile(`WORKING_全部資料_${x.projectId}_${today()}.json`,JSON.stringify(x,null,1),"全部資料");
   }catch(e){console.error(e);toast(acctErr(e))}
   exportBusy=false;
 }
