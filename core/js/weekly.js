@@ -102,12 +102,37 @@ function buildWeekly(base){
      下面縮排：（一）週例行政工作回報＝有「報告」標記的卡片標題、（二）完成事項＝完成紀錄往前七天（標題後面不加說明，項目直接分行）；編號清單、只列標題，沒有符號與段數 */
   const list=(items,none)=>items.length?items.map((x,i)=>`        ${i+1}. ${x}`):[`        ${none}`];
   const L=[CFG.dept.agenda||dept,"    （一）週例行政工作回報","    說 明：本週行政工作相關執行狀況如下：",...list(rep.map(e=>e.name),"本週沒有標記報告的項目"),"    （二）完成事項",...list(done.map(x=>x.t),"本週沒有完成項目")];
-  return {start,end,text:L.join("\n")};
+  return {start,end,text:L.join("\n"),n:rep.length+done.length};
 }
-/* 按「生成」時用：firestore 模式先讀版本歷史（這七天勾了哪些行）再排；讀不到（沒權限、離線）照舊只列完成的卡片，並回 miss 讓畫面說一聲 */
-async function weeklyBuild(){
-  if(!fsMode()||!loggedIn())return buildWeekly();
-  try{return buildWeekly(await busyRun(()=>storeCheckedBefore(pd(addDays(today(),-6)).getTime()),"讀取這週勾選的項目…"))}
-  catch(e){console.error(e);return {...buildWeekly(),miss:true}}
+/* 每週報告自動更新（2026-12-06，DievE：做過的事直接出現在報告上，不必再按一次生成；自己可以上去手動調整或新增文字）。不改資料結構、不改規則：
+   - 這一輪那一週（repWeek）的報告由程式維護：一筆 weeks[]，id 以 wauto 開頭、auto:true（wkLive）。部門編輯者每次儲存任何修改時順手重排（weekAutoSync，由 save.js／store.js 的儲存入口呼叫）；
+     有內容才建第一筆（整週沒有報告事項也沒有完成事項＝不建，秘書處那邊就是「還沒交」）。編輯者看到的畫面每次都重排（views.js 的 repHTML），不用等存檔。
+   - 手動調整：在卡片按「編輯」存檔＝那一筆變成 auto:false，之後照他寫的、不再自動改；「改回自動更新」＝變回 auto:true 重排。
+   - 這一週已經有別的報告（以前按「生成」或「新增」存的）＝不自動建，免得一週兩份。過了這一輪的自動報告留著當紀錄，不再變動。
+   勾選項目：七天前已經勾著的行要從版本歷史讀（storeCheckedBefore），一天讀一次記在 WKB；那時七天內沒有存過版本的卡片＝現在勾著的就是七天前的樣子（snap），之後才新增的卡片＝七天前沒有勾。
+   讀不到（沒登入、沒權限、離線、舊的 GitHub 模式）＝只列完成的卡片，跟以前一樣。 */
+const wkLive=w=>!!w&&w.auto===true&&String(w.id).startsWith("wauto");
+const WKB={day:"",base:null,snap:{},busy:false};
+function weekBase(){
+  if(!fsMode()||!fsWriter())return;
+  if(WKB.day!==today()&&!WKB.busy){
+    WKB.busy=true;const day=today();
+    storeCheckedBefore(pd(addDays(day,-6)).getTime()).then(b=>{
+      WKB.snap={};state.events.forEach(e=>{if(!e.doneAt&&!b[e.id])WKB.snap[e.id]=(e.blocks||[]).filter(x=>x.check).map(x=>({id:x.id,text:String(x.text||"")}))});
+      WKB.base=b}).catch(e=>{console.error(e);WKB.base=null}).finally(()=>{WKB.day=day;WKB.busy=false;if(WKB.base&&typeof renderDone==="function")renderDone()});
+  }
+  if(!WKB.base)return;
+  const b={...WKB.base},now=Date.now();
+  state.events.forEach(e=>{if(!e.doneAt&&!b[e.id])b[e.id]={at:now,checked:WKB.snap[e.id]||[]}});
+  return b;
+}
+const weekLive=()=>buildWeekly(weekBase());
+function weekAutoSync(){
+  if(!loggedIn()||typeof wkStart!=="function")return;
+  const mon=repWeek(),rs=state.weeks.filter(x=>x.date&&wkStart(x.date)===mon),live=rs.filter(wkLive);
+  if(rs.length>live.length)return;
+  const r=weekLive();
+  if(!live.length){if(r.n)state.weeks.push({id:uid("wauto"),date:mon,text:r.text,auto:true});return}
+  live.forEach(w=>{w.text=r.text});
 }
 

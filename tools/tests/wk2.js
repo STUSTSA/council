@@ -1,11 +1,11 @@
 /* wk2：每週報告（原「每週概述」，2026-11-21 搬進完成紀錄；views.js 的 repHTML、events.js、weekly.js 的 weekDotSync）。用 data_test.json，頁面時間固定在 2026-10-30（週五，那一週＝10/26 – 11/01）。
-   進到某一週：最上方固定一張「每週報告」卡，點開是那一週的報告；沒有完成紀錄的週也列得出來、也進得去；沒有報告的週寫「這週還沒有報告」、當週有「生成」；
+   進到某一週：最上方固定一張「每週報告」卡，點開是那一週的報告；沒有完成紀錄的週也列得出來、也進得去；沒有報告的週寫「這週還沒有報告」；這一輪那一週的報告自動更新（不用按「生成」，可以手動調整、改回自動）；
    設定裡不再有「每週概述」；沒產出報告的週五起，完成紀錄分頁鈕有紅點；全站沒有「每週概述」字樣。手機與桌面各跑一次。 */
 const c=require('./common');
 const NOW=new Date('2026-10-30T10:00:00');
 (async()=>{let bad=0;const ok=(x,m)=>{console.log((x?'OK  ':'FAIL')+' '+m);if(!x)bad++};
 for(const [w,h,touch,tag] of [[390,780,true,'mob'],[1366,800,false,'desk']]){
- const {b,mk}=await c.setup(__dirname+'/data_test.json');
+ const {b,mk,login,remote}=await c.setup(__dirname+'/data_test.json');
  const p=await mk(w,h,'light',touch);await p.context().clock.setFixedTime(NOW);await p.reload();await p.waitForTimeout(1800);
  await p.waitForFunction(()=>!document.getElementById('splash'),null,{timeout:8000}).catch(()=>{});
  await p.evaluate(()=>setSection('done',{instant:true}));await p.waitForTimeout(600);
@@ -29,22 +29,34 @@ for(const [w,h,touch,tag] of [[390,780,true,'mob'],[1366,800,false,'desk']]){
  ok(/這週還沒有報告/.test(await p.$eval('#doneList .wk-rep',e=>e.textContent)),tag+'：沒有報告的週寫「這週還沒有報告」');
  ok(await p.$eval('#tabbar [data-tab=done]',e=>e.classList.contains('due')),tag+'：週五起還沒產出：完成紀錄分頁鈕有紅點');
  await p.screenshot({path:`wk2_${tag}_none.png`});
- /* 生成（登入後） */
- await p.evaluate(()=>{localStorage.setItem('workboard:ghtoken','T')});
- await p.evaluate(()=>{window.__asked=null;});
+ /* 自動更新（登入後；2026-12-06：不用再按「生成」，做過的事自動出現，可以手動調整、改回自動） */
+ await login(p);await p.waitForTimeout(600);await p.click('#tabbar [data-tab=done]');await p.waitForTimeout(600);
  const n0=await p.evaluate(()=>state.weeks.length);
- await p.evaluate(()=>{ask=async(t,f)=>{window.__asked={t,f};return {date:f[0].value,text:'測試報告內容'}}});
- await p.evaluate(()=>{document.body.classList.add('authed')});
+ await p.evaluate(()=>{const e=state.events.find(x=>!x.doneAt);e.report=true;e.reportAt=nowStr();window.__ev=e.name});
+ const repOk=await p.evaluate(()=>reportOn(state.events.find(x=>x.name===window.__ev)));
  await p.evaluate(()=>doneWeekShow('2026-11-02',{instant:true}));await p.waitForTimeout(1200);
- ok(/下週開會用的報告/.test(await p.$eval('#doneList .wk-rep',e=>e.textContent))&&!(await p.$('#doneList .cps')),tag+'：下一週那張：還沒有完成紀錄，寫下週開會用的報告可以先生成');
+ const a1=await p.evaluate(()=>{const c=document.querySelector('#doneList .wk-rep [data-weekauto]');return {card:!!c,badge:!!c&&/自動更新/.test(c.querySelector('summary').textContent),txt:c?c.querySelector('.week-text').textContent:'',gen:!!document.querySelector('[data-genweek]'),n:state.weeks.length}});
+ ok(a1.card&&a1.badge&&!a1.gen&&a1.n===n0&&/週例行政工作回報/.test(a1.txt)&&(!repOk||a1.txt.includes(await p.evaluate(()=>window.__ev))),tag+'：下一週那張：直接看到自動更新的報告（還沒存任何東西）、沒有「生成」鈕 '+JSON.stringify({...a1,txt:a1.txt.length}));
  if(tag==='mob')await p.screenshot({path:'wk2_mob_next.png'});
- await p.click('#doneList .wk-rep [data-genweek]');await p.waitForTimeout(800);
- ok(await p.evaluate(()=>window.__asked.f[0].value==='2026-11-02'&&state.weeks.some(x=>x.date==='2026-11-02'&&x.auto)),tag+'：提前生成的報告日期是下週一，歸在下一週');
- ok(await p.evaluate(()=>!weekDue('2026-10-30')&&!weekDue('2026-11-05')&&weekDue('2026-11-06')),tag+'：生成後紅點熄掉，到下個週五再亮');
- const g=await p.evaluate(()=>({t:window.__asked&&window.__asked.t,n:state.weeks.length,card:!!document.querySelector('#doneList .wk-rep .week'),dot:document.querySelector('#tabbar [data-tab=done]').classList.contains('due')}));
- ok(g.t==='生成每週報告'&&g.n===n0+1&&g.card,tag+'：按「生成」存成一份，卡片出現（'+JSON.stringify(g)+'）');
+ await p.evaluate(()=>settingSave(()=>{},'已儲存'));await p.waitForTimeout(1500);
+ const a2=await p.evaluate(()=>state.weeks.filter(x=>x.date==='2026-11-02').map(x=>({live:wkLive(x),t:x.text})));
+ ok(a2.length===1&&a2[0].live&&/週例行政工作回報/.test(a2[0].t)&&remote().weeks.some(x=>x.date==='2026-11-02'&&x.auto),tag+'：任何一次儲存都順手把這一週的報告存起來（日期下週一、自動）');
+ ok(await p.evaluate(()=>!weekDue('2026-10-30')&&!weekDue('2026-11-05')&&weekDue('2026-11-06')),tag+'：有了報告紅點熄掉，到下個週五再亮');
+ await p.evaluate(()=>{const e=state.events.filter(x=>!x.doneAt)[1];e.doneAt=today();window.__ev2=e.name});
+ await p.evaluate(()=>settingSave(()=>{},'已儲存'));await p.waitForTimeout(1500);
+ ok(await p.evaluate(()=>{const w=state.weeks.filter(x=>x.date==='2026-11-02');return w.length===1&&w[0].text.includes(window.__ev2)}),tag+'：完成一張卡片後再存：同一份報告跟著更新，不會多一份');
+ /* 手動調整：存了就照自己寫的，不再自動改；改回自動更新 */
+ await p.evaluate(()=>{window.__asked=null;window.__ask0=ask;ask=async(t,f)=>{window.__asked={t,v:f[0].value};return {text:'我自己寫的報告'}}});
+ await p.evaluate(()=>{const d=document.querySelector('#doneList .wk-rep [data-weekauto]');d.open=true});await p.waitForTimeout(300);
+ await p.click('#doneList .wk-rep [data-weekauto] [data-editweek]');await p.waitForTimeout(1500);
+ await p.evaluate(()=>{state.events.filter(x=>!x.doneAt)[0].doneAt=today()});await p.evaluate(()=>settingSave(()=>{},'已儲存'));await p.waitForTimeout(1500);
+ const a3=await p.evaluate(()=>({t:window.__asked&&window.__asked.t,w:state.weeks.filter(x=>x.date==='2026-11-02').map(x=>[x.auto,x.text]),badge:!!document.querySelector('#doneList .wk-rep [data-weekauto]'),back:!!document.querySelector('#doneList .wk-rep [data-autoweek]')}));
+ ok(a3.t==='調整每週報告'&&a3.w.length===1&&a3.w[0][0]===false&&a3.w[0][1]==='我自己寫的報告'&&!a3.badge&&a3.back,tag+'：手動調整後照自己寫的，之後存檔不再自動改，出現「改回自動更新」 '+JSON.stringify(a3));
+ await p.click('#doneList .wk-rep [data-autoweek]');await p.waitForTimeout(1500);
+ ok(await p.evaluate(()=>{const w=state.weeks.filter(x=>x.date==='2026-11-02');return w.length===1&&wkLive(w[0])&&/週例行政工作回報/.test(w[0].text)&&!!document.querySelector('#doneList .wk-rep [data-weekauto]')}),tag+'：按「改回自動更新」：變回自動、內容重排');
+ await p.evaluate(()=>{ask=window.__ask0});
+ await p.screenshot({path:`wk2_${tag}_auto.png`});
  /* 設定與全站字樣 */
- await p.evaluate(()=>{ask=undefined});
  ok(!(await p.evaluate(()=>/每週概述/.test(document.documentElement.innerText+document.title))),tag+'：畫面上沒有「每週概述」');
  await p.click('#setBtn');await p.waitForTimeout(900);
  ok(!(await p.$('#setOv [data-set=week],#weekWrap')),tag+'：設定裡沒有每週概述／每週報告入口');
