@@ -87,7 +87,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   ok(saved,'畫面勾選後 Firestore 的卡片是第 3 版、第三行已勾');
   await p.waitForTimeout(800);
   r=await p.evaluate(()=>weeklyBuild());L=done(r.text);
-  ok(L.includes('校慶攤位：訂場地、借音響'),'剛勾的那一行也列進去，同一張卡併成一行：'+L.filter(x=>x.includes('校慶')).join('|'));
+  ok(L.includes('校慶攤位：')&&L[L.indexOf('校慶攤位：')+1]==='(1) 訂場地'&&L[L.indexOf('校慶攤位：')+2]==='(2) 借音響'&&/\n {8}\d+\. 校慶攤位：\n {12}\(1\) 訂場地\n {12}\(2\) 借音響/.test(r.text),'剛勾的那一行也列進去：同一張卡兩項以上＝標題一行、每項各一行（2026-12-06）：'+L.filter(x=>x.includes('校慶')).join('|'));
   await p.evaluate(()=>{const o=buildWeekly({wkA:{at:Date.now(),checked:[{id:'a1',text:'買海報紙'},{id:'zz',text:'訂場地'}]}}).text;window.__t=o});
   ok(!(await p.evaluate(()=>window.__t)).includes('訂場地')&&(await p.evaluate(()=>window.__t)).includes('校慶攤位：借音響'),'行 ID 換了但文字相同（七天前就勾著）不算這週勾的');
   ok(p.errs.length===0,'編輯者頁面沒有錯誤 '+p.errs.join('|'));
