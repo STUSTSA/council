@@ -57,7 +57,7 @@ const XSS='<img src=x onerror="window.__xss=1">';
     pages.push(p);return p};
   const setRole=(uid,depts,sup=false)=>admin(d=>d.doc(`roles/${uid}`).set({super:sup,depts,rev:1,lastVia:'manual',lastRef:'bootstrap',updatedAt:TS.now(),updatedBy:'su'}));
   const uidOf=p=>p.evaluate(()=>acct.user.uid);
-  const ext=async p=>{await p.click('#tabbar [data-tab=ext]');await p.waitForTimeout(900)};
+  const ext=async p=>{await p.evaluate(()=>setSection('book'));await p.waitForTimeout(900)};
   const read=async p=>{let v;await admin(async d=>{v=(await d.doc(p).get()).data()});return v};
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date());
 

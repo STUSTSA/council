@@ -506,7 +506,7 @@
     let mine="";try{mine=localStorage.getItem("stustsa-mydept")||""}catch(_){}
     const to=D.some(d=>d.id===mine&&d.id!=="president")?mine:"president";   /* 你的部門看板的行事曆「會長室」模式；還不知道你的部門時到會長室頁（那裡有指路） */
     try{sessionStorage.setItem("hm-dept",to)}catch(_){}
-    const go=()=>{location.href=to==="president"?`index.html?d=president&tab=ext`:`index.html?d=${to}&noti=pres`};
+    const go=()=>{location.href=to==="president"?`index.html?d=president&tab=book`:`index.html?d=${to}&noti=pres`};
     if(reduceMotion()){go();return}dockMove(false);setTimeout(go,MO.base)});
   $id("hmPub").addEventListener("click",e=>layerOpen("cal",e.currentTarget));
   $id("hmSet").addEventListener("click",e=>layerOpen("look",e.currentTarget));

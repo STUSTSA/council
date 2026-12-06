@@ -43,6 +43,11 @@ const SHELL_HTML=`<div class="pager" id="pager">
       <section class="panel grant-panel" id="grantPanel" hidden>
         <div class="grant-row"><span class="grant-l" id="grH">秘書處會議編輯</span><button type="button" class="sw" id="grantSw" role="switch" aria-checked="false" aria-labelledby="grH"><i aria-hidden="true"></i></button><p class="sub grant-st" id="grantSt"></p></div>
       </section>
+      <!-- 會長室：收藏一覽（2026-12-06，擴充套組「收藏一覽」；follow.js 的 renderFavList）：會長在別的部門按書籤收藏的即時回報與進度，點了到那個部門 -->
+      <section class="panel fav-panel" id="favPanel" aria-labelledby="fvH" hidden>
+        <div class="panel-head"><h2 class="sec-h" id="fvH" data-en="SAVED">收藏</h2></div>
+        <div id="favList" data-flip></div>
+      </section>
       <!-- 秘書處：點名（07，attendance.js）：選場次、點人；其餘在「管理」（標題列唯一一顆按鈕）；只有秘書處編輯者以上與總管理員看得到 -->
       <section class="panel at-panel" id="attPanel" aria-labelledby="atH" hidden>
         <div class="panel-head"><h2 class="sec-h" id="atH" data-en="ATTENDANCE">點名</h2><button type="button" class="icon" data-at="nav" disabled>管理</button></div>
@@ -153,21 +158,22 @@ function suLogoColor(label){
   const c=CFG.colors||{},map={accentLight:"--accent-light"};
   const vars=Object.keys(map).filter(k=>c[k]).map(k=>`${map[k]}:${c[k]}`).join(";");
   if(vars&&!document.getElementById("dept-theme")){const st=document.createElement("style");st.id="dept-theme";st.textContent=`:root{${vars}}`;document.head.append(st)}
-  /* 部門專用的分頁（CFG.ext）與完成紀錄併進即時回報（CFG.mergeDone），見 dept/config.js。
-     會長室、秘書處的面板原本疊在三個區塊上面（2026-11-06 使用者：太臃腫），搬進自己的分頁 */
+  /* 完成紀錄併進即時回報（CFG.mergeDone，見 dept/config.js） */
   const lay=document.querySelector(".layout");
   if(lay&&CFG.mergeDone){const g=lay.querySelector('.sgroup[data-sec="done"]'),l=lay.querySelector('.sgroup[data-sec="live"]');if(g&&l){while(g.firstChild)l.append(g.firstChild);g.remove()}}
-  if(lay&&CFG.ext&&!lay.querySelector('.sgroup[data-sec="ext"]')){lay.insertAdjacentHTML("beforeend",'<div class="sgroup sgroup-ext" data-sec="ext"></div>');const x=lay.lastElementChild;
-    /* 只搬這個部門用得到的面板，其他的拿掉（2026-12-06：會長室的文件、會議開關原本也被搬進秘書處的分頁，電腦版的 display:flex 蓋過 hidden，秘書處就多出兩塊空卡）。
-       各面板的 render 找不到自己就不畫：follow.js renderDocs、meeting.js renderGrant／renderAgenda、booking.js、attendance.js */
-    const own=[["#bkPanel",CFG.follow],["#docsPanel",CFG.follow],["#grantPanel",CFG.grant],["#agEntry",CFG.meeting],["#attPanel",CFG.meeting]];
-    own.forEach(([q,on])=>{const p=document.querySelector(q);if(p&&!on)p.remove()});
-    ["#bkPanel","#docsPanel","#grantPanel"].forEach(q=>{const p=document.querySelector(q);if(p)x.append(p)});
-    /* 秘書處「會議」分頁（2026-12-06，DievE：整體頁面要合理、區塊越少越好）：只有「會議資料」「點名」兩塊，同一個順序——電腦左窄右寬並排、手機上下排 */
-    const att=document.getElementById("attPanel"),ent=document.getElementById("agEntry");
-    if(att||ent){x.insertAdjacentHTML("beforeend",'<div class="ag-cols"></div>');const c=x.lastElementChild;[ent,att].forEach(p=>{if(p)c.append(p)})}
-    const ov=document.getElementById("agOv");   /* 會議資料自己一頁：蓋在整個畫面上（不在分頁裡） */
-    if(ov)document.body.append(ov)}
+  /* 擴充套組（config.js 的 EXT_TABS；2026-12-06 取代單一的「部門專用分頁」）：每一格自己一頁（.sgroup.sgroup-x[data-sec=代號]），面板搬進去。
+     只搬這個部門用得到的面板，其他的拿掉（各面板的 render 找不到自己就不畫：follow.js renderDocs／renderFavList、meeting.js renderGrant／renderAgenda、booking.js、attendance.js）。
+     會長室：預約審核＝預約卡；收藏一覽＝收藏清單＋文件連結＋秘書處會議開關（後兩塊原本在「會長室」分頁，DievE 沒說要拿掉，先放在這一頁）。秘書處：點名、會議資料各一頁 */
+  const PAGES={book:["#bkPanel"],fav:["#favPanel","#docsPanel","#grantPanel"],attend:["#attPanel"],agenda:["#agEntry"]};
+  const keep=new Set(EXT_TABS.flatMap(([k])=>PAGES[k]||[]));
+  Object.values(PAGES).flat().forEach(q=>{const p=document.querySelector(q);if(p&&!keep.has(q))p.remove()});
+  if(lay)EXT_TABS.forEach(([k])=>{if(lay.querySelector(`.sgroup[data-sec="${k}"]`))return;
+    /* 這一頁的面板全部藏著（沒登入、沒有這個單位的權限）時，只顯示一行次要色小字（board.css「擴充套組的頁面」） */
+    lay.insertAdjacentHTML("beforeend",`<div class="sgroup sgroup-x" data-sec="${k}"><p class="empty sx-empty"></p></div>`);const x=lay.lastElementChild;
+    x.firstChild.textContent=`要有${CFG.dept.name||"這個單位"}的權限才看得到這一頁`;
+    (PAGES[k]||[]).forEach(q=>{const p=document.querySelector(q);if(p)x.append(p)})});
+  const ov=document.getElementById("agOv");   /* 會議資料自己一頁：蓋在整個畫面上（不在分頁裡） */
+  if(ov&&EXT_TABS.length)document.body.append(ov);
   /* 關閉的區塊 */
   Object.entries(CFG.sections).forEach(([k,on])=>document.body.classList.toggle("no-"+k,!on));
 })();

@@ -14,7 +14,7 @@ st.puts[API+'data-secretariat.json']={schemaVersion:14,id:'board-secretariat',me
 const p=await mk(412,860,'dark',true);
 await p.context().route(/127\.0\.0\.1:8300\/data-.*\.json/,r=>r.fulfill({status:404,body:''}));
 await p.evaluate(([o,r])=>{localStorage.setItem('workboard:ghtoken','T');localStorage.setItem('workboard:board-secretariat',JSON.stringify({id:'board-secretariat',issues:[],events:[],members:[],weeks:[],savedAt:'2000-01-01 00:00',sync:{owner:o,repo:r,branch:'main',path:'data-secretariat.json'}}))},API.split('/repos/')[1].split('/').slice(0,2).map(decodeURIComponent));await p.reload();await p.waitForTimeout(3500);await login(p);await p.waitForTimeout(800);
-await p.click('#tabbar [data-tab=ext]');await p.waitForTimeout(1500);await p.click('#agPeek');await p.waitForTimeout(900);
+await p.evaluate(()=>setSection('agenda'));await p.waitForTimeout(1500);await p.click('#agPeek');await p.waitForTimeout(900);
 const T2=T;
 const has=()=>p.evaluate(()=>({doc:!!document.querySelector('#agDoc [data-md=president]'),chip:!!document.querySelector('#agLeft [data-md-sel=president]'),toc:/會長室/.test(document.querySelector('#agDoc .ag-toc').textContent),txt:/會長行程/.test(agDocText(AG.doc)),sw:document.querySelector('[data-ag-pres]').getAttribute('aria-checked'),n:document.querySelectorAll('#agLeft [data-md-sel]').length}));
 await p.click('#agLeft .ag-tg');await p.waitForTimeout(500);

@@ -106,7 +106,7 @@ function render(){
   try{
     document.body.classList.toggle("edit",editing);
     document.body.classList.toggle("locked",boardLocked());
-    renderHeader();renderTabbar();renderSections();renderSecEdit();renderGantt();renderEvents();renderCards();renderDone();renderDocs();renderMeet();renderGrant();renderBooking();renderAttendance();renderProposals();layoutAll();flowWatch();
+    renderHeader();renderTabbar();renderSections();renderSecEdit();renderGantt();renderEvents();renderCards();renderDone();renderDocs();renderFavList();renderMeet();renderGrant();renderBooking();renderAttendance();renderProposals();layoutAll();flowWatch();
   }finally{rendering=false}
   kpFitAll();kpFocusSet(kf);
   Anim.play(flip);Anim.syncPings();
@@ -114,8 +114,8 @@ function render(){
 
 /* ---------- 區塊切換：工具列的分頁 ----------
    手機、桌面都一次只顯示一區（預設第一個分頁）；換分頁的動畫見下面的 setSection */
-const SECS=["live","progress","done","ext"].filter(secTab);
-let curSec=(SECS.includes(appStartSec)&&appStartSec)||SECS[0]||"live",secTok=0;   /* appStartSec：app.js 留下的初始區塊（現在都是空的，從第一個區塊開始） */
+const SECS=["live","progress","done",...EXT_TABS.map(t=>t[0])].filter(secTab);   /* 擴充套組的分頁（config.js 的 EXT_TABS）也是區塊，切換同一套 */
+let curSec=(SECS.includes(appStartSec)&&appStartSec)||(appStartSec==="ext"&&EXT_TABS.length&&EXT_TABS[0][0])||SECS[0]||"live",secTok=0;   /* appStartSec：app.js 留下的初始區塊（現在都是空的，從第一個區塊開始） */
 const isPhone=()=>matchMedia("(max-width:640px)").matches;
 /* 畫面上那一區：通知與行事曆（notify.js 的 notiOpen）開著時是它，不然是工具列選到的分頁 */
 const secShown=()=>notiOpen?"noti":curSec;
@@ -131,7 +131,7 @@ function secFxStop(groups){groups.forEach(g=>{g.getAnimations().forEach(a=>a.can
   if(g.classList.contains("sg-out")){g.classList.remove("sg-out");g.style.top=g.style.left=g.style.width="";g.inert=false}})}
 function setSection(k,{instant}={}){
   if(!SECS.includes(k)||k===curSec)return;
-  const prev=curSec,ord=TABS().map(t=>t[0]),dir=ord.indexOf(k)>=ord.indexOf(prev)?1:-1;
+  const prev=curSec,ord=SUITES().flat().map(t=>t[0]),dir=ord.indexOf(k)>=ord.indexOf(prev)?1:-1;
   curSec=k;if(doneWeek&&k!==secOf("done"))doneWeekShow(null,{instant:true});homeSync();if(HS.q)hsClear();hsBar();renderTabbar();   /* 換分頁：搜尋清掉（search.js） */
   secSwap(prev,k,dir,instant);
 }

@@ -160,7 +160,7 @@ const vis=(p,sel)=>p.evaluate(s=>{const e=document.querySelector(s);return !!e&&
 
   /* 會長室的「會長室」分頁沒有搜尋列 */
   {const q=await (async()=>{c.q='?d=president';const x=await mk(412,860,'light',true);c.q='';return x})();
-    const a=await vis(q,'#dSearch');await q.evaluate(()=>setSection('ext',{instant:true}));await q.waitForTimeout(400);const bb=await vis(q,'#dSearch');
+    const a=await vis(q,'#dSearch');await q.evaluate(()=>setSection(EXT_TABS[0][0],{instant:true}));await q.waitForTimeout(400);const bb=await vis(q,'#dSearch');
     const en=await q.evaluate(()=>$('#dhEn').textContent);
     ok(a&&!bb&&en==='PRESIDENT',`會長室：即時回報有搜尋列、自己的分頁沒有（${a} ${bb}），英文小標 ${en}`);
     await q.context().close()}

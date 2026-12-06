@@ -30,7 +30,7 @@ for(const [w,h,sc,tc] of [[1300,900,'dark',false],[412,860,'light',true]]){c.q='
 /* 秘書處 */
 c.q='?d=secretariat';const p=await mk(1300,900,'dark',false);
 await p.waitForFunction(()=>!document.getElementById('splash'),null,{timeout:8000}).catch(()=>{});await p.waitForTimeout(1500);
-await p.evaluate(()=>setSection('ext',{instant:true}));await p.waitForTimeout(500);   /* ui-07：部門內一次只顯示一區（ui-04 起），各部門週報在秘書處自己的分頁 */
+await p.evaluate(()=>setSection(EXT_TABS[0][0],{instant:true}));await p.waitForTimeout(500);   /* ui-07：部門內一次只顯示一區（ui-04 起），各部門週報在秘書處自己的分頁 */
 const sp=await p.evaluate(()=>[!$('#wkPanel').hidden,document.querySelectorAll('#wkDepts .wk-d').length,document.querySelectorAll('#wkBody .wk-doc').length]);console.log('sec panel',sp);A(sp[0]&&sp[1]>0,'sec weekly panel');
 await p.click('#wkDepts [data-wkd=rights]');await p.waitForTimeout(400);
 const rr=await p.evaluate(()=>[document.querySelectorAll('#wkBody .wk-w').length,$('#wkBody .wk-text')?.textContent.slice(0,20)]);console.log('rights',rr);A(rr[0]>0,'rights weekly reports');

@@ -12,14 +12,20 @@ const CFG=(()=>{
     data:{owner:"",repo:"",branch:"main",path:"data.json",page:"index.html"},
     notify:{url:""},
     week:{cutoff:2},
-    deptId:"",logo:true,follow:false,meeting:false,grant:false,ext:"",extIcon:"",mergeDone:false,source:"github",firebase:null,
+    deptId:"",logo:true,follow:false,meeting:false,grant:false,mergeDone:false,source:"github",firebase:null,
   };
   const u=window.BOARD_CONFIG||{},o={...D,...u};
   ["dept","colors","sections","term","data","notify","week"].forEach(k=>o[k]={...D[k],...(u[k]||{})});
   if(!Array.isArray(o.stageTags))o.stageTags=D.stageTags;
   return Object.freeze(o);
 })();
-const secOn=k=>k==="progress"?(CFG.sections.timeline||CFG.sections.cards):k==="ext"?!!CFG.ext:CFG.sections[k]!==false;
+/* 擴充套組（2026-12-06，DievE：會長室、秘書處、活動部改成跟各部門同一套功能列，長按功能列滑到「擴充套組」＝這個單位自己的幾頁；nav.js 的 SUITES）。
+   用部門原本的設定判斷（follow＝會長室、meeting＝秘書處），不另加設定項；[分頁代號, 名稱, 圖示]，每一格是自己一頁（shell.js 把面板搬進 .sgroup[data-sec=代號]）。
+   還沒想好的格子不放。取代舊的單一「部門專用分頁」（設定檔的 ext／extIcon 不再讀）；舊網址 ?tab=ext 到擴充套組第一頁（render.js 的 curSec） */
+const EXT_TABS=CFG.follow?[["book","預約審核","calendar"],["fav","收藏一覽","bookmark"]]
+  :CFG.meeting?[["attend","點名","people"],["agenda","會議資料","doc"]]:[];
+const isExt=k=>EXT_TABS.some(t=>t[0]===k);
+const secOn=k=>k==="progress"?(CFG.sections.timeline||CFG.sections.cards):isExt(k)||CFG.sections[k]!==false;
 /* 進度頁裡「議題」的叫法：活動部的議題就是活動專案（名稱、起訖、專員、階段、說明），畫面叫「專案」；資料欄位、規則、其他部門都不變（2026-11-21）。
    只改畫面上的字：資料仍存在 issues，之後要換成獨立專案資料集時，改這一個地方與讀取處 */
 const ISS=CFG.deptId==="events"?"專案":"議題";
