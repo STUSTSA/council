@@ -58,7 +58,7 @@ const SHELL_HTML=`<div class="pager" id="pager">
         <div class="ag-peek" id="mnPeek" role="button" tabindex="0" aria-label="開啟會議記錄"></div>
       </section>
       <div class="ag-ov" id="agOv" role="dialog" aria-modal="true" aria-label="行政會議資料" hidden>
-        <div class="anim-top" data-fx-keep><div class="anim-title"><b class="sec-h" id="agTitle" data-en="AGENDA">行政會議資料</b></div><div class="anim-ctl"><button type="button" class="icon" id="agCopy">複製文字</button><button type="button" class="icon" id="agDrive" hidden>存到雲端</button><button type="button" class="primary" id="agGo">儲存</button><button type="button" id="agClose" aria-label="關閉行政會議資料">關閉</button></div></div>
+        <div class="anim-top" data-fx-keep><div class="anim-title"><b class="sec-h" id="agTitle" data-en="AGENDA">行政會議資料</b></div><div class="anim-ctl"><button type="button" class="icon" id="agPull">一鍵生成</button><button type="button" class="icon" id="agPdf">存成 PDF</button><button type="button" class="icon" id="agCopy">複製文字</button><button type="button" class="icon" id="agDrive" hidden>存到雲端</button><button type="button" class="primary" id="agGo">儲存</button><button type="button" id="agClose" aria-label="關閉行政會議資料">關閉</button></div></div>
         <div class="ag-scroll">
           <div class="ag-wrap">
             <aside class="ag-tools ag-left" id="agLeft" aria-label="會議與部門報告"></aside>
@@ -69,25 +69,10 @@ const SHELL_HTML=`<div class="pager" id="pager">
             </aside>
           </div>
           <p class="sub ag-st" id="agSt"></p>
-          <div class="ag-more" id="agMore"></div>
         </div>
       </div>
-      <section class="panel follow-panel meet-panel wk-panel" id="wkPanel" aria-labelledby="wkH" hidden>
-        <div class="panel-head"><h2 class="sec-h" id="wkH" data-en="WEEKLY">各部門週報</h2><button type="button" class="icon" data-mtrefresh>擷取最新</button></div>
-        <div class="wk-depts" id="wkDepts" role="tablist" aria-label="部門"></div>
-        <div class="wk-body" id="wkBody" data-flow></div>
-      </section>
-      <!-- 秘書處：會議報告事項（2026-11-06 起「會議報告事項」與「會議編輯」合成這一張，meeting.js 的 renderMeet）。
-           上面一排部門（有報告事項的，後面是件數），一次看一個部門，下面上一個／下一個部門；會長室今天開放時這張有「編輯」，逐部門改；
-           最下面「匯出會議紀錄」：照寫回各部門時記下的修改，產生會議紀錄（report.js 的預覽，存成 PDF） -->
-      <section class="panel follow-panel meet-panel meet-edit" id="meetEdPanel" data-edbox="s:meetedit" aria-labelledby="meH" hidden>
-        <div class="panel-head"><h2 class="sec-h" id="meH" data-en="MEETING">會議報告事項</h2><button type="button" class="icon" data-mtrefresh>重新整理</button><button type="button" class="icon card-edit-btn" data-edit="s:meetedit" hidden>編輯</button></div>
-        <p class="sub grant-st" id="meetEdSt"></p>
-        <div class="wk-depts mt-pick" id="meetPick" role="tablist" aria-label="部門"></div>
-        <div class="mt-depts" id="meetEdList" data-flip></div>
-        <div class="mt-step" id="meetStep"></div>
-        <div class="mt-foot"><button type="button" class="icon" id="minutesBtn">匯出會議紀錄</button><span class="sub" id="minutesInfo"></span></div>
-      </section>
+      <!-- 2026-12-06（DievE：這裡全刪除，後續慢慢打磨）：「會議報告事項」（#meetEdPanel）與「各部門週報」（#wkPanel）兩塊從畫面拿掉，由會議資料頁的一鍵生成取代；
+           meeting.js 的 renderMeet／renderWeekRead 找不到這兩塊就不畫（讀各部門資料照舊，會議資料要用），資料與規則都沒動 -->
       <div class="layout">
         <div class="sgroup" data-sec="live">
           <!-- 會議結論（proposals.js）：秘書處送來、還沒處理的提案；沒有提案或不是該部門編輯者就整張不顯示 -->
@@ -179,8 +164,8 @@ function suLogoColor(label){
     const att=document.getElementById("attPanel"),ent=document.getElementById("agEntry");
     if(att||ent){x.insertAdjacentHTML("beforeend",'<div class="ag-cols"></div>');const c=x.lastElementChild;[att,ent].forEach(p=>{if(p)c.append(p)})}
     {const mn=document.getElementById("mnEntry");if(mn)x.append(mn)}   /* 會議記錄入口：往下另開一塊（專注編輯整理好的會議資料） */   /* 「會議」分頁：點名、會議資料左右兩區（手機上下排） */
-    const ov=document.getElementById("agOv"),more=document.getElementById("agMore");   /* 會議資料自己一頁：蓋在整個畫面上（不在分頁裡）；會議報告事項（會長室開放當天改部門卡片）與各部門週報放在文件下面 */
-    if(ov){document.body.append(ov);[["#meetEdPanel",more],["#wkPanel",more]].forEach(([q,to])=>{const p=document.querySelector(q);if(p&&to)to.append(p)})}}
+    const ov=document.getElementById("agOv");   /* 會議資料自己一頁：蓋在整個畫面上（不在分頁裡） */
+    if(ov)document.body.append(ov)}
   /* 關閉的區塊 */
   Object.entries(CFG.sections).forEach(([k,on])=>document.body.classList.toggle("no-"+k,!on));
 })();
