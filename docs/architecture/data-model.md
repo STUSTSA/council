@@ -118,7 +118,7 @@
 `cardId`、`deptId`、`version`、`title`、`blocks`、`times`（當時的時間值快照）、`state`、`by`、`at`、`imported`（遷移產生的第 1 版為 true）、`importBatch`（只有遷移產生的第 1 版有，等於母卡片的批次；01B R1）。`title`、`blocks`、`state`、`deptId`、`by`、`at` 由規則比對批次後的卡片；03 起 `blocks` 也照卡片的 `blocksOk` 檢查形狀。
 
 ### `issues/{id}`：母議題
-`deptId`、`title`、`cur`（目前階段）、`start`、`end`（原字串＋時間）、`note`、`tags`、`labels`、`links`、`staff`、`markers`（陣列，保留舊結構，`evId`／`tmId` 改新 ID）、`doneAt`、`order`、`rev`、`updatedAt`、`updatedBy`。
+`deptId`、`title`、`cur`（目前階段）、`start`、`end`（原字串＋時間）、`note`、`tags`、`labels`、`links`、`staff`、`markers`（陣列，保留舊結構，`evId`／`tmId` 改新 ID）、`doneAt`、`order`、`rev`、`updatedAt`、`updatedBy`、`icon`（選填，2026-11-24：活動專案的圖示名稱，`core/js/icons.js` 的 `ICO_PICK` 其中一個；規則只收 24 字以內的小寫英數，畫面不認得的名稱當成沒有）。
 
 ### `weeks/{id}`：週報
 `deptId`、`date`、`text`、`auto`、`createdAt`、`updatedBy`。
@@ -157,7 +157,7 @@
 全部 L3（秘書處管理員／編輯者與總管理員；刪除只有總管理員）。欄位（07 第一個 PR 定稿）：
 - `attendanceMembers/{id}`：`name`、`dept`（部門名稱）、`role`（職稱）、`active`、`updatedAt`、`updatedBy`。名冊由秘書處貼上匯入，不從帳號帶。
 - `attendanceSessions/{id}`：`title`、`date`（YYYY-MM-DD，台灣時間）、`at`（那天 00:00 的時間戳，排序用）、`createdAt/By`、`updatedAt/By`。
-- `attendanceRecords/{sessionId}_{memberId}`：`sessionId`、`memberId`、`status`（`present`｜`leave`｜`absent`，沒有文件＝還沒點）、`sessionAt`（Q29 用）、`updatedAt/By`。決定性 ID，快速連點只會覆寫同一份。
+- `attendanceRecords/{sessionId}_{memberId}`：`sessionId`、`memberId`、`status`（`present`｜`leave`｜`absent`｜`none`；沒有文件或 `none`＝還沒點。`none` 是 2026-12-06 加的「退回還沒點」，因為規則不讓秘書處刪文件；讀的時候一律當成沒有紀錄）、`sessionAt`（Q29 用）、`updatedAt/By`。決定性 ID，快速連點只會覆寫同一份。
 規則目前只擋「誰能讀寫」，不檢查欄位形狀與紀錄 ID（待辦，另開規則 PR）。
 
 ## 6. 遷移管理

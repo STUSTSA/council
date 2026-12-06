@@ -188,6 +188,8 @@ body.set-open .dhead{position:relative;z-index:40}
 .dh-eye.on,.noti-btn[aria-pressed="true"]{background:var(--ink);color:var(--blk)}   /* 唯讀檢視中、在通知與行事曆那一頁：實心 */
 .dh-logo{flex:none;display:block;width:46px;height:46px;margin-left:2px;pointer-events:none}
 .dh-logo svg{display:block;width:100%;height:100%;overflow:visible}
+.dh-logo.dh-pji{padding:7px;color:var(--ink)}   /* 專案頁：專案自己的線條圖示（views.js 的 projLogo），不是活動部標誌 */
+.dh-pji .ico{display:block;width:100%;height:100%;margin:0;stroke-width:1.4}
 .dh-name{display:grid;min-width:0;line-height:1.15}
 .dh-en{font-family:"DM Sans",sans-serif;font-size:10.5px;font-weight:400;letter-spacing:.22em;line-height:1.5;margin-bottom:2px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dh-en[hidden]{display:none}
@@ -631,6 +633,9 @@ body:not(.authed) .ev-edrow,body.edit .ev-edrow{display:none}
 /* --- 議題的「階段」欄 --- */
 /* 議題的「階段」欄（進度的逐欄編輯，views.js 的 stageEditorHTML）：一列一個階段＝「目前」鈕＋名稱＋刪除 */
 .stg-list{display:grid;gap:6px}
+.ico-pick{display:flex;flex-wrap:wrap;gap:6px}   /* 活動專案的圖示選單（views.js 的 icoPickHTML）：圓鈕沿用主頁圖示選單的 .hm-ipb */
+.ico-view{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--blk2)}
+.ico-view .ico{width:18px;height:18px}
 .stg-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px}
 .stg-cur{min-height:30px;padding:0 12px;font-size:12px;color:var(--muted);border-color:var(--hair);transition:background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease)}
 .stg-cur[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
@@ -762,15 +767,22 @@ a.doc-pill:active{scale:.96}
 .bk-foot{margin-top:12px}
 
 /* ===== 點名（秘書處會議分頁的 #attPanel，attendance.js；07） =====
-   一張卡片：右上「名冊」（進整理模式：+ 成員、匯入名冊、點人編輯／停用）「複製結果」「+ 場次」；場次膠囊一排、部門膠囊一排（沿用週報的 .wk-d）；四個數字（出席、請假、缺席、還沒點）；下面一個部門一段，每人一顆按鈕，點一下換狀態。
+   一張卡片：右上「名冊」（進整理模式：+ 成員、匯入名冊、點人編輯／停用）「統計」「複製結果」「+ 場次」；場次膠囊一排、部門膠囊一排（沿用週報的 .wk-d）；四個數字（出席、請假、缺席、還沒點）；一列「其餘 N 人都出席」「改場次」；下面一個部門一段，每人一顆按鈕，點一下換狀態。
+   統計模式（.at-rows／.at-r）：一人一列＝姓名職稱、出席請假缺席次數、出席率。
    狀態材質照 DESIGN-next 第三節：出席＝實心、請假＝外框、缺席＝斜紋、還沒點＝平面。手機兩欄、桌面自動多欄，按鈕高 52px 方便單手連點；顏色全用變數，深色不另寫。 */
 .at-panel[hidden]{display:none}
 .at-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .at-st{margin:0 0 12px;font-size:12.5px;line-height:1.6}
+.at-panel .panel-head{flex-wrap:wrap;row-gap:6px}   /* 標題不被右邊四顆按鈕擠到斷行：放不下時按鈕整排換到下一行（手機、桌面的窄欄都是） */
+.at-panel .sec-h{flex:none}
 .at-pick{margin-bottom:12px}
+@media (max-width:640px){   /* 手機：場次多了不往下疊，排成一列左右滑 */
+  .at-pick{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .at-pick .wk-d{flex:none}
+}
 .at-dept{margin-bottom:12px}
 .at-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.at-sum{display:flex;gap:24px;padding:4px 0 14px;margin-bottom:4px;border-bottom:1px solid var(--hair)}
+.at-sum{display:flex;gap:24px;padding:4px 0 14px;margin-bottom:12px;border-bottom:1px solid var(--hair)}
 .at-sum b{display:block;font-size:34px;font-weight:300;line-height:1}
 .at-sum small{font-size:12px;letter-spacing:.12em;color:var(--muted)}
 .at-h{display:flex;align-items:baseline;gap:8px;margin:16px 0 8px;font-size:13.5px;font-weight:600;letter-spacing:.06em}
@@ -782,6 +794,13 @@ a.doc-pill:active{scale:.96}
 .at-m small{font-size:11.5px;color:var(--muted);letter-spacing:.06em}
 .at-m i{flex:none;font-style:normal;font-size:12px;letter-spacing:.06em;color:var(--muted)}
 .at-m.off{opacity:.5}
+.at-rows{display:grid;gap:6px}
+.at-r{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 14px;border-radius:var(--r-sm);background:var(--blk2)}
+.at-r .nm{display:flex;flex-direction:column;flex:1;min-width:0;font-size:14.5px;line-height:1.3;overflow-wrap:anywhere}
+.at-r small{font-size:11.5px;color:var(--muted);letter-spacing:.06em}
+.at-rc{flex:none;font-size:12px;color:var(--muted)}
+.at-rc b{font-weight:600;color:var(--ink)}
+.at-rt{flex:none;min-width:44px;text-align:right;font-size:17px;font-weight:300}
 .at-m.on{background:var(--ink);color:var(--blk)}
 .at-m.on small,.at-m.on i{color:inherit;opacity:.75}
 .at-m.lv{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink)}
@@ -1452,6 +1471,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 .hm-seg{flex:none}   /* 部門／專案切換：上排中間（桌面兩邊各一個 .hm-sp；手機不顯示時間、改成三欄格線對畫面正中央置中，見下面手機那段）；外觀是共用的 .lseg */
 .hm-seg[hidden]{display:none}
 .hm-n small{margin-left:.3em;font-size:.48em;font-weight:400;color:var(--muted)}   /* 專案卡片：開始日期後面接結束日期 */
+.hm-end :is(.hm-nm,.hm-n){color:var(--muted)}   /* 專案卡片：已結案的字淡一階（進行中的照舊） */
 .hm-none{margin:auto;padding:40px 0;color:var(--muted);font-size:14px;letter-spacing:.06em;text-align:center}   /* 「專案」是空的、讀取中、讀不到 */
 .hm-stage{grid-row:3;position:relative;flex:none;min-height:0;display:flex;flex-direction:column}   /* 桌面：色塊列在中間那一段（.hm 的 grid），手機：卡片堆佔滿剩下的高度 */
 .hm-rail{position:relative;flex:none;display:flex;gap:calc(var(--hm-t)*.16);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin:0 calc(-1*var(--hm-pr)) 0 calc(-1*var(--hm-pl));padding:40px clamp(34px,4vw,56px)}
@@ -1604,6 +1624,11 @@ button.hm-wc{display:flex;flex-direction:column;align-items:flex-start;justify-c
    或原地縮小再回來，不壓進鄰居；要一起動的零件在檔案裡包成 .dg-ga／.dg-gb，整個小人是 .dg-all。只動 transform。
    class 一律 dg- 開頭，不跟版面的 class 共用（進場動畫只挑版面上的區塊，不會挑到零件） */
 .hm-lg .dg{display:block;width:100%;height:100%;overflow:visible}
+.hm-pji{right:9%;top:9%;bottom:auto;width:30%;height:30%;color:var(--muted)}   /* 專案卡片的圖示（活動部替專案挑的線條圖示）：右上角、比部門標誌小，下面留給日期；名稱讓開它 */
+.hm-pji .ico{display:block;width:100%;height:100%;margin:0;stroke-width:1.1}
+.hm-wc .hm-pji{right:24px;top:22px;width:76px;height:76px}
+.hm-tile:has(.hm-pji) .hm-tt{padding-right:34%}
+.hm-wc:has(.hm-pji) .hm-tt{padding-right:96px}
 :is(.hm-lg,.hm-fxl,.pfx-cover[data-k="tile"]) .dg-w{fill:var(--blk)}
 :is(.hm-fb,.pfx-cover[data-k="flip"],.dh-logo) .dg-w{fill:var(--bg)}
 .dg-y{fill:var(--mk-a)}
@@ -1891,6 +1916,29 @@ span.gd-srow{opacity:.45}
 .gd-paper small{font-family:"DM Sans",sans-serif;font-size:9px;letter-spacing:.22em;color:var(--muted)}
 .gd-paper b{font-size:17px}
 .gd-paper i{height:1px;margin:8px 0;background:var(--hair)}
+/* 清單與會議報告：卡片裡的核取行（自製方框，不用原生勾選）、「報告」鈕（按下去的樣子同 .lc-rep）、膠囊上的紅字 */
+.gd-chk{display:grid;gap:4px}
+.gd-ck{display:flex;justify-content:flex-start;gap:12px;height:44px;min-height:0;padding:0 8px;border:0;border-radius:var(--r-md);background:none;font-size:14.5px;text-align:left}
+.gd-ck i{flex:none;display:grid;place-items:center;width:20px;height:20px;border:1.5px solid var(--ink);border-radius:6px;color:transparent;font-size:14px;transition:background var(--mo-base),color var(--mo-base)}
+.gd-ck.on i{background:var(--ink);color:var(--bg)}
+.gd-ck.on span{color:var(--muted);text-decoration:line-through}
+.gd-rp{flex:none;height:32px;min-height:0;padding:0 14px;font-size:13px}
+.gd-rp.on{border-color:transparent;background:var(--late);color:var(--lite)}
+.gd-rpt{flex:none;color:var(--late);font-size:12px;font-style:normal;letter-spacing:.1em}
+/* 行事曆與找重疊：部門膠囊（登入教學的部門、位階也用）、兩週的小月曆（小點＝有事、短條＝兩邊重疊） */
+.gd-chips{display:flex;flex-wrap:wrap;gap:6px}
+.gd-chip{display:inline-flex;align-items:center;height:32px;min-height:0;padding:0 14px;border:0;border-radius:999px;background:var(--blk);color:var(--ink);font-size:13px}
+.gd-card .gd-chip{background:var(--blk2)}
+.gd-chip.on,.gd-find.on{background:var(--ink);color:var(--bg)}
+.gd-mon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px 2px;padding:10px 8px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh)}
+.gd-day{display:grid;justify-items:center;align-content:start;gap:3px;height:46px;min-height:0;padding:2px 0 0;border:0;border-radius:var(--r-md);background:none;font-size:15px}
+.gd-day>span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;transition:background var(--mo-base),color var(--mo-base)}
+.gd-day.on>span{background:var(--ink);color:var(--bg)}
+.gd-day i{width:5px;height:5px;border-radius:50%;background:var(--ink)}
+.gd-day i.bar{width:20px;height:4px;border-radius:2px;background:var(--acc)}
+/* 登入：未登入的樣子（圖示、「未登入」、登入鈕置中） */
+.gd-gate{margin:auto;display:grid;justify-items:center;gap:14px}
+.gd-gate .ico{font-size:44px}
 /* 示範的手指（位置由 guide.js 用 transform 動畫帶） */
 .gd-finger{position:absolute;left:-17px;top:-17px;z-index:6;width:34px;height:34px;border:2px solid color-mix(in srgb,var(--ink) 55%,transparent);border-radius:50%;background:color-mix(in srgb,var(--ink) 24%,transparent);pointer-events:none}
 .gd-finger[hidden]{display:none}
@@ -1901,7 +1949,7 @@ span.gd-srow{opacity:.45}
 @keyframes gdIn{from{opacity:0;transform:translateY(10px)}}
 @keyframes gdFade{from{opacity:0}}
 @keyframes gdPop{from{opacity:0;transform:scale(.72)}}
-@media (prefers-reduced-motion:reduce){.gd-view,.gd-cp,.gd-fo,.gd-msg,.gd-ask,.gd-pc,.gd-today,.gd-today li,.gd-row,.gd-dnote,.gd-rtext,.gd-paper{animation:none}.gd-zone,.gd-fab,.gd-pc{transition:none}}
+@media (prefers-reduced-motion:reduce){.gd-view,.gd-cp,.gd-fo,.gd-msg,.gd-ask,.gd-pc,.gd-today,.gd-today li,.gd-row,.gd-dnote,.gd-rtext,.gd-paper{animation:none}.gd-zone,.gd-fab,.gd-pc,.gd-ck i,.gd-day>span{transition:none}}
 
 /* ===== 外觀（設定 → 帳號 → 外觀；沒有帳號頁時是設定清單的「外觀」。nav.js 的 lookHTML，設定存取在 theme.js） =====
    淺色／深色＝液態分段切換（.lseg，樣式在「液態分段切換」段）；主題按鈕一格一格，每顆帶自己的 data-pal，
