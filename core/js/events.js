@@ -18,7 +18,7 @@ document.addEventListener("click",async e=>{
   if(t.closest("[data-genweek]")&&!readOnly()){
     const r=await weeklyBuild();if(r.miss)toast("讀不到這週的勾選紀錄，完成事項只列已完成的卡片");
     const gw=t.closest("[data-genweek]").dataset.genweek,gd=gw>r.end?gw:r.end;   /* 提前在下一週那張卡生成：日期填下週一，報告就歸在那一週 */
-    const v=await ask("生成每週報告",[{name:"date",label:"日期",type:"date",value:gd},{name:"text",label:`內容（${fmt(r.start)} 之後 – ${fmt(r.end)}）`,type:"textarea",value:r.text}],{wide:true});
+    const v=await ask("生成每週報告",[{name:"date",label:"日期",type:"date",value:gd,hint:d=>d?wkLabel(wkStart(d)):""},{name:"text",label:`內容（${fmt(r.start)} 之後 – ${fmt(r.end)}）`,type:"textarea",value:r.text}],{wide:true});
     if(v&&v.text){{const nw={id:uid("w"),date:v.date||gd,text:v.text,auto:true};state.weeks.push(nw);newWeekId=nw.id;(openWeeks=openWeeks||new Set()).add(nw.id);setTimeout(()=>{newWeekId=null},1500)}snapshotBase(v.date||gd);if(editing)changed();else save();toast("已產生並存成每週報告")}return}
   /* 每週報告（完成紀錄的週頁，views.js 的 repHTML）：登入就能新增、修改、刪除，按確定直接儲存（沒有編輯階段） */
   if(t.closest("[data-addweek],[data-editweek],[data-delweek]")&&!canEdit())return;

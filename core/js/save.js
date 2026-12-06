@@ -79,7 +79,7 @@ async function saveJsonFile(name,doc,label){
   const url=URL.createObjectURL(new Blob([doc],{type:kind.mime}));
   try{const a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove()}catch(_){}
   const f=$("#dlgForm"),d=$("#dlg");d.classList.remove("wide");
-  f.innerHTML=`<b>匯出${label}</b><p class="sub" style="margin:0">已嘗試下載「${esc(name)}」。如果沒有看到檔案（有些檢視器或手機會擋下載），可以改用下面方式：</p>
+  f.innerHTML=`${panelHead("匯出"+label)}<p class="sub" style="margin:0">已嘗試下載「${esc(name)}」。如果沒有看到檔案（有些檢視器或手機會擋下載），可以改用下面方式：</p>
     <div style="display:grid;gap:8px"><button type="button" data-x="open">在新分頁開啟 → 再用瀏覽器「另存新檔」</button><button type="button" data-x="copy">複製整份${kind.desc}內容</button></div>
     <div class="dlg-actions"><button type="button" class="primary" data-x="close">好，已經有檔案了</button></div>`;
   f.querySelectorAll("[data-x]").forEach(b=>b.onclick=async()=>{
