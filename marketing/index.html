@@ -95,10 +95,10 @@ h1{margin:0;font-size:22px;font-weight:400;letter-spacing:.08em;line-height:1.2}
 .sec-h{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:3px;margin:0;padding:0;min-width:0;font-size:22px;font-weight:700;letter-spacing:.08em;line-height:1.2;overflow-wrap:anywhere}
 .sec-h[data-en]::before{content:attr(data-en);flex:0 0 100%;font-family:"DM Sans",sans-serif;font-size:13px;font-weight:400;letter-spacing:.22em;line-height:1.5;color:var(--muted)}
 /* 按鈕：一般＝外框；primary＝主要動作實心；指到放大、按下縮回，沒有光暈。上下內距上大下小＝視覺置中（第七節） */
-button{font:inherit;cursor:pointer;border:1px solid var(--hair);background:transparent;color:var(--ink);min-height:36px;border-radius:999px;padding:6.35px 16px 5.65px;display:inline-flex;align-items:center;justify-content:center;line-height:1.2;white-space:nowrap;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .22s var(--ease),box-shadow .22s var(--ease),border-color .22s var(--ease),background-color .2s,opacity .2s}
+button{font:inherit;cursor:pointer;border:1px solid var(--hair);background:transparent;color:var(--ink);min-height:36px;border-radius:999px;padding:calc(6px + var(--oc,.065em)) 16px calc(6px - var(--oc,.065em));display:inline-flex;align-items:center;justify-content:center;line-height:1.2;white-space:nowrap;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .22s var(--ease),box-shadow .22s var(--ease),border-color .22s var(--ease),background-color .2s,opacity .2s}
 button.primary{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 button.ghost{border-style:dashed;border-color:var(--muted);color:var(--muted)}
-button.icon{min-height:30px;font-size:13px;padding:3.4px 12px 2.6px}
+button.icon{min-height:30px;font-size:13px;padding:calc(3px + var(--oc,.07em)) 12px calc(3px - var(--oc,.07em))}
 button.danger{color:var(--late)}
 button.danger-solid{background:var(--late);border-color:var(--late);color:var(--lite)}
 @media (hover:hover){button:hover{transform:scale(1.05)}button.primary:hover{opacity:.85}}
@@ -108,7 +108,7 @@ button:active{transform:scale(.96)}
 /* 線條 icon */
 .ico{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-input,textarea{font:inherit;color:var(--ink);background:var(--blk);border:1px solid transparent;padding:6px 10px;width:100%;border-radius:var(--r-sm);-webkit-user-select:text;user-select:text}
+input,textarea{font:inherit;color:var(--ink);background:var(--blk);border:1px solid transparent;padding:calc(6px + var(--oc,.1em)) 10px calc(6px - var(--oc,.1em));width:100%;border-radius:var(--r-sm);-webkit-user-select:text;user-select:text}
 textarea{resize:vertical;line-height:1.7}
 input:focus,textarea:focus{outline:2px solid var(--ink);outline-offset:1px}
 .fld{display:grid;gap:6px;font-size:13px;color:var(--muted)}
@@ -199,14 +199,14 @@ dialog form>b:first-child{font-size:22px;font-weight:700;letter-spacing:.04em}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 /* ===== 自製勾選、選項膠囊、下拉 ===== */
 label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink);cursor:pointer;-webkit-user-select:none;user-select:none}
-.fld-check input{-webkit-appearance:none;appearance:none;flex:none;display:grid;place-content:center;width:20px;height:20px;margin:0;padding:0;border:1.5px solid var(--muted);border-radius:6px;background:transparent;cursor:pointer;transition:background-color .2s,border-color .2s}
+.fld-check input{-webkit-appearance:none;appearance:none;flex:none;display:grid;place-content:center;width:20px;height:20px;margin:-2.8px 0 0;padding:0;border:1.5px solid var(--muted);border-radius:6px;background:transparent;cursor:pointer;transition:background-color .2s,border-color .2s}
 .fld-check input::after{content:"";width:10px;height:5.5px;border:2px solid var(--blk);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg) scale(0);transition:transform .28s cubic-bezier(.3,1.6,.5,1)}
 .fld-check input:checked{background:var(--ink);border-color:var(--ink)}
 .fld-check input:checked::after{transform:translateY(-1px) rotate(-45deg) scale(1)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{position:relative;display:inline-flex;cursor:pointer}
 .chip input{position:absolute;opacity:0;pointer-events:none}
-.chip span{display:inline-flex;align-items:center;min-height:30px;padding:3px 14px 4px;background:var(--blk);border-radius:999px;font-size:13px;transition:background-color .2s,color .2s}
+.chip span{display:inline-flex;align-items:center;min-height:30px;padding:calc(3.5px + var(--oc,.115em)) 14px calc(3.5px - var(--oc,.115em));background:var(--blk2);border-radius:999px;font-size:13px;transition:background-color .2s,color .2s}
 .chip input:checked+span{background:var(--pri);color:var(--pri-ink)}
 .csel{position:relative;font-size:15px}
 .csel-btn{width:100%;justify-content:space-between;gap:10px;min-height:0;padding:8px 14px;border:1px solid transparent;border-radius:var(--r-sm);background:var(--blk);text-align:left}
@@ -291,7 +291,7 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .lseg{display:inline-flex;padding:4px;border-radius:999px;background:var(--blk2);box-shadow:none;transform-origin:0 50%;   /* 按下時往右放大，貼著內容左邊也不會被切到 */
   touch-action:none;-webkit-user-select:none;user-select:none}
 .lseg-lens{position:absolute;left:0;top:4px;bottom:4px;z-index:0;border-radius:999px;background:var(--pri);pointer-events:none;will-change:transform}
-.lseg>[data-k]{position:relative;z-index:1;min-height:32px;padding:4.9px 18px 3.1px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:13px;letter-spacing:.06em;scale:var(--ts,1);transition:color .35s;-webkit-tap-highlight-color:transparent}
+.lseg>[data-k]{position:relative;z-index:1;min-height:32px;padding:4.9px calc(18px - .06em) 3.1px 18px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:13px;letter-spacing:.06em;scale:var(--ts,1);transition:color .35s;-webkit-tap-highlight-color:transparent}
 .lseg>[data-k][aria-selected="true"]{font-weight:400}
 .lseg>[data-k].lit{color:var(--pri-ink)}
 .lseg>[data-k]:hover,.lseg>[data-k]:active{transform:none;box-shadow:none}
@@ -355,12 +355,16 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .ig-side{display:none}
 .phone{position:relative;margin:0 auto;width:100%;max-width:440px;height:calc(100dvh - var(--dfix-h,90px) - var(--bar-in) - var(--sa-bottom) - 28px);min-height:420px;border-radius:var(--r-lg);overflow:hidden;background:var(--blk);box-shadow:0 0 0 1px var(--hair)}
 .phone iframe{display:block;width:100%;height:100%;border:0}
+.ig-style{margin-bottom:16px}
+.dtop .hctl .lseg{margin-right:auto}
 @media (min-width:1000px){
   .ig-cols{grid-template-columns:clamp(240px,34%,320px) minmax(0,1fr);gap:20px;align-items:start}
   .ig-side{display:grid}
   .ig-pane{position:sticky;top:calc(var(--dfix-h,90px) + 4px)}
   .phone{max-width:none;height:calc(100dvh - var(--dfix-h,90px) - 24px)}
 }
+.phone[data-style="phone"]{max-width:420px}   /* 手機樣式：框寬在 IG 的 736px 斷點以下，裡面就是手機版 IG */
+.phone[data-style="desk"] iframe{transform-origin:0 0}   /* 桌面樣式：框太窄時用 1100px 寬算版面再縮小（app.js 的 igFit） */
 .acc-av{flex:none;width:30px;height:30px;border-radius:50%;overflow:hidden;background:var(--blk2)}
 .acc-av img{display:block;width:100%;height:100%;object-fit:cover}
 
@@ -413,15 +417,16 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .mm-texts{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;max-height:220px;overflow:auto}
 .mm-texts .chip span{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mm-texts .chip i{font-style:normal;margin-right:6px;font-size:13px;opacity:.75}
-.fno{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--blk);font-size:13px;padding-top:1px}
+.fno{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--blk);font-size:13px;padding-top:3.2px}
 .fno.cur{background:var(--acc);color:var(--acc-ink)}
+.pill-d summary>.sub{padding-top:3.6px}   /* 右邊的範例字直接在 summary 裡，跟左邊包在 15px <b> 裡的字基線不同，往下補 */
 .pill-d summary .sub{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pill-d summary b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
 .fopt{display:grid;gap:12px}
 .fopt .lab{font-size:13px;color:var(--muted)}
 .mm-table{width:100%;border-collapse:collapse;font-size:13px}
 .mm-table th{font-weight:400;color:var(--muted);text-align:left;padding:4px 8px;font-size:13px}
-.mm-table td{padding:6px 8px;border-top:1px solid var(--hair);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mm-table td{padding:calc(6px + var(--oc,.13em)) 8px calc(6px - var(--oc,.13em));border-top:1px solid var(--hair);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mm-tablewrap{overflow-x:auto}
 .mm-count{display:flex;align-items:baseline;gap:8px}
 .mm-count .num{font-size:22px;line-height:1}
@@ -434,7 +439,9 @@ button:disabled:hover,button:disabled:active{transform:none}
 @media (min-width:1000px){.cm-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px}}
 .ymd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 6px;font-size:13px;color:var(--ink)}
 .ymd-g{display:inline-flex;align-items:center;gap:5px}
-.ymd input{flex:none;width:40px;text-align:center;padding:6px 2px}
+.ymd .ymd-g input{margin-top:-1.9px}
+.ymd-c{padding-bottom:3.5px}   /* 冒號的墨跡在 x 高度附近，比中文字低約 1.8px，往上補 */   /* 「民國／年／月／日」的墨跡中心對準輸入框中心（字比框中心高約 .9px，框往上提） */
+.ymd input{flex:none;margin-top:-2.6px;width:40px;text-align:center;padding:calc(6px + var(--oc,.07em)) 2px calc(6px - var(--oc,.07em))}
 .ymd input.y{width:50px}
 .ymd span{flex:none;color:var(--muted);font-size:13px}
 .ymd .ymd-to{margin:0 4px;color:var(--ink)}
@@ -445,30 +452,73 @@ button:disabled:hover,button:disabled:active{transform:none}
 .ymd input[readonly]{cursor:pointer}
 .pick-pop{position:fixed;z-index:60;padding:12px;border-radius:var(--r-md);background:var(--pop);box-shadow:var(--pop-sh);animation:dlgIn var(--mo-base) var(--mo-out)}
 .pk-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.pk-head b{padding-top:1.2px}
 .pk-head button{width:36px;height:36px;min-height:0;padding:0;border:0}
 .pk-grid{display:grid;grid-template-columns:repeat(7,36px);gap:2px;text-align:center}
 .pk-grid span{font-size:13px;color:var(--muted);line-height:28px}
-.pk-grid button{width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:50%}
+.pk-grid button{width:36px;height:36px;min-height:0;padding:.3px 0 0;border:0;border-radius:50%}
 .pk-grid button.today{box-shadow:inset 0 0 0 1px var(--hair)}
 .pk-grid button.on,.pk-col button.on{background:var(--pri);color:var(--pri-ink)}
 .pk-cols{display:flex;gap:8px}
 .pk-col{display:grid;gap:2px;max-height:240px;overflow-y:auto;padding-right:2px}
-.pk-col button{width:56px;min-height:36px;padding:0;border:0;border-radius:var(--r-sm)}
-.tchips .chip span{min-height:34px;padding:5px 14px 5px}
+.pk-col button{width:56px;min-height:36px;padding:.8px 0 0;border:0;border-radius:var(--r-sm)}
+.tchips .chip span{min-height:34px;padding:calc(5px + var(--oc,.1em)) 14px calc(5px - var(--oc,.1em))}
 
 /* ===== 設定 ===== */
 .sw{display:inline-block;width:14px;height:14px;margin-right:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--blk),0 0 0 3px var(--hair)}
 #setDlg .chips{gap:8px}
 .mm-lbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mm-lbtn button{width:100%}.mm-hint{margin:0}
+
+/* ===== 頁首：首頁鍵＋行銷部標誌＋部門名（照 Working 看板 board.css「部門標題列」） ===== */
+:root:not([data-pal]),[data-pal="fin"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--acc2);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="fin"],[data-theme="dark"] [data-pal="fin"]{--mk-a:var(--acc);--mk-b:var(--ink);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-pal="b3"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--acc);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="b3"],[data-theme="dark"] [data-pal="b3"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-pal="ink"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--acc2);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="ink"],[data-theme="dark"] [data-pal="ink"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-pal="sage"]{--mk-a:color-mix(in srgb,var(--acc) 80%,var(--ink));--mk-b:var(--acc2);--mk-t:var(--acc2);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="sage"],[data-theme="dark"] [data-pal="sage"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-pal="mist"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--acc);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="mist"],[data-theme="dark"] [data-pal="mist"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-pal="fire"]{--mk-a:color-mix(in srgb,var(--acc) 85%,var(--ink));--mk-b:var(--acc2);--mk-t:color-mix(in srgb,var(--acc2) 75%,var(--ink));--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="fire"],[data-theme="dark"] [data-pal="fire"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-pal="pastel"]{--mk-a:color-mix(in srgb,var(--acc) 80%,var(--ink));--mk-b:var(--acc2);--mk-t:var(--acc2);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="pastel"],[data-theme="dark"] [data-pal="pastel"]{--mk-a:var(--acc);--mk-b:var(--ink);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-pal="neu"]{--mk-a:color-mix(in srgb,var(--acc) 85%,var(--ink));--mk-b:var(--ink);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="neu"],[data-theme="dark"] [data-pal="neu"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-pal="sun"]{--mk-a:color-mix(in srgb,var(--acc) 95%,var(--ink));--mk-b:var(--acc2);--mk-t:var(--acc2);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="sun"],[data-theme="dark"] [data-pal="sun"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-pal="sakura"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--acc2);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="sakura"],[data-theme="dark"] [data-pal="sakura"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-pal="forest"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:color-mix(in srgb,var(--acc) 90%,var(--ink));--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="forest"],[data-theme="dark"] [data-pal="forest"]{--mk-a:var(--acc);--mk-b:var(--ink);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-pal="ocean"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:color-mix(in srgb,var(--acc) 85%,var(--ink));--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="ocean"],[data-theme="dark"] [data-pal="ocean"]{--mk-a:var(--acc);--mk-b:var(--ink);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-pal="wisteria"]{--mk-a:var(--acc);--mk-b:color-mix(in srgb,var(--acc2) 95%,var(--ink));--mk-t:var(--acc);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"][data-pal="wisteria"],[data-theme="dark"] [data-pal="wisteria"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+.dhead{display:flex;align-items:center;gap:12px;flex:1;min-width:0;-webkit-user-select:none;user-select:none}
+.dh-btn{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--blk);box-shadow:var(--blk-sh);color:var(--ink);text-decoration:none;transition:transform .22s var(--ease),background-color .2s,color .2s}
+@media (hover:hover){.dh-btn:hover{transform:scale(1.05)}}
+.dh-btn:active{transform:scale(.96)}
+.dh-btn .ico{width:22px;height:22px;stroke-width:1.8}
+.dh-btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.dh-logo{flex:none;display:block;width:46px;height:46px;margin-left:2px;pointer-events:none}
+.dh-logo svg{display:block;width:100%;height:100%;overflow:visible}
+.dh-logo .dg-y{fill:var(--mk-a)}.dh-logo .dg-b{fill:var(--mk-b)}.dh-logo .dg-o{fill:var(--mk-c)}
+.dh-name{display:grid;min-width:0;margin:-1.8px 0 0;font-size:inherit;font-weight:400;line-height:1.15}
+.dh-en{font-family:"DM Sans",sans-serif;font-size:13px;font-weight:400;letter-spacing:.22em;line-height:1.5;margin-bottom:2px;color:var(--muted);white-space:nowrap}
+.dh-name b{font-size:22px;font-weight:700;letter-spacing:.08em;white-space:nowrap}
+@media (max-width:640px){.dtop{flex-wrap:wrap;row-gap:14px}.dtop .hctl{flex:1 0 100%;justify-content:space-between}.dhead{gap:10px}.dh-btn{width:44px;height:44px}.dh-logo{width:40px;height:40px;margin-left:0}}
 </style>
 </head>
 <body>
 <div class="page" id="page"><div class="wrap" id="wrap">
   <div class="dfix" id="dfix">
     <header class="dtop">
-      <h1 class="sec-h" id="ttl">IG 預覽</h1>
+      <div class="dhead"><a class="dh-btn dh-home" href="../home.html" aria-label="學生會首頁"><svg class="ico" viewBox="0 0 24 24"><path d="M4 11 12 4.5l8 6.5V18.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></svg></a><span class="dh-logo" aria-hidden="true"><svg viewBox="150 75.9 200 244" class="dg" data-d="marketing"><g class="dg-all"><path class="dg-b dg-p0" d="M218.55,208.66c1.14.6,2.3,1.22,3.42,1.9-.08-.85-.13-1.71-.13-2.57a27.43,27.43,0,0,1,.5-5.27c-1.78,1.26-3.64,2.35-5.53,3.44-.56.32-1.13.62-1.7.92A35.26,35.26,0,0,1,218.55,208.66Z"/><path class="dg-o dg-p1" d="M237.73,239.87a19.42,19.42,0,0,0-9.11-2.39c-.58,0-1.16,0-1.74,0-.74,0-1.5.13-1.43,1.1s.78.86,1.48.9a35.21,35.21,0,0,1,5.64.53,21.42,21.42,0,0,1,4.58,1.9,2,2,0,0,1,.76,1.26q.81,3.81,1.47,7.63a1.6,1.6,0,0,1-.47,1.23,64.43,64.43,0,0,1-26.1,14.21c-4.27,1.15-8.59,2.22-13,2a23.61,23.61,0,0,1-6.58-1.21c-5.05-1.79-7.21-5.82-7.63-10.93a34,34,0,0,1,.76-11.21,48.53,48.53,0,0,0,.58-19.61,32.21,32.21,0,0,1-.15-8.55c.52-4.29,3.63-6.88,8-7.28,3.85-.35,7.55.51,11.27,1.28,9.56,2,17.73,6.81,25.43,12.55,2.23,1.66,4.3,3.54,6.46,5.31a1.61,1.61,0,0,1,.59,1.61c-.28,2.85-.46,5.71-.67,8.57C237.77,239.07,237.76,239.36,237.73,239.87Z"/><path class="dg-o dg-p2" d="M263.58,239.31c-.42-3.26-.85-6.52-1.22-9.78a1.31,1.31,0,0,1,.38-1c11-9.81,23.18-17.23,38.17-19a23.88,23.88,0,0,1,5.21,0,8.33,8.33,0,0,1,7.87,8.42,45.81,45.81,0,0,1-.52,8.68,45.07,45.07,0,0,0,.66,17.88,33.15,33.15,0,0,1,.72,12.47c-.93,6.63-4.93,10.38-11.6,11.14-5.51.63-10.79-.56-16-2a64.76,64.76,0,0,1-24.87-13.39c-.64-.53-.64-1-.47-1.76.59-2.67,1.06-5.37,1.44-8.08a1.8,1.8,0,0,1,1-1.6,17.28,17.28,0,0,1,7.39-1.81q.87,0,1.74,0c.73,0,1.53.06,1.6-.89s-.83-1.13-1.56-1.08a55.15,55.15,0,0,0-5.88.55A30.73,30.73,0,0,0,263.58,239.31Z"/><path class="dg-o dg-p3" d="M260.26,239.25a46.69,46.69,0,0,1-2.26,13.5,3.13,3.13,0,0,1-2.16,2.09c-3.81,1.24-7.61,1.49-11.33-.2a3.26,3.26,0,0,1-1.73-1.83c-.86-3.81-2-7.65-2.13-11.52a149.73,149.73,0,0,1,.62-15.4,2.48,2.48,0,0,1,1.21-1.75,18.4,18.4,0,0,1,14.55-.45,2.29,2.29,0,0,1,1.74,2.13C259.21,230.3,259.76,234.77,260.26,239.25Z"/><path class="dg-y dg-p4" d="M272,208a21.85,21.85,0,0,0-30.06-20.2l-.61.27a21.53,21.53,0,0,0-6.53,4.52,22,22,0,0,0-5.14,8.07,21.72,21.72,0,0,0-.52,13c3.18,1.35,5.74,3.63,8.64,5.5.59.39,1.2.77,1.8,1.15h.21a2.33,2.33,0,0,1,.61-.44,23.81,23.81,0,0,1,18.82-.59,3.92,3.92,0,0,1,1.53.95c2.93-3.07,6.89-5,10.63-6.9A21.37,21.37,0,0,0,272,208Z"/><path class="dg-b dg-p5" d="M278,208a26.77,26.77,0,0,1-.14,2.69,56.75,56.75,0,0,1,11-4.6c14.83-4.23,23.15-2.11,26.37,1.26a8.06,8.06,0,0,1,1,1.29,65.66,65.66,0,0,0,1.41-13.52v-46.8c0-36.64-30.17-66.35-67.38-66.38a9.55,9.55,0,0,0-1.07,0c-36.82.53-66.39,30.08-66.39,66.35h69.35A65.23,65.23,0,0,1,243,181.61a28,28,0,0,1,7.18-.93A27.54,27.54,0,0,1,278,208Zm-17.74-78.51a8.06,8.06,0,0,1-8.08,7.26,9.43,9.43,0,0,1-1.06-.07,8.06,8.06,0,0,1-6.41-4.78A7.56,7.56,0,0,1,244,129v-.29a7.87,7.87,0,0,1,2.89-6.08,8.81,8.81,0,0,1,2.14-1.3,8.09,8.09,0,0,1,11.17,7.34v0a5.58,5.58,0,0,1,0,.71Z"/><path class="dg-y dg-p6" d="M265.51,261.28a14.81,14.81,0,0,1-2.61-1.89h-3.68a4.67,4.67,0,0,1-1.57.82c-4.91,1.55-9.79,1.86-14.58-.25a5.55,5.55,0,0,1-.93-.57h-2.6a14,14,0,0,1-1.83,1.24c-1,.53-2,1.16-3,1.7V310c0,2.15,1.44,3.89,3.22,3.89h25.69c1.78,0,3.22-1.74,3.22-3.89V262.05Z"/><path class="dg-b dg-p7" d="M222.89,267.36c-1.78.68-6.73,2.26-6.73,2.26h0c-1,.31-2.41.71-4.3,1.24-7.76,2.18-18.62,2.65-25.65-3.11-4.51-3.68-5.3-10.69-5.29-15.25L172.1,254a19.35,19.35,0,0,0,6.48,38.16l49.4-8.41V264.82S224.67,266.67,222.89,267.36Z"/><path class="dg-b dg-p8" d="M277.11,267.36c1.78.68,6.73,2.26,6.73,2.26h0c1,.31,2.41.71,4.3,1.24,7.76,2.18,18.62,2.65,25.65-3.11,4.51-3.68,5.3-10.69,5.29-15.25L327.9,254a19.35,19.35,0,1,1-6.48,38.16L272,283.76V264.82S275.33,266.67,277.11,267.36Z"/></g></svg></span><h1 class="dh-name"><span class="dh-en">MARKETING</span><b>行銷部</b></h1></div>
       <div class="hctl" data-for="ig">
         <div class="lseg" id="igSeg" role="tablist"><span class="lseg-lens"></span><button class="tab" role="tab" data-k="profile">個人檔案</button><button class="tab" role="tab" data-k="home">首頁</button></div>
+        <button class="rbtn sm lt1000" id="igStyleBtn" aria-label="切換預覽樣式"></button>
         <button class="rbtn sm lt1000" id="igPlus" aria-label="新增" aria-haspopup="menu"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       </div>
     </header>
@@ -489,13 +539,15 @@ button:disabled:hover,button:disabled:active{transform:none}
             <div class="btns">
               <button class="primary" data-ig="newPost">貼文</button>
               <button class="primary" data-ig="story">限時動態</button>
-              <button data-ig="avatar">更換頭貼</button>
+              <button data-ig="placeholder">佔位貼文</button>
               <button data-ig="highlight">精選動態</button>
+              <button data-ig="avatar">更換頭貼</button>
+              <button data-ig="profile">編輯個人檔案</button>
             </div>
-            <button style="width:100%;margin-top:10px" data-ig="profile">編輯個人檔案</button>
           </div>
           <div class="blk" data-fx>
             <h2 class="sec-h">顯示</h2>
+            <div class="lseg ig-style" id="igStyle" role="tablist" aria-label="預覽樣式"><span class="lseg-lens"></span><button class="tab" role="tab" data-k="phone">手機樣式</button><button class="tab" role="tab" data-k="desk">桌面樣式</button></div>
             <div class="checks">
               <label class="fld-check"><input type="checkbox" id="igVisitor">訪客視角</label>
               <label class="fld-check"><input type="checkbox" id="igGapless">格線無間隙</label>
@@ -585,7 +637,7 @@ button:disabled:hover,button:disabled:active{transform:none}
                 <label class="fld" id="cmOtherT" hidden>其他<input data-k="t.otherT" maxlength="40"></label>
               </div>
               <div class="fld">受任時間<div class="ymd"><span class="ymd-g"><span>民國</span><input class="y" data-k="from.y" inputmode="numeric" maxlength="3" aria-label="年"><span>年</span><input data-k="from.m" inputmode="numeric" maxlength="2" aria-label="月"><span>月</span><input data-k="from.d" inputmode="numeric" maxlength="2" aria-label="日"><span>日</span></span><span class="ymd-to">至</span><span class="ymd-g"><span>民國</span><input class="y" data-k="to.y" inputmode="numeric" maxlength="3" aria-label="年"><span>年</span><input data-k="to.m" inputmode="numeric" maxlength="2" aria-label="月"><span>月</span><input data-k="to.d" inputmode="numeric" maxlength="2" aria-label="日"><span>日</span></span></div></div>
-              <div class="fld">第一次設計會議時間<div class="ymd"><span class="ymd-g"><span>民國</span><input class="y" data-k="meet.y" inputmode="numeric" maxlength="3" aria-label="年"><span>年</span><input data-k="meet.m" inputmode="numeric" maxlength="2" aria-label="月"><span>月</span><input data-k="meet.d" inputmode="numeric" maxlength="2" aria-label="日"><span>日</span></span><span class="ymd-g"><input data-k="meet.h" inputmode="numeric" maxlength="2" aria-label="時"><span>:</span><input data-k="meet.mi" inputmode="numeric" maxlength="2" aria-label="分"></span></div></div>
+              <div class="fld">第一次設計會議時間<div class="ymd"><span class="ymd-g"><span>民國</span><input class="y" data-k="meet.y" inputmode="numeric" maxlength="3" aria-label="年"><span>年</span><input data-k="meet.m" inputmode="numeric" maxlength="2" aria-label="月"><span>月</span><input data-k="meet.d" inputmode="numeric" maxlength="2" aria-label="日"><span>日</span></span><span class="ymd-g"><input data-k="meet.h" inputmode="numeric" maxlength="2" aria-label="時"><span class="ymd-c">:</span><input data-k="meet.mi" inputmode="numeric" maxlength="2" aria-label="分"></span></div></div>
               <label class="fld">詳細行銷內容<textarea data-k="detail" rows="6"></textarea></label>
             </div>
           </div>
@@ -733,7 +785,7 @@ svg{display:block}
 .stats span{font-size:13px}
 .bio{margin-top:12px;white-space:pre-wrap;word-break:break-word}
 .pbtns{display:flex;gap:6px;margin:14px 0 4px}
-.pbtns button{flex:1;height:34px;border-radius:8px;background:var(--fill);font-weight:600;font-size:14px;transition:background .15s}
+.pbtns button{flex:1;height:34px;padding-top:1.7px;border-radius:8px;background:var(--fill);font-weight:600;font-size:14px;transition:background .15s}
 .pbtns button:active{background:var(--fill-press)}
 .pbtns button.blue{background:var(--blue);color:#fff}
 .hls{display:flex;gap:16px;overflow-x:auto;padding:12px 16px 2px}
@@ -755,6 +807,9 @@ svg{display:block}
 .gridwrap.gapless{--gap:0px}
 .tile{position:relative;aspect-ratio:3/4;max-width:100%;background:var(--tile);overflow:hidden;display:block;-webkit-touch-callout:none;user-select:none}
 .tile img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none;user-select:none;pointer-events:none}
+.ph{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;padding:12px;color:var(--muted);font-size:13px;text-align:center;background:var(--tile)}
+.ph .ico{width:28px;height:28px}
+.tile .ph .ico{width:24px;height:24px}
 .tile .badge{position:absolute;top:7px;right:7px;width:20px;height:20px;color:#fff;stroke-width:2;filter:drop-shadow(0 0 2px rgba(0,0,0,.45))}
 .tile:active img{opacity:.85}
 .tile.ph{opacity:.25}
@@ -870,6 +925,7 @@ textarea::placeholder{color:var(--muted)}
 #toast.in{opacity:1;transform:translate(-50%,0)}
 
 
+@media (max-width:735px){.stats{margin-top:-2.4px}}   /* 數字＋標籤的墨跡中心對準頭貼中心 */
 /* desktop web layout: same content, laid out like the website */
 @media (min-width:736px){
   .top{width:100%;max-width:975px;margin:0 auto;height:60px;padding:0 20px}
@@ -1109,7 +1165,7 @@ function avatar(size, { acc = A, story = 'auto', plus = false, border } = {}){
 function aspectOf(p){
   if (p.aspect === '1:1') return 1;
   if (p.aspect === '4:5') return .8;
-  const f = p.images[0]; return Math.min(1.91, Math.max(.8, f.w / f.h));
+  const f = p.images[0]; if (!f) return .8; return Math.min(1.91, Math.max(.8, f.w / f.h));
 }
 function cardHTML(p){
   const n = p.images.length;
@@ -1117,7 +1173,7 @@ function cardHTML(p){
     <div class="chead">${avatar(32, { border:2 })}<span class="who">${esc(A.profile.username)}</span>
       <button class="iconbtn" data-act="postmenu" aria-label="更多">${ico('dots')}</button></div>
     <div class="media" style="aspect-ratio:${aspectOf(p)}">
-      <div class="slides">${p.images.map(im => `<img src="${url(im.blob)}" alt="" draggable="false">`).join('')}</div>
+      ${n ? `<div class="slides">${p.images.map(im => `<img src="${url(im.blob)}" alt="" draggable="false">`).join('')}</div>` : phHTML('還沒放圖片，按右上角 ⋯ 編輯')}
       ${n > 1 ? `<span class="count">1/${n}</span><button class="nav l" hidden aria-label="上一張">${ico('chevL')}</button><button class="nav r" aria-label="下一張">${ico('chevR')}</button>` : ''}
     </div>
     <div class="acts">${ico('heart')}${ico('chat')}${ico('send')}<span class="sp"></span>${ico('save')}
@@ -1200,7 +1256,7 @@ function render(){
       <div class="ptabs"><div class="on">${ico('grid')}</div></div>
       <div class="gridwrap ${gapless ? 'gapless' : ''}" id="gridwrap">
         ${list.length ? `<div class="grid">${list.map(p => `<button class="tile" data-id="${p.id}" aria-label="貼文">
-          <img src="${url(p.images[0].blob)}" alt="" style="object-position:${p.focus ? `${p.focus.x}% ${p.focus.y}%` : '50% 50%'}">
+          ${p.images.length ? `<img src="${url(p.images[0].blob)}" alt="" style="object-position:${p.focus ? `${p.focus.x}% ${p.focus.y}%` : '50% 50%'}">` : phHTML('')}
           ${p.pinned ? ico('pin', 'ico badge') : p.images.length > 1 ? ico('multi', 'ico badge') : ''}</button>`).join('')}</div>` : (visitor ? '' : emptyHTML())}
       </div>`;
     const grid = main.querySelector('.grid'); if (grid) wireGrid(grid);
@@ -1413,6 +1469,7 @@ function profileMenu(){
 function newMenu(){
   menu([
     { label: '貼文', icon: 'image', run: startPost },
+    { label: '佔位貼文（先不放圖）', icon: 'grid', run: addPlaceholder },
     { label: '限時動態', icon: 'story', run: addStories },
     { label: '精選動態', icon: 'ring', run: () => { if (view !== 'profile') go('profile'); editHighlight(null); } },
     { label: '更換頭貼', icon: 'face', run: changeAvatar },
@@ -1429,6 +1486,12 @@ async function addStories(){
   if (!n) return toast('這個檔案無法讀取');
   A.seen = false; save(); render(); toast(`已新增 ${n} 則限動`);
 }
+// 佔位貼文：先排版位，圖片之後從「編輯」放進去
+function addPlaceholder(){
+  A.posts.unshift({ id: uid(), images: [], aspect: '4:5', caption: '', t: Date.now() });
+  save(); go(view === 'posts' ? 'profile' : view); toast('已新增佔位貼文，要放圖時按編輯');
+}
+const phHTML = (txt) => `<div class="ph">${ico('image')}${txt ? `<span>${txt}</span>` : ''}</div>`;
 async function startPost(){
   const files = await pick(true); if (!files.length) return;
   const imgs = [];
@@ -1456,7 +1519,7 @@ function composer(draft, editId){
   };
   const paint = () => {
     prev.style.aspectRatio = aspectOf(draft);
-    prev.querySelector('img').src = url(draft.images[cur].blob);
+    prev.innerHTML = draft.images.length ? `<img src="${url(draft.images[cur].blob)}" alt="">` : phHTML('還沒有圖片，按下面的 ＋ 加入');
     el.querySelector('#pills').innerHTML = [['orig','原始'],['1:1','1:1'],['4:5','4:5']].map(([k, l]) => `<button class="pill ${draft.aspect === k ? 'on' : ''}" data-a="${k}">${l}</button>`).join('');
     el.querySelector('#thumbs').innerHTML = draft.images.map((im, i) => `<div class="th ${i === cur ? 'on' : ''}" data-t="${i}"><img src="${url(im.blob)}" alt="">
       ${draft.images.length > 1 ? `<button class="x" data-x="${i}" aria-label="移除">${ico('close')}</button>` : ''}</div>`).join('')
@@ -1494,7 +1557,7 @@ function postMenu(id){
       if (!p.pinned && A.posts.filter(x => x.pinned).length >= 3) return toast('最多置頂 3 則');
       p.pinned = !p.pinned; save(); render(); toast(p.pinned ? '已置頂' : '已取消置頂');
     } },
-    { label: '調整個人檔案縮圖', icon: 'crop', run: () => adjustThumb(p) },
+    p.images.length && { label: '調整個人檔案縮圖', icon: 'crop', run: () => adjustThumb(p) },
     i > 0 && { label: '往前移', icon: 'up', run: () => move(-1) },
     i < A.posts.length - 1 && { label: '往後移', icon: 'down', run: () => move(1) },
     { label: '下載這則預覽圖', icon: 'dl', run: () => shoot('card', id) },
@@ -1762,7 +1825,7 @@ async function importBackup(){
     const j = JSON.parse(await f.text());
     if (j.app !== 'post-preview' || !Array.isArray(j.accounts) || !j.accounts.length) throw 0;
     const accs = (await dec(j.accounts)).map(a => normalize({ ...a, id: uid() }));
-    accs.forEach(a => { a.posts = a.posts.filter(p => p && p.images?.length && p.images.every(im => im.blob)); a.stories = a.stories.filter(s => s?.blob); });
+    accs.forEach(a => { a.posts = a.posts.filter(p => p && Array.isArray(p.images) && p.images.every(im => im.blob)); a.stories = a.stories.filter(s => s?.blob); });
     D.accounts.push(...accs); useAcc(accs[0].id); save(); go('profile'); toast(`已匯入 ${accs.length} 個帳號`);
   } catch(e) { toast('不是可用的備份檔'); }
 }
@@ -1776,7 +1839,7 @@ window.IG = {
   use(id){ useAcc(id); save(); go(view === 'posts' ? 'profile' : view); toast(`已切換到 ${A.profile.username}`); },
   addAccount(){ const a = blankAccount(); D.accounts.push(a); useAcc(a.id); save(); go('profile'); setTimeout(editProfile, 340); },
   accounts: () => accountSheet(),
-  newMenu: () => newMenu(), newPost: () => startPost(), story: () => addStories(), avatar: () => changeAvatar(), profile: () => editProfile(),
+  newMenu: () => newMenu(), newPost: () => startPost(), placeholder: () => addPlaceholder(), story: () => addStories(), avatar: () => changeAvatar(), profile: () => editProfile(),
   highlight: () => { if (view !== 'profile') go('profile'); editHighlight(null); },
   setVisitor(v){ visitor = v; prefSet('visitor', v); render(); },
   setGapless(v){ gapless = v; prefSet('gapless', v); render(); },
@@ -2378,7 +2441,6 @@ let curTab="ig";
 function showTab(k){
   curTab=k;
   document.querySelectorAll(".sgroup").forEach(s=>s.classList.toggle("cur",s.dataset.sec===k));
-  $("#ttl").textContent=TTL[k][0];
   document.querySelectorAll(".hctl").forEach(h=>h.hidden=h.dataset.for!==k);
   if(isPhone())$("#sc").scrollTop=0;else $("#page").scrollTop=0;
   $("#wrap").classList.remove("sc-run");
@@ -2437,6 +2499,20 @@ $("#igVisitor").addEventListener("change",e=>igCall("setVisitor",e.target.checke
 $("#igGapless").addEventListener("change",e=>igCall("setGapless",e.target.checked));
 $("#igSafe").addEventListener("change",e=>{igCall("setSafe",e.target.checked);toast(e.target.checked?"看限動時會顯示安全範圍":"已關閉安全範圍")});
 $("#igPlus").addEventListener("click",()=>igCall("newMenu"));
+/* 預覽樣式：手機／桌面，自己選；沒選過就跟著裝置（寬 1000 以上桌面） */
+const IG_ICO={phone:'<svg class="ico" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>',desk:'<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></svg>'};
+let igStyle=null;try{igStyle=localStorage.getItem("mk-igstyle")}catch(_){}
+const igStyleNow=()=>igStyle||(innerWidth>=1000?"desk":"phone");
+function igFit(){
+  const st=igStyleNow(),box=$(".phone");box.dataset.style=st;igf.style.width=igf.style.height=igf.style.transform="";
+  if(st==="desk"){const W=box.clientWidth,BW=1100;if(W<BW){const s=W/BW;igf.style.width=BW+"px";igf.style.height=box.clientHeight/s+"px";igf.style.transform=`scale(${s})`}}
+  if(segs.igs&&segs.igs.cur!==st)segs.igs.set(st);
+  const b=$("#igStyleBtn");b.innerHTML=IG_ICO[st];b.setAttribute("aria-label",st==="desk"?"目前是桌面樣式，按一下換成手機樣式":"目前是手機樣式，按一下換成桌面樣式");
+}
+const igSetStyle=k=>{igStyle=k;try{localStorage.setItem("mk-igstyle",k)}catch(_){}igFit()};
+segs.igs=liquidSeg($("#igStyle"),igSetStyle);segs.igs.set(igStyleNow(),true);
+$("#igStyleBtn").addEventListener("click",()=>{igSetStyle(igStyleNow()==="desk"?"phone":"desk");toast(igStyleNow()==="desk"?"桌面樣式":"手機樣式")});
+addEventListener("resize",igFit);igFit();
 
 /* ================= 2. 合併列印 ================= */
 const MM={name:"",bytes:null,pages:[],page:0,fields:[],cur:0,rows:[],mode:"pick",rec:0,draw:false};
@@ -2954,7 +3030,7 @@ cmFill();
 /* ================= 開始 ================= */
 {let k="ig";try{k=localStorage.getItem("mk-tab")||"ig"}catch(_){}if(!TTL[k])k="ig";bar.set(k,true);
   document.querySelectorAll(".sgroup").forEach(s=>s.classList.toggle("cur",s.dataset.sec===k));
-  $("#ttl").textContent=TTL[k][0];document.querySelectorAll(".hctl").forEach(h=>h.hidden=h.dataset.for!==k);curTab=k}
+  document.querySelectorAll(".hctl").forEach(h=>h.hidden=h.dataset.for!==k);curTab=k}
 addEventListener("resize",()=>{if(curTab==="mm"&&MM.bytes)mmView()});
 
 </script>
