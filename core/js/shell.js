@@ -157,8 +157,8 @@ function suLogoColor(label){
   const nm=document.getElementById("dhName"),en=document.getElementById("dhEn");
   if(nm)nm.textContent=CFG.dept.name||"";
   if(en){en.textContent=DEPT_EN[CFG.deptId]||"";en.hidden=!en.textContent}
-  /* 部門標誌放進頁面（不用 <img>）：深色時標誌裡的藍改成白、秘書處的白色零件跟著標題列的底色，都要 CSS 吃得到（board.css「部門標誌」段） */
-  const lg=document.querySelector(".dhead .dh-logo");if(lg)PageFx.svg(deptLogo(CFG.deptId)).then(s=>{if(s&&!lg.firstChild)lg.append(s)});
+  /* 部門標誌放進頁面（不用 <img>）：深色時標誌裡的藍改成白、秘書處的白色零件跟著標題列的底色，都要 CSS 吃得到（board.css「部門標誌」段）。專案頁不放活動部的標誌，換成專案自己的圖示（views.js 的 projLogo） */
+  const lg=document.querySelector(".dhead .dh-logo");if(lg&&!PROJ_ID)PageFx.svg(deptLogo(CFG.deptId)).then(s=>{if(s&&!lg.firstChild)lg.append(s)});
   /* 固定區的高度（黏在下面的卡片、捲動定位、卡片高度用）：--dhd-h＝標題列，--dtop-h＝標題列＋搜尋列；高度＝區塊高＋黏住時的 top（負值，往上多出的內距捲到畫面外） */
   const dt=document.getElementById("dTop"),dr=document.getElementById("dsRow");
   if(dt&&dr){const sync=()=>{const h=Math.max(0,Math.round(dt.offsetHeight+(parseFloat(getComputedStyle(dt).top)||0))),s=document.documentElement.style;

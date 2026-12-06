@@ -27,7 +27,7 @@ const ISS=CFG.deptId==="events"?"專案":"議題";
    但只看這一個專案、而且簡化（活動期間用的臨時區塊）：只有即時回報、完成紀錄兩個分頁；標題列是專案名稱＋日期與倒數，只列「母專案」是它的卡片，
    在這裡新增的卡片自動掛在它底下；專案結案後整頁唯讀（store.js 的 boardLocked）。資料仍然存在活動部（卡片的 issueId），權限、規則都不變。
    找不到這個專案（刪了、網址打錯）＝當成一般的活動部看板。判斷與篩選在 render.js 的 projCur／inProj */
-const PROJ_ID=(()=>{if(CFG.deptId!=="events")return "";try{return new URLSearchParams(location.search).get("proj")||""}catch(_){return ""}})();
+const PROJ_ID=(()=>{if(CFG.deptId!=="events")return "";try{return (new URLSearchParams(location.search).get("proj")||"").replace(/^events__/,"")}catch(_){return ""}})();
 /* 底部工具列的分頁（區塊）：完成紀錄併進即時回報的部門（mergeDone）不另外算一區；secOf＝某一區實際在哪個分頁裡 */
 const secTab=k=>secOn(k)&&!(k==="done"&&CFG.mergeDone)&&!(k==="progress"&&PROJ_ID);   /* 專案頁只有即時回報、完成紀錄兩個分頁（專案的階段、日期、結案在活動部看板的「專案」分頁管） */
 const secOf=k=>k==="done"&&CFG.mergeDone?"live":k;
