@@ -1,18 +1,20 @@
 /* 核心｜點名，秘書處端（07，docs/architecture/data-model.md 第 5 節；設定檔 meeting:true 的秘書處看板、firestore 模式）
-   「會議」分頁的一張卡片 #attPanel：
-   - 名冊：「匯入名冊」貼上一行一人（部門 職稱 姓名）。名冊由秘書處自己維護，不從帳號帶（帳號的角色不是會議出席名單）；已有的（同部門同姓名）略過，不會重複。
-   - 整理名冊（2026-11-21）：「名冊」進入整理模式（再按一次或「完成」離開）；模式裡「+ 成員」一筆一筆新增（部門、職稱、姓名）、「匯入名冊」批次貼上，點任何一個人開編輯視窗（改部門、職稱、姓名；取消「在名冊中」＝停用，不再出現在點名，過去的紀錄還在，勾回來＝恢復）。不刪文件。
-   - 部門：名冊上方一排部門膠囊，只看某個部門的人（點名與整理都適用）；數字與複製結果仍是全部。
-   - 複製結果：「複製結果」把這一場的出席數與出席、請假、缺席、還沒點的名單複製成文字。
-   - 場次：「+ 場次」新增一次點名（名稱＋日期）；上面一排場次膠囊（最近 40 場，新的在前），一次點一場；「改場次」改選到那一場的名稱、日期。
-   - 點名：每個人一顆按鈕，點一下依序換 出席→請假→缺席→還沒點→出席（實心＝出席、外框＝請假、斜紋＝缺席、平面＝還沒點，DESIGN-next 第三節）。
-     畫面先換、背景寫入；寫入失敗就換回來並提示。退回「還沒點」＝紀錄的 status 寫成 none（規則不讓秘書處刪除文件）。
-   - 其餘都出席（2026-12-06）：「其餘 N 人都出席」把畫面上（選了部門就只有那個部門）還沒點的人一次記成出席，先確認。
-   - 統計（2026-12-06）：「統計」進統計模式：最近幾場有點名的會議裡，每個人出席、請假、缺席各幾次與出席率（出席 ÷ 已點名的次數），可下載 CSV（每人每場一格）。
-   - 給會議資料用的介面：atSummary(日期) → 那一天的場次的點名結果（人數、名單、一行摘要），沒有就是 null。
+   「會議」分頁的一張卡片 #attPanel。2026-12-06 重排（DievE：太亂、功能太多；不要先設定是第幾次會議，打開就能點，匯出 PDF 時才打標題）：
+   - 點名頁（AT.page 空）：一行人數（出席／應到、請假、缺席）→ 一個部門一段、每人一顆按鈕 →「其餘 N 人都出席」（先確認）→「匯出 PDF」。
+     畫面上沒有「場次」：打開就是今天的點名；第一次點人時才在背後建一筆今天的紀錄（attendanceSessions，名稱固定「點名」、日期＝今天）。
+     點法：點一下＝出席（再點一下＝還沒點）；長按＝跳出「出席｜請假｜缺席」三格，手指滑到要的那一格放開（放開時沒滑到任何一格＝留著讓你點；選到原本的狀態＝退回還沒點）。
+     實心＝出席、外框＝請假、斜紋＝缺席、平面＝還沒點（DESIGN-next 第三節）。畫面先換、背景寫入；寫入失敗就換回來並提示。
+     退回「還沒點」＝紀錄的 status 寫成 none（規則不讓秘書處刪除文件）。
+   - 匯出 PDF：用工作報告的預覽頁（report.js 的 openReport）開一張點名表，標題在紙上直接改，再按「存成 PDF」。
+   - 管理頁（AT.page＝menu，標題列唯一一顆按鈕進出）：名冊、出席統計、之前的點名、複製結果。
+   - 名冊頁（roster）：上傳試算表（.xlsx／.csv，三欄 部門、職稱、姓名；匯入前先預覽新增、更新職稱、對不上的列）、貼上名單（一行一人）、+ 成員；
+     點一個人開編輯視窗（部門、職稱、姓名；取消「在名冊中」＝停用，不再出現在點名，過去的紀錄還在）。不刪文件。名冊由秘書處自己維護，不從帳號帶。
+   - 統計頁（stats）：最近幾次有點名的紀錄裡，每個人出席、請假、缺席各幾次與出席率（出席 ÷ 已點名的次數），可下載 CSV（每人每次一格）。
+   - 之前的點名（past）：最近 40 次，點一筆回去看或改；「再開一次新的點名」＝同一天要點第二次時用。
+   - 給會議資料用的介面：atSummary(日期) → 那一天的點名結果（人數、名單、一行摘要），沒有就是 null。
    - 只有秘書處編輯者以上與總管理員看得到整張卡（個人出缺席資料不公開；規則同樣擋，這裡只管顯示）。
    資料讀寫在 attendance-fs.js（ES module，用到才載入）。畫面插入的文字一律 esc。 */
-const AT={key:"",members:undefined,sessions:[],sel:"",recs:{},loading:false,err:"",html:null,busy:false,edit:false,dept:"",stats:false,all:null};   /* edit：整理名冊中；dept：只看某個部門（空＝全部）；stats：統計模式；all：統計用的各場結果 {場次ID:{成員ID:狀態}}（沒讀過＝null） */
+const AT={key:"",members:undefined,sessions:[],sel:"",recs:{},loading:false,err:"",html:null,busy:false,page:"",all:null,mk:null};   /* sel：正在點的那一筆（空＝今天還沒開始點）；page：""＝點名｜menu｜roster｜stats｜past；all：統計用的各次結果 {場次ID:{成員ID:狀態}}（沒讀過＝null）；mk：正在背後建今天那一筆 */
 const AT_ST=["present","leave","absent"],AT_LB={present:"出席",leave:"請假",absent:"缺席"},AT_CL={present:"on",leave:"lv",absent:"ab"};
 const AT_ERR={"permission-denied":"沒有權限，沒有變更",unavailable:"沒有連上網路，沒有變更"};
 const atMod=()=>storeModLoad("attendance-fs.js","board-attendance-ready","BoardAttendance");
@@ -29,47 +31,62 @@ async function atLoad(){
   if(AT.loading)return;AT.loading=true;AT.err="";
   try{
     const B=await atMod();[AT.members,AT.sessions]=await Promise.all([B.members(CFG.firebase),B.sessions(CFG.firebase)]);
-    if(!AT.sessions.some(s=>s.id===AT.sel))AT.sel=AT.sessions[0]?AT.sessions[0].id:"";
+    if(!AT.sessions.some(s=>s.id===AT.sel))AT.sel=(AT.sessions.find(s=>s.date===today())||{id:""}).id;   /* 預設＝今天的那一筆（同一天有幾筆取最新的）；今天還沒點過＝空 */
     AT.recs=AT.sel?await B.records(CFG.firebase,AT.sel):{};AT.all=null;
-    if(AT.stats)AT.all=await B.recordsFor(CFG.firebase,AT.sessions.map(s=>s.id));
+    if(AT.page==="stats")AT.all=await B.recordsFor(CFG.firebase,AT.sessions.map(s=>s.id));
   }catch(e){console.error("點名讀取失敗",e);AT.err=e&&e.code==="permission-denied"?"沒有權限讀取點名資料":"讀取失敗，請稍後再試"}
   AT.loading=false;renderAttendance(true);
 }
 const atCount=ms=>{const c={present:0,leave:0,absent:0};ms.forEach(m=>{const s=AT.recs[m.id];if(c[s]!==undefined)c[s]++});c.none=ms.length-c.present-c.leave-c.absent;return c};
 const atGroups=ms=>{const gs=[];ms.forEach(m=>{const g=gs[gs.length-1];if(g&&g.dept===m.dept)g.ms.push(m);else gs.push({dept:m.dept,ms:[m]})});return gs};
-const atAddBtns=`<button type="button" class="icon" data-at="add">+ 成員</button><button type="button" class="icon" data-at="import">匯入名冊</button>`;
+const atAddBtns=`<button type="button" class="icon" data-at="upload">上傳試算表</button><button type="button" class="icon" data-at="import">貼上名單</button><button type="button" class="icon" data-at="add">+ 成員</button>`;
+const atHead=(g,n)=>`<h3 class="at-h">${esc(g.dept||"（沒有部門）")}<span class="num">${n}</span></h3>`;
 function atHTML(){
   if(AT.err)return `<p class="sub at-st">${esc(AT.err)}</p>`;
   if(AT.members===undefined)return `<p class="sub at-st">讀取中…</p>`;
-  const all=atSorted(AT.edit),act=atSorted();
-  if(!AT.members.length)return `<p class="sub at-st">還沒有名冊。一筆一筆新增，或貼上名單一次匯入（一行一人：部門、職稱、姓名）。</p><div class="at-bar">${atAddBtns}</div>`;
-  const depts=[...new Set(all.map(m=>m.dept))];if(AT.dept&&!depts.includes(AT.dept))AT.dept="";
-  const dp=depts.length>1?`<div class="wk-depts at-dept" role="tablist" aria-label="部門">${["",...depts].map(d=>`<button type="button" role="tab" class="wk-d" data-at="dept" data-d="${esc(d)}" aria-selected="${d===AT.dept}">${d?esc(d):"全部"}</button>`).join("")}</div>`:"";
-  const shown=AT.dept?all.filter(m=>m.dept===AT.dept):all,dh=g=>`<h3 class="at-h">${esc(g.dept||"（沒有部門）")}<span class="num">${AT.edit?g.ms.length:g.ms.filter(m=>AT.recs[m.id]==="present").length+"/"+g.ms.length}</span></h3>`;
-  if(AT.edit)return `<div class="at-bar">${atAddBtns}</div>${dp}`+atGroups(shown).map(g=>dh(g)+`<div class="at-grid">${g.ms.map(m=>`<button type="button" class="at-m${m.active?"":" off"}" data-at="edit1" data-id="${esc(m.id)}" aria-label="編輯 ${esc(m.role)} ${esc(m.name)}"><span class="nm">${esc(m.name)}<small>${esc(m.role)}</small></span><i>${m.active?"編輯":"停用中"}</i></button>`).join("")}</div>`).join("");
-  if(AT.stats)return atStatsHTML(dp,shown);
-  const s=atSess(),pick=AT.sessions.length?`<div class="wk-depts at-pick" role="tablist" aria-label="場次">${AT.sessions.map(x=>`<button type="button" role="tab" class="wk-d" data-at="pick" data-id="${esc(x.id)}" aria-selected="${x.id===AT.sel}">${esc(x.title)}<span class="num">${esc(x.date.slice(5).replace("-","/"))}</span></button>`).join("")}</div>`:"";
-  if(!s)return pick+`<p class="sub at-st">還沒有點名場次。按「+ 場次」開始第一次點名。</p>`;
-  const c=atCount(act),n0=atRest().length;
-  return pick+dp+`<div class="at-sum"><div><b class="num">${c.present}</b><small>出席</small></div><div><b class="num">${c.leave}</b><small>請假</small></div><div><b class="num">${c.absent}</b><small>缺席</small></div><div><b class="num">${c.none}</b><small>還沒點</small></div></div>`
-    +`<div class="at-bar">${n0?`<button type="button" class="icon" data-at="rest">其餘 ${n0} 人都出席</button>`:""}<button type="button" class="icon" data-at="editsess">改場次</button></div>`
-    +atGroups(shown).map(g=>dh(g)+`<div class="at-grid">${g.ms.map(m=>{const st=AT.recs[m.id];
-      return `<button type="button" class="at-m${st?" "+AT_CL[st]:""}" data-at="mark" data-id="${esc(m.id)}" aria-label="${esc(m.role)} ${esc(m.name)}：${st?AT_LB[st]:"還沒點"}"><span class="nm">${esc(m.name)}<small>${esc(m.role)}</small></span><i>${st?AT_LB[st]:"還沒點"}</i></button>`}).join("")}</div>`).join("");
+  if(AT.page==="menu")return atMenuHTML();
+  if(AT.page==="roster")return atRosterHTML();
+  if(AT.page==="stats")return atStatsHTML();
+  if(AT.page==="past")return atPastHTML();
+  const act=atSorted();
+  if(!act.length)return `<p class="sub at-st">還沒有名冊。上傳試算表（三欄：部門、職稱、姓名），或貼上名單、一筆一筆新增。</p><div class="at-bar">${atAddBtns}</div>`;
+  const s=atSess(),md=d=>esc(d.slice(5).replace("-","/")),c=atCount(act),n0=atRest().length,any=act.length-n0;
+  return (s&&s.date!==today()?`<button type="button" class="at-row at-back" data-at="today">正在看 ${md(s.date)} 的點名<small>回今天 ›</small></button>`:"")
+    +`<p class="at-line"><span><b class="num">${c.present}</b>／${act.length} 出席</span><span>請假 <i class="num">${c.leave}</i></span><span>缺席 <i class="num">${c.absent}</i></span></p>`
+    +`<p class="sub at-st">點一下＝出席；長按可以選請假、缺席。</p>`
+    +atGroups(act).map(g=>atHead(g,g.ms.filter(m=>AT.recs[m.id]==="present").length+"/"+g.ms.length)+`<div class="at-grid">${g.ms.map(m=>{const st=AT.recs[m.id];
+      return `<button type="button" class="at-m${st?" "+AT_CL[st]:""}" data-at="mark" data-id="${esc(m.id)}" aria-label="${esc(m.role)} ${esc(m.name)}：${st?AT_LB[st]:"還沒點"}"><span class="nm">${esc(m.name)}<small>${esc(m.role)}</small></span><i>${st?AT_LB[st]:"還沒點"}</i></button>`}).join("")}</div>`).join("")
+    +(n0?`<button type="button" class="primary at-go" data-at="rest">其餘 ${n0} 人都出席</button>`:"")
+    +(any?`<button type="button" class="${n0?"":"primary "}at-go" data-at="pdf">匯出 PDF</button>`:"");
 }
-/* 畫面上（照部門膠囊）還沒點的人：「其餘都出席」的對象 */
-const atRest=()=>atSorted().filter(m=>(!AT.dept||m.dept===AT.dept)&&!AT.recs[m.id]);
+/* 管理頁：一列一件事 */
+function atMenuHTML(){
+  const n=AT.members.filter(m=>m.active).length,row=(k,t,sub)=>`<button type="button" class="at-row" data-at="${k}">${t}<small>${sub}</small></button>`;
+  return `<div class="at-menu">`+row("roster","名冊",`${n} 人 ›`)+(AT.sessions.length?row("stats","出席統計","可下載 ›")+row("past","之前的點名",`${AT.sessions.length} 次 ›`):"")
+    +(atSess()?row("copy","複製結果","貼到 LINE 或會議記錄"):"")+`</div>`;
+}
+/* 之前的點名：最近 40 次（新的在前），點一筆回去看或改 */
+function atPastHTML(){
+  return `<div class="at-menu"><button type="button" class="at-row" data-at="newsess">再開一次新的點名<small>＋</small></button>${AT.sessions.map(x=>`<button type="button" class="at-row" data-at="pick" data-id="${esc(x.id)}" aria-selected="${x.id===AT.sel}">${esc(x.date.replaceAll("-","/"))}<small>${esc(x.title)}</small></button>`).join("")}</div>`;
+}
+/* 名冊頁：全部的人（含停用），點人編輯 */
+function atRosterHTML(){
+  return `<div class="at-bar">${atAddBtns}</div>`+atGroups(atSorted(true)).map(g=>atHead(g,g.ms.length)+`<div class="at-grid">${g.ms.map(m=>`<button type="button" class="at-m${m.active?"":" off"}" data-at="edit1" data-id="${esc(m.id)}" aria-label="編輯 ${esc(m.role)} ${esc(m.name)}"><span class="nm">${esc(m.name)}<small>${esc(m.role)}</small></span>${m.active?"":"<i>停用中</i>"}</button>`).join("")}</div>`).join("");
+}
+/* 還沒點的人：「其餘都出席」的對象 */
+const atRest=()=>atSorted().filter(m=>!AT.recs[m.id]);
 /* 統計：只算有人被點過的場次；每個人 出席、請假、缺席 次數，出席率＝出席 ÷ 三者合計（還沒點的不算） */
 function atStats(){
   const ss=AT.sessions.filter(s=>AT.all&&Object.keys(AT.all[s.id]||{}).length),by={};
   atSorted().forEach(m=>{const c={present:0,leave:0,absent:0};ss.forEach(s=>{const st=AT.all[s.id][m.id];if(st)c[st]++});const n=c.present+c.leave+c.absent;by[m.id]={...c,rate:n?Math.round(c.present/n*100)+"%":"—"}});
   return {ss,by};
 }
-function atStatsHTML(dp,shown){
+function atStatsHTML(){
   if(!AT.all)return `<p class="sub at-st">讀取中…</p>`;
   const {ss,by}=atStats();
   if(!ss.length)return `<p class="sub at-st">還沒有點名紀錄。點過名之後，這裡會列出每個人的出席次數。</p>`;
-  return `<p class="sub at-st">最近 ${ss.length} 場有點名的會議。出席率＝出席 ÷ 已點名的次數（還沒點的不算）。</p><div class="at-bar"><button type="button" class="icon" data-at="csv">下載 CSV</button></div>${dp}`
-    +atGroups(shown.filter(m=>m.active)).map(g=>`<h3 class="at-h">${esc(g.dept||"（沒有部門）")}<span class="num">${g.ms.length}</span></h3><div class="at-rows">${g.ms.map(m=>{const c=by[m.id];
+  return `<p class="sub at-st">最近 ${ss.length} 次點名。出席率＝出席 ÷ 已點名的次數（還沒點的不算）。</p><div class="at-bar"><button type="button" class="icon" data-at="csv">下載 CSV</button></div>`
+    +atGroups(atSorted()).map(g=>atHead(g,g.ms.length)+`<div class="at-rows">${g.ms.map(m=>{const c=by[m.id];
       return `<div class="at-r"><span class="nm">${esc(m.name)}<small>${esc(m.role)}</small></span><span class="at-rc">出席 <b class="num">${c.present}</b>　請假 <b class="num">${c.leave}</b>　缺席 <b class="num">${c.absent}</b></span><b class="at-rt num">${c.rate}</b></div>`}).join("")}</div>`).join("");
 }
 /* CSV：每人一列、每場一欄（舊的在左），最後是次數與出席率。欄位一律加引號；開頭是 = + - @ 的前面加單引號（試算表不當公式） */
@@ -87,20 +104,23 @@ function renderAttendance(force){
   if(AT.key!==atKey()&&!AT.loading){AT.key=atKey();if(atSee()){AT.members=undefined;atLoad()}else{p.hidden=true}return}
   p.hidden=!atSee();if(p.hidden)return;
   const h=atHTML();if(h!==AT.html||force){AT.html=h;$("#attBody").innerHTML=h}
-  p.querySelector("[data-at=addsess]").disabled=!AT.members||!AT.members.some(m=>m.active);
-  const rb=p.querySelector("[data-at=roster]");rb.disabled=!AT.members;rb.textContent=AT.edit?"完成":"名冊";
-  const sb=p.querySelector("[data-at=stats]");sb.disabled=!AT.members||!AT.sessions.length;sb.textContent=AT.stats?"完成":"統計";
-  p.querySelector("[data-at=copy]").disabled=!atSess()||!AT.members||!AT.members.some(m=>m.active);
+  const nb=p.querySelector("[data-at=nav]");nb.disabled=!AT.members;nb.textContent=AT.page===""?"管理":AT.page==="menu"?"‹ 回點名":"‹ 管理";
 }
-/* 匯入名冊：一行一人，部門、職稱、姓名用逗號、Tab 或空白隔開，順序不拘；認得出部門的才收，職稱沒寫當成部員 */
+/* 認部門：系統裡的部門名稱；前兩個字一樣且是「部、處、室」結尾也算；學生會習慣的別名（學權部＝權益部） */
+const AT_ALIAS={"學權部":"權益部","學生權益部":"權益部"};
+function atDeptOf(x){
+  const dn=(window.BOARD_DEPTS||[]).map(d=>d.name);x=AT_ALIAS[x]||x;
+  return dn.find(d=>d===x)||(/[部處室]$/.test(x)&&dn.find(d=>d.slice(0,2)===x.slice(0,2)))||"";
+}
+/* 貼上名單：一行一人，部門、職稱、姓名用逗號、Tab 或空白隔開，順序不拘；認得出部門的才收，職稱沒寫當成部員 */
 function atParse(txt){
-  const dn=(window.BOARD_DEPTS||[]).map(d=>d.name),rows=[];let skip=0;
+  const rows=[];let skip=0;
   txt.split(/\r?\n/).forEach(line=>{
     const ps=line.split(/[,，\t;；、 　]+/).map(x=>x.trim()).filter(Boolean);if(!ps.length)return;
-    const di=ps.findIndex(x=>dn.includes(x)||dn.some(d=>d.slice(0,2)===x.slice(0,2)&&/[部處室]$/.test(x)));
+    const di=ps.findIndex(x=>atDeptOf(x));
     if(di<0||ps.length<2){if(!/部門|單位|姓名/.test(line))skip++;return}
-    const dept=dn.find(x=>x===ps[di]||x.slice(0,2)===ps[di].slice(0,2)),rest=ps.filter((_,k)=>k!==di),
-      ri=rest.findIndex(x=>/(會長|部長|處長|秘書長|主任|組長|部員|幹部|特助|專員|組員|委員)$/.test(x)),role=ri>=0?rest[ri]:"部員",name=rest.filter((_,k)=>k!==ri)[0];
+    const dept=atDeptOf(ps[di]),rest=ps.filter((_,k)=>k!==di),
+      ri=rest.findIndex(x=>/(會長|部長|處長|次長|秘書長|主任|組長|部員|幹部|特助|專員|組員|委員)$/.test(x)),role=ri>=0?rest[ri]:"部員",name=rest.filter((_,k)=>k!==ri)[0];
     if(!name){skip++;return}rows.push({dept,role,name:name.slice(0,30)});
   });
   return {rows,skip};
@@ -111,7 +131,7 @@ async function atRun(fn,okMsg){
   AT.busy=false;await atLoad();
 }
 async function atImport(){
-  const v=await ask("匯入名冊",[{name:"txt",type:"textarea",rows:10,ph:"權益部 部長 王小明\n權益部 部員 李小華"}],{wide:true,
+  const v=await ask("貼上名單",[{name:"txt",type:"textarea",rows:10,ph:"權益部 部長 王小明\n權益部 部員 李小華"}],{wide:true,
     note:"一行一人：部門、職稱、姓名（用空白、逗號或 Tab 隔開）。已經在名冊裡的（同部門同姓名）會略過。名冊只有秘書處與總管理員看得到。",
     validate:o=>atParse(o.txt||"").rows.length?"":"認不出任何一行（要有部門名稱和姓名）"});
   if(!v)return;
@@ -123,7 +143,7 @@ async function atImport(){
 async function atMember(m){
   const names=(window.BOARD_DEPTS||[]).map(d=>d.name);if(m&&m.dept&&!names.includes(m.dept))names.push(m.dept);
   const v=await ask(m?"編輯名冊":"新增成員",[
-    {name:"dept",label:"部門",type:"select",value:m?m.dept:(AT.dept||names[0]),options:names.map(n=>[n,n])},
+    {name:"dept",label:"部門",type:"select",value:m?m.dept:names[0],options:names.map(n=>[n,n])},
     {name:"role",label:"職稱",value:m?m.role:"",ph:"沒填就是部員"},
     {name:"name",label:"姓名",value:m?m.name:""},
     ...(m?[{name:"active",label:"在名冊中（取消勾選＝停用，不再出現在點名）",type:"check",value:m.active}]:[])],
@@ -143,7 +163,7 @@ function atResult(recs){
 function atText(){
   const s=atSess();if(!s)return "";
   const r=atResult(AT.recs),by=k=>r[k].map(m=>`${m.dept}${m.name}`).join("、")||"無";
-  return `${s.title}（${s.date.replaceAll("-","/")}）點名\n出席 ${r.present.length}　請假 ${r.leave.length}　缺席 ${r.absent.length}　還沒點 ${r.none.length}\n出席：${by("present")}\n請假：${by("leave")}\n缺席：${by("absent")}\n還沒點：${by("none")}`;
+  return `${s.title==="點名"?"":s.title+" "}點名（${s.date.replaceAll("-","/")}）\n出席 ${r.present.length}　請假 ${r.leave.length}　缺席 ${r.absent.length}　還沒點 ${r.none.length}\n出席：${by("present")}\n請假：${by("leave")}\n缺席：${by("absent")}\n還沒點：${by("none")}`;
 }
 /* 給會議資料用：某一天（YYYY-MM-DD）的場次的點名結果 → {title,date,total,present,leave,absent,none（各是 [{name,dept,role}]）,line}；
    看不到點名的人、那天沒有場次＝null。同一天有兩場取比較新建的那一場。名單是個資，只給看得到點名的人。 */
@@ -154,52 +174,185 @@ async function atSummary(date){
   const r=atResult(s.id===AT.sel?AT.recs:await B.records(CFG.firebase,s.id)),pick=a=>a.map(m=>({name:m.name,dept:m.dept,role:m.role}));
   return {title:s.title,date:s.date,total:r.total,present:pick(r.present),leave:pick(r.leave),absent:pick(r.absent),none:pick(r.none),line:r.line};
 }
-async function atAddSession(){
-  const v=await ask("新增點名場次",[{name:"title",label:"名稱",value:"行政會議"},{name:"date",label:"日期",type:"date",value:today()}],{
-    validate:o=>!o.title?"請填名稱":!o.date?"請選日期":o.title.length>30?"名稱最多 30 字":""});
-  if(!v)return;
-  await atRun(async()=>{const id=await (await atMod()).addSession(CFG.firebase,v.title,v.date);AT.sel=id},"已新增場次");
+/* 今天那一筆：有就用，沒有就在背後建（名稱固定「點名」）。同時點很多下只建一筆 */
+function atEnsure(){
+  const s=atSess();if(s)return Promise.resolve(s);
+  if(!AT.mk)AT.mk=(async()=>{const d=today(),id=await (await atMod()).addSession(CFG.firebase,"點名",d),x={id,title:"點名",date:d};AT.sessions.unshift(x);AT.sel=id;AT.all=null;return x})().finally(()=>{AT.mk=null});
+  return AT.mk;
 }
-async function atEditSession(){
+/* 同一天要點第二次：再開一筆新的（先確認） */
+async function atNewSession(){
+  if(!await ask("再開一次新的點名？",[],{note:"今天已經點過的那一次會留在「之前的點名」，新的一次從全部還沒點開始。"}))return;
+  AT.page="";await atRun(async()=>{AT.sel=await (await atMod()).addSession(CFG.firebase,"點名",today())},"已開新的點名");
+}
+/* 匯出 PDF：開工作報告的預覽頁，一張點名表；標題在紙上直接改（預設「點名」），再按「存成 PDF」 */
+function atPaperHTML(s){
+  const r=atResult(AT.recs),by=k=>atGroups(r[k]).map(g=>`<p><b>${esc(g.dept)}</b>　${g.ms.map(m=>esc(m.name)+(/部員$/.test(m.role)?"":`（${esc(m.role)}）`)).join("、")}</p>`).join("")||"<p>無</p>";
+  const sec=(k,t)=>`<h3 class="rpt-h1">${t}（${r[k].length}）</h3>${by(k)}`;
+  return rptCh("att",s.title,rptAuto(`<div class="rpt-body" contenteditable="true"><p>${esc(s.date.replaceAll("-","/"))}　${esc(r.line)}</p>${sec("present","出席")}${sec("leave","請假")}${sec("absent","缺席")}${r.none.length?sec("none","還沒點"):""}</div>`));
+}
+function atPdf(){
   const s=atSess();if(!s)return;
-  const v=await ask("改場次",[{name:"title",label:"名稱",value:s.title},{name:"date",label:"日期",type:"date",value:s.date}],{
-    note:"只改這一場的名稱與日期，已經點的結果不會動。",validate:o=>!o.title?"請填名稱":!o.date?"請選日期":o.title.length>30?"名稱最多 30 字":""});
-  if(!v||(v.title===s.title&&v.date===s.date))return;
-  await atRun(async()=>(await atMod()).updateSession(CFG.firebase,s.id,v.title,v.date),"已更新場次");
+  openReport(s.date,s.date,{label:"點名表",k:"ATTENDANCE",file:`點名_${s.date.replaceAll("-","")}`,html:atPaperHTML(s)});
 }
 async function atMarkRest(){
-  const s=atSess(),ids=atRest().map(m=>m.id);if(!s||!ids.length)return;
-  if(!await ask(`${AT.dept||"其餘"} ${ids.length} 人都記成出席？`,[],{note:`「${s.title}」${AT.dept?AT.dept:""}還沒點的 ${ids.length} 人會一次記成出席。請假、缺席的人請先點好；記錯的之後可以再一個一個改。`}))return;
-  await atRun(async()=>(await atMod()).markMany(CFG.firebase,s,ids,"present"),`已把 ${ids.length} 人記成出席`);
+  const ids=atRest().map(m=>m.id);if(!ids.length)return;
+  if(!await ask(`其餘 ${ids.length} 人都記成出席？`,[],{note:`還沒點的 ${ids.length} 人會一次記成出席。請假、缺席的人請先點好；記錯的之後可以再一個一個改。`}))return;
+  await atRun(async()=>(await atMod()).markMany(CFG.firebase,await atEnsure(),ids,"present"),`已把 ${ids.length} 人記成出席`);
 }
-async function atStatsToggle(){
-  AT.stats=!AT.stats;AT.edit=false;renderAttendance(true);
-  if(!AT.stats||AT.all)return;
+async function atGo(page){
+  AT.page=page;renderAttendance(true);
+  if(page!=="stats"||AT.all)return;
   try{const a=await (await atMod()).recordsFor(CFG.firebase,AT.sessions.map(s=>s.id));AT.all=a;renderAttendance(true)}
-  catch(e){console.error(e);AT.stats=false;renderAttendance(true);toast("讀取統計失敗，請稍後再試")}
+  catch(e){console.error(e);if(AT.page==="stats")AT.page="menu";renderAttendance(true);toast("讀取統計失敗，請稍後再試")}
 }
-async function atMark(id){
-  const s=atSess();if(!s)return;
-  const prev=AT.recs[id],next=AT_ST[AT_ST.indexOf(prev)+1]||"none";   /* 沒點過（-1）→ 出席；缺席 → 退回還沒點（none） */
+/* 把一個人記成某個狀態（none＝退回還沒點）：畫面先換，背後寫入（今天還沒有紀錄就先建） */
+async function atSet(id,next){
+  const prev=AT.recs[id],sel=AT.sel;if((prev||"none")===next)return;
   if(next==="none")delete AT.recs[id];else AT.recs[id]=next;AT.all=null;renderAttendance(true);
-  try{await (await atMod()).mark(CFG.firebase,s,id,next)}
-  catch(e){console.error(e);if(AT.sel===s.id){if(prev)AT.recs[id]=prev;else delete AT.recs[id];renderAttendance(true)}toast(AT_ERR[e&&e.code]||"沒有存到，請稍後再試")}
+  try{const s=await atEnsure();await (await atMod()).mark(CFG.firebase,s,id,next)}
+  catch(e){console.error(e);if(AT.sel===sel||!sel){if(prev)AT.recs[id]=prev;else delete AT.recs[id];renderAttendance(true)}toast(AT_ERR[e&&e.code]||"沒有存到，請稍後再試")}
 }
+/* 點一下：還沒點 → 出席、出席 → 還沒點；已經是請假、缺席的＝打開三格讓你選 */
+function atTap(id,el){const st=AT.recs[id];if(st==="leave"||st==="absent")return atPick(id,el,false);return atSet(id,st?"none":"present")}
+/* 三格選單（出席｜請假｜缺席）：浮在那個人的按鈕上方。slide＝手指還按著（滑到哪一格就亮哪一格，放開＝選定）；放開時沒有亮任何一格＝留著讓你點 */
+const AT_PK={el:null,id:"",slide:false,press:null,done:0};   /* done：剛處理完一次按壓的時間（緊接著的 click 不再算一次） */
+function atPickClose(){if(AT_PK.el)AT_PK.el.remove();AT_PK.el=null;AT_PK.slide=false}
+function atPick(id,el,slide){
+  atPickClose();const r=el.getBoundingClientRect(),st=AT.recs[id];
+  document.body.insertAdjacentHTML("beforeend",`<div class="at-pk" role="menu" aria-label="選狀態">${AT_ST.map(k=>`<button type="button" role="menuitemradio" data-st="${k}" aria-checked="${st===k}">${AT_LB[k]}</button>`).join("")}</div>`);
+  const pk=AT_PK.el=document.body.lastElementChild,w=pk.offsetWidth,h=pk.offsetHeight;
+  pk.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+"px";pk.style.top=(r.top-h-8<8?r.bottom+8:r.top-h-8)+"px";
+  AT_PK.id=id;AT_PK.slide=slide;if(slide&&navigator.vibrate)try{navigator.vibrate(12)}catch(_){}
+}
+/* 手指位置 → 亮哪一格（左右照格子，上下放寬 70px：手指不必剛好壓在格子上） */
+function atPickAt(x,y){
+  if(!AT_PK.el)return null;const r=AT_PK.el.getBoundingClientRect();if(y<r.top-70||y>r.bottom+70)return null;
+  return [...AT_PK.el.children].find(b=>{const q=b.getBoundingClientRect();return x>=q.left&&x<q.right})||null;
+}
+const atPickHi=b=>{if(AT_PK.el)[...AT_PK.el.children].forEach(x=>x.classList.toggle("hi",x===b))};
+const atPickDone=b=>{const id=AT_PK.id,st=b.dataset.st;atPickClose();atSet(id,AT.recs[id]===st?"none":st)};
+document.addEventListener("pointerdown",ev=>{
+  const pkb=ev.target.closest(".at-pk button");if(pkb)return;
+  if(AT_PK.el)atPickClose();
+  const t=ev.target.closest("#attPanel [data-at=mark]");if(!t||ev.button>0)return;
+  const p=AT_PK.press={id:t.dataset.id,x:ev.clientX,y:ev.clientY,pid:ev.pointerId,open:false,
+    timer:setTimeout(()=>{const el=document.querySelector(`#attPanel [data-at=mark][data-id="${CSS.escape(p.id)}"]`);if(AT_PK.press!==p||!el)return;p.open=true;atPick(p.id,el,true)},380)};
+});
+document.addEventListener("pointermove",ev=>{
+  const p=AT_PK.press;if(!p||ev.pointerId!==p.pid)return;
+  if(p.open)return atPickHi(atPickAt(ev.clientX,ev.clientY));
+  if(Math.hypot(ev.clientX-p.x,ev.clientY-p.y)>10){clearTimeout(p.timer);AT_PK.press=null}   /* 還沒長按就移動＝在捲動，不算 */
+});
+const atPressEnd=(ev,cancel)=>{
+  const p=AT_PK.press;if(!p||ev.pointerId!==p.pid)return;clearTimeout(p.timer);AT_PK.press=null;
+  if(cancel){if(p.open)atPickClose();return}
+  if(p.open){const b=atPickAt(ev.clientX,ev.clientY);AT_PK.slide=false;AT_PK.done=performance.now();if(b&&b.classList.contains("hi"))atPickDone(b);return}
+  AT_PK.done=performance.now();atTap(p.id,ev.target.closest("[data-at=mark]")||document.querySelector(`#attPanel [data-at=mark][data-id="${CSS.escape(p.id)}"]`));
+};
+document.addEventListener("pointerup",ev=>atPressEnd(ev,false));
+document.addEventListener("pointercancel",ev=>atPressEnd(ev,true));
+/* 三格開著、手指還按著時不讓頁面跟著捲（放開後照常） */
+document.addEventListener("touchmove",ev=>{if(AT_PK.slide&&ev.cancelable)ev.preventDefault()},{passive:false});
+document.addEventListener("contextmenu",ev=>{if(AT_PK.press||AT_PK.slide)ev.preventDefault()});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&AT_PK.el)atPickClose()});
+addEventListener("scroll",()=>{if(AT_PK.el&&!AT_PK.slide)atPickClose()},true);
+document.addEventListener("click",ev=>{const b=ev.target.closest(".at-pk button");if(b&&AT_PK.el)atPickDone(b)});
 document.addEventListener("click",async ev=>{
   const t=ev.target.closest("#attPanel [data-at]");if(!t||t.disabled)return;
   const k=t.dataset.at;
+  if(k==="nav")return atGo(AT.page===""?"menu":AT.page==="menu"?"":"menu");
+  if(k==="roster"||k==="stats")return atGo(k);
+  if(k==="past")return atGo(k);
+  if(k==="today"){AT.sel="";return atLoad()}
+  if(k==="newsess")return atNewSession();
+  if(k==="pdf")return atPdf();
   if(k==="import")return atImport();
-  if(k==="addsess")return atAddSession();
-  if(k==="roster"){AT.edit=!AT.edit;AT.stats=false;return renderAttendance(true)}
-  if(k==="stats")return atStatsToggle();
+  if(k==="upload")return atUpload();
   if(k==="csv")return saveJsonFile(`點名統計_${today()}.csv`,atCSV(),"點名統計",{mime:"text/csv",ext:".csv",desc:"CSV"});
   if(k==="rest")return atMarkRest();
-  if(k==="editsess")return atEditSession();
   if(k==="add")return atMember(null);
   if(k==="edit1")return atMember(AT.members.find(x=>x.id===t.dataset.id));
-  if(k==="dept"){AT.dept=t.dataset.d;return renderAttendance(true)}
   if(k==="copy")return navigator.clipboard.writeText(atText()).then(()=>toast("已複製點名結果"),()=>toast("複製失敗"));
-  if(k==="mark")return atMark(t.dataset.id);
-  if(k==="pick"&&t.dataset.id!==AT.sel){AT.sel=t.dataset.id;AT.recs={};renderAttendance(true);
+  if(k==="mark"){if(performance.now()-AT_PK.done<500)return;return atTap(t.dataset.id,t)}   /* 滑鼠、手指的點按在 pointerup 處理過了；這裡只接鍵盤（Enter、空白鍵） */
+  if(k==="pick"){AT.page="";if(t.dataset.id===AT.sel)return renderAttendance(true);
+    AT.sel=t.dataset.id;AT.recs={};renderAttendance(true);
     try{const id=AT.sel,r=await (await atMod()).records(CFG.firebase,id);if(AT.sel===id){AT.recs=r;renderAttendance(true)}}catch(e){console.error(e);toast("讀取點名結果失敗，請稍後再試")}}
 });
+
+/* ===== 上傳試算表（2026-12-06）：.xlsx 或 .csv，在瀏覽器裡讀，不經過伺服器 =====
+   欄位照第一列的標題找（部門、職稱、姓名；沒有標題列就當成前三欄照這個順序）。.xlsx 讀名叫「名冊」的工作表，沒有就讀第一張。 */
+function atUpload(){
+  const i=document.createElement("input");i.type="file";i.accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  i.onchange=()=>{if(i.files[0])atUploadFile(i.files[0])};i.click();
+}
+async function atUploadFile(f){
+  if(f.size>2e6)return toast("檔案太大（最多 2 MB）");
+  let grid;try{grid=await atSheet(f)}catch(e){console.error(e);return toast("讀不了這個檔案，請存成 .xlsx 或 .csv 再試")}
+  const p=atSheetRows(grid),cnt={};p.fresh.forEach(r=>{cnt[r.dept]=(cnt[r.dept]||0)+1});
+  const some=(a,fn)=>a.slice(0,10).map(fn).join("\n")+(a.length>10?`\n…還有 ${a.length-10} 筆`:"");
+  const note=[p.fresh.length?`新增 ${p.fresh.length} 人：${Object.entries(cnt).map(([d,n])=>`${d} ${n}`).join("、")}`:"",
+    p.upd.length?`更新職稱 ${p.upd.length} 人：\n${some(p.upd,u=>`${u.m.dept} ${u.m.name}（${u.m.role} → ${u.role}）`)}`:"",
+    p.same?`已經在名冊、沒有變動：${p.same} 人`:"",
+    p.bad.length?`對不上、不會匯入（${p.bad.length} 列）：\n${some(p.bad,b=>b)}`:""].filter(Boolean).join("\n\n")||"檔案裡沒有讀到任何一列。";
+  const n=p.fresh.length+p.upd.length;
+  if(!await ask(n?`匯入 ${n} 人？`:"沒有可以匯入的",[],{note,wide:true})||!n)return;
+  await atRun(async()=>{const B=await atMod();if(p.fresh.length)await B.addMembers(CFG.firebase,p.fresh);
+    for(const u of p.upd)await B.updateMember(CFG.firebase,u.m.id,{name:u.m.name,dept:u.m.dept,role:u.role,active:u.m.active})},`已匯入 ${n} 人`);
+}
+/* 表格 → {fresh 新增的 [{dept,role,name}]、upd 要更新職稱的 [{m,role}]、same 沒變的人數、bad 對不上的說明}。同部門同姓名算同一個人 */
+function atSheetRows(grid){
+  const hi=grid.slice(0,5).findIndex(r=>r&&r.some(c=>/部門|單位/.test(c))&&r.some(c=>/姓名|名字/.test(c))),h=hi<0?[]:grid[hi],col=re=>h.findIndex(c=>re.test(c||""));
+  const di=hi<0?0:col(/部門|單位/),ri=hi<0?1:col(/職稱|職位|職務/),ni=hi<0?2:col(/姓名|名字/);
+  const have=new Map((AT.members||[]).map(m=>[m.dept+"|"+m.name,m])),seen=new Set(),out={fresh:[],upd:[],same:0,bad:[]};
+  grid.forEach((r,i)=>{if(i<=hi||!r)return;
+    const d=(r[di]||"").trim(),role=(ri<0?"":r[ri]||"").trim(),name=(r[ni]||"").trim(),at=`第 ${i+1} 列`;if(!d&&!role&&!name)return;
+    const dept=atDeptOf(d),k=dept+"|"+name;
+    if(!dept)return out.bad.push(`${at}：部門「${d}」不在系統裡`);
+    if(!name)return out.bad.push(`${at}：沒有姓名`);
+    if(!role)return out.bad.push(`${at}：${name} 沒有職稱`);
+    if(name.length>30||role.length>20)return out.bad.push(`${at}：${name.slice(0,12)} 的姓名或職稱太長`);
+    if(seen.has(k))return out.bad.push(`${at}：${dept} ${name} 重複`);seen.add(k);
+    const m=have.get(k);if(!m)out.fresh.push({dept,role,name});else if(m.role!==role)out.upd.push({m,role});else out.same++});
+  return out;
+}
+/* 讀檔 → 二維陣列（列 → 格子的文字）。開頭是 PK＝.xlsx（zip），其餘當 CSV（UTF-8，讀不通就當 Big5：Excel 中文版存的 CSV） */
+async function atSheet(f){
+  const buf=new Uint8Array(await f.arrayBuffer());
+  if(buf[0]===0x50&&buf[1]===0x4b)return atXlsx(buf);
+  let t;try{t=new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch(_){t=new TextDecoder("big5").decode(buf)}
+  return atCsv(t.replace(/^﻿/,""));
+}
+function atCsv(t){
+  const sep=t.split("\n")[0].includes("\t")?"\t":",",rows=[[""]];let q=false;
+  for(let i=0;i<t.length;i++){const c=t[i],row=rows[rows.length-1];
+    if(q){if(c==='"'){if(t[i+1]==='"'){row[row.length-1]+='"';i++}else q=false}else row[row.length-1]+=c}
+    else if(c==='"')q=true;else if(c===sep)row.push("");else if(c==="\n")rows.push([""]);else if(c!=="\r")row[row.length-1]+=c}
+  return rows;
+}
+/* .xlsx：zip 裡的 XML。只讀需要的三個檔（workbook、共用字串、那一張工作表）；解壓後超過 20 MB 就不讀 */
+async function atXlsx(buf){
+  const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength),td=new TextDecoder(),files={};
+  let e=buf.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error("not-zip");
+  for(let i=0,o=dv.getUint32(e+16,true),n=dv.getUint16(e+10,true);i<n;i++){
+    if(dv.getUint32(o,true)!==0x02014b50)throw new Error("bad-zip");
+    const nl=dv.getUint16(o+28,true);files[td.decode(buf.subarray(o+46,o+46+nl))]={m:dv.getUint16(o+10,true),cs:dv.getUint32(o+20,true),lo:dv.getUint32(o+42,true)};
+    o+=46+nl+dv.getUint16(o+30,true)+dv.getUint16(o+32,true)}
+  const read=async name=>{const f=files[name];if(!f)return "";
+    const st=f.lo+30+dv.getUint16(f.lo+26,true)+dv.getUint16(f.lo+28,true),raw=buf.subarray(st,st+f.cs);
+    if(f.m===0)return td.decode(raw);if(f.m!==8)throw new Error("bad-method");
+    const rd=new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader(),parts=[];let size=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;size+=value.length;if(size>2e7)throw new Error("too-big");parts.push(value)}
+    return new Blob(parts).text()};
+  const xml=async name=>new DOMParser().parseFromString(await read(name)||"<x/>","application/xml"),all=(d,n)=>[...d.getElementsByTagNameNS("*",n)];
+  const sheets=all(await xml("xl/workbook.xml"),"sheet"),sh=sheets.find(x=>x.getAttribute("name")==="名冊")||sheets[0];if(!sh)throw new Error("no-sheet");
+  const rid=sh.getAttribute("r:id"),rel=all(await xml("xl/_rels/workbook.xml.rels"),"Relationship").find(r=>r.getAttribute("Id")===rid);
+  const path=(rel?rel.getAttribute("Target"):"worksheets/sheet1.xml").replace(/^\/?(xl\/)?/,"xl/");
+  const text=el=>all(el,"t").filter(t=>t.parentNode.localName!=="rPh").map(t=>t.textContent).join(""),ss=all(await xml("xl/sharedStrings.xml"),"si").map(text),grid=[];
+  all(await xml(path),"row").slice(0,3000).forEach((row,ri)=>{const r=(+row.getAttribute("r")||ri+1)-1,cells=grid[r]=[];
+    all(row,"c").forEach((c,ci)=>{const ref=(c.getAttribute("r")||"").replace(/\d+/g,""),col=ref?[...ref].reduce((a,ch)=>a*26+ch.charCodeAt(0)-64,0)-1:ci,
+      t=c.getAttribute("t"),v=all(c,"v")[0];cells[col]=(t==="s"?ss[+(v?v.textContent:-1)]||"":t==="inlineStr"?text(c):v?v.textContent:"").trim()})});
+  for(let i=0;i<grid.length;i++)grid[i]=Array.from(grid[i]||[],c=>c||"");
+  return grid;
+}
+
