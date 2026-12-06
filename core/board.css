@@ -188,8 +188,8 @@ body.set-open .dhead{position:relative;z-index:40}
 .dh-eye.on,.noti-btn[aria-pressed="true"]{background:var(--ink);color:var(--blk)}   /* 唯讀檢視中、在通知與行事曆那一頁：實心 */
 .dh-logo{flex:none;display:block;width:46px;height:46px;margin-left:2px;pointer-events:none}
 .dh-logo svg{display:block;width:100%;height:100%;overflow:visible}
-.dh-logo.dh-pji{padding:8px;color:var(--ink)}   /* 專案頁：專案自己的線條圖示（views.js 的 projLogo），不是活動部標誌 */
-.dh-pji .ico{margin:0;stroke-width:1.4}
+.dh-logo.dh-pji{padding:7px;color:var(--ink)}   /* 專案頁：專案自己的線條圖示（views.js 的 projLogo），不是活動部標誌 */
+.dh-pji .ico{display:block;width:100%;height:100%;margin:0;stroke-width:1.4}
 .dh-name{display:grid;min-width:0;line-height:1.15}
 .dh-en{font-family:"DM Sans",sans-serif;font-size:10.5px;font-weight:400;letter-spacing:.22em;line-height:1.5;margin-bottom:2px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dh-en[hidden]{display:none}
