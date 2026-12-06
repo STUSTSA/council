@@ -447,7 +447,7 @@ function guideOpen(){
     const stageDraw=focus=>{const el=inner();if(!el)return;morphTo(el,L.html(S));tip();
       if(focus&&mode==="practice"){const f=el.querySelector(`[data-gdin="${focus}"]`);if(f)f.focus()}};
     function draw(){
-      if(!L){p.html=`${p.head()}<div class="set-list">${GUIDE.map(l=>setRow(l.k,l.ic,l.t,false,"gdl")).join("")}</div>`;return}
+      if(!L){p.html=`${p.head()}${canEdit()&&secTab("live")?`<div class="set-list gd-go">${setRow("go","live","跟著做一次（在真的畫面上練習）",false,"tour-replay")}</div>`:""}<div class="set-list">${GUIDE.map(l=>setRow(l.k,l.ic,l.t,false,"gdl")).join("")}</div>`;return}   /* 能編輯的人：最上面一列直接開始新手引導（tour.js，在真的畫面上一步步做） */
       p.html=`<div class="gd-lesson">${panelHead(L.t)}
         <div class="gd-stage${mode==="demo"?" gd-auto":""}"><div class="gd-in">${L.html(S)}</div><i class="gd-finger" aria-hidden="true" hidden></i></div>
         <div class="gd-side"><p class="gd-tip" role="status">${tipHTML()}</p>

@@ -100,7 +100,8 @@ function fsQueue(msg,o){
   fsNextArg={msg:msg||(fsNextArg&&fsNextArg.msg)||"",o:{quiet:!!o.quiet&&(!fsNextArg||!!fsNextArg.o.quiet)}};   /* 排隊中有一個要提示就提示 */
   return fsNext||(fsNext=fsRun.then(ok=>{const a=fsNextArg;fsNext=fsNextArg=null;return ok?fsQueue(a.msg,a.o):false}));
 }
-const fsPersist=(msg,o={})=>{weekAutoSync();return !o.quiet&&(o.block||fsRemoves())?busyRun(()=>fsQueue(msg,o),"儲存中…"):fsQueue(msg,o)};   /* weekAutoSync：這一週的每週報告跟著這次儲存重排（weekly.js） */
+const fsPersist=(msg,o={})=>{if(typeof tourSand==="function"&&tourSand()){if(!o.quiet)toast(msg||"已儲存");return Promise.resolve(true)}   /* 新手引導的練習模式（tour.js）：不寫入 */
+  weekAutoSync();return !o.quiet&&(o.block||fsRemoves())?busyRun(()=>fsQueue(msg,o),"儲存中…"):fsQueue(msg,o)};   /* weekAutoSync：這一週的每週報告跟著這次儲存重排（weekly.js） */
 /* a 原地改成跟 b 一樣（物件、陣列本身不換；陣列裡有 id 的項目照 id 對）。回傳 a（型別不同時回傳 b） */
 function fsSync(a,b){
   const obj=x=>!!x&&typeof x==="object";
