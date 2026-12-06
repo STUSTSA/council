@@ -48,14 +48,11 @@ const SHELL_HTML=`<div class="pager" id="pager">
         <div class="panel-head"><h2 class="sec-h" id="atH" data-en="ATTENDANCE">點名</h2><button type="button" class="icon" data-at="nav" disabled>管理</button></div>
         <div id="attBody"></div>
       </section>
-      <!-- 秘書處：會議資料入口（2026-11-23：「會議」分頁只有「點名」「會議資料」兩個區塊；點進會議資料才打開自己一個頁面 #agOv，文件預覽＋左右工具＋會議報告事項＋各部門週報都整合在那一頁，meeting.js 的 renderAgenda） -->
+      <!-- 秘書處：會議資料入口（「會議」分頁只有「會議資料」「點名」兩個區塊；點進會議資料才打開自己一個頁面 #agOv，meeting.js 的 renderAgenda。
+           2026-12-06（DievE：會議記錄也先拿掉）：「會議記錄」入口（#mnEntry）從畫面拿掉；議程裡已寫的記錄、結論資料不動） -->
       <section class="panel follow-panel meet-panel ag-entry" id="agEntry" aria-labelledby="agH" hidden>
         <div class="panel-head"><h2 class="sec-h" id="agH" data-en="AGENDA">會議資料</h2><span class="ag-open-t">開啟文件 ›</span></div>
         <div class="ag-peek" id="agPeek" role="button" tabindex="0" aria-label="開啟行政會議資料"></div>
-      </section>
-      <section class="panel follow-panel meet-panel ag-entry" id="mnEntry" aria-labelledby="mnH" hidden>
-        <div class="panel-head"><h2 class="sec-h" id="mnH" data-en="MINUTES">會議記錄</h2><span class="ag-open-t">開始編輯 ›</span></div>
-        <div class="ag-peek" id="mnPeek" role="button" tabindex="0" aria-label="開啟會議記錄"></div>
       </section>
       <div class="ag-ov" id="agOv" role="dialog" aria-modal="true" aria-label="行政會議資料" hidden>
         <div class="anim-top" data-fx-keep><div class="anim-title"><b class="sec-h" id="agTitle" data-en="AGENDA">行政會議資料</b></div><div class="anim-ctl"><button type="button" class="icon" id="agPull">一鍵生成</button><button type="button" class="icon" id="agPdf">存成 PDF</button><button type="button" class="icon" id="agCopy">複製文字</button><button type="button" class="icon" id="agDrive" hidden>存到雲端</button><button type="button" class="primary" id="agGo">儲存</button><button type="button" id="agClose" aria-label="關閉行政會議資料">關閉</button></div></div>
@@ -160,10 +157,14 @@ function suLogoColor(label){
   const lay=document.querySelector(".layout");
   if(lay&&CFG.mergeDone){const g=lay.querySelector('.sgroup[data-sec="done"]'),l=lay.querySelector('.sgroup[data-sec="live"]');if(g&&l){while(g.firstChild)l.append(g.firstChild);g.remove()}}
   if(lay&&CFG.ext&&!lay.querySelector('.sgroup[data-sec="ext"]')){lay.insertAdjacentHTML("beforeend",'<div class="sgroup sgroup-ext" data-sec="ext"></div>');const x=lay.lastElementChild;
+    /* 只搬這個部門用得到的面板，其他的拿掉（2026-12-06：會長室的文件、會議開關原本也被搬進秘書處的分頁，電腦版的 display:flex 蓋過 hidden，秘書處就多出兩塊空卡）。
+       各面板的 render 找不到自己就不畫：follow.js renderDocs、meeting.js renderGrant／renderAgenda、booking.js、attendance.js */
+    const own=[["#bkPanel",CFG.follow],["#docsPanel",CFG.follow],["#grantPanel",CFG.grant],["#agEntry",CFG.meeting],["#attPanel",CFG.meeting]];
+    own.forEach(([q,on])=>{const p=document.querySelector(q);if(p&&!on)p.remove()});
     ["#bkPanel","#docsPanel","#grantPanel"].forEach(q=>{const p=document.querySelector(q);if(p)x.append(p)});
+    /* 秘書處「會議」分頁（2026-12-06，DievE：整體頁面要合理、區塊越少越好）：只有「會議資料」「點名」兩塊，同一個順序——電腦左窄右寬並排、手機上下排 */
     const att=document.getElementById("attPanel"),ent=document.getElementById("agEntry");
-    if(att||ent){x.insertAdjacentHTML("beforeend",'<div class="ag-cols"></div>');const c=x.lastElementChild;[att,ent].forEach(p=>{if(p)c.append(p)})}
-    {const mn=document.getElementById("mnEntry");if(mn)x.append(mn)}   /* 會議記錄入口：往下另開一塊（專注編輯整理好的會議資料） */   /* 「會議」分頁：點名、會議資料左右兩區（手機上下排） */
+    if(att||ent){x.insertAdjacentHTML("beforeend",'<div class="ag-cols"></div>');const c=x.lastElementChild;[ent,att].forEach(p=>{if(p)c.append(p)})}
     const ov=document.getElementById("agOv");   /* 會議資料自己一頁：蓋在整個畫面上（不在分頁裡） */
     if(ov)document.body.append(ov)}
   /* 關閉的區塊 */
