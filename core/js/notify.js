@@ -541,11 +541,12 @@ function todayMorph(ov,card,reverse){
 }
 /* 收回卡片的那一刻，卡片接著播收合彈簧剩下的那段（2026-11-06 使用者：復位那一下要明顯縮小再彈回）：
    進度 p≤0 換成卡片的縮放 1+a·p，a 讓最小值剛好 .94（彈回來約 1.01，最後停在 1、速度為 0）；
-   起點就是原尺寸，跟底板收到卡片大小的那一格接得上，不會跳一下 */
+   起點就是原尺寸，跟底板收到卡片大小的那一格接得上，不會跳一下。
+   手機疊卡的卡片本身帶著疊卡引擎（wallet.js）寫的 transform（明日卡＝往下 102px）：縮放接在它後面，不能蓋掉它，否則彈的那段卡片會跳到最上面、播完才跳回原位（2026-12-06 使用者回報「明日回彈回去會卡」） */
 function tdCardLand(card,tail){
   if(!card||!tail||tail.length<3||reduceMotion())return;
-  const lo=Math.min(...tail),a=lo<0?.06/-lo:0,N=tail.length-1,kf=tail.map((p,i)=>({offset:i/N,transform:`scale(${(1+a*p).toFixed(4)})`}));
-  kf[N].transform="scale(1)";card.animate(kf,{duration:Math.round(N/120*1000),easing:"linear"});
+  const base=card.style.transform||"",lo=Math.min(...tail),a=lo<0?.06/-lo:0,N=tail.length-1,kf=tail.map((p,i)=>({offset:i/N,transform:`${base} scale(${(1+a*p).toFixed(4)})`}));
+  kf[N].transform=`${base} scale(1)`;card.animate(kf,{duration:Math.round(N/120*1000),easing:"linear"});
 }
 /* 卡片藏起來／換回來要「瞬間」：卡片本身的 opacity 有 CSS 過渡，直接改會慢慢淡入，今日層收掉後卡片晚一點才出現＝閃一下（2026-11-06 使用者回報） */
 function tdCardShow(card,on){if(!card)return;card.style.transition="none";card.style.opacity=on?"":"0";void card.offsetWidth;card.style.transition=""}
