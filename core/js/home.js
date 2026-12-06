@@ -116,7 +116,8 @@
   /* 一張專案卡片要的資料。倒數跟專案頁標題同一套（views.js 的 projHead）：以結束日為準、沒有就開始日；D−N 還有 N 天、D-DAY、D+N 過了 N 天 */
   const pjDn=i=>{const d=String(i.end||i.start||"").slice(0,10);if(!pjDay(d))return "";const n=Math.round((pd(d)-pd(today()))/864e5);return n===0?"D-DAY":n>0?`D−${n}`:`D+${-n}`};
   const pjTile=i=>{const tg=Array.isArray(i.tags)?i.tags[+i.cur||0]:"",e=pjDay(i.end),done=!!i.doneAt;
-    return {id:"events",pid:String(i.id),name:String(i.title||"（未命名）"),done,tag:done?"已結案":typeof tg==="string"&&tg?tg:"活動部",dn:done?"":pjDn(i),icon:ICO_PICK.includes(i.icon)?i.icon:"",date:pjDay(i.start),end:e&&String(i.end).slice(0,10)>String(i.start).slice(0,10)?e:""}};
+    return {id:"events",pid:String(i.id).replace(/^events__/,""),   /* 新資料庫的文件 ID 是「events__原本的 ID」（store-map.js 的 nid），看板裡的專案用的是原本的 ID：不去掉的話專案頁認不出是哪個專案，會變成整個活動部 */
+      name:String(i.title||"（未命名）"),done,tag:done?"已結案":typeof tg==="string"&&tg?tg:"活動部",dn:done?"":pjDn(i),icon:ICO_PICK.includes(i.icon)?i.icon:"",date:pjDay(i.start),end:e&&String(i.end).slice(0,10)>String(i.start).slice(0,10)?e:""}};
   /* 分區：進行中的（照開始日期、沒日期的最後）→ 已結案的（最近結案的在前，最多 PJ_ENDED 個；卡片字淡一階，點進去是唯讀的專案頁）→ 最後一張「管理專案」（到活動部的「專案」分頁，新增、改階段與日期、結案都在那裡） */
   const PJ_ENDED=6,PJ_ADMIN={id:"events",tab:"progress",name:"管理專案",tag:"活動部"};
   const pjItems=is=>{const a=(Array.isArray(is)?is:[]).filter(Boolean);

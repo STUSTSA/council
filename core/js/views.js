@@ -8,8 +8,16 @@ function projHead(){
   const t=["PROJECT",...(d?[`${+d.slice(5,7)}/${+d.slice(8,10)}`,p.doneAt?"已結案":n===0?"D-DAY":n>0?`D−${n}`:`D+${-n}`]:[]),...(who?[who]:[])].join("　");
   if(en&&en.textContent!==t){en.textContent=t;en.hidden=false}
 }
+/* 專案頁標題列的圖示：專案自己挑的圖示（議題的 icon），沒挑就是旗子；不放活動部的標誌（專案是自己的一頁）。
+   網址帶了 proj 但資料讀進來後找不到這個專案＝一般的活動部看板，這時才補上活動部標誌 */
+function projLogo(){
+  const lg=$(".dhead .dh-logo");if(!lg||!PROJ_ID)return;const p=projCur();
+  if(!p&&!(state.savedAt||state.issues.length||state.events.length))return;
+  const k=p?(ICO_PICK.includes(p.icon)?p.icon:"flag"):"";if(lg.dataset.k===k)return;lg.dataset.k=k;lg.classList.toggle("dh-pji",!!p);
+  if(p)lg.innerHTML=ico(k,"solo");else{lg.textContent="";PageFx.svg(deptLogo(CFG.deptId)).then(s=>{if(s&&!lg.firstChild&&!projCur())lg.append(s)})}
+}
 function renderHeader(){
-  document.title=CFG.dept.name;renderHero();projHead();
+  document.title=CFG.dept.name;renderHero();projHead();projLogo();
   $("#saveInfo").textContent=readOnly()?`更新於 ${fmt(state.savedAt)||"—"}`
     :fsMode()?"":(state.savedAt?`上次儲存 ${state.savedAt}${state.savedBy?`（${state.savedBy}）`:""}`:"尚未儲存")+(cloudOn()?` · ${({ok:"雲端已同步",empty:"雲端尚無資料，儲存後建立",offline:"離線中",limited:"GitHub 讀取次數暫時用完",error:"雲端讀取失敗"})[cloud.status]||"連線雲端中…"}${cloudOn()&&!ghToken()&&loggedIn()?" · 這台裝置沒有連上雲端，儲存只會留在這台裝置":""}`:"")+(localOK?"":" · 這個瀏覽器無法本機保存，請用「匯出備份」");
   offlinePill();notiBadge();if(notiOpen)renderNoti();

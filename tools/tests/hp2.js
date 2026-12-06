@@ -15,6 +15,8 @@ const read=p=>p.evaluate(()=>({nm:$('#dhName').textContent,en:$('#dhEn').textCon
   {const S=await c.setup(),p=await S.mk(1366,900,'light',false);const a=await read(p);
     ok(a.nm==='六宿停車場雜物'&&/^PROJECT　3\/1　D[−+]\d+/.test(a.en)&&a.title==='六宿停車場雜物',`專案頁標題列：${a.nm}｜${a.en}`);
     ok(a.live===1&&a.cp===1&&a.done===3&&a.act===1,`只列這個專案：即時回報 ${a.live}、完成紀錄 ${a.done}、進度 ${a.act}`);
+    const lg=await p.evaluate(()=>{const l=document.querySelector('.dhead .dh-logo');return {pj:l.classList.contains('dh-pji'),k:l.dataset.k,ico:!!l.querySelector('svg.ico'),dg:!!l.querySelector('.dg')}});
+    ok(lg.pj&&lg.k==='flag'&&lg.ico&&!lg.dg,`專案頁標題列是專案自己的圖示（沒挑＝${lg.k}），不是活動部標誌`);
     if(SHOT)await p.screenshot({path:'/mnt/project-files/home-projects/專案頁_電腦.png'});
     ok(await p.evaluate(()=>SECS.join()==='live,done'&&!document.querySelector('#tabbar [data-sec="progress"],.tb-main [data-sec="progress"]')),'只有即時回報、完成紀錄兩個分頁');
     await S.login(p);await p.waitForTimeout(500);
@@ -59,6 +61,12 @@ const read=p=>p.evaluate(()=>({nm:$('#dhName').textContent,en:$('#dhEn').textCon
   {c.q='?d=events&proj='+PID;const S=await c.setup(),p=await S.mk(1366,900,'light',false);await S.login(p);await p.waitForTimeout(400);
     const r=await p.evaluate(P=>{const a=readOnly();state.issues.find(i=>i.id===P).doneAt=today();render();return {a,b:readOnly(),en:$('#dhEn').textContent}},PID);
     ok(!r.a&&r.b&&/已結案/.test(r.en),`專案結案後整頁唯讀（${r.en}）`);await S.b.close()}
+  /* 舊連結（proj 帶新資料庫文件 ID 的「events__」）也認得；找不到的專案＝活動部看板，標題列補回活動部標誌 */
+  {c.q='?d=events&proj=events__'+PID;const S=await c.setup(),p=await S.mk(1366,900,'light',false);const a=await read(p);
+    ok(a.nm==='六宿停車場雜物'&&a.live===1,`proj=events__ID 也進到專案頁（${a.nm}）`);await S.b.close()}
+  {c.q='?d=events&proj=nope';const S=await c.setup(),p=await S.mk(1366,900,'light',false);await p.waitForTimeout(600);
+    const l=await p.evaluate(()=>{const l=document.querySelector('.dhead .dh-logo');return {pj:l.classList.contains('dh-pji'),dg:!!l.querySelector('svg')}});
+    ok(!l.pj&&l.dg,'找不到的專案：標題列是活動部標誌');await S.b.close()}
   /* 活動部看板的專案詳情：有「進入專案頁」；專案頁裡沒有 */
   {c.q='?d=events&tab=progress';const S=await c.setup(),p=await S.mk(1366,900,'light',false);
     await p.evaluate(P=>progShow(P),PID);await p.waitForTimeout(800);

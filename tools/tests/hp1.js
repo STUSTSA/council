@@ -39,8 +39,9 @@ const ISS=[{id:'i3',title:'沒日期的專案',start:'',end:'',tags:['籌備'],c
     ok(await p.evaluate(([c,n])=>document.querySelectorAll(c).length===n&&!!document.querySelector(c+' .hm-lg'),[card,n0.n]),`${nm}：切回部門，部門卡片都在`);
     ok(!p.errs.length,`${nm}：沒有錯誤（${p.errs.join('｜')}）`);await p.context().close()}
   {const p=await mk(1366,768,false,ISS);
-    const r=await p.evaluate(async I=>{BOARD_DEPTS.find(d=>d.id==='events').source='firestore';window.__o=[];storeFsMod=Promise.resolve({issuesOf:async(cfg,d,o)=>{__o.push([d,!!(o&&o.open)]);return I}});
-      document.querySelector('#hmSeg [data-k="proj"]').click();await new Promise(r=>setTimeout(r,1500));return {o:JSON.stringify(__o),n:document.querySelectorAll('.hm-tile').length}},ISS);
+    const r=await p.evaluate(async I=>{BOARD_DEPTS.find(d=>d.id==='events').source='firestore';window.__o=[];storeFsMod=Promise.resolve({issuesOf:async(cfg,d,o)=>{__o.push([d,!!(o&&o.open)]);return I.map(i=>({...i,id:'events__'+i.id}))}});
+      document.querySelector('#hmSeg [data-k="proj"]').click();await new Promise(r=>setTimeout(r,1500));return {o:JSON.stringify(__o),n:document.querySelectorAll('.hm-tile').length,h:document.querySelector('.hm-tile').getAttribute('href')}},ISS);
+    ok(r.h==='index.html?d=events&proj=i1',`新資料庫：文件 ID 的「events__」去掉，連結是看板認得的專案 ID（${r.h}）`);
     ok(r.o==='[["events",true]]'&&r.n===5,`新資料庫：讀活動部的 issues（帶 open，${r.o}），${r.n} 張`);await p.context().close()}
   for(const [iss,txt] of [[[],undefined],[null,'讀不到專案，稍後再試']]){
     const p=await mk(1366,768,false,iss);await p.click('#hmSeg [data-k="proj"]');await p.waitForTimeout(1500);await p.keyboard.press('ArrowRight');await p.waitForTimeout(300);
