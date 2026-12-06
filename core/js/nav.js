@@ -218,26 +218,26 @@ function setupTabbar(tb){
   /* 觸控時瀏覽器會先把指標鎖在按下的那顆按鈕；改鎖到整列時，那顆按鈕送出的 lostpointercapture 會冒泡上來，不能當成放開 */
   main.addEventListener("lostpointercapture",e=>{if(e.target===main)dragEnd()});
   addEventListener("pointerup",dragEnd);addEventListener("pointercancel",dragEnd);addEventListener("blur",dragEnd);
-  /* ---------- 長按換套組（2026-12-06，DievE：像手機小工具的「智慧堆疊」；只有兩組以上的單位：config.js 的 EXT_TABS） ----------
-     在分頁列上按住 0.42 秒不動＝整條列浮起（.stacking：放大一點、陰影加深，旁邊出現每組一個小點）。接著沿「垂直於列」的方向滑：
-     手機（橫的列）往上＝下一組、往下＝上一組；桌面（直立列）往左＝下一組、往右＝上一組。要去的那一組（.tb-ghost）跟著手指從列的另一邊進來，舊的一組跟著手指出去；
-     沒有下一組的方向只跟手 1/4（橡皮筋）。放開時滑超過 22px（或列厚度的 35%）＝換組：畫面到那一組上次停的分頁（第一次＝第一格），
-     新的一組從手指放開的位置彈進來定位、舊的一組繼續滑出去淡掉；不夠就彈回。按住的 0.42 秒內移動超過 8px＝原本的拖鏡片，不進入換組。
-     只動 translate／opacity（不碰鏡片動畫在寫的 transform）；減少動態時不播動畫，直接換 */
-  const STK_HOLD=420,STK_EZ="cubic-bezier(.2,.9,.25,1.12)";
-  let stk=null,dotT=0;
-  const perp=e=>isRail()?e.clientX:e.clientY,thick=()=>isRail()?main.offsetWidth:main.offsetHeight,trv=x=>isRail()?`${x}px 0`:`0 ${x}px`;
+  /* ---------- 滑動換套組（2026-12-06 起；12-07 DievE：不要長按、不要從按鈕拖，在功能列上直接上滑下滑就換，整套一起被換掉；只有兩組以上的單位：config.js 的 EXT_TABS） ----------
+     在分頁列任何地方按下後，往「垂直於列」的方向滑（手機往上＝下一組、往下＝上一組；桌面直立列往左＝下一組、往右＝上一組）：
+     移動超過 8px 而且主要是垂直於列的方向＝換組手勢（主要沿著列＝原本的拖鏡片，按在鏡片那一格才會動）。一進入換組：整條列微微浮起（.stacking）、旁邊出現每組一個小點，
+     整排分頁（連鏡片）跟著手指出去，要去的那一組（.tb-ghost）從列的另一邊跟著進來；沒有下一組的方向只跟手 1/4（橡皮筋）。
+     放開時滑超過 22px（或列厚度的 35%）、或快速甩一下（速度超過 0.35px/ms）＝換組：畫面到那一組上次停的分頁（第一次＝第一格），
+     新的一組從放開的位置彈進來定位、舊的一組繼續滑出去淡掉；不夠就彈回。桌面另外可以在列上捲滑鼠滾輪換組（往下＝下一組）。
+     只動 translate／opacity（不碰鏡片動畫在寫的 transform）；減少動態時直接換 */
+  const STK_EZ="cubic-bezier(.2,.9,.25,1.12)";
+  let stk=null,dotT=0,wheelAcc=0,wheelT=0;
+  const perp=e=>isRail()?e.clientX:e.clientY,along=e=>isRail()?e.clientY:e.clientX,thick=()=>isRail()?main.offsetWidth:main.offsetHeight,trv=x=>isRail()?`${x}px 0`:`0 ${x}px`;
   main.addEventListener("pointerdown",e=>{
-    if(e.button>0||stk||SUITES().length<2||!e.target.closest(".tb-tabs"))return;
-    stk={id:e.pointerId,x0:e.clientX,y0:e.clientY,p0:perp(e),on:false,v:0,to:-1,g:{},tm:setTimeout(stkEnter,STK_HOLD)};
+    if(e.button>0||stk&&stk.on||SUITES().length<2||!e.target.closest(".tb-tabs"))return;
+    stk={id:e.pointerId,p0:perp(e),a0:along(e),on:false,v:0,to:-1,g:{},t:performance.now(),lp:perp(e),lt:performance.now(),vel:0};
   });
-  function stkEnter(){
-    const k=stk;if(!k)return;k.on=true;
+  function stkStart(k){
+    k.on=true;
     if(lens.drag){lens.drag=null;tb.classList.remove("dragging");tabEls().forEach(b=>b.classList.remove("hov"));lens.off.t=0;lens.val.t=Math.round(lens.val.x)}   /* 按在鏡片那一格：放掉拖鏡片 */
-    try{main.setPointerCapture(k.id)}catch(_){}
     tabTip();lens.press.t=0;lens.sx.t=1;lens.sy.t=1;tbKick();
     k.cur=suiteOf(curSec);k.n=SUITES().length;k.box=main.querySelector(".tb-tabs:not(.tb-ghost)");k.lens=main.querySelector(".tb-lens");
-    clearTimeout(dotT);tb.classList.remove("dots-show");tb.classList.add("stacking","stk-run");Sfx.play("move");try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}
+    clearTimeout(dotT);tb.classList.remove("dots-show");tb.classList.add("stacking","stk-run");
   }
   /* 要去的那一組：排好在分頁那一層的同一個位置，等著跟手指進來 */
   function stkGhost(k,i){
@@ -255,22 +255,18 @@ function setupTabbar(tb){
   }
   addEventListener("pointermove",e=>{
     const k=stk;if(!k||e.pointerId!==k.id)return;
-    if(!k.on){if(Math.hypot(e.clientX-k.x0,e.clientY-k.y0)>8){clearTimeout(k.tm);stk=null}return}
+    const dp=perp(e)-k.p0,da=along(e)-k.a0;
+    if(!k.on){
+      if(Math.abs(da)>8&&Math.abs(da)>=Math.abs(dp)){stk=null;return}   /* 沿著列＝拖鏡片（或只是點），不換組 */
+      if(Math.abs(dp)>8&&Math.abs(dp)>Math.abs(da)*1.2){stkStart(k);k.p0+=Math.sign(dp)*8}else return;
+    }
+    const now=performance.now();k.vel=(perp(e)-k.lp)/Math.max(8,now-k.lt);k.lp=perp(e);k.lt=now;
     stkPlace(k,perp(e)-k.p0);
   });
-  function stkUp(e){
-    const k=stk;if(!k||e&&e.pointerId!==undefined&&e.pointerId!==k.id)return;clearTimeout(k.tm);stk=null;if(!k.on)return;
-    suppress=true;setTimeout(()=>suppress=false,120);tb.classList.remove("stacking");tbKick();
-    const H=thick()||1,go=k.to>=0&&Math.abs(k.v)>Math.min(22,H*.35),rm=reduceMotion();
-    const clean=()=>{k.box.style.translate=k.lens.style.translate=k.box.style.opacity=""};
-    if(!go){
-      const from=k.box.style.translate,op=k.box.style.opacity;clean();Object.values(k.g).forEach(g=>g.remove());
-      if(!rm){[k.box,k.lens].forEach(el=>el.animate([{translate:from},{translate:"0 0"}],{duration:300,easing:STK_EZ}));k.box.animate([{opacity:op},{opacity:1}],{duration:200})}
-      setTimeout(()=>tb.classList.remove("stk-run"),rm?0:320);return;
-    }
-    /* 換組：分頁那一層直接換成新的一組，從「跟著手指的那一組」的位置彈進來；舊的內容放進那一層殼（.tb-ghost）繼續滑出去 */
-    const g=k.g[k.to],gFrom=g.style.translate,gOp=g.style.opacity,bFrom=k.box.style.translate,bOp=k.box.style.opacity,old=k.box.innerHTML;
-    Object.entries(k.g).forEach(([i,x])=>{if(x!==g)x.remove()});clean();
+  /* 換組：分頁那一層直接換成新的一組，從「跟著手指的那一組」的位置彈進來；舊的內容放進那一層殼（.tb-ghost）繼續滑出去 */
+  function stkCommit(k){
+    const H=thick()||1,rm=reduceMotion(),g=k.g[k.to],gFrom=g.style.translate,gOp=g.style.opacity,bFrom=k.box.style.translate,bOp=k.box.style.opacity,old=k.box.innerHTML;
+    Object.entries(k.g).forEach(([i,x])=>{if(x!==g)x.remove()});k.box.style.translate=k.lens.style.translate=k.box.style.opacity="";
     const sus=SUITES(),last=suiteLast[k.to],to=sus[k.to].some(t=>t[0]===last)?last:sus[k.to][0][0];
     tabGo(to);
     tb.classList.add("dots-show");dotT=setTimeout(()=>tb.classList.remove("dots-show"),1200);
@@ -281,7 +277,26 @@ function setupTabbar(tb){
     k.lens.animate([{translate:gFrom,scale:.5,opacity:0},{translate:"0 0",scale:1,opacity:1}],{duration:380,easing:STK_EZ});
     out.finished.catch(()=>{}).then(()=>{g.remove();setTimeout(()=>tb.classList.remove("stk-run"),180)});
   }
+  function stkUp(e){
+    const k=stk;if(!k||e&&e.pointerId!==undefined&&e.pointerId!==k.id)return;stk=null;if(!k.on)return;
+    suppress=true;setTimeout(()=>suppress=false,120);tb.classList.remove("stacking");tbKick();
+    const H=thick()||1,fling=Math.abs(k.vel)>.35&&Math.sign(k.vel)===Math.sign(k.v),go=k.to>=0&&(Math.abs(k.v)>Math.min(22,H*.35)||fling&&Math.abs(k.v)>4);
+    if(go)return stkCommit(k);
+    const from=k.box.style.translate,op=k.box.style.opacity;k.box.style.translate=k.lens.style.translate=k.box.style.opacity="";Object.values(k.g).forEach(g=>g.remove());
+    if(!reduceMotion()){[k.box,k.lens].forEach(el=>el.animate([{translate:from},{translate:"0 0"}],{duration:300,easing:STK_EZ}));k.box.animate([{opacity:op},{opacity:1}],{duration:200})}
+    setTimeout(()=>tb.classList.remove("stk-run"),reduceMotion()?0:320);
+  }
   addEventListener("pointerup",stkUp);addEventListener("pointercancel",stkUp);addEventListener("blur",()=>stkUp());
+  /* 桌面：在列上捲滾輪換組（累積 40 才算一次，換完 0.5 秒內不再換；往下＝下一組） */
+  main.addEventListener("wheel",e=>{
+    if(SUITES().length<2||stk)return;e.preventDefault();
+    const now=performance.now();if(now-wheelT<500){wheelAcc=0;return}
+    wheelAcc+=e.deltaY||e.deltaX;if(Math.abs(wheelAcc)<40)return;
+    const k={on:false,v:0,to:-1,g:{}};stkStart(k);const d=wheelAcc>0?-1:1;wheelAcc=0;wheelT=now;
+    stkPlace(k,d*thick()*.4);tb.classList.remove("stacking");
+    if(k.to<0){stkPlace(k,0);k.box.style.translate=k.lens.style.translate=k.box.style.opacity="";tb.classList.remove("stk-run");return}
+    stkCommit(k);
+  },{passive:false});
   /* 設定鍵：LiquidButton */
   gear.addEventListener("pointerdown",e=>{
     if(e.button>0||reduceMotion())return;const g=gearSt;
