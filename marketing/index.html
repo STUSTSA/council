@@ -2664,7 +2664,7 @@ function mmDetect(pg){
   const {W,gr,box:[x1,y1,x2,y2]}=pg.sm;let s=0,s2=0,m=0;
   for(let y=y1;y<y2;y+=3)for(let x=x1;x<x2;x+=3){const v=gr[y*W+x];s+=v;s2+=v*v;m++}
   const sd=Math.sqrt(Math.max(0,s2/m-(s/m)**2));if(sd<8)return [1,1];
-  const lim=Math.max(4,sd*.15),pick=(max,h)=>{let b=1;for(let n=2;n<=max;n++){const a=mmAxis(pg,n,h);if(a.score<lim&&a.half>8&&a.score<a.half*.12&&a.w>a.p*.7)b=n}return b};
+  const lim=Math.max(4,sd*.15),pick=(max,h)=>{let b=1;for(let n=2;n<=max;n++){const a=mmAxis(pg,n,h);if(a.score<lim&&a.half>3&&a.score<a.half*.12&&a.w>a.p*.7)b=n}return b};
   const c=pick(4,true),r=pick(5,false);
   return [c,r];
 }
@@ -2960,12 +2960,10 @@ async function mmPaintPreview(cv,pi,rec){
     const r=pg.vpR.convertToViewportRectangle([j.g.x1-.8,j.g.y1-.8,j.g.x2+.8,j.g.y2+.8]);
     if(!(C.ok&&C.removed[k])){g.fillStyle=`rgb(${j.g.bg})`;g.fillRect(Math.min(r[0],r[2]),Math.min(r[1],r[3]),Math.abs(r[2]-r[0]),Math.abs(r[3]-r[1]))}
     if(!j.v)return;
-    const fam=FONTS[j.f.font].fam,w=j.f.bold?700:400;
-    let fs=j.g.fh;g.font=`${w} ${fs*pg.R}px ${fam}`;
-    const maxW=j.g.maxW||pg.vp.width-24,tw=g.measureText(j.v).width/pg.R;if(tw>maxW){fs*=maxW/tw;g.font=`${w} ${fs*pg.R}px ${fam}`}
-    const ax=j.f.align==="left"?j.g.x1:j.f.align==="right"?j.g.x2:(j.g.x1+j.g.x2)/2;
-    const [px,py]=pg.vpR.convertToViewportPoint(ax,j.g.base);
-    g.fillStyle=`rgb(${j.g.fg})`;g.textAlign=j.f.align;g.textBaseline="alphabetic";g.fillText(j.v,px,py);
+    const fam=FONTS[j.f.font].fam,w=j.f.bold?700:400,maxW=j.g.maxW||pg.vp.width-24;
+    let T=mmTextCanvas(j.v,fam,w,j.g.fh,j.g.fg,pg.R);if(T.tw>maxW)T=mmTextCanvas(j.v,fam,w,j.g.fh*maxW/T.tw,j.g.fg,pg.R);
+    const P=mmPlace(pg,j.g,j.f.align,T),[px,py]=pg.vpR.convertToViewportPoint(P.x,P.y+P.h);
+    g.drawImage(T.c,Math.round(px),Math.round(py));
   });
 }
 /* 點文字塊＝放進目前欄位／拿掉；畫框模式拖出一塊區域 */
@@ -3073,13 +3071,49 @@ function mmGen(){mmGuide();
   $("#mmGo").disabled=!ok;
 }
 /* 一鍵產生：原頁面只嵌入一次，每份只多蓋上欄位內容 */
-async function textPng(v,fam,weight,fh,rgb){
-  const K=6,fs=fh*K,c=document.createElement("canvas"),g=c.getContext("2d");
-  g.font=`${weight} ${fs}px ${fam}`;const tw=Math.ceil(g.measureText(v).width);
-  c.width=Math.min(12000,tw+8);c.height=Math.ceil(fs*1.5);
-  g.font=`${weight} ${fs}px ${fam}`;g.fillStyle=`rgb(${rgb})`;g.textBaseline="alphabetic";g.fillText(v,4,fs*1.15);
-  const blob=await new Promise(r=>c.toBlob(r,"image/png"));
-  return {bytes:new Uint8Array(await blob.arrayBuffer()),w:c.width/K,h:c.height/K,tw:tw/K,pad:4/K,below:(c.height-fs*1.15)/K};
+/* 新字的墨跡框：畫在畫布上量實際有顏色的範圍（不是字框），用來做視覺置中 */
+function mmTextCanvas(v,fam,weight,fh,rgb,K){
+  const fs=fh*K,c=document.createElement("canvas"),g=c.getContext("2d",{willReadFrequently:true});
+  g.font=`${weight} ${fs}px ${fam}`;const tw=g.measureText(v).width,pad=Math.ceil(fs*.5);
+  c.width=Math.min(16000,Math.ceil(tw)+pad*2);c.height=Math.ceil(fs*2);
+  g.font=`${weight} ${fs}px ${fam}`;g.fillStyle=`rgb(${rgb})`;g.textBaseline="alphabetic";g.fillText(v,pad,Math.round(fs*1.4));
+  const d=g.getImageData(0,0,c.width,c.height).data;let l=c.width,r=-1,t=c.height,b=-1;
+  for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4+3]>40){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y}
+  if(r<0){l=pad;r=pad+tw;t=0;b=c.height}
+  return {c,K,tw:tw/K,ink:{l,r:r+1,t,b:b+1}};
+}
+/* 原字的墨跡框與外面的容器（例如膠囊）：從原頁面圖量；容器＝墨跡往外同一底色延伸到的邊 */
+const inkCache=new Map();
+function mmMeasure(pg,g){
+  const key=[pg.R,g.x1,g.y1,g.x2,g.y2].map(n=>Math.round(n*10)).join(",");if(inkCache.has(key))return inkCache.get(key);
+  const W=pg.c.width,H=pg.c.height;pg.px=pg.px||pg.c.getContext("2d",{willReadFrequently:true}).getImageData(0,0,W,H).data;const d=pg.px,bg=g.bg||[255,255,255];
+  const dist=(x,y)=>{const k=(y*W+x)*4;return Math.hypot(d[k]-bg[0],d[k+1]-bg[1],d[k+2]-bg[2])};
+  const r=pg.vpR.convertToViewportRectangle([g.x1-2,g.y1-2,g.x2+2,g.y2+2]);
+  const X1=Math.max(0,Math.floor(Math.min(r[0],r[2]))),Y1=Math.max(0,Math.floor(Math.min(r[1],r[3]))),X2=Math.min(W-1,Math.ceil(Math.max(r[0],r[2]))),Y2=Math.min(H-1,Math.ceil(Math.max(r[1],r[3])));
+  let ix1=1e9,iy1=1e9,ix2=-1,iy2=-1;
+  for(let y=Y1;y<=Y2;y++)for(let x=X1;x<=X2;x++)if(dist(x,y)>60){if(x<ix1)ix1=x;if(x>ix2)ix2=x;if(y<iy1)iy1=y;if(y>iy2)iy2=y}
+  const toPdf=(x,y)=>pg.vpR.convertToPdfPoint(x,y);
+  let res;
+  if(ix2<0)res={ink:{x1:g.x1,x2:g.x2,y1:g.y1,y2:g.y2},cx:null,cy:null};
+  else{
+    /* 從墨跡邊往外走：先是底色，碰到別的顏色（連續 2 像素）就是容器的邊；走太遠沒碰到就當沒有容器 */
+    const walk=(x,y,dx,dy,lim)=>{let n=0,bgSeen=false;for(let s=1;s<=lim;s++){const X=x+dx*s,Y=y+dy*s;if(X<0||Y<0||X>=W||Y>=H)return null;
+      if(dist(X,Y)<35){bgSeen=true;n=0}else if(bgSeen&&++n>=2)return dx?X-dx*2:Y-dy*2}return null};   /* 回傳最後一個底色像素 */
+    const xm=Math.round((ix1+ix2)/2),ym=Math.round((iy1+iy2)/2),iw=ix2-ix1+1,ih=iy2-iy1+1;
+    const L=walk(ix1,ym,-1,0,iw*1.5),R=walk(ix2,ym,1,0,iw*1.5),T=walk(xm,iy1,0,-1,ih*2.5),B=walk(xm,iy2,0,1,ih*2.5);
+    const a=toPdf(ix1,iy2+1),b=toPdf(ix2+1,iy1);
+    res={ink:{x1:Math.min(a[0],b[0]),x2:Math.max(a[0],b[0]),y1:Math.min(a[1],b[1]),y2:Math.max(a[1],b[1])},cx:null,cy:null};
+    if(L!=null&&R!=null)res.cx=(toPdf(L,ym)[0]+toPdf(R+1,ym)[0])/2;
+    if(T!=null&&B!=null)res.cy=(toPdf(xm,T)[1]+toPdf(xm,B+1)[1])/2;
+  }
+  inkCache.set(key,res);return res;
+}
+/* 新字放哪裡（PDF 座標，回傳畫布左下角）：置中＝新墨跡中心對容器中心（沒有容器就對原字墨跡中心）；靠左／右＝對原字墨跡邊；上下一律對中心 */
+function mmPlace(pg,g,align,T){
+  const M=mmMeasure(pg,g),K=T.K,ink=T.ink,Hpt=T.c.height/K;
+  const cy=M.cy!=null?M.cy:(M.ink.y1+M.ink.y2)/2;
+  const x=align==="left"?M.ink.x1-ink.l/K:align==="right"?M.ink.x2-ink.r/K:(M.cx!=null?M.cx:(M.ink.x1+M.ink.x2)/2)-(ink.l+ink.r)/2/K;
+  return {x,y:cy-(Hpt-(ink.t+ink.b)/2/K),w:T.c.width/K,h:Hpt};
 }
 $("#mmGo").addEventListener("click",async()=>{
   const fl=mmValid(),rows=MM.rows.length;
@@ -3100,12 +3134,11 @@ $("#mmGo").addEventListener("click",async()=>{
           const ox=-b.x,oy=-b.y;
           if(!(use[pi]&&CL.pages[pi].removed[k]))pg.drawRectangle({x:g.x1-.8+ox,y:g.y1-.8+oy,width:g.x2-g.x1+1.6,height:g.y2-g.y1+1.6,color:P.rgb(g.bg[0]/255,g.bg[1]/255,g.bg[2]/255)});
           const v=mmVal(mmRec(r,j),i);if(!v)continue;
-          let fh=g.fh;const fam=FONTS[f.font].fam,w=f.bold?700:400;
-          let t=await textPng(v,fam,w,fh,g.fg);
-          const mw=g.maxW||b.width-24;if(t.tw>mw){fh*=mw/t.tw;t=await textPng(v,fam,w,fh,g.fg)}
-          const img=await out.embedPng(t.bytes);
-          const x=f.align==="left"?g.x1-t.pad:f.align==="right"?g.x2-t.tw-t.pad:(g.x1+g.x2)/2-t.tw/2-t.pad;
-          pg.drawImage(img,{x:x+ox,y:g.base-t.below+oy,width:t.w,height:t.h});
+          const fam=FONTS[f.font].fam,w=f.bold?700:400,mw=g.maxW||b.width-24;
+          let T=mmTextCanvas(v,fam,w,g.fh,g.fg,6);if(T.tw>mw)T=mmTextCanvas(v,fam,w,g.fh*mw/T.tw,g.fg,6);
+          const pl=mmPlace(MM.pages[pi],g,f.align,T),blob=await new Promise(r=>T.c.toBlob(r,"image/png"));
+          const img=await out.embedPng(new Uint8Array(await blob.arrayBuffer()));
+          pg.drawImage(img,{x:pl.x+ox,y:pl.y+oy,width:pl.w,height:pl.h});
         }
       }
       if(label)label.textContent=`產生中 ${Math.min(rows,(r+1)*N)} / ${rows}`;
