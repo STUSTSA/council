@@ -1908,6 +1908,29 @@ span.gd-srow{opacity:.45}
 .gd-paper small{font-family:"DM Sans",sans-serif;font-size:9px;letter-spacing:.22em;color:var(--muted)}
 .gd-paper b{font-size:17px}
 .gd-paper i{height:1px;margin:8px 0;background:var(--hair)}
+/* 清單與會議報告：卡片裡的核取行（自製方框，不用原生勾選）、「報告」鈕（按下去的樣子同 .lc-rep）、膠囊上的紅字 */
+.gd-chk{display:grid;gap:4px}
+.gd-ck{display:flex;justify-content:flex-start;gap:12px;height:44px;min-height:0;padding:0 8px;border:0;border-radius:var(--r-md);background:none;font-size:14.5px;text-align:left}
+.gd-ck i{flex:none;display:grid;place-items:center;width:20px;height:20px;border:1.5px solid var(--ink);border-radius:6px;color:transparent;font-size:14px;transition:background var(--mo-base),color var(--mo-base)}
+.gd-ck.on i{background:var(--ink);color:var(--bg)}
+.gd-ck.on span{color:var(--muted);text-decoration:line-through}
+.gd-rp{flex:none;height:32px;min-height:0;padding:0 14px;font-size:13px}
+.gd-rp.on{border-color:transparent;background:var(--late);color:var(--lite)}
+.gd-rpt{flex:none;color:var(--late);font-size:12px;font-style:normal;letter-spacing:.1em}
+/* 行事曆與找重疊：部門膠囊（登入教學的部門、位階也用）、兩週的小月曆（小點＝有事、短條＝兩邊重疊） */
+.gd-chips{display:flex;flex-wrap:wrap;gap:6px}
+.gd-chip{display:inline-flex;align-items:center;height:32px;min-height:0;padding:0 14px;border:0;border-radius:999px;background:var(--blk);color:var(--ink);font-size:13px}
+.gd-card .gd-chip{background:var(--blk2)}
+.gd-chip.on,.gd-find.on{background:var(--ink);color:var(--bg)}
+.gd-mon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px 2px;padding:10px 8px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh)}
+.gd-day{display:grid;justify-items:center;align-content:start;gap:3px;height:46px;min-height:0;padding:2px 0 0;border:0;border-radius:var(--r-md);background:none;font-size:15px}
+.gd-day>span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;transition:background var(--mo-base),color var(--mo-base)}
+.gd-day.on>span{background:var(--ink);color:var(--bg)}
+.gd-day i{width:5px;height:5px;border-radius:50%;background:var(--ink)}
+.gd-day i.bar{width:20px;height:4px;border-radius:2px;background:var(--acc)}
+/* 登入：未登入的樣子（圖示、「未登入」、登入鈕置中） */
+.gd-gate{margin:auto;display:grid;justify-items:center;gap:14px}
+.gd-gate .ico{font-size:44px}
 /* 示範的手指（位置由 guide.js 用 transform 動畫帶） */
 .gd-finger{position:absolute;left:-17px;top:-17px;z-index:6;width:34px;height:34px;border:2px solid color-mix(in srgb,var(--ink) 55%,transparent);border-radius:50%;background:color-mix(in srgb,var(--ink) 24%,transparent);pointer-events:none}
 .gd-finger[hidden]{display:none}
@@ -1918,7 +1941,7 @@ span.gd-srow{opacity:.45}
 @keyframes gdIn{from{opacity:0;transform:translateY(10px)}}
 @keyframes gdFade{from{opacity:0}}
 @keyframes gdPop{from{opacity:0;transform:scale(.72)}}
-@media (prefers-reduced-motion:reduce){.gd-view,.gd-cp,.gd-fo,.gd-msg,.gd-ask,.gd-pc,.gd-today,.gd-today li,.gd-row,.gd-dnote,.gd-rtext,.gd-paper{animation:none}.gd-zone,.gd-fab,.gd-pc{transition:none}}
+@media (prefers-reduced-motion:reduce){.gd-view,.gd-cp,.gd-fo,.gd-msg,.gd-ask,.gd-pc,.gd-today,.gd-today li,.gd-row,.gd-dnote,.gd-rtext,.gd-paper{animation:none}.gd-zone,.gd-fab,.gd-pc,.gd-ck i,.gd-day>span{transition:none}}
 
 /* ===== 外觀（設定 → 帳號 → 外觀；沒有帳號頁時是設定清單的「外觀」。nav.js 的 lookHTML，設定存取在 theme.js） =====
    淺色／深色＝液態分段切換（.lseg，樣式在「液態分段切換」段）；主題按鈕一格一格，每顆帶自己的 data-pal，
