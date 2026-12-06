@@ -1,5 +1,5 @@
 /* tr1：跟著做一次的新手引導（core/js/tour.js，2026-12-06 改版）與卡片上的「刪除」鈕（live.js；「完成」鈕 2026-11-25 拿掉）。固定 8300 埠，github 模式。
-   沒登入不出現；登入後＋鈕上面先問「要不要跟著做一次」（略過＝記在這台裝置）；開始後一步一步：開新卡片 → 打字取名 → 收回 → 自動儲存（下一步）→
+   沒登入不出現；登入後＋鈕上面先問「要不要跟著做一次」（略過＝記在這台裝置）；開始後一步一步：開新卡片 → 標題自動填「測試使用教學」→ 收回 → 自動儲存（下一步）→
    刪除「練習刪除」→ 把自己那張拖到右上角完成 → 完成紀錄分頁 →（手機）點這一週 → 看到剛完成的那張（結束練習）。
    練習模式：整個過程沒有任何寫入（沒有 GitHub PUT），結束後資料跟開始前一模一樣、練習的卡片都不見；中途「結束」也一樣。
    設定「重看新手引導」與使用說明頁的「跟著做一次」都直接開始。引導在自動化瀏覽器（navigator.webdriver）預設不問，這支測試把旗標蓋掉。
@@ -32,17 +32,17 @@ s=await st();ok(/選「文字」/.test(s.txt)&&await p.evaluate(()=>$('[data-fab
 ok(await inView(),tag+' 氣泡在畫面內');
 if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_1新卡片.png`});
 await p.click('[data-fabadd="text"]');
-ok(await until(async()=>/取個名字/.test((await st()).txt)),tag+' 第二步：請打字取名');
-ok(await p.evaluate(()=>document.activeElement&&document.activeElement.matches('.lc-ed [data-kptitle]')),tag+' 游標已在名稱欄');
-await p.keyboard.type('迎新茶會');
-if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_2打字.png`});
-ok(await until(async()=>/寫好了/.test((await st()).txt)),tag+' 停下來不打字：進到「收回」');
+ok(await until(async()=>/標題幫你填好了/.test((await st()).txt)),tag+' 第二步：標題幫他填好');
+ok(await p.evaluate(()=>$('.lc-ed [data-kptitle]').value==='測試使用教學'&&state.events.some(e=>e.name==='測試使用教學'))&&(await st()).go==='下一步',tag+' 名稱欄與卡片都是「測試使用教學」、有「下一步」');
+if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_2標題.png`});
+await p.click('[data-tournext]');await p.waitForTimeout(500);
+ok(await until(async()=>/返回|空白處/.test((await st()).txt)),tag+' 按下一步：進到「收回」');
 s=await st();ok(phone?/返回/.test(s.txt):/空白處/.test(s.txt),tag+' 收回的說法依裝置 '+s.txt);
 if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_3收回.png`});
 if(phone)await p.click('.lc [data-lcback]');else await p.mouse.click(260,720);
-ok(await until(async()=>/自己儲存/.test((await st()).txt)),tag+' 收回後：說明會自己儲存');
+ok(await until(async()=>/自己儲存/.test((await st()).txt)),tag+' 收回後：卡片沒有消失、說明會自己儲存');
 s=await st();ok(s.go==='下一步',tag+' 只要看的那步有「下一步」');
-ok(await p.evaluate(()=>state.events.some(e=>e.name==='迎新茶會'&&!e.doneAt)),tag+' 卡片在畫面上（練習中）');
+ok(await p.evaluate(()=>state.events.some(e=>e.name==='測試使用教學'&&!e.doneAt)),tag+' 卡片在畫面上（練習中）');
 if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_4自動儲存.png`});
 await p.click('[data-tournext]');await p.waitForTimeout(700);
 /* 5 刪除「練習刪除」 */
@@ -56,18 +56,18 @@ if(await p.evaluate(()=>!!lvOpen)){await p.evaluate(()=>lcShow('live',null));awa
 s=await st();ok(/右上角＝完成/.test(s.txt),tag+' 完成那步：拖到右上角 '+s.txt);
 if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_6完成.png`});
 /* 6 拖到右上角 */
-await p.evaluate(()=>{const e=state.events.find(x=>x.name==='迎新茶會');document.querySelector(`#events [data-cp="${e.id}"]`).scrollIntoView({block:'center'})});await p.waitForTimeout(400);
-const box=await p.locator('#events .cp:has-text("迎新茶會")').boundingBox();const x0=box.x+box.width/2,y0=box.y+box.height/2;
+await p.evaluate(()=>{const e=state.events.find(x=>x.name==='測試使用教學');document.querySelector(`#events [data-cp="${e.id}"]`).scrollIntoView({block:'center'})});await p.waitForTimeout(400);
+const box=await p.locator('#events .cp:has-text("測試使用教學")').boundingBox();const x0=box.x+box.width/2,y0=box.y+box.height/2;
 await p.mouse.move(x0,y0);await p.mouse.down();await p.waitForTimeout(phone?600:80);
 for(let i=1;i<=20;i++){await p.mouse.move(x0+(w-50-x0)*i/20,y0+(50-y0)*i/20);await p.waitForTimeout(20)}await p.mouse.up();
 ok(await until(async()=>/完成紀錄/.test((await st()).txt),5000),tag+' 完成後：請按完成紀錄分頁 '+(await st()).txt);
-ok(await p.evaluate(()=>state.events.some(e=>e.name==='迎新茶會'&&e.doneAt)),tag+' 練習卡片完成了（練習中）');
+ok(await p.evaluate(()=>state.events.some(e=>e.name==='測試使用教學'&&e.doneAt)),tag+' 練習卡片完成了（練習中）');
 await p.waitForTimeout(1200);if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_7分頁.png`});
 await p.click('.tab[data-tab="done"]');
 if(phone){ok(await until(async()=>/點這一週/.test((await st()).txt)),tag+' 手機：請點這一週');await p.waitForTimeout(900);if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_8這一週.png`});
   await p.evaluate(()=>doneWeekShow(wkStart(today())))}
 ok(await until(async()=>(await st()).go==='結束練習'),tag+' 最後一步：結束練習');
-s=await st();ok(s.hl===1&&await p.evaluate(()=>{const e=state.events.find(x=>x.name==='迎新茶會');return !!document.querySelector(`#doneList [data-done="${e.id}"].tour-hl`)}),tag+' 指著剛完成的那張 '+JSON.stringify(s));
+s=await st();ok(s.hl===1&&await p.evaluate(()=>{const e=state.events.find(x=>x.name==='測試使用教學');return !!document.querySelector(`#doneList [data-done="${e.id}"].tour-hl`)}),tag+' 指著剛完成的那張 '+JSON.stringify(s));
 ok(await inView(),tag+' 氣泡在畫面內');
 await p.waitForTimeout(500);await p.screenshot({path:`${OUT}/tour_${tag}_9完成紀錄.png`});
 await p.click('[data-tournext]');await p.waitForTimeout(900);

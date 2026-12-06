@@ -9,11 +9,11 @@
 const TOUR_KEY="workboard:tour-live3";   /* 2026-12-06 換成 -live3：改成跟著做的引導，看過舊三步提示的人再問一次 */
 const tourDone=()=>{try{return navigator.webdriver||localStorage.getItem(TOUR_KEY)==="1"}catch(_){return true}};
 const tourMark=on=>{try{on?localStorage.setItem(TOUR_KEY,"1"):localStorage.removeItem(TOUR_KEY)}catch(_){}};
-const TR={i:-1,snap:null,mine:"",del:"",typed:0,tm:0,ask:false,on:false,at:null};   /* i＝第幾步（-1＝沒在跑）；snap＝開始時的整份資料；mine＝使用者開的那張；del＝練習刪除用的那張；typed＝最後一次打字的時間 */
+const TR={i:-1,snap:null,mine:"",del:"",tm:0,ask:false,on:false,at:null};   /* i＝第幾步（-1＝沒在跑）；snap＝開始時的整份資料；mine＝使用者開的那張（標題幫他填「測試使用教學」）；del＝練習刪除用的那張 */
 const tourSand=()=>TR.i>=0&&!!TR.snap;   /* 練習模式：所有儲存入口不寫入 */
 const tourCoarse=()=>matchMedia("(pointer:coarse)").matches;
 const tourPhone=()=>!lvWide();
-const TOUR_NEW="新的即時回報";   /* 新卡片的預設名稱（events.js 的 [data-fabadd]） */
+const TOUR_NEW="新的即時回報",TOUR_NAME="測試使用教學";   /* 新卡片的預設名稱（events.js 的 [data-fabadd]）；引導幫他填好的標題 */
 const tourEv=id=>id&&state.events.find(e=>e.id===id);
 const tourPill=id=>id&&document.querySelector(`#events [data-cp="${CSS.escape(id)}"]`);
 const tourWeek=()=>wkStart(today());
@@ -22,11 +22,15 @@ const TOUR_STEPS=[
   {txt:()=>fabOn?"選「文字」，開一張新卡片":"按右下角的 ＋，開一張新卡片",
    at:()=>fabOn?$('[data-fabadd="text"]'):$("#addEvent"),
    done:()=>{if(kp&&!TR.snap.ids.has(kp.id)){TR.mine=kp.id;return true}return false}},
-  {txt:()=>"直接打字，幫這張卡片取個名字",
+  {txt:()=>`標題幫你填好了：「${TOUR_NAME}」。想改可以直接改，好了按「下一步」`,
    at:()=>document.querySelector(".lc-ed [data-kptitle]"),
-   in:()=>{const f=document.querySelector(".lc-ed [data-kptitle]");if(f&&document.activeElement!==f){f.focus();f.select()}},
-   done:()=>{const ev=tourEv(TR.mine);return !!ev&&!!ev.name.trim()&&ev.name.trim()!==TOUR_NEW&&performance.now()-TR.typed>1400}},
-  {txt:()=>tourPhone()?"寫好了：按左上角的返回，卡片就收回清單":"寫好了：點卡片外面的空白處，卡片就收起來",
+   /* 2026-12-06 DievE：教學時幫他打好標題，同一張卡片一路用到完成紀錄（之前要自己打字，沒打就收回＝空白卡片不留、看起來像直接消失）。
+      經名稱欄自己的 input 事件寫進卡片（live.js 的 kp 輸入處理），跟使用者打字同一條路 */
+   in:()=>{const fill=k=>{if(TR.i!==1)return;const f=document.querySelector(".lc-ed [data-kptitle]"),ev=tourEv(TR.mine);if(!ev||ev.name.trim()!==TOUR_NEW)return;
+     if(!f){if(k<12)setTimeout(()=>fill(k+1),150);return}   /* 卡片還在打開：等名稱欄畫出來 */
+     f.value=TOUR_NAME;f.dispatchEvent(new Event("input",{bubbles:true}));f.focus()};fill(0)},
+   next:"下一步"},
+  {txt:()=>tourPhone()?"按左上角的返回，卡片就收回清單":"點卡片外面的空白處，卡片就收起來",
    at:()=>tourPhone()?$(".lc [data-lcback]")||document.querySelector(".lc-ed [data-kptitle]"):document.querySelector(".lc-ed"),
    done:()=>!kp&&!editing&&!!tourEv(TR.mine)&&(!tourPhone()||!lvOpen)},
   {txt:()=>"這樣就存好了。每次編輯完、離開卡片，系統會自己儲存，不用按儲存（練習中不會真的存）",
@@ -90,7 +94,7 @@ function tourStart(){
   if(setOpen)closeSettings();
   if(curSec!=="live")setSection("live");
   if(lvOpen){lcSet("live",null);lcGone();render()}
-  TR.snap={json:JSON.stringify(state),ids:new Set(state.events.map(e=>e.id))};TR.mine="";TR.del="";TR.typed=0;
+  TR.snap={json:JSON.stringify(state),ids:new Set(state.events.map(e=>e.id))};TR.mine="";TR.del="";
   tourGo(0);clearInterval(TR.tm);TR.tm=setInterval(tourTick,300);
 }
 /* 結束：換回開始時那一份資料（練習的卡片、刪除、完成全部不算），收掉打開的卡片；all＝做完全部 */
@@ -126,5 +130,4 @@ document.addEventListener("click",e=>{
   if(t.closest("[data-tourskip]")){if(TR.i>=0)tourEnd(false);else{tourMark(true);tourAsk(false)}return}
   if(t.closest("[data-tournext]")){if(TR.i<0)tourStart();else tourGo(TR.i+1);return}
 });
-document.addEventListener("input",e=>{if(TR.i>=0&&e.target.closest&&e.target.closest(".lc-ed"))TR.typed=performance.now()},true);
 addEventListener("resize",()=>{if(TR.i>=0)tourDraw();else if(TR.ask)tourPlace($("#addEvent"))});
