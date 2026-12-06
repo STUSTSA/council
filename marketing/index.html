@@ -414,6 +414,9 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .tb[data-n]::after{content:attr(data-n);position:absolute;left:-9px;top:-9px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--pri);color:var(--pri-ink);font-size:13px;line-height:1;padding-top:1px}
 .tb.on[data-n]::after{background:var(--acc);color:var(--acc-ink)}
 .mm-ov.preview .tb{display:none}
+.mm-cell{position:absolute;outline:1px dashed color-mix(in srgb,var(--ink) 35%,transparent);outline-offset:-1px;pointer-events:none}
+.tb.ghost{outline-style:dashed;pointer-events:none}
+.mm-gridpick{display:grid;gap:8px;margin-top:14px}.mm-gridpick .lab{font-size:13px;color:var(--muted)}.mm-gridpick p{margin:0}
 .mm-draft{position:absolute;outline:2px dashed var(--acc2);background:color-mix(in srgb,var(--acc2) 12%,transparent);pointer-events:none}
 .mm-texts{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;max-height:220px;overflow:auto}
 .mm-texts .chip span{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -597,7 +600,7 @@ button:disabled:hover,button:disabled:active{transform:none}
           <h2 class="sec-h">名單</h2>
           <div class="fgrid">
             <div class="mm-lbtn"><button id="mmListPick">上傳名單</button><button id="mmSample">下載名單範例</button></div>
-            <p class="sub mm-hint">一列一個人，用逗號或 Tab 分欄，第 1 欄套到欄位 1，第 2 欄套到欄位 2，以此類推。可以直接用 Excel 編輯後另存成 CSV。</p>
+            <p class="sub mm-hint">一列一個人，用逗號或 Tab 分欄，第 1 欄套到欄位 1，第 2 欄套到欄位 2，以此類推。也可以直接上傳 Excel 檔（.xlsx）。</p>
             <textarea id="mmList" rows="5" aria-label="名單"></textarea>
             <label class="fld-check"><input type="checkbox" id="mmHead">第一列是標題</label>
             <div class="mm-tablewrap" id="mmTable"></div>
@@ -2556,7 +2559,8 @@ $("#igStyleBtn").addEventListener("click",()=>{igSetStyle(igStyleNow()==="desk"?
 addEventListener("resize",igFit);igFit();
 
 /* ================= 2. 合併列印 ================= */
-const MM={name:"",bytes:null,pages:[],page:0,fields:[],cur:0,rows:[],mode:"pick",rec:0,draw:false};
+const MM={name:"",bytes:null,pages:[],page:0,fields:[],cur:0,rows:[],mode:"pick",rec:0,draw:false,grid:[1,1]};
+const GRIDS=[[1,1,"1 格"],[2,1,"2 格左右"],[1,2,"2 格上下"],[2,2,"4 格"],[2,3,"6 格"],[2,4,"8 格"],[3,3,"9 格"]];
 const ALIGNS=[["left","靠左"],["center","置中"],["right","靠右"]],FAMS=[["sans","黑體"],["serif","明體"],["kai","楷體"]];
 const newField=()=>({id:"f"+Math.random().toString(36).slice(2,8),items:[],rects:[],align:"center",font:"sans",bold:false});
 MM.fields=[newField()];
@@ -2577,12 +2581,13 @@ async function mmOpen(file){
       const g=c.getContext("2d",{willReadFrequently:true});g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);
       await p.render({canvasContext:g,viewport:vpR}).promise;
       const tc=await p.getTextContent();
-      pages.push({vp,vpR,R,c,items:[],raw:mmRaw(tc.items,vp)});
+      const pg={vp,vpR,R,c,items:[],raw:mmRaw(tc.items,vp)};mmSmall(pg);pages.push(pg);
     }
-    MM.name=file.name;MM.bytes=buf;MM.pages=pages;MM.page=0;MM.fields=[newField()];MM.cur=0;MM.rec=0;MM.draw=false;
+    MM.name=file.name;MM.bytes=buf;MM.pages=pages;MM.page=0;MM.fields=[newField()];MM.cur=0;MM.rec=0;MM.draw=false;MM.grid=mmDetect(pages[0]);
   },"讀取 PDF…");}catch(e){console.error(e);Sfx.result(false);toast(e.message==="lib"?"需要網路才能讀取 PDF":"這個 PDF 無法讀取");return}
   const n=MM.pages.reduce((s,p)=>s+p.raw.length,0);
-  Sfx.result(true);toast(n?"在頁面上反白要替換的文字，再按確認":"這個 PDF 沒有可選的文字，可以用畫框");
+  const N=MM.grid[0]*MM.grid[1];
+  Sfx.result(true);toast(N>1?`偵測到一頁 ${N} 格，只要在其中一格選欄位，其他格會自動套用`:n?"在頁面上反白要替換的文字，再按確認":"這個 PDF 沒有可選的文字，可以用畫框");
   segs.mm.set("pick");MM.mode="pick";mmAll();
 }
 /* 文字層用的原始文字（只取橫排），位置換算成頁面百分比 */
@@ -2623,14 +2628,69 @@ function mmItems(raw,vp){
 function mmPct(vp,o){const r=vp.convertToViewportRectangle([o.x1,o.y1,o.x2,o.y2]);
   const l=Math.min(r[0],r[2]),t=Math.min(r[1],r[3]);return {l:l/vp.width*100,t:t/vp.height*100,w:Math.abs(r[2]-r[0])/vp.width*100,h:Math.abs(r[3]-r[1])/vp.height*100}}
 const mmOwner=(pi,ii)=>MM.fields.findIndex(f=>f.items.some(r=>r.p===pi&&r.i===ii));
+/* 一頁多格：頁面縮成小灰階圖，找內容範圍，再找每格的間距（容許格與格之間有空隙） */
+function mmSmall(pg){
+  const W=Math.min(600,pg.c.width),H=Math.round(pg.c.height*W/pg.c.width),c=document.createElement("canvas");c.width=W;c.height=H;
+  const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(pg.c,0,0,W,H);
+  const d=g.getImageData(0,0,W,H).data,gr=new Float32Array(W*H);let x1=W,y1=H,x2=-1,y2=-1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=(y*W+x)*4,v=(d[k]*.3+d[k+1]*.59+d[k+2]*.11);gr[y*W+x]=v;
+    if(Math.max(255-d[k],255-d[k+1],255-d[k+2])>14){if(x<x1)x1=x;if(x>x2)x2=x;if(y<y1)y1=y;if(y>y2)y2=y}}
+  if(x2<0){x1=0;y1=0;x2=W-1;y2=H-1}
+  pg.sm={W,H,gr,k:pg.c.width/W,box:[x1,y1,x2+1,y2+1]};pg.fit={};
+}
+/* 一個方向分 n 格：試每種間距，回傳最像的那個（score＝平均灰階差，越小越像） */
+function mmAxis(pg,n,horiz){
+  const key=(horiz?"x":"y")+n;if(pg.fit[key])return pg.fit[key];
+  const {W,gr,box:[x1,y1,x2,y2]}=pg.sm,T=horiz?x2-x1:y2-y1;
+  if(n<2||T<20)return pg.fit[key]={p:T,w:T,score:0};
+  const diff=p=>{let s=0,m=0;
+    /* 跟對面那格的同一點與左右（上下）一點比，取最接近的，避免縮圖時的半像素誤差 */
+    const at=(i,j)=>{const a=gr[i];return Math.min(Math.abs(a-gr[j]),Math.abs(a-gr[j-st]),Math.abs(a-gr[j+st]))},st=horiz?1:W;
+    if(horiz){for(let y=y1;y<y2;y+=2)for(let x=x1+1;x<x2-p-1;x+=2){s+=at(y*W+x,y*W+x+p);m++}}
+    else{for(let y=y1+1;y<y2-p-1;y+=2)for(let x=x1;x<x2;x+=2){s+=at(y*W+x,(y+p)*W+x);m++}}
+    return s/(m||1)};
+  const lo=Math.ceil(T/n),hi=Math.min(Math.floor(T/n*1.25),Math.floor(T/(n-1))-1);let best={p:lo,score:1e9};
+  for(let p=lo;p<=hi;p++){const s=diff(p);if(s<best.score)best={p,score:s}}
+  best.half=diff(Math.max(1,Math.round(best.p/2)));   /* 錯開半格的差：真的重複時會比對齊時大很多 */
+  best.w=T-(n-1)*best.p;return pg.fit[key]=best;
+}
+/* 自動偵測：左右、上下各自找能整齊重複的最多格數 */
+function mmDetect(pg){
+  const {W,gr,box:[x1,y1,x2,y2]}=pg.sm;let s=0,s2=0,m=0;
+  for(let y=y1;y<y2;y+=3)for(let x=x1;x<x2;x+=3){const v=gr[y*W+x];s+=v;s2+=v*v;m++}
+  const sd=Math.sqrt(Math.max(0,s2/m-(s/m)**2));if(sd<8)return [1,1];
+  const lim=Math.max(4,sd*.15),pick=(max,h)=>{let b=1;for(let n=2;n<=max;n++){const a=mmAxis(pg,n,h);if(a.score<lim&&a.half>8&&a.score<a.half*.12&&a.w>a.p*.7)b=n}return b};
+  const c=pick(4,true),r=pick(5,false);
+  return [c,r];
+}
+/* 某頁目前的格子（PDF 座標）：每格左上角、間距、寬高 */
+function mmCells(pi){
+  const pg=MM.pages[pi],[c,r]=MM.grid;if(!pg||c*r<2)return null;
+  const ax=mmAxis(pg,c,true),ay=mmAxis(pg,r,false),k=pg.sm.k,[bx,by]=pg.sm.box;
+  const P=(x,y)=>pg.vpR.convertToPdfPoint(x*k,y*k),o=P(bx,by),dx=P(bx+ax.p,by)[0]-o[0],dy=o[1]-P(bx,by+ay.p)[1];
+  const cw=P(bx+ax.w,by)[0]-o[0],ch=o[1]-P(bx,by+ay.w)[1];
+  const at=(x,y)=>{const ci=Math.max(0,Math.min(c-1,Math.floor((x-o[0])/dx))),ri=Math.max(0,Math.min(r-1,Math.floor((o[1]-y)/dy)));return ri*c+ci};
+  return {c,r,n:c*r,x:o[0],top:o[1],dx,dy,cw,ch,at};
+}
+const mmPer=()=>MM.grid[0]*MM.grid[1];
+/* 欄位在某一頁每一格的位置：只用第一個選取所在的那一格，再平移到其他格 */
+function mmGeos(f,pi){
+  const C=mmCells(pi);if(!C)return [mmGeo(f,pi)];
+  const pg=MM.pages[pi],bx=[...f.items.filter(r=>r.p===pi).map(r=>pg.items[r.i]),...f.rects.filter(r=>r.p===pi)].filter(Boolean);
+  if(!bx.length)return Array(C.n).fill(null);
+  const home=C.at((bx[0].x1+bx[0].x2)/2,(bx[0].y1+bx[0].y2)/2);
+  const g=mmGeo(f,pi,b=>C.at((b.x1+b.x2)/2,(b.y1+b.y2)/2)===home),hc=home%C.c,hr=Math.floor(home/C.c);
+  return Array.from({length:C.n},(_,j)=>{const ox=(j%C.c-hc)*C.dx,oy=-(Math.floor(j/C.c)-hr)*C.dy;
+    const t={...g,x1:g.x1+ox,x2:g.x2+ox,y1:g.y1+oy,y2:g.y2+oy,base:g.base+oy,maxW:C.cw-12};return Object.assign(t,mmColors(pg,t))});
+}
 /* 欄位在某一頁的範圍、字高、基準線 */
-function mmGeo(f,pi){
+function mmGeo(f,pi,keep){
   const pg=MM.pages[pi];if(!pg)return null;
-  const bx=[...f.items.filter(r=>r.p===pi).map(r=>pg.items[r.i]),...f.rects.filter(r=>r.p===pi)].filter(Boolean);
+  const bx=[...f.items.filter(r=>r.p===pi).map(r=>pg.items[r.i]),...f.rects.filter(r=>r.p===pi)].filter(b=>b&&(!keep||keep(b)));
   if(!bx.length)return null;
   const g={x1:Math.min(...bx.map(b=>b.x1)),y1:Math.min(...bx.map(b=>b.y1)),x2:Math.max(...bx.map(b=>b.x2)),y2:Math.max(...bx.map(b=>b.y2))};
   const big=bx.reduce((m,b)=>b.fh>m.fh?b:m,bx[0]);g.fh=big.fh;g.base=big.base;
-  g.src=f.rects.filter(r=>r.p===pi).map(r=>r.s||"").join("");
+  g.src=f.rects.filter(r=>r.p===pi&&(!keep||keep(r))).map(r=>r.s||"").join("");
   if(!g.col)Object.assign(g,mmColors(pg,g));
   return g;
 }
@@ -2678,9 +2738,13 @@ function mmValid(){return MM.fields.map((f,i)=>({f,i})).filter(x=>x.f.items.leng
 function mmAll(){mmFileBox();mmView();mmFieldsUI();mmTable();mmGen()}
 function mmFileBox(){
   $("#mmFileBox").innerHTML=MM.bytes
-    ?`<div class="mm-file">${ICO.file}<b>${esc(MM.name)}</b><span class="sub">${MM.pages.length} 頁</span><button class="icon" id="mmRepick" data-sfx="open">換檔案</button></div>`
+    ?`<div class="mm-file">${ICO.file}<b>${esc(MM.name)}</b><span class="sub">${MM.pages.length} 頁</span><button class="icon" id="mmRepick" data-sfx="open">換檔案</button></div>
+      <div class="mm-gridpick"><div class="lab">一頁幾格</div><div class="chips">${(GRIDS.some(g=>g[0]===MM.grid[0]&&g[1]===MM.grid[1])?GRIDS:[...GRIDS,[...MM.grid,`${mmPer()} 格`]]).map(([c,r,l])=>`<label class="chip"><input type="radio" name="mmgrid" value="${c},${r}" ${MM.grid[0]===c&&MM.grid[1]===r?"checked":""}><span>${l}</span></label>`).join("")}</div>
+      <p class="sub">${mmPer()>1?"在其中一格選欄位就好，其他格會自動套用；名單一格放一人，排滿一頁再換下一頁。":"一張卡片印好幾份在同一頁時，選格數，欄位只要選一格。"}</p></div>`
     :`<button class="primary" id="mmPick" style="width:100%" data-sfx="open">上傳 PDF</button>`;
 }
+$("#mmFileBox").addEventListener("change",e=>{if(e.target.name!=="mmgrid")return;MM.grid=e.target.value.split(",").map(Number);MM.rec=0;
+  mmFileBox();mmView();mmFieldsUI();mmGen();toast(mmPer()>1?`一頁 ${mmPer()} 格，其他格已自動套用`:"已改成一頁一份")});
 $("#mmFileBox").addEventListener("click",async e=>{if(e.target.closest("#mmPick,#mmRepick")){const [f]=await pickFile("application/pdf,.pdf");mmOpen(f)}});
 function mmView(){
   const v=$("#mmView");
@@ -2688,8 +2752,8 @@ function mmView(){
   $("#mmDraw").setAttribute("aria-pressed",MM.draw);$("#mmDraw").classList.toggle("primary",MM.draw);
   const ps=$("#mmPageStep");ps.hidden=MM.pages.length<2;ps.querySelector("span").textContent=`${MM.page+1} / ${MM.pages.length} 頁`;
   ps.querySelector('[data-d="-1"]').disabled=MM.page<=0;ps.querySelector('[data-d="1"]').disabled=MM.page>=MM.pages.length-1;
-  const rs=$("#mmRecStep");rs.hidden=MM.mode!=="preview"||!MM.rows.length;rs.querySelector("span").textContent=`${MM.rec+1} / ${MM.rows.length} 份`;
-  rs.querySelector('[data-d="-1"]').disabled=MM.rec<=0;rs.querySelector('[data-d="1"]').disabled=MM.rec>=MM.rows.length-1;
+  const K=mmSets(),rs=$("#mmRecStep");rs.hidden=MM.mode!=="preview"||!MM.rows.length;rs.querySelector("span").textContent=`${MM.rec+1} / ${K} ${mmPer()>1?"張":"份"}`;
+  rs.querySelector('[data-d="-1"]').disabled=MM.rec<=0;rs.querySelector('[data-d="1"]').disabled=MM.rec>=K-1;
   if(!MM.bytes){if(!$("#mmDrop",v))v.innerHTML=`<button class="mm-drop" id="mmDrop" data-sfx="open">${ICO.file.replace('class="ico"','class="ico"')}<span>上傳 PDF</span></button>`;return}
   const pg=MM.pages[MM.page];
   let st=$(".mm-stage",v);
@@ -2702,6 +2766,15 @@ function mmView(){
   const boxes=[];
   MM.fields.forEach((f,fi)=>f.rects.forEach((r,ri)=>{if(r.p!==MM.page)return;
     boxes.push(`<div class="tb ${r.s?"":"rect"} ${fi===MM.cur?"on":"as"}" data-f="${fi}" data-r="${ri}" ${r.first===false?"":`data-n="${fi+1}"`} style="left:${r.l}%;top:${r.t}%;width:${r.w}%;height:${r.h}%"></div>`)}));
+  const C=mmCells(MM.page);
+  if(C){const pg2=MM.pages[MM.page];
+    for(let j=0;j<C.n;j++){const x=C.x+(j%C.c)*C.dx,y=C.top-Math.floor(j/C.c)*C.dy,o=mmPct(pg2.vp,{x1:x,x2:x+C.cw,y1:y-C.ch,y2:y});
+      boxes.unshift(`<div class="mm-cell" style="left:${o.l}%;top:${o.t}%;width:${o.w}%;height:${o.h}%"></div>`)}
+    MM.fields.forEach((f,fi)=>{const gs=mmGeos(f,MM.page);if(!gs[0]&&!gs.some(Boolean))return;
+      const all=[...f.items.filter(r=>r.p===MM.page).map(r=>pg2.items[r.i]),...f.rects.filter(r=>r.p===MM.page)].filter(Boolean);
+      const home=all.length?C.at((all[0].x1+all[0].x2)/2,(all[0].y1+all[0].y2)/2):-1;
+      gs.forEach((g,j)=>{if(!g||j===home)return;const o=mmPct(pg2.vp,g);
+        boxes.push(`<div class="tb ghost ${fi===MM.cur?"on":"as"}" style="left:${o.l}%;top:${o.t}%;width:${o.w}%;height:${o.h}%"></div>`)})})}
   ov.innerHTML=boxes.join("");
   /* 文字層：透明字疊在原字上，可以直接反白 */
   const k=st.clientWidth/pg.vp.width;
@@ -2752,7 +2825,7 @@ mmCfm.addEventListener("click",e=>{const b=e.target.closest("[data-cf]");if(!b||
 /* 預覽：蓋掉原字、畫上名單內容 */
 async function mmPaintPreview(cv,pi,rec){
   const tok=(mmPaintPreview.t=(mmPaintPreview.t||0)+1);
-  const jobs=mmValid().map(({f,i})=>({f,i,g:mmGeo(f,pi),v:mmVal(rec,i)})).filter(j=>j.g);
+  const N=mmPer(),jobs=mmValid().flatMap(({f,i})=>mmGeos(f,pi).map((g,j)=>({f,i,g,v:mmVal(rec*N+j,i)}))).filter(j=>j.g);
   await Promise.all(jobs.map(j=>ensureFont(j.f.font,j.f.bold?700:400,j.v)));
   if(tok!==mmPaintPreview.t)return;
   const pg=MM.pages[pi],g=cv.getContext("2d");g.drawImage(pg.c,0,0);
@@ -2762,7 +2835,7 @@ async function mmPaintPreview(cv,pi,rec){
     if(!j.v)return;
     const fam=FONTS[j.f.font].fam,w=j.f.bold?700:400;
     let fs=j.g.fh;g.font=`${w} ${fs*pg.R}px ${fam}`;
-    const maxW=pg.vp.width-24,tw=g.measureText(j.v).width/pg.R;if(tw>maxW){fs*=maxW/tw;g.font=`${w} ${fs*pg.R}px ${fam}`}
+    const maxW=j.g.maxW||pg.vp.width-24,tw=g.measureText(j.v).width/pg.R;if(tw>maxW){fs*=maxW/tw;g.font=`${w} ${fs*pg.R}px ${fam}`}
     const ax=j.f.align==="left"?j.g.x1:j.f.align==="right"?j.g.x2:(j.g.x1+j.g.x2)/2;
     const [px,py]=pg.vpR.convertToViewportPoint(ax,j.g.base);
     g.fillStyle=`rgb(${j.g.fg})`;g.textAlign=j.f.align;g.textBaseline="alphabetic";g.fillText(j.v,px,py);
@@ -2856,9 +2929,10 @@ function mmTable(){
   t.innerHTML=`<table class="mm-table"><tr>${Array.from({length:cols},(_,c)=>`<th>${c<MM.fields.length?`欄位 ${c+1}`:"不使用"}${MM.head&&MM.head[c]?` · ${esc(MM.head[c])}`:""}</th>`).join("")}</tr>
     ${show.map(r=>`<tr>${Array.from({length:cols},(_,c)=>`<td>${esc(r[c]??"")}</td>`).join("")}</tr>`).join("")}</table>${MM.rows.length>5?`<p class="sub" style="margin:8px 0 0">還有 ${MM.rows.length-5} 筆</p>`:""}`;
 }
+const mmSets=()=>Math.ceil(MM.rows.length/mmPer());
 function mmGen(){
   const n=MM.rows.length,ok=!!MM.bytes&&n>0&&mmValid().length>0;
-  $("#mmN").textContent=n;$("#mmNs").textContent=MM.bytes?`份，共 ${n*MM.pages.length} 頁`:"份";
+  $("#mmN").textContent=n;$("#mmNs").textContent=MM.bytes?`份，共 ${mmSets()*MM.pages.length} 頁`:"份";
   $("#mmGo").disabled=!ok;
 }
 /* 一鍵產生：原頁面只嵌入一次，每份只多蓋上欄位內容 */
@@ -2878,25 +2952,25 @@ $("#mmGo").addEventListener("click",async()=>{
     const sp=src.getPages().slice(0,MM.pages.length);
     const boxes=sp.map(p=>p.getCropBox());
     const emb=await out.embedPages(sp,boxes.map(b=>({left:b.x,bottom:b.y,right:b.x+b.width,top:b.y+b.height})));
-    const geos=sp.map((_,pi)=>fl.map(({f,i})=>({f,i,g:mmGeo(f,pi)})).filter(x=>x.g));
+    const N=mmPer(),sets=mmSets(),geos=sp.map((_,pi)=>fl.flatMap(({f,i})=>mmGeos(f,pi).map((g,j)=>({f,i,g,j}))).filter(x=>x.g));
     for(const {f,i} of fl)await ensureFont(f.font,f.bold?700:400,MM.rows.map(r=>(r[i]||"")).join(""));
-    for(let r=0;r<rows;r++){
+    for(let r=0;r<sets;r++){
       for(let pi=0;pi<sp.length;pi++){
         const b=boxes[pi],pg=out.addPage([b.width,b.height]);pg.drawPage(emb[pi],{x:0,y:0});
         const rot=sp[pi].getRotation().angle;if(rot)pg.setRotation(P.degrees(rot));
-        for(const {f,i,g} of geos[pi]){
+        for(const {f,i,g,j} of geos[pi]){
           const ox=-b.x,oy=-b.y;
           pg.drawRectangle({x:g.x1-.8+ox,y:g.y1-.8+oy,width:g.x2-g.x1+1.6,height:g.y2-g.y1+1.6,color:P.rgb(g.bg[0]/255,g.bg[1]/255,g.bg[2]/255)});
-          const v=mmVal(r,i);if(!v)continue;
+          const v=mmVal(r*N+j,i);if(!v)continue;
           let fh=g.fh;const fam=FONTS[f.font].fam,w=f.bold?700:400;
           let t=await textPng(v,fam,w,fh,g.fg);
-          if(t.tw>b.width-24){fh*=(b.width-24)/t.tw;t=await textPng(v,fam,w,fh,g.fg)}
+          const mw=g.maxW||b.width-24;if(t.tw>mw){fh*=mw/t.tw;t=await textPng(v,fam,w,fh,g.fg)}
           const img=await out.embedPng(t.bytes);
           const x=f.align==="left"?g.x1-t.pad:f.align==="right"?g.x2-t.tw-t.pad:(g.x1+g.x2)/2-t.tw/2-t.pad;
           pg.drawImage(img,{x:x+ox,y:g.base-t.below+oy,width:t.w,height:t.h});
         }
       }
-      if(label)label.textContent=`產生中 ${r+1} / ${rows}`;
+      if(label)label.textContent=`產生中 ${Math.min(rows,(r+1)*N)} / ${rows}`;
       if(r%4===3)await new Promise(res=>setTimeout(res));
     }
     return new Blob([await out.save()],{type:"application/pdf"});
