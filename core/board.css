@@ -309,19 +309,21 @@ button.add-row:hover{color:var(--ink);transform:none;box-shadow:none}
 .cps .cps-h{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:14px 4px 2px;font-size:12.5px;font-weight:500;letter-spacing:.1em;color:var(--muted)}   /* 分區小標（會長室的「收藏」）：字＋細線，下面是別的部門的卡片 */
 .cps .cps-h:first-child{margin-top:0}
 .cps .cps-h::after{content:"";flex:1;height:1px;background:color-mix(in srgb,var(--ink) 22%,transparent)}
-.cp{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-width:0;height:54px;min-height:54px;padding:1.2px 20px 0;border:0;border-radius:999px;background:var(--blk);color:var(--ink);box-shadow:var(--blk-sh);text-align:left;font-size:15px;touch-action:pan-y;-webkit-touch-callout:none;transition:transform .24s var(--mo-spring),opacity var(--mo-base) var(--mo-out),box-shadow var(--mo-base) var(--mo-out),background-color var(--mo-base) var(--mo-out)}
+.cp{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-width:0;height:54px;min-height:54px;padding:1.2px 20px 0;border:0;border-radius:999px;background:var(--blk);color:var(--ink);box-shadow:var(--blk-sh);text-align:left;font-size:15px;touch-action:pan-y;-webkit-touch-callout:none;transition:transform .24s var(--mo-spring),opacity var(--mo-base) var(--mo-out),box-shadow var(--mo-base) var(--mo-out),background-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out)}
 @media (hover:hover){.cp:hover{transform:scale(1.025)}}
 .cp:active{transform:scale(.97)}
 .cp b{flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp-rp{flex:none;font-size:12.5px;color:var(--late);letter-spacing:.1em}
 .cp-d{flex:none;font-size:12.5px;color:var(--muted)}
-.cp.sel{box-shadow:inset 0 0 0 2px var(--ink)}
+.cp.sel{background:var(--ink);color:var(--blk)}   /* 選到的那一顆＝反白（底＝文字色、字＝卡片底色），不加框；底色與字色一起過渡 */
+.cp.sel .cp-rp{color:color-mix(in srgb,currentColor 28%,var(--late))}   /* 反白底上的紅字「報告」往字色靠一點才清楚 */
+.cp.sel .cp-d{color:inherit;opacity:.7}
 .cp.away{visibility:hidden}
 .cp.done{opacity:.5}
 .cp.done.sel{opacity:1}
 .cp.done.new{animation:doneIn .9s var(--ease) both}
 @media (prefers-reduced-motion:reduce){.cp:hover,.cp:active{transform:none}}
-/* 拖著的那顆（跟著指標，見「拖到角落」）、拖到另一顆上＝換位置的那一顆（縮一點、細框）；放在本小節最後：蓋過滑過的放大與 .sel 的框 */
+/* 拖著的那顆（跟著指標，見「拖到角落」）、拖到另一顆上＝換位置的那一顆（縮一點、細框）；放在本小節最後：蓋過滑過的放大 */
 /* 拖著的膠囊釘在視窗上（fixed；位置與大小由 live.js 的 lvPin 現量寫進 style）：手機的清單在自己的捲動區（.wrap-sc）裡，留在清單裡會被捲動區裁掉、鑽到標題列與搜尋列底下。原本的位置由 .cp-hold 佔著，清單不會塌 */
 .cp-hold{display:block;min-width:0;pointer-events:none}
 .cp.drag{position:fixed;z-index:33;margin:0;cursor:grabbing;box-shadow:0 14px 34px rgba(0,0,0,.28)/* 例外：陰影黑 */;transition:background-color .22s var(--mo-out)}
