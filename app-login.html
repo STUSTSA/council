@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>登入 Working</title>
+<title>登入 WORKING</title>
 <meta name="theme-color" content="#f5f0e1">
 <!-- 安卓 App 專用的登入頁（App 內嵌畫面不能用 Google 登入，所以由 Chrome 開這一頁）。
-     流程：按「用 Google 登入」→ 登入完成 → 按「回到 Working」→ App 收到憑證並完成登入。Chrome 裡原本沒登入的話，這一頁登入完會立刻登出，不留狀態；原本就登入著則不動。 -->
+     流程：按「用 Google 登入」→ 登入完成 → 按「回到 WORKING」→ App 收到憑證並完成登入。Chrome 裡原本沒登入的話，這一頁登入完會立刻登出，不留狀態；原本就登入著則不動。 -->
 <link rel="stylesheet" href="core/theme.css">
 <link rel="stylesheet" href="core/splash.css">   <!-- 只用「學生會標誌」那一段的顏色（.su-y／.su-b／.su-t） -->
 <script src="core/js/theme.js"></script>   <!-- 主題、深淺色：跟主頁同一份設定（Chrome 裡沒存過＝米黃淺色） -->
@@ -57,7 +57,7 @@
   <div class="al-btm">
     <p id="msg"></p>
     <button id="go" class="pill" type="button"><span class="pill-g" aria-hidden="true"></span><span>使用 Google 帳號登入</span></button>
-    <a id="back" class="pill" hidden>回到 Working</a>
+    <a id="back" class="pill" hidden>回到 WORKING</a>
   </div>
 </main>
 <script src="core/js/splash.js"></script>   <!-- 只用 SU_LOGO（學生會標誌的路徑），不放開場 -->
@@ -71,7 +71,7 @@ const $ = id => document.getElementById(id);
 /* nonce 由 App 產生、放在網址 # 後面（不會送到伺服器）；沒有或格式不對就不登入，別的網站不能拿這一頁來取得使用者的登入憑證 */
 const n = new URLSearchParams(location.hash.slice(1)).get("n");
 const NONCE = n && /^[A-Za-z0-9_-]{16,64}$/.test(n) ? n : "";
-if (!NONCE) { $("msg").textContent = "無法登入：請從 Working App 內按「Google 登入」開啟這一頁"; $("go").hidden = true; }
+if (!NONCE) { $("msg").textContent = "無法登入：請從 WORKING App 內按「Google 登入」開啟這一頁"; $("go").hidden = true; }
 $("go").onclick = async () => {
   $("go").disabled = true;
   $("go").classList.add("busy");

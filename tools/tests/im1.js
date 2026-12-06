@@ -202,7 +202,7 @@ const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x
   await su.evaluate(()=>closeSettings(true));await su.waitForTimeout(300);
   await openSet(su);await su.click('[data-set="council"]');await su.waitForTimeout(800);await su.click('[data-hub="export"]');
   const saved=await until(()=>su.evaluate(()=>window.__saved),20000);
-  ok(saved&&/^Working_全部資料_demo-stustsa-board_\d{4}-\d{2}-\d{2}\.json$/.test(saved.name),`匯出全部資料：存成一個 JSON（${saved&&saved.name}）`);
+  ok(saved&&/^WORKING_全部資料_demo-stustsa-board_\d{4}-\d{2}-\d{2}\.json$/.test(saved.name),`匯出全部資料：存成一個 JSON（${saved&&saved.name}）`);
   if(saved){const x=JSON.parse(saved.doc);
     const nCards=['data.json','data-fruit.json','data-events.json'].reduce((n,f)=>n+(JSON.parse(fs.readFileSync(path.join(ROOT,f),'utf8')).events||[]).length,0);
     ok(x.collections.cards.length===nCards&&x.collections.versions.length>=42&&x.collections.roles.length>=1&&x.collections.auditLogs.length>0,`匯出：各集合的文件（卡片 ${x.collections.cards.length}、版本 ${x.collections.versions.length}、角色、稽核紀錄）`);

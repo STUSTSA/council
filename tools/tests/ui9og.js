@@ -1,15 +1,15 @@
 /* ui9og：分享預覽統一（ui-09 N；DESIGN-next 第一節「分享預覽」）。github 模式，固定 8300 埠（run-tests.sh 換埠時會一起換）。
-   1. 原始檔（不跑 JS，用 Node 讀 index.html、home.html）：兩頁的 og:title＝「Working」、og:image＝https://stustsa.github.io/council/dept/cover.png（完整網址、https）、
+   1. 原始檔（不跑 JS，用 Node 讀 index.html、home.html）：兩頁的 og:title＝「WORKING」、og:image＝https://stustsa.github.io/council/dept/cover.png（完整網址、https）、
       og:description、og:site_name、og:type、og:image:width／height、twitter:card／title／description／image 兩頁完全一樣；name="description" 跟 og:description 同一句；
       og:image:width／height 等於 dept/cover.png 實際寬高（讀 PNG 檔頭）；og:url 各寫自己的完整網址（index.html＝…/council/、home.html＝…/council/home.html）
-   2. index.html 的靜態 <title>（爬蟲不跑 JS，所有部門的連結都拿到這個）＝App 名稱「Working」、不含任何部門名稱（從 dept/config.js 的 BOARD_DEPTS 讀，含測試部門）
+   2. index.html 的靜態 <title>（爬蟲不跑 JS，所有部門的連結都拿到這個）＝App 名稱「WORKING」、不含任何部門名稱（從 dept/config.js 的 BOARD_DEPTS 讀，含測試部門）
    3. Playwright 開兩頁（index.html 也開 ?d=marketing）：跑完 JS 後 og／twitter 標籤跟原始檔一樣（執行中沒有被改掉）
    4. 設定 → 網站管理（後台管理員、已登入）沒有「分享預覽」入口；頁面上沒有 shareSettings、metaSet、metaGet
    失敗會印 FAIL 並以非 0 結束 */
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const {setup}=require('./common.js');
 const ROOT=path.join(__dirname,'../..'),U='http://127.0.0.1:8300/';
-const TITLE='Working',APP='Working',IMG='https://stustsa.github.io/council/dept/cover.png';
+const TITLE='WORKING',APP='WORKING',IMG='https://stustsa.github.io/council/dept/cover.png';
 const OWN_URL={'index.html':'https://stustsa.github.io/council/','home.html':'https://stustsa.github.io/council/home.html'};
 const KEYS=['og:type','og:site_name','og:title','og:description','og:image','og:image:width','og:image:height','twitter:card','twitter:title','twitter:description','twitter:image'];
 let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(v)passes++;else fails++};
