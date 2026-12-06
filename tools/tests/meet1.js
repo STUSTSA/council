@@ -11,7 +11,7 @@ const p=await mk(1300,900,'light',false);
 await p.context().route(/127\.0\.0\.1:8300\/data-.*\.json/,r=>r.fulfill({status:404,body:''}));
 await p.evaluate(()=>{localStorage.setItem('workboard:ghtoken','T');localStorage.setItem('workboard:board-secretariat',JSON.stringify({id:'board-secretariat',issues:[],events:[],members:[],weeks:[],savedAt:'2000-01-01 00:00',sync:{owner:'linkmasterking',repo:'-',branch:'main',path:'data-secretariat.json'}}))});
 await p.reload();await p.waitForTimeout(3500);
-await p.click('#tabbar [data-tab=ext]');await p.waitForTimeout(1200);
+await p.evaluate(()=>setSection('agenda'));await p.waitForTimeout(1200);
 await p.click('#meetPick [data-mtpick=rights]').catch(()=>{});await p.waitForTimeout(700);
 const pn=await p.evaluate(()=>[!$('#meetEdPanel').hidden,[...document.querySelectorAll('#meetEdList .mt-ev')].map(d=>d.dataset.ev)]);console.log('panel',pn);
 A(pn[0]&&pn[1].length===2&&rep.every(e=>pn[1].includes(e.id)),'lists the two report events of rights');

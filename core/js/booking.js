@@ -3,7 +3,7 @@
    - 開放時段（還有空格的）與我的預約（待審、已核准）當作這個模式裡的事（bkItems，notify.js 的 calItems 併進去）：月曆上標點，點日期看清單，清單的列右邊有「預約」「取消」；
      月曆下面一小塊（bkNoteHTML）寫狀態：沒登入、還沒開放、沒有部門角色、讀取中、最近的開放時段（點了跳到那一天）、規則提醒。
    - 預約表單（開始時間、時長 30 分鐘～2 小時、事由）與送出、取消沿用原本的流程；看到哪些時段、誰約了哪一格由規則與 booking-fs.js 決定，這裡不顯示別人的事由。
-   會長室看板「會長室」分頁的 #bkPanel 只給管理者（calendars/president 的 managers）與總管理員：待審申請（核准／拒絕）、已核准的預約（可退回）、開放時段（新增、刪除）；
+   會長室看板擴充套組「預約審核」頁的 #bkPanel 只給管理者（calendars/president 的 managers）與總管理員：待審申請（核准／拒絕）、已核准的預約（可退回）、開放時段（新增、刪除）；
    還沒啟用時總管理員在這裡按「啟用」（管理者名單＝目前會長室的管理員）。其他人在那張卡只看到一行指路。
    首頁下排的「預約會長」鈕（home.js）進你的部門看板、直接打開行事曆的會長室模式（網址 ?noti=pres，notify.js 的 notiAutoGo）。
    資料讀寫在 booking-fs.js（ES module，用到才載入）；授權由 Security Rules 判斷，這裡只管顯示。畫面插入的文字一律 esc。 */
@@ -61,11 +61,11 @@ function bkNoteHTML(){
   if(!bkMe())return card("要先登入才能預約會長。","");
   if(BK.err)return card(esc(BK.err),"");
   if(BK.cal===undefined)return card("讀取預約中…","");
-  if(!BK.cal)return card(bkSuper()?"預約功能還沒啟用。你是總管理員：到會長室分頁按「啟用會長預約」。":"會長預約還沒開放，開放後這裡就能預約。",bkSuper()?btn("goext","到會長室啟用","primary"):"");
+  if(!BK.cal)return card(bkSuper()?"預約功能還沒啟用。你是總管理員：到會長室的「預約審核」頁按「啟用會長預約」。":"會長預約還沒開放，開放後這裡就能預約。",bkSuper()?btn("goext","到會長室啟用","primary"):"");
   const pend=mg?btn("goext",`待審 ${BK.pend.length} 筆<span class="bk-go">　到會長室處理</span>`):"";
   if(!mg&&!bkCanReq())return card(acct.roles?"預約只開放給各部門的成員（部長、次長、部員）。請先申請加入你的部門，通過後這裡就能預約。":"讀取預約中…","");
   const w=bkFreeWins()[0];
-  if(!w)return card(mg?"會長還沒開放時段。到會長室分頁按「+ 新增開放時段」，同學才約得到。":"會長還沒開放時段，開放後這裡就能預約。",mg?btn("goext","到會長室新增時段","primary")+pend:"");
+  if(!w)return card(mg?"會長還沒開放時段。到會長室的「預約審核」頁按「+ 新增開放時段」，同學才約得到。":"會長還沒開放時段，開放後這裡就能預約。",mg?btn("goext","到會長室新增時段","primary")+pend:"");
   if(!bkCanReq())return card("你的帳號還沒有部門身分，沒辦法用自己名義預約；同學可以預約。",pend);
   return card(`下一個可預約時段　${esc(bkFmt(w.start,w.end))}`,btn("book","預約會長時間","primary")+pend,"送出後會先佔住時段，等會長確認；一次最多 3 筆待審，每次最長 2 小時。");
 }
@@ -156,7 +156,7 @@ document.addEventListener("click",async ev=>{
   if(k==="wadd")return bkAddWindow();
   if(k==="req")return bkRequest(id);
   if(k==="book")return bkBook();
-  if(k==="goext"){location.href="index.html?d=president&tab=ext";return}
+  if(k==="goext"){location.href="index.html?d=president&tab=book";return}
   if(k==="cancel"){if(await ask("取消這筆預約？",[],{note:"時段會釋放給別人預約。",danger:"取消預約"})!=="delete")return;
     return bkRun(async()=>(await B()).cancel(CFG.firebase,id),"已取消")}
   if(k==="wdel"){if(await ask("刪除這個開放時段？",[],{danger:"刪除"})!=="delete")return;

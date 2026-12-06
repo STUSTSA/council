@@ -12,7 +12,7 @@ const p=await mk(412,860,'dark',true);
 await p.context().route(/127\.0\.0\.1:8300\/data-.*\.json/,r=>r.fulfill({status:404,body:''}));
 await p.evaluate(([o,r])=>{localStorage.setItem('workboard:ghtoken','T');localStorage.setItem('workboard:board-secretariat',JSON.stringify({id:'board-secretariat',issues:[],events:[],members:[],weeks:[],savedAt:'2000-01-01 00:00',sync:{owner:o,repo:r,branch:'main',path:'data-secretariat.json'}}))},API.split('/repos/')[1].split('/').slice(0,2).map(decodeURIComponent));await p.reload();await p.waitForTimeout(3500);await login(p);await p.waitForTimeout(800);for(let i=0;i<3;i++){const t=await p.evaluate(()=>{const d=document.querySelector('#dlg[open]');if(!d)return null;const t=d.querySelector('#dlgForm>b')?.textContent;d.close('cancel');return t});if(!t)break;console.log('closed dialog after login:',t);await p.waitForTimeout(500)}
 console.log('tabs',await p.evaluate(()=>[...document.querySelectorAll('#tabbar .tab')].map(t=>t.dataset.tab).join(' ')),'done in live',await p.evaluate(()=>!!document.querySelector('.sgroup[data-sec=live] #donePanel')));
-await p.click('#tabbar [data-tab=ext]');await p.waitForTimeout(1200);
+await p.evaluate(()=>setSection('agenda'));await p.waitForTimeout(1200);
 console.log('chips',await p.evaluate(()=>[...document.querySelectorAll('#meetPick [data-mtpick]')].map(x=>x.textContent).join(' | ')),'shown',await p.evaluate(()=>[...document.querySelectorAll('#meetEdList .mt-dept')].map(x=>x.dataset.mtdept).join()));
 await p.click('#meetStep [data-mtstep="1"]');await p.waitForTimeout(700);console.log('after next',await p.evaluate(()=>[MTS.sel,document.querySelector('#meetStep').textContent.replace(/\s+/g,' ')]));
 await p.click('#meetPick [data-mtpick=marketing]');await p.waitForTimeout(600);
@@ -44,6 +44,6 @@ await p.screenshot({path:'mt2_minutes.png'});
 console.log('errs',p.errs);
 /* 會長室分頁 */
 c.q='?d=president';const q=await mk(1300,900,'light',false);await q.waitForTimeout(3000);
-await q.click('#tabbar [data-tab=ext]');await q.waitForTimeout(1200);
+await q.evaluate(()=>setSection('agenda'));await q.waitForTimeout(1200);
 console.log('president sw',await q.evaluate(()=>[document.getElementById('grantSw').getAttribute('aria-checked'),document.getElementById('grantSt').textContent]),'docs empty',await q.evaluate(()=>!!document.querySelector('#docsList .empty')),'errs',q.errs);
 await b.close()})();

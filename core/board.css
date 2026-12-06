@@ -643,24 +643,21 @@ body:not(.authed) .ev-edrow,body.edit .ev-edrow{display:none}
 .stg-cur{min-height:30px;padding:0 12px;font-size:12px;color:var(--muted);border-color:var(--hair);transition:background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease)}
 .stg-cur[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .stg-del{width:30px;min-height:30px;padding:0}
-/* ===== 部門專用分頁（dept/config.js 的 ext：會長室「會長室」、秘書處「會議」；shell.js 把面板搬進 .sgroup-ext） =====
-   面板之間的間距交給 .sgroup 的 gap，面板自己不留下邊距 */
-.sgroup-ext>.panel,.ag-cols>.panel{margin:0}
-/* 會長室「會長室」分頁在電腦版（1000px 以上）：兩欄排，不再整條滿寬疊到底。
-   第一排＝預約（有的時候，滿寬）；第二排＝文件｜秘書處會議開關並排；手機與 1000px 以下維持單欄 */
+/* ===== 擴充套組的頁面（config.js 的 EXT_TABS；shell.js 把面板搬進 .sgroup-x，一頁一個代號；2026-12-06 取代「部門專用分頁」） =====
+   會長室：預約審核（預約卡）｜收藏一覽（收藏清單、文件、秘書處會議開關）；秘書處：點名｜會議資料。面板之間的間距交給 .sgroup 的 gap，面板自己不留下邊距。
+   這一頁的面板全部藏著（沒權限）時只顯示一行次要色小字（.sx-empty） */
+.sgroup-x>.panel{margin:0}
+.sgroup-x>.sx-empty{display:none}
+.sgroup-x:not(:has(>.panel:not([hidden])))>.sx-empty{display:block}
+/* 收藏一覽在電腦版（1000px 以上）：文件與秘書處會議開關並排在收藏下面 */
 @media (min-width:1000px){
-  .sgroup-ext:has(#docsPanel){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:stretch}
-  .sgroup-ext>#bkPanel{grid-column:1/-1}
-  .sgroup-ext>#grantPanel{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
-  .sgroup-ext>#docsPanel:not(.sec-edit){display:flex;align-items:center;gap:8px 16px}   /* 文件：標題與膠囊同一排（一排就好，不要兩層） */
-  .sgroup-ext>#docsPanel:not(.sec-edit) .panel-head{margin:0;flex:none}
-  .sgroup-ext>#docsPanel:not(.sec-edit) .docs{flex:1;min-width:0}
+  .sgroup-x:has(#docsPanel){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:stretch}
+  .sgroup-x>:is(#favPanel,.sx-empty){grid-column:1/-1}
+  .sgroup-x>#grantPanel{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+  .sgroup-x>#docsPanel:not(.sec-edit){display:flex;align-items:center;gap:8px 16px}   /* 文件：標題與膠囊同一排（一排就好，不要兩層） */
+  .sgroup-x>#docsPanel:not(.sec-edit) .panel-head{margin:0;flex:none}
+  .sgroup-x>#docsPanel:not(.sec-edit) .docs{flex:1;min-width:0}
 }
-/* 秘書處「會議」分頁（2026-12-06，DievE：區塊越少越好）：只有「會議資料」「點名」兩塊，電腦手機同一個順序。
-   電腦（1000px 以上）左右並排：會議資料是一張入口小卡、左邊窄欄（1 份）；點名名單長、右邊寬欄（2 份）。1000px 以下上下排（會議資料在上，不會被長名單擠到最底） */
-.ag-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
-@media (min-width:1000px){.ag-cols{grid-template-columns:minmax(260px,1fr) minmax(0,2fr)}}
-
 /* ===== 文件（會長室，follow.js 的 renderDocs） =====
    平常：一排膠囊按鈕（外框、文件 icon、名稱、右邊 ↗），點了新分頁打開；按下微縮、滑過 ↗ 往右上推。
    編輯中：一個文件一列（膠囊＋小字網址＋修改／上下移／刪除），列與列之間細線 */
@@ -1362,7 +1359,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
    材質是平面色塊 .glass（--blk），浮在內容上面：一圈 1px --hair 細線＋陰影（--stack-sh）；鏡片是主要動作的實心膠囊（--pri），鏡片底下那一格（.lit，nav.js 每格判斷）的圖示用 --pri-ink。
    按鈕機制照 Convx（見 nav.js 開頭），手機與桌面同一套。JS 寫入：--ts 分頁內容放大（值有變才寫）；
    整條列的放大與偏移、鏡片與設定鍵的形變用 inline 的 scale／transform（這兩個屬性在這段不設 transition，避免跟彈簧打架） */
-.tabbar{--tb-ink:var(--ink);--tb-muted:var(--muted);position:fixed;left:50%;bottom:calc(14px + var(--sa-bottom));z-index:45;display:flex;align-items:center;gap:10px;transform:translateX(-50%);transition:opacity .35s}
+.tabbar{--tb-ink:var(--ink);--tb-muted:var(--muted);position:fixed;left:50%;bottom:calc(14px + var(--sa-bottom));z-index:45;display:flex;align-items:center;gap:10px;transform:translateX(-50%);transition:opacity .35s,scale .3s var(--mo-spring)}
 .tb-main{display:flex;padding:6px;border-radius:999px;touch-action:none}
 #tabbar :is(.tb-main,.tb-gear){box-shadow:0 0 0 1px var(--hair),0 14px 30px -10px var(--stack-sh)}   /* 浮在內容上面：細線＋陰影（柔光主題也一樣，不疊 --blk-sh） */
 .tb-tabs{position:relative;z-index:1;display:flex;gap:2px}
@@ -1421,7 +1418,24 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
   .tabbar .tab .tab-l{position:absolute;left:calc(100% + 18px);top:50%;padding:7px 13px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:500;letter-spacing:.06em;line-height:1.2;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-8px,-50%) scale(.92);transform-origin:0 50%}
   .tabbar .tab:is(.tip,:focus-visible) .tab-l{opacity:1;transform:translate(0,-50%)}
   .tb-lens{left:6px;top:0;width:50px;height:44px}
+  .tabbar.multi .tb-tabs{min-height:calc(var(--tb-n,1)*48px)}   /* 有擴充套組：列的高度固定成最多那一組，換成格數少的那組時列不跳動（nav.js 寫 --tb-n） */
 }
+/* 長按換套組（2026-12-06，nav.js 的換組手勢；只有會長室、秘書處這種有兩組以上的單位）：
+   按住 0.42 秒＝整條列浮起（.stacking：放大 4%、手機 2%，陰影加深）；換組的動畫期間（.stk-run）分頁那一層裁在列的圓角裡面，兩組一進一出不會露到列外；
+   要去的那一組（.tb-ghost）疊在同一個位置、不能點。每組一個小點（.tb-dots）：手機在列的左邊直排、桌面在設定鍵下面橫排；只在按住與換完後 1.2 秒（.dots-show）看得到 */
+#tabbar.stacking{scale:1.04}
+#tabbar.stacking .tb-main{box-shadow:0 0 0 1px var(--hair),0 22px 44px -12px var(--stack-sh)}
+#tabbar.stk-run .tb-main{overflow:hidden}
+.tb-tabs.tb-ghost{position:absolute;pointer-events:none}
+.tb-dots{position:absolute;display:flex;gap:5px;pointer-events:none;opacity:0;transition:opacity .25s var(--mo-out)}
+.tb-dots i{width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.45;transition:opacity .25s,background-color .25s,transform .3s var(--mo-spring)}
+.tb-dots i.on{opacity:1;background:var(--ink);transform:scale(1.25)}
+#tabbar:is(.stacking,.dots-show) .tb-dots{opacity:1}
+@media (max-width:899px){
+  #tabbar.stacking{scale:1.02}
+  .tb-dots{left:-9px;top:50%;flex-direction:column;transform:translateY(-50%)}
+}
+@media (min-width:900px){.tb-dots{left:50%;bottom:-14px;transform:translateX(-50%)}}
 
 /* ===== 跟著做一次的新手引導（tour.js；DievE 2026-11-24，2026-12-06 改成一步步帶著做）=====
    #tour 氣泡＝主要動作色的實心圓角塊（跟＋鈕同色），指著這一步要按的地方（位置由 tour.js 量：下面放不下就上面，小尖角 --ax 對準那個東西；沒有東西可指＝畫面下方中間、沒有尖角）；

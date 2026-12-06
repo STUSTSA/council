@@ -22,7 +22,7 @@ async function fwLoad(id,force){
 /* 會長收藏的項目（state.follows 裡的 live／issue）→ 讀到的別的部門資料裡還在進行中的那幾筆；自動出現在會長室自己的甘特圖（views.js 的 renderGantt）
    與即時回報清單（live.js 的 renderEvents）。還沒讀過的部門在背景讀，讀完重畫；讀不到的就不顯示（不重試成迴圈：失敗的結果也記在 fwCache） */
 const fwBusy=new Set();
-const favRedraw=()=>{if(!editing){renderGantt();renderEvents()}};   /* 只重畫這兩處（編輯中不動） */
+const favRedraw=()=>{if(!editing){renderGantt();renderEvents();renderFavList()}};   /* 只重畫這三處（編輯中不動） */
 function favItems(){
   const out={live:[],issue:[]};
   if(!CFG.follow)return out;
@@ -38,6 +38,19 @@ function favItems(){
   need.forEach(id=>{if(fwBusy.has(id))return;fwBusy.add(id);fwLoad(id).finally(()=>{fwBusy.delete(id);favRedraw()})});
   return out;
 }
+/* ---------- 收藏一覽（2026-12-06，會長室擴充套組的「收藏一覽」頁，shell.js 的 #favPanel） ----------
+   收藏的別的部門項目一次列出來：即時回報、進度各一區（小標＋細線，跟即時回報清單的「收藏」區同一個 .cps／.cp 膠囊），名稱右邊寫部門（進度再接期間）；
+   點了到那個部門的看板（進度＝那個部門的進度分頁）。即時回報清單與甘特圖裡的收藏照舊（沒拿掉）。看得到會長室看板的人都看得到（跟即時回報清單裡的收藏區一樣） */
+function renderFavList(){
+  const p=$("#favPanel");if(!p)return;
+  const f=favItems(),dates=i=>i.start&&i.end?` · ${fmt(i.start).slice(5)} – ${fmt(i.end).slice(5)}`:"";
+  const lv=f.live.map(x=>`<button type="button" class="cp fav-cp" data-favgo="${esc(x.dept)}" data-st="${esc(evStatus(x.e))}"><span class="live-dot" aria-hidden="true"></span><b>${esc(evName(x.e))}</b><span class="cp-d">${esc(deptName(x.dept))}</span></button>`).join("");
+  const is=f.issue.map(x=>`<button type="button" class="cp fav-cp" data-favgo="${esc(x.dept)}" data-favtab="progress"><b>${esc(x.i.title)}</b><span class="cp-d">${esc(deptName(x.dept)+dates(x.i))}</span></button>`).join("");
+  p.hidden=false;
+  morphTo($("#favList"),lv||is?`<div class="cps">${lv?'<h3 class="cps-h">即時回報</h3>'+lv:""}${is?'<h3 class="cps-h">進度</h3>'+is:""}</div>`:`<p class="empty">目前沒有收藏。</p>`);
+}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-favgo]");if(!b)return;
+  location.href=`index.html?d=${encodeURIComponent(b.dataset.favgo)}${b.dataset.favtab?"&tab="+b.dataset.favtab:""}`});
 if(CFG.follow){
   const refresh=()=>{[...new Set((state.follows||[]).map(f=>f.dept))].forEach(id=>fwLoad(id,true).then(favRedraw))};   /* 重新讀、讀到再換，不先清空（不會閃） */
   setInterval(refresh,3e5);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
