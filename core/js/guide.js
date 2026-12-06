@@ -5,7 +5,8 @@
    - 畫面用 morphTo 原位更新；所有文字經 esc()。外框沿用帳號面板（account.js 的 acctPanel）：桌面在設定右側面板、手機在子頁，
      左上「上一頁」、系統返回一次退一層（教學 → 教學清單 → 設定）。
    - 減少動態時不自動播，直接進練習。
-   新增一項教學：在 GUIDE 加一筆 {k, ic, t, steps, init, html, act, input?, drag?, tasks, demo}。 */
+   新增一項教學：在 GUIDE 加一筆 {k, ic, t, steps, init, html, act, input?, drag?, tasks, demo}。
+   drag＝{sel, hold, tf, drop, to, out, move?}：move(dx,dy,el) 在拖動中每次移動時呼叫（點名教學用來亮起手指下的那一格，寫在 el.dataset.pick），放開後 data-pick 會被清掉。 */
 const gdDay=n=>{const d=new Date();d.setDate(d.getDate()+n);return d};
 const gdMD=n=>{const d=gdDay(n);return `${d.getMonth()+1}/${d.getDate()}`};
 const gdBar=(t,{back,bell,n}={})=>`<div class="gd-bar">${back?`<button type="button" class="gd-ib" data-gd="back" aria-label="上一頁">${ico("back","solo")}</button>`:""}<b>${esc(t)}</b>${bell?`<button type="button" class="gd-ib gd-bell" data-gd="bell" aria-label="通知">${ico("bell","solo")}${n?`<span class="gd-n num">${n}</span>`:""}</button>`:""}</div>`;
@@ -15,6 +16,8 @@ const GD_BOARD=[["社團博覽會場地","ok"],["校車時刻調整","stall"],["
 const gdNoti=(hot,nToday,nCheck)=>`<div class="gd-view" data-key="noti">${gdBar("通知",{back:true})}<div class="gd-ncs">${
   [["today","TODAY","今日",nToday],["tmr","TOMORROW","明日",1],["check","CHECKLIST","清點",nCheck],["cal","CALENDAR","行事曆",6]]
     .map(([k,en,t,n])=>`<${k===hot?`button type="button" data-gd="${k}"`:"span"} class="gd-nc${k===hot?" hot":""}"><small>${en}</small><b>${t}</b><span class="num">${n}</span></${k===hot?"button":"span"}>`).join("")}</div></div>`;
+/* 底部三個分頁（真的看板的順序：即時回報｜完成紀錄｜進度）：on＝目前這一頁，go＝這一步能點的那一個（data-gd="tab-分頁"） */
+const gdTabs=(on,go)=>`<div class="gd-tabs">${[["live","即時回報"],["done","完成紀錄"],["progress","進度"]].map(([ic,t])=>`<button type="button" class="gd-tab${ic===on?" on":""}"${ic===go?` data-gd="tab-${ic}"`:""} aria-label="${t}">${ico(ic,"solo")}</button>`).join("")}</div>`;
 const gdBoard=n=>`<div class="gd-view" data-key="board">${gdBar("即時回報",{bell:true,n})}${gdCps(GD_BOARD)}</div>`;
 
 const GUIDE=[
@@ -65,7 +68,7 @@ const GUIDE=[
 
   /* 2 進度（活動部叫專案）：新增、看詳情、改階段 */
   {k:"prog",ic:"progress",t:"進度與專案",
-    steps:["進度放要追好幾週的長期目標（議題），例如爭取一項政策、籌備一場活動；當天的小事放即時回報。","新增：到「進度」分頁按「＋ 議題」，取名、填起訖日期，時程條就會照日期往前走。","點一列看詳情；按「編輯」可以改階段與目前進度，改完按「完成」。","活動部的這一頁叫「專案」，一個活動一個專案，用法一樣；填了日期的專案會出現在行事曆的「活動」。"],
+    steps:["進度放要追好幾週的長期目標（議題），例如爭取一項政策、籌備一場活動；當天的小事放即時回報。","新增：到「進度」分頁按「＋ 議題」，取名、填起訖日期，時程條就會照日期往前走。","點一列看詳情；按「編輯」可以改階段與目前進度，改完按「完成」。","活動部的這一頁叫「專案」，一個活動一個專案，用法一樣；填了日期的專案會出現在行事曆的「活動」，主頁也看得到（見「活動專案」）。"],
     stages:["收案","處理中","待回覆","結案"],
     init:()=>({view:"gantt",issues:[{id:"i1",title:"宿舍門禁時間",pct:62,stage:1,note:"已送提案給學務處"},{id:"i2",title:"校園飲水機汰換",pct:28,stage:2,note:"等總務處報價"}],open:"",edit:false,seq:0,msg:"",did:{}}),
     html(s){
@@ -148,47 +151,68 @@ const GUIDE=[
 
   /* 5 完成紀錄：記了什麼、怎麼看 */
   {k:"done",ic:"done",t:"完成紀錄",
-    steps:["完成紀錄是自動記的：即時回報拖到右上角完成、議題結案，就會搬到這裡，不用另外登記。","按下面第二個分頁進完成紀錄，一週一張卡，最新的一週在最上面。","點一週，看那一週完成了哪些事；再點一項看當時的內容。電腦版點一項，內容開在右邊。","記下來的有：名稱、完成時間、當時寫的內容與負責的人。"],
+    steps:["完成紀錄是自動記的：即時回報拖到右上角完成、議題結案，就會搬到這裡，不用另外登記。","按下面第二個分頁進完成紀錄，一週一張卡，最新的一週在最上面。","點一週，看那一週完成了哪些事與每週報告；再點一項看當時的內容。電腦版左邊是一週一張的卡、右邊是點到的那一週。","記下來的有：名稱、完成時間、當時寫的內容與負責的人。"],
     init:()=>({view:"board",open:"",did:{}}),
     items:()=>[["d1","迎新茶會",gdMD(-1),"場地、餐點都確認完成"],["d2","校車時刻調整",gdMD(-2),"總務處同意加開一班"],["d3","宿舍門禁時間（議題結案）",gdMD(-4),"門禁延後到 12 點"]],
-    tabs:on=>`<div class="gd-tabs">${[["live","即時回報"],["done","完成紀錄"],["progress","進度"]].map(([ic,t])=>`<button type="button" class="gd-tab${ic===on?" on":""}"${ic==="done"?' data-gd="tab"':""} aria-label="${t}">${ico(ic,"solo")}</button>`).join("")}</div>`,
     html(s){
-      if(s.view==="board")return `<div class="gd-view" data-key="board">${gdBar("即時回報")}${gdCps(GD_BOARD)}${this.tabs("live")}</div>`;
+      if(s.view==="board")return `<div class="gd-view" data-key="board">${gdBar("即時回報")}${gdCps(GD_BOARD)}${gdTabs("live","done")}</div>`;
       if(s.view==="weeks")return `<div class="gd-view" data-key="weeks">${gdBar("完成紀錄")}<div class="gd-ncs gd-wks">${[["第 14 週",0,3],["第 13 週",-7,5],["第 12 週",-14,2]].map(([t,d,n],i)=>
-        `<${i?"span":'button type="button" data-gd="week"'} class="gd-nc"><small>${gdMD(d-6)} – ${gdMD(d)}</small><b>${t}</b><span class="num">${n}</span></${i?"span":"button"}>`).join("")}</div>${this.tabs("done")}</div>`;
+        `<${i?"span":'button type="button" data-gd="week"'} class="gd-nc"><small>${gdMD(d-6)} – ${gdMD(d)}</small><b>${t}</b><span class="num">${n}</span></${i?"span":"button"}>`).join("")}</div>${gdTabs("done")}</div>`;
       return `<div class="gd-view" data-key="week">${gdBar("第 14 週",{back:true})}<div class="gd-cps">${this.items().map(([id,t,d,note])=>
         `<button type="button" class="gd-cp gd-dn${s.open===id?" open":""}" data-gd="item" data-key="${id}"><b>${esc(t)}</b><small class="num">${esc(d)}</small>${s.open===id?`<span class="gd-dnote" data-key="n${id}">${esc(note)}</span>`:""}</button>`).join("")}</div></div>`;
     },
     act(s,a,el){
-      if(a==="tab"){s.view="weeks";s.did.tab=true}
+      if(a==="tab-done"){s.view="weeks";s.did.tab=true}
       else if(a==="week"){s.view="week";s.did.week=true}
       else if(a==="back"){s.view="weeks";s.open=""}
       else if(a==="item"){s.open=s.open===el.dataset.key?"":el.dataset.key;s.did.item=true}
     },
     tasks:[["按下面第二個分頁（完成紀錄）",s=>s.did.tab],["點最上面那一週的卡",s=>s.did.week],["點一項，看當時記了什麼",s=>s.did.item]],
-    demo:[{do:"tap",on:"[data-gd=tab]",say:"按第二個分頁"},{do:"tap",on:"[data-gd=week]",say:"一週一張卡，點最上面那一週"},{do:"tap",on:".gd-dn:nth-child(1)",say:"點一項看當時的內容"},{do:"tap",on:".gd-dn:nth-child(3)",say:"議題結案也記在這裡"}]},
+    demo:[{do:"tap",on:"[data-gd=tab-done]",say:"按第二個分頁"},{do:"tap",on:"[data-gd=week]",say:"一週一張卡，點最上面那一週"},{do:"tap",on:".gd-dn:nth-child(1)",say:"點一項看當時的內容"},{do:"tap",on:".gd-dn:nth-child(3)",say:"議題結案也記在這裡"}]},
 
-  /* 6 每週報告：在完成紀錄的本週裡按「生成」 */
-  {k:"weekly",ic:"doc",t:"產生每週報告",
-    steps:["到完成紀錄點最上面那一週，最上面就是「每週報告」。","按「生成」，自動列出兩段：標了「報告」的即時回報、這七天完成的事（還沒完成的卡片裡，這七天勾起來的清單項目也會列進去）。","點開報告可以看全文，按「複製文字」貼到別處，也可以再編輯；「＋ 新增」是自己從空白寫一份。","週五起，下一週的卡片會先出現在最上面，「生成」改在那張卡裡，報告就歸在開會的那一週；還沒生成時，完成紀錄的分頁鈕會亮一顆紅點。"],
-    init:()=>({has:false,open:false,msg:"",did:{}}),
-    text:()=>["權益部","（一）週例行政工作回報","說 明：本週行政工作相關執行狀況如下：","1. 社團博覽會場地","2. 期中問卷","（二）完成事項","1. 迎新茶會","2. 校車時刻調整"],
+  /* 6 每週報告：自動更新（2026-12-06 起不用按生成）；勾一項就跟著變、「編輯」改成自己寫的、「改回自動更新」 */
+  {k:"weekly",ic:"doc",t:"每週報告（自動更新）",
+    steps:["每週報告會自己寫好，不用按生成：到完成紀錄點最上面那一週，「每週報告」旁邊寫著「自動更新」。","內容兩段：標了「報告」的即時回報、這七天完成的事（還沒完成的卡片裡，這七天勾起來的清單項目也算）。你新增、完成、勾選，報告就跟著變。","想自己改：打開報告按「編輯」，改完按「儲存」，這一週就照你寫的、不再自動更新；想恢復，按下面的「改回自動更新」。","按「複製文字」可以貼到別處。週五起，下一週的卡會先出現在最上面，報告歸在開會那一週；秘書處的會議資料會直接帶入這份報告。"],
+    init:()=>({view:"board",items:[["題目定稿",false],["發給各班代表",false]],open:false,draft:"",man:"",msg:"",did:{}}),
+    /* 自動更新的報告：照目前的假資料當場排（跟真的週報同一個格式） */
+    text(s){const t=s.items.filter(x=>x[1]).map(x=>x[0]),q=t.length===1?[["3. 期中問卷："+t[0],1]]:t.length?[["3. 期中問卷",1],...t.map((x,i)=>[`　(${i+1}) ${x}`,1])]:[];
+      return [["權益部"],["（一）週例行政工作回報"],["說 明：本週行政工作相關執行狀況如下："],["1. 社團博覽會場地"],["（二）完成事項"],["1. 迎新茶會"],["2. 校車時刻調整"],...q]},
     html(s){
+      const msg=s.msg?`<p class="gd-msg" data-key="msg">${esc(s.msg)}</p>`:"";
+      if(s.view==="board")return `<div class="gd-view" data-key="board">${gdBar("即時回報")}<div class="gd-cps">${[["a","社團博覽會場地","ok",1],["b","校車時刻調整","stall"],["c","期中問卷","ok"]].map(([id,t,st,rep])=>
+        `<${id==="c"?'button type="button" data-gd="open"':"span"} class="gd-cp" data-key="${id}" data-st="${st}"><i class="gd-dot"></i><b>${esc(t)}</b>${rep?`<em class="gd-rpt">報告</em>`:""}</${id==="c"?"button":"span"}>`).join("")}</div>${msg}${gdTabs("live","done")}</div>`;
+      if(s.view==="card")return `<div class="gd-view gd-card" data-key="card"><div class="gd-bar"><button type="button" class="gd-ib" data-gd="close" aria-label="上一頁">${ico("back","solo")}</button><b>期中問卷</b></div>
+        <div class="gd-chk">${s.items.map(([t,on],i)=>`<button type="button" class="gd-ck${on?" on":""}" data-gd="tick" data-n="${i}" data-key="k${i}" aria-pressed="${on}"><i aria-hidden="true">${ico("check","solo")}</i><span>${esc(t)}</span></button>`).join("")}</div>${msg}</div>`;
+      if(s.view==="edit")return `<div class="gd-view gd-card" data-key="edit"><div class="gd-bar"><b>調整每週報告</b></div>
+        <textarea class="gd-note" data-gdin="wtext" rows="9" maxlength="600" aria-label="內容">${esc(s.draft)}</textarea>
+        <small class="gd-sub">存了之後，這一週就照這裡寫的，不再自動更新</small>
+        <div class="gd-acts gd-end"><button type="button" data-gd="e-no">取消</button><button type="button" class="primary" data-gd="e-ok">儲存</button></div></div>`;
+      const lines=s.man?s.man.split("\n").map(t=>[t]):this.text(s);
       return `<div class="gd-view" data-key="week">${gdBar("第 14 週")}
-        ${s.has?`<button type="button" class="gd-rep${s.open?" open":""}" data-gd="rep" data-key="rep"><b>每週報告</b><small class="num">${gdMD(0)}</small>${s.open?`<span class="gd-rtext" data-key="rt">${this.text().map(t=>`<span>${esc(t)}</span>`).join("")}</span>`:""}</button>
-          ${s.open?`<div class="gd-acts" data-key="ra"><button type="button" class="icon" data-gd="copy">複製文字</button></div>`:""}`
-          :`<p class="gd-box" data-key="none"><small>每週報告</small>這週還沒有報告</p><div class="gd-acts" data-key="gen"><button type="button" class="icon" data-gd="gen">生成</button></div>`}
-        ${s.open?"":gdCps([["迎新茶會","done"],["校車時刻調整","done"]])}
-        ${s.msg?`<p class="gd-msg" data-key="msg">${esc(s.msg)}</p>`:""}</div>`;
+        <button type="button" class="gd-rep${s.open?" open":""}" data-gd="rep" data-key="rep"><b>每週報告</b><small class="num">${gdMD(0)}</small>${s.man?"":`<em class="gd-autotag">自動更新</em>`}${s.open?`<span class="gd-rtext" data-key="rt">${lines.map(([t,hl])=>`<span${hl&&!s.man?' class="hl"':""}>${t.trim()?esc(t):"&nbsp;"}</span>`).join("")}</span>`:""}</button>
+        ${s.open?`<div class="gd-acts" data-key="ra"><button type="button" class="icon" data-gd="copy">複製文字</button><button type="button" class="icon" data-gd="edit">${ico("edit")}編輯</button></div>`:""}
+        ${s.man?`<div class="gd-acts" data-key="back"><button type="button" data-gd="auto">改回自動更新</button></div>`:""}
+        ${msg}${s.open||s.msg?"":gdTabs("done","live")}</div>`;
     },
-    act(s,a){
+    act(s,a,el){
       s.msg="";
-      if(a==="gen"){s.has=true;s.did.gen=true;s.msg="已生成這一週的報告"}
-      else if(a==="rep"){s.open=!s.open;if(s.open)s.did.open=true}
-      else if(a==="copy"){s.did.copy=true;s.msg="已複製（練習不會真的複製）"}
+      if(a==="open"){s.view="card"}
+      else if(a==="tick"){const it=s.items[+el.dataset.n];if(!it)return;it[1]=!it[1];if(it[1]){s.did.tick=true;s.msg="勾好了，每週報告已經跟著更新"}}
+      else if(a==="close"){s.view="board";if(s.did.tick)s.did.back=true}
+      else if(a==="tab-done"){s.view="week"}
+      else if(a==="tab-live"){s.view="board";s.open=false}
+      else if(a==="rep"){s.open=!s.open;if(s.open&&s.did.tick)s.did.see=true}
+      else if(a==="copy")s.msg="已複製（練習不會真的複製）";
+      else if(a==="edit"){s.draft=s.man||this.text(s).map(x=>x[0]).join("\n");s.view="edit";return "wtext"}
+      else if(a==="e-no")s.view="week";
+      else if(a==="e-ok"){s.man=s.draft.trim()?s.draft:"（空白）";s.view="week";s.did.edit=true;s.msg="已儲存，這一週照你寫的"}
+      else if(a==="auto"){s.man="";s.did.auto=true;s.msg="已改回自動更新"}
     },
-    tasks:[["按「生成」",s=>s.did.gen],["點開「每週報告」看全文",s=>s.did.open],["按「複製文字」",s=>s.did.copy]],
-    demo:[{do:"tap",on:"[data-gd=gen]",say:"按「生成」"},{do:"tap",on:"[data-gd=rep]",say:"點開看全文"},{do:"wait",ms:1800,say:"報告事項＋這七天完成的事"},{do:"tap",on:"[data-gd=copy]",say:"按「複製文字」貼到別處"}]},
+    input(s,k,v){if(k==="wtext")s.draft=v},
+    tasks:[["點「期中問卷」，勾一個項目，再按上一頁",s=>s.did.back],["按下面第二個分頁，點開「每週報告」：剛勾的已經在裡面",s=>s.did.see],["按「編輯」改一個字，再按「儲存」",s=>s.did.edit],["按「改回自動更新」",s=>s.did.auto]],
+    demo:[{do:"tap",on:".gd-cp:nth-child(3)",say:"點一張有清單的卡片"},{do:"tap",on:".gd-ck:nth-child(1)",say:"做完一項就勾一項"},{do:"tap",on:"[data-gd=close]",say:"按上一頁"},
+      {do:"tap",on:"[data-gd=tab-done]",say:"到完成紀錄"},{do:"tap",on:"[data-gd=rep]",say:"每週報告已經自動更新"},{do:"wait",ms:2000,say:"剛勾的項目已經列進完成事項，不用按生成"},
+      {do:"tap",on:"[data-gd=edit]",say:"想自己改：按「編輯」"},{do:"type",on:"[data-gdin=wtext]",text:"\n3. 補充：下週發放",say:"直接加字"},{do:"tap",on:"[data-gd=e-ok]",say:"按「儲存」，這一週就照你寫的"},{do:"tap",on:"[data-gd=auto]",say:"想恢復，按「改回自動更新」"}]},
 
   /* 7 工作報告：設定 → 工作報告 → 選期間 → 預覽 → 存成 PDF */
   {k:"report",ic:"download",t:"產生工作報告",
@@ -216,7 +240,7 @@ const GUIDE=[
 
   /* 8 清單與「報告」標記：卡片裡的核取行、開會要報告的卡片 */
   {k:"check",ic:"check",t:"清單與會議報告",
-    steps:["新增卡片時選「清單」，每一行前面有一個框；做完一項就勾一項，整張卡片不用急著完成。","這七天勾起來的項目，生成每週報告時會自動列進「完成事項」。","開會要講的卡片：打開後按右上的「報告」，卡片排到最上面、右邊出現紅字「報告」，每週報告會列進去。","「報告」標記每週三自動失效；下週還要報告就再按一次。"],
+    steps:["新增卡片時選「清單」，每一行前面有一個框；做完一項就勾一項，整張卡片不用急著完成。","這七天勾起來的項目，會自動列進每週報告的「完成事項」。","開會要講的卡片：打開後按右上的「報告」，卡片排到最上面、右邊出現紅字「報告」，每週報告會列進去。","「報告」標記每週三自動失效；下週還要報告就再按一次。"],
     init:()=>({cards:[{id:"a",name:"社團博覽會場地",st:"ok",rep:false,items:[["送出場地申請表",true],["確認攤位數量",false],["借桌椅",false]]},{id:"b",name:"校車時刻調整",st:"stall",rep:false,items:[["回覆總務處",false]]},{id:"c",name:"期中問卷",st:"ok",rep:false,items:[["題目定稿",false],["發給各班代表",false]]}],open:"",msg:"",did:{}}),
     html(s){
       const c=s.cards.find(x=>x.id===s.open);
@@ -230,7 +254,7 @@ const GUIDE=[
     act(s,a,el){
       const c=s.cards.find(x=>x.id===s.open);s.msg="";
       if(a==="open"){s.open=el.dataset.key;s.did.open=true}
-      else if(a==="tick"&&c){const it=c.items[+el.dataset.n];if(!it)return;it[1]=!it[1];if(it[1]){s.did.tick=true;s.msg="勾好了，每週報告會列進完成事項"}}
+      else if(a==="tick"&&c){const it=c.items[+el.dataset.n];if(!it)return;it[1]=!it[1];if(it[1]){s.did.tick=true;s.msg="勾好了，每週報告的完成事項會自動列進去"}}
       else if(a==="rep"&&c){c.rep=!c.rep;if(c.rep){s.did.rep=true;s.msg="已標成會議要報告"}}
       else if(a==="close"&&c){s.open="";if(s.did.rep)s.did.back=true}
     },
@@ -291,6 +315,121 @@ const GUIDE=[
     },
     tasks:[["按「用 Google 登入」（練習不會真的登入）",s=>s.did.login],["按「申請編輯權限」",s=>s.did.apply],["選一個部門和一個位階",s=>s.did.pick],["按「確定」送出",s=>s.did.send]],
     demo:[{do:"tap",on:"[data-gd=login]",say:"設定裡按「用 Google 登入」"},{do:"tap",on:"[data-gd=apply]",say:"登入後按「申請編輯權限」"},{do:"tap",on:"[data-gd=dept]",say:"選部門"},{do:"tap",on:"[data-gd=rank]",say:"選位階"},{do:"tap",on:"[data-gd=send]",say:"按「確定」送出"},{do:"wait",ms:2000,say:"等部長審核，通過後重新整理就能編輯"}]},
+  /* 11 秘書處會議資料：會議分頁 →「會議資料」→ 打開就帶好各部門這一輪的週報；一鍵生成再帶一次、存成 PDF、儲存 */
+  {k:"agenda",ic:"doc",t:"秘書處會議資料",
+    steps:["秘書處看板下面的「會議」分頁，上面一塊是「會議資料」，點一下打開這次行政會議的文件（要有秘書處的編輯權限）。","打開時，各部門這一輪的每週報告已經放進文件，不用自己貼；還沒交的部門，紙上會寫紅字「本週週報還沒交」。","部門後來才交或改了報告，按「一鍵生成」再帶一次最新的；紙上的字可以直接點著改，自己打的字不會被蓋掉。","按「存成 PDF」，在列印畫面選「另存為 PDF」就下載好了；文件改完記得按「儲存」。"],
+    init:()=>({view:"tab",late:["財務部","公關部"],msg:"",did:{}}),
+    secs:[["權益部",["（一）週例行政工作回報","1. 社團博覽會場地","（二）完成事項","1. 迎新茶會"]],["財務部",["（一）週例行政工作回報","1. 請款進度"]],["公關部",[]]],
+    html(s){
+      const msg=s.msg?`<p class="gd-msg" data-key="msg">${esc(s.msg)}</p>`:"",n=this.secs.length-s.late.length;
+      if(s.view==="tab")return `<div class="gd-view" data-key="tab">${gdBar("秘書處")}
+        <button type="button" class="gd-rep" data-gd="doc"><small>會議資料</small><small>開啟文件 ›</small><b class="gd-wide">行政會議</b><small class="num gd-wide">${gdMD(1)}・各部門報告已帶入 ${n} 份</small></button>
+        <p class="gd-box gd-dim"><small>點名</small>今天的點名</p></div>`;
+      return `<div class="gd-view" data-key="doc"><div class="gd-bar"><button type="button" class="gd-ib" data-gd="back" aria-label="關閉">${ico("close","solo")}</button><b>行政會議資料</b></div>
+        <div class="gd-acts"><button type="button" class="icon" data-gd="pull">一鍵生成</button><button type="button" class="icon" data-gd="pdf">存成 PDF</button><button type="button" class="primary icon" data-gd="save">儲存</button></div>
+        <div class="gd-paper gd-agp">${this.secs.map(([d,ls])=>`<span class="gd-agh" data-key="h${esc(d)}">${esc(d)}</span>${s.late.includes(d)?`<em class="gd-late" data-key="l${esc(d)}">本週週報還沒交。</em>`:ls.map(t=>`<span>${esc(t)}</span>`).join("")}`).join("")}</div>${msg}</div>`;
+    },
+    act(s,a){
+      s.msg="";
+      if(a==="doc"){s.view="doc";s.did.doc=true}
+      else if(a==="back")s.view="tab";
+      else if(a==="pull"){const got=s.late.includes("財務部");s.late=s.late.filter(d=>d!=="財務部");s.did.pull=true;s.msg=(got?"已放進 1 個部門的週報":"沒有新的週報要放")+"；還沒交：公關部"}
+      else if(a==="pdf"){s.did.pdf=true;s.msg="實際使用時會開列印，選「另存為 PDF」"}
+      else if(a==="save"){s.did.save=true;s.msg="已儲存"}
+    },
+    tasks:[["點「會議資料」打開文件",s=>s.did.doc],["財務部剛交了報告：按「一鍵生成」",s=>s.did.pull],["按「存成 PDF」",s=>s.did.pdf],["按「儲存」",s=>s.did.save]],
+    demo:[{do:"tap",on:"[data-gd=doc]",say:"會議分頁裡點「會議資料」"},{do:"wait",ms:2000,say:"各部門的每週報告已經放好；沒交的寫紅字"},{do:"tap",on:"[data-gd=pull]",say:"部門後來才交：按「一鍵生成」再帶一次"},{do:"wait",ms:1400,say:"財務部的報告放進來了"},
+      {do:"tap",on:"[data-gd=pdf]",say:"按「存成 PDF」下載"},{do:"tap",on:"[data-gd=save]",say:"改完按「儲存」"}]},
+
+  /* 12 秘書處點名：點一下＝出席；長按跳出「出席｜請假｜缺席」滑過去放開；匯出 PDF 時才打標題；管理 → 名冊 → 上傳試算表 */
+  {k:"attend",ic:"people",t:"秘書處點名",
+    steps:["秘書處看板下面的「會議」分頁，「點名」打開就是今天的點名，不用先設定第幾次會議（只有秘書處的編輯者看得到）。","點一下名字＝出席，再點一下取消；長按名字會跳出「出席｜請假｜缺席」，手指滑到要的那一格再放開。","最上面是出席人數、請假、缺席。按「匯出 PDF」才在紙上打標題，再按「存成 PDF」。","右上「管理」：名冊可以上傳試算表（三欄：部門、職稱、姓名，匯入前會先預覽），也看得到出席統計與之前的點名。"],
+    ppl:[["林昱辰","部長"],["陳柏叡","次長"],["張品妤","部員"],["黃苡安","部員"],["吳承恩","部員"]],
+    lb:{present:"出席",leave:"請假",absent:"缺席"},
+    init:()=>({view:"list",st:{},title:"",msg:"",did:{}}),
+    html(s){
+      const msg=s.msg?`<p class="gd-msg" data-key="msg">${esc(s.msg)}</p>`:"",c=k=>Object.values(s.st).filter(v=>v===k).length;
+      if(s.view==="list")return `<div class="gd-view" data-key="list"><div class="gd-bar"><b>點名</b><button type="button" class="icon" data-gd="menu">管理</button></div>
+        <p class="gd-atn"><span class="num">${c("present")}</span>／${this.ppl.length} 出席<small>請假 ${c("leave")}　缺席 ${c("absent")}</small></p><small class="gd-sub">權益部</small>
+        <div class="gd-ats">${this.ppl.map(([n,r],i)=>{const v=s.st[i]||"";return `<button type="button" class="gd-at" data-gd="at" data-n="${i}" data-key="p${i}" data-v="${v}"><b>${esc(n)}</b><small>${esc(r)}</small><span>${v?this.lb[v]:"還沒點"}</span>
+          <i class="gd-atm" aria-hidden="true">${Object.entries(this.lb).map(([k,t])=>`<em data-k="${k}">${t}</em>`).join("")}</i></button>`}).join("")}</div>
+        <div class="gd-acts gd-end"><button type="button" class="icon" data-gd="pdf">匯出 PDF</button></div>${msg}</div>`;
+      if(s.view==="paper")return `<div class="gd-view" data-key="paper"><div class="gd-bar"><button type="button" class="gd-ib" data-gd="back" aria-label="關閉">${ico("close","solo")}</button><b>預覽</b><button type="button" class="primary icon" data-gd="save">存成 PDF</button></div>
+        <div class="gd-paper"><input class="gd-name" data-gdin="title" value="${esc(s.title)}" maxlength="30" placeholder="點一下打標題" aria-label="標題" autocomplete="off"><span class="num">${gdMD(0)}・出席 ${c("present")}／${this.ppl.length}</span><i></i>${this.ppl.map(([n],i)=>`<span>${esc(n)}　${s.st[i]?this.lb[s.st[i]]:"—"}</span>`).join("")}</div>${msg}</div>`;
+      if(s.view==="menu")return `<div class="gd-view" data-key="menu">${gdBar("管理",{back:true})}<div class="gd-cps">${[["people","名冊",1],["progress","出席統計"],["history","之前的點名"],["doc","複製結果"]].map(([ic,t,hot])=>
+        `<${hot?'button type="button" data-gd="roster"':"span"} class="gd-cp gd-srow">${ico(ic,"solo")}<b>${t}</b></${hot?"button":"span"}>`).join("")}</div></div>`;
+      return `<div class="gd-view" data-key="roster">${gdBar("名冊",{back:true})}<div class="gd-acts"><button type="button" class="icon" data-gd="up">上傳試算表</button><button type="button" class="icon gd-dim">貼上名單</button><button type="button" class="icon gd-dim">+ 成員</button></div>
+        <div class="gd-cps">${this.ppl.slice(0,3).map(([n,r])=>`<span class="gd-cp gd-srow"><b>${esc(n)}</b><small class="gd-sub">權益部・${esc(r)}</small></span>`).join("")}</div>${msg}</div>`;
+    },
+    /* 選到原本的狀態＝退回還沒點（跟真的一樣） */
+    set(s,i,v){s.st[i]=s.st[i]===v?"":v},
+    act(s,a,el){
+      const i=el&&el.dataset.n;s.msg="";
+      if(a==="at"){this.set(s,i,"present");if(s.st[i])s.did.tap=true}
+      else if(a&&a.startsWith("at-")){const v=a.slice(3);this.set(s,i,v);if(v!=="present"&&s.st[i])s.did.hold=true;s.msg=s.st[i]?`${this.ppl[i][0]}：${this.lb[v]}`:"退回還沒點"}
+      else if(a==="pdf"){s.view="paper";return "title"}
+      else if(a==="save"){if(!s.title.trim()){s.msg="先在紙上打標題";return "title"}s.did.pdf=true;s.msg="實際使用時會開列印，選「另存為 PDF」"}
+      else if(a==="menu")s.view="menu";
+      else if(a==="roster")s.view="roster";
+      else if(a==="up"){s.did.up=true;s.msg="實際使用時會選 .xlsx 或 .csv 檔，先預覽再匯入"}
+      else if(a==="back")s.view=s.view==="roster"?"menu":"list";
+    },
+    input(s,k,v){if(k==="title")s.title=v},
+    /* 長按（滑鼠拖 6px）後，手指往上滑到跳出來的三格之一放開；沒滑上去＝不改 */
+    drag:{sel:".gd-at",hold:true,
+      pick:(dx,dy)=>dy>-18?"":dx<-32?"present":dx>32?"absent":"leave",
+      tf:()=>"scale(1.02)",
+      move(dx,dy,el){el.dataset.pick=this.pick(dx,dy)},
+      drop(dx,dy){const k=this.pick(dx,dy);return k?"at-"+k:""},
+      to:a=>[{"at-present":-64,"at-leave":0,"at-absent":64}[a]||0,-48],
+      out:()=>""},
+    tasks:[["點一下一個名字（出席）",s=>s.did.tap],["長按一個名字，手指往上滑到「請假」或「缺席」再放開",s=>s.did.hold],["按「匯出 PDF」，在紙上打標題，再按「存成 PDF」",s=>s.did.pdf],["回到點名，按右上「管理」→「名冊」→「上傳試算表」",s=>s.did.up]],
+    demo:[{do:"tap",on:".gd-at:nth-child(1)",say:"點一下＝出席"},{do:"tap",on:".gd-at:nth-child(3)",say:"再點一個"},{do:"drag",on:".gd-at:nth-child(2)",to:"at-leave",say:"長按，手指滑到「請假」放開"},{do:"drag",on:".gd-at:nth-child(4)",to:"at-absent",say:"滑到「缺席」＝缺席"},
+      {do:"tap",on:"[data-gd=pdf]",say:"按「匯出 PDF」"},{do:"type",on:"[data-gdin=title]",text:"第 14 週行政會議",say:"這時才在紙上打標題"},{do:"tap",on:"[data-gd=save]",say:"按「存成 PDF」"},{do:"tap",on:"[data-gd=back]",say:"回到點名"},
+      {do:"tap",on:"[data-gd=menu]",say:"右上「管理」"},{do:"tap",on:"[data-gd=roster]",say:"點「名冊」"},{do:"tap",on:"[data-gd=up]",say:"上傳試算表：部門、職稱、姓名三欄"}]},
+
+  /* 13 活動專案：主頁切到「專案」→ 點專案進它自己的一頁 →「管理專案」新增（取名、挑圖示） */
+  {k:"proj",ic:"flag",t:"活動專案",
+    steps:["主頁最上面切到「專案」：進行中的專案排前面，小字是階段與倒數（D−12＝還有 12 天）；已結案的排後面、字比較淡。","點專案卡片，進這個專案自己的一頁：只有即時回報與完成紀錄，在這裡新增的卡片自動歸在這個專案；通知只看這個專案的今日、明日、清點。","新增或修改專案：點最後一張「管理專案」，到活動部的「專案」分頁按「＋ 專案」，填名稱與起訖日期，可以挑一個圖示，主頁的專案卡片會顯示。","活動結束後在專案裡按「結案」，專案頁就只能看不能改，主頁移到已結案。新增、修改、結案要有活動部的編輯權限。"],
+    icos:["flag","calendar","people","cap","bell"],
+    init:()=>({view:"home",seg:"dept",pj:[{id:"x",t:"聖誕點燈",tag:"執行　D−12",d:gdMD(12),ic:"flag"},{id:"y",t:"新生盃球類聯賽",tag:"規劃　D−35",d:gdMD(35),ic:"people"},{id:"z",t:"校慶園遊會",tag:"已結案",d:gdMD(-30),done:true}],cards:["場佈分工","燈飾採購"],fab:false,name:"",ic:"",open:false,seq:0,msg:"",did:{}}),
+    html(s){
+      const msg=s.msg?`<p class="gd-msg" data-key="msg">${esc(s.msg)}</p>`:"";
+      if(s.view==="home")return `<div class="gd-view" data-key="home"><div class="gd-seg" role="tablist">${[["dept","部門"],["proj","專案"]].map(([k,t])=>`<button type="button" class="gd-chip${s.seg===k?" on":""}" data-gd="seg" data-k="${k}" role="tab" aria-selected="${s.seg===k}">${t}</button>`).join("")}</div>
+        ${s.seg==="dept"?`<div class="gd-cps" data-key="depts">${["權益部","活動部","秘書處"].map(t=>`<span class="gd-cp gd-srow"><b>${t}</b></span>`).join("")}</div>`
+          :`<div class="gd-pjs" data-key="pjs">${s.pj.map(p=>`<${p.done?"span":`button type="button" data-gd="go" data-key="${esc(p.id)}"`} class="gd-pj${p.done?" end":""}"><small>${esc(p.tag)}</small><b>${esc(p.t)}</b><span class="num">${esc(p.d)}</span>${p.ic?ico(p.ic,"solo"):""}</${p.done?"span":"button"}>`).join("")}
+            <button type="button" class="gd-pj" data-gd="admin" data-key="adm"><small>活動部</small><b>管理專案</b>${ico("plus","solo")}</button></div>`}</div>`;
+      if(s.view==="proj")return `<div class="gd-view" data-key="proj"><div class="gd-bar"><button type="button" class="gd-ib" data-gd="home" aria-label="回主頁">${ico("home","solo")}</button>${ico("flag","solo")}<b class="gd-pjt"><small class="num">PROJECT　${gdMD(12)}　D−12</small>聖誕點燈</b></div>
+        <div class="gd-cps">${s.cards.map(t=>`<span class="gd-cp"><i class="gd-dot"></i><b>${esc(t)}</b></span>`).join("")}</div>
+        ${s.fab?`<div class="gd-fabopts" data-key="fo">${[["clock","時間"],["box","清單"],["text","文字"]].map(([ic,t])=>`<button type="button" class="gd-fo" data-gd="add">${ico(ic,"solo")}<span>${t}</span></button>`).join("")}</div>`:""}
+        <button type="button" class="gd-fab${s.fab?" on":""}" data-gd="fab" aria-label="新增即時回報">${ico("plus","solo")}</button>${msg}</div>`;
+      if(s.view==="card")return `<div class="gd-view gd-card" data-key="card"><div class="gd-bar"><button type="button" class="gd-ib" data-gd="close" aria-label="上一頁">${ico("back","solo")}</button><input class="gd-name" data-gdin="name" value="${esc(s.name)}" maxlength="30" placeholder="名稱" aria-label="名稱" autocomplete="off"></div>
+        <small class="gd-sub">在專案頁新增的卡片，自動歸在「聖誕點燈」</small>${msg}</div>`;
+      if(s.view==="admin")return `<div class="gd-view" data-key="admin"><div class="gd-bar"><button type="button" class="gd-ib" data-gd="back" aria-label="上一頁">${ico("back","solo")}</button><b>專案</b><button type="button" class="primary gd-new" data-gd="new">${ico("plus","solo")}專案</button></div>
+        <div class="gd-rows">${s.pj.filter(p=>!p.done).map(p=>`<span class="gd-row"><b>${esc(p.t)}</b><span class="gd-track"><i style="width:${p.fresh?0:40}%"></i></span></span>`).join("")}</div>${msg}</div>`;
+      return `<div class="gd-view gd-card" data-key="new"><div class="gd-bar"><button type="button" class="gd-ib" data-gd="n-close" aria-label="上一頁">${ico("back","solo")}</button><input class="gd-name" data-gdin="pname" value="${esc(s.name)}" maxlength="30" placeholder="專案名稱" aria-label="專案名稱" autocomplete="off"></div>
+        <p class="gd-box"><small>起訖日期</small><span class="num">${gdMD(20)} – ${gdMD(22)}</span></p><small class="gd-sub">圖示（主頁的專案卡片會顯示）</small>
+        <div class="gd-chips">${this.icos.map(n=>`<button type="button" class="gd-chip gd-ipk${s.ic===n?" on":""}" data-gd="ico" data-k="${n}" aria-pressed="${s.ic===n}" aria-label="${n}">${ico(n,"solo")}</button>`).join("")}</div>${msg}</div>`;
+    },
+    act(s,a,el){
+      s.msg="";
+      if(a==="seg"){s.seg=el.dataset.k;if(s.seg==="proj")s.did.seg=true}
+      else if(a==="go"){if(el.dataset.key!=="x"){s.msg="練習請點「聖誕點燈」";return}s.view="proj";s.did.go=true}
+      else if(a==="home"){s.view="home";s.fab=false}
+      else if(a==="fab")s.fab=!s.fab;
+      else if(a==="add"){s.fab=false;s.name="";s.view="card";return "name"}
+      else if(a==="close"){s.view="proj";if(s.name.trim()){s.cards.unshift(s.name.trim());s.did.add=true;s.msg="已加進這個專案"}}
+      else if(a==="admin"){s.view="admin";s.did.admin=true}
+      else if(a==="back")s.view="home";
+      else if(a==="new"){s.name="";s.ic="";s.view="new";return "pname"}
+      else if(a==="ico")s.ic=s.ic===el.dataset.k?"":el.dataset.k;
+      else if(a==="n-close"){s.view="admin";if(s.name.trim()){s.pj.splice(s.pj.findIndex(p=>p.done),0,{id:"n"+(++s.seq),t:s.name.trim(),tag:"收案　D−20",d:gdMD(20),ic:s.ic,fresh:true});s.did.new=true;s.msg="已新增，主頁的專案也會出現"}}
+    },
+    input(s,k,v){if(k==="name"||k==="pname")s.name=v},
+    tasks:[["主頁最上面切到「專案」",s=>s.did.seg],["點「聖誕點燈」，進這個專案的頁面",s=>s.did.go],["按右下角的 ＋ 新增一張卡片，取名後按上一頁",s=>s.did.add],["按左上的主頁鍵回去，點最後一張「管理專案」",s=>s.did.admin],["按「＋ 專案」，取名、挑一個圖示，再按上一頁",s=>s.did.new]],
+    demo:[{do:"tap",on:"[data-k=proj]",say:"主頁最上面切到「專案」"},{do:"wait",ms:1400,say:"進行中的在前，已結案的字比較淡"},{do:"tap",on:"[data-key=x]",say:"點專案卡片"},{do:"tap",on:"[data-gd=fab]",say:"專案頁一樣按 ＋ 新增"},{do:"tap",on:".gd-fo:nth-child(3)",say:"選一種"},
+      {do:"type",on:"[data-gdin=name]",text:"點燈彩排",say:"自動歸在這個專案"},{do:"tap",on:"[data-gd=close]",say:"按上一頁就存好"},{do:"tap",on:"[data-gd=home]",say:"回主頁"},{do:"tap",on:"[data-gd=admin]",say:"點「管理專案」"},
+      {do:"tap",on:"[data-gd=new]",say:"按「＋ 專案」"},{do:"type",on:"[data-gdin=pname]",text:"耶誕交換禮物",say:"取名、填日期"},{do:"tap",on:"[data-k=calendar]",say:"挑一個圖示"},{do:"tap",on:"[data-gd=n-close]",say:"按上一頁就新增好"}]},
 ];
 
 function guideOpen(){
@@ -351,6 +490,7 @@ function guideOpen(){
             const a1=el.animate([{transform:L.drag.tf(0,0)},{transform:L.drag.tf(dx,dy)}],o);
             f.animate([{transform:`translate(${fx}px,${fy}px)`,scale:.72},{transform:`translate(${fx+dx}px,${fy+dy}px)`,scale:.72}],o);fx+=dx;fy+=dy;
             await a1.finished.catch(()=>{});if(!live())return;
+            if(L.drag.move){L.drag.move(dx,dy,el);await wait(260);if(!live())return}
             await dragDone(el,st.to,dx,dy,a1);f.animate([{scale:.72},{scale:1}],{duration:200,fill:"forwards"});tip(st.say);
           }
           await wait(st.hold||900);
@@ -363,7 +503,7 @@ function guideOpen(){
     async function dragDone(el,a,dx,dy,held){
       const stg=stage(),out=a&&L.drag.out(a,dx,dy),from=L.drag.tf(dx,dy);
       if(out&&!reduceMotion()){const fly=el.animate([{transform:from},{transform:out,opacity:0}],{duration:220,easing:"ease-in",fill:"forwards"});if(held)held.cancel();el.style.transform="";await fly.finished.catch(()=>{})}
-      if(stg)stg.classList.remove("gd-dragging");
+      if(stg)stg.classList.remove("gd-dragging");el.removeAttribute("data-pick");
       if(a&&L)doAct(a,el);
       if(el.isConnected){el.getAnimations().forEach(x=>x.cancel());el.style.transform="";el.classList.remove("gd-drag");
         if(!reduceMotion())el.animate([{transform:from},{transform:"none"}],{duration:MO.slow,easing:MO.spring})}
@@ -384,7 +524,7 @@ function guideOpen(){
         else if(Math.abs(d.dx)>6)dragOn(d);
         return;
       }
-      d.el.style.transform=L.drag.tf(d.dx,d.dy);
+      d.el.style.transform=L.drag.tf(d.dx,d.dy);if(L.drag.move)L.drag.move(d.dx,d.dy,d.el);
     });
     const dragEnd=e=>{
       const d=drag;if(!d||e.pointerId!==d.id)return;clearTimeout(d.t);drag=null;
