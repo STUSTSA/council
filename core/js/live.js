@@ -9,7 +9,7 @@
    kp＝{id,before}：正在原位編輯的那張與開始前的內容（render.js 的 startEdit 設定）；kpSt＝儲存回饋 {id,st:"saving"|"ok"|"fail"|"bad",msg,before,after}。 */
 let lvOpen=null,dnOpen=null,fvOpen=null,lvPane=null,lvPop=false,lvSeg=null,lvDragAt=0;   /* lvDragAt：最近一次在時間頁上下拖曳調整的時刻（拖完放開不當成「點一下」開選擇器） */
 let kp=null,kpSt=null;
-/* 寬螢幕的判斷（DESIGN-next 第七節「卡片寬不到 980」）：量即時回報／完成紀錄容器（#liveMD、#doneMD）的可用寬度，不看視窗寬。
+/* 寬螢幕的判斷（DESIGN-next 第七節「卡片寬不到 980」）：量即時回報／完成紀錄容器（#liveMD、完成紀錄的 .wks-cols）的可用寬度，不看視窗寬。
    ResizeObserver 只記看得到的那一個（藏起來的分頁量到 0，不算）；寬窄真的變了才在下一格重畫——分不分欄只改容器的高度、不改寬度，不會形成迴圈 */
 const LV_MIN=980;
 let lvWideV=(()=>{const w=$("#liveMD")?.clientWidth;return w?w>=LV_MIN:innerWidth>=LV_MIN})(),lvWideDone=lvWideV;   /* lvWideDone＝畫面已經照著畫的那個值 */
@@ -17,7 +17,7 @@ const lvWide=()=>lvWideV;
 {const ro=new ResizeObserver(es=>{const w=Math.max(0,...es.map(x=>x.contentRect.width));if(!w||(w>=LV_MIN)===lvWideV)return;
     lvWideV=w>=LV_MIN;requestAnimationFrame(()=>{if(lvWideV===lvWideDone)return;lvWideDone=lvWideV;
       if(lcCur()){if(lvWide())Back.closed("card");else Back.opened("card",lcBack)}render()})});
-  ["#liveMD","#doneMD"].forEach(k=>{const el=$(k);if(el)ro.observe(el)})}
+  ["#liveMD",".wks-cols"].forEach(k=>{const el=$(k);if(el)ro.observe(el)})}   /* 完成紀錄量整個兩欄容器（.wks-cols）：電腦版左邊多了週疊卡，#doneMD 只剩右半，門檻仍照整塊的寬度算 */
 const kpType=b=>b.timeId?"time":b.check===null?"text":"check";
 /* 沒有連到任何一行的時間標記（03 以前的舊資料）：列在逐行內容下面（時間頁也列出來，可以改） */
 const evFreeTimes=ev=>{const on=new Set((ev.blocks||[]).map(b=>b.timeId).filter(Boolean));return evTimesSorted(ev).filter(t=>!on.has(t.id))};
