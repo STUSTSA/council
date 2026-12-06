@@ -1039,7 +1039,9 @@ a.link:active{transform:scale(.96)}
 @media (min-width:641px){
   .wks-cols{display:grid;grid-template-columns:clamp(240px,34%,320px) minmax(0,1fr);gap:28px;align-items:start}
   .wks-rail{position:sticky;top:18px}
-  .wks-rail .wks-wal{--wal-top:300px;--wal-bt:0px;margin:0;touch-action:auto}
+  /* 疊卡排到視窗底（--wal-top＝疊卡上緣到視窗頂的距離 224px＋下面留給裁切留白的 36px，頁面不會因此多出一段可捲），最下面一段淡進頁面底色：不在半空中切一條直線（2026-12-06，DievE：有裁切） */
+  .wks-rail .wks-wal{--wal-top:260px;--wal-bt:0px;margin:0;touch-action:auto}
+  .wks-rail .wks-wal::after{content:"";position:absolute;z-index:999;left:-36px;right:-36px;bottom:0;height:96px;background:linear-gradient(transparent,var(--bg) 80%);box-shadow:0 36px 0 var(--bg);pointer-events:none}   /* 往下的陰影蓋住裁切留白（overflow-clip-margin）裡露出的卡片；陰影不算捲動範圍，頁面不會多出一段可捲 */
 }
 .wks{padding:4px 0 8px}
 .wks-c{position:relative;border-radius:var(--r-lg)}
@@ -1069,7 +1071,8 @@ a.link:active{transform:scale(.96)}
 .week summary{cursor:pointer;padding:8px 12px;display:flex;align-items:center;gap:8px;list-style:none}
 .week .week-del{margin-left:auto}
 .week summary::-webkit-details-marker{display:none}
-.week summary::before{color:var(--muted);transition:transform .15s;content:"";display:inline-block;flex:none;width:7px;height:9px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);margin:0 2px 0 1px}
+/* 展開箭頭：三個角是圓的三角形（2026-12-06，DievE：圓角），用圓角接點的描邊畫成遮罩 */
+.week summary::before{--wk-tri:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 10'%3E%3Cpath d='M2 2 6 5 2 8z' stroke='%23000' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E");color:var(--muted);transition:transform .15s;content:"";display:inline-block;flex:none;width:8px;height:10px;background:currentColor;-webkit-mask:var(--wk-tri) center/contain no-repeat;mask:var(--wk-tri) center/contain no-repeat;margin:0 2px 0 1px}
 .week[open] summary::before{transform:rotate(90deg)}
 .week summary .num{font-size:18px;transition:letter-spacing .25s var(--ease)}
 .week-tools{display:flex;gap:6px;justify-content:flex-end;padding:0 12px;flex-wrap:wrap;animation:none}
