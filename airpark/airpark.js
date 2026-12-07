@@ -89,6 +89,7 @@ async function intro(){
   $$(".palm",stage).forEach(p=>{const r=p.classList.contains("r");A(p,[{transform:`translateX(${r?"":"-"}40%) rotate(${r?-14:14}deg)`,opacity:0},{transform:"none",opacity:1}],{duration:900,easing:MO.out,delay:r?370:250})});
   $$(".cloud",stage).forEach((c,i)=>A(c,[{transform:"translateY(30%) scale(.6)",opacity:0},{transform:"translateY(-4%) scale(1.04)",opacity:1,offset:.7},{transform:"none",opacity:1}],{duration:900,easing:MO.out,delay:300+i*110}));
   $$(".lp",stage).forEach((c,i)=>A(c,[{transform:"scale(0,0)",opacity:0},{transform:"scale(1.25,.7)",opacity:1,offset:.45},{transform:"scale(.88,1.18)",offset:.7},{transform:"scale(1.04,.96)",offset:.86},{transform:"none",opacity:1}],{duration:760,easing:"ease-out",delay:850+i*130}));
+  A($("#glow"),[{opacity:0},{opacity:1}],{duration:MO.slow,easing:"linear",delay:1500});
   $$("#ttlSub span").forEach((s,i)=>A(s,[{transform:"translateY(110%)"},{transform:"none"}],{duration:520,easing:MO.out,delay:1800+i*90}));
   A(mascot,[{transform:"translateY(140%) scale(.8,1.2)"},{transform:"translateY(-18%) scale(.92,1.1)",offset:.55},{transform:"translateY(0) scale(1.18,.82)",offset:.75},{transform:"scale(.96,1.04)",offset:.9},{transform:"none"}],{duration:900,easing:"ease-out",delay:2000});
   try{await Promise.all(introAnims.map(a=>a.finished))}catch(_){}

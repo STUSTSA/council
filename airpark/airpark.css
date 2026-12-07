@@ -54,11 +54,12 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .mascot:focus{outline:none}
 .mascot:focus-visible{outline:2px dashed var(--cloud);outline-offset:8px;border-radius:24px}
 
-/* 標準字：原稿位置（左 7.485%、上 26.607%、寬 89.81%），拆成六塊白字，進場時各自充氣彈出 */
-.logo{position:absolute;left:7.485%;top:26.607%;width:89.81%;aspect-ratio:1400/739}
+/* 標準字：原稿的向量白字（左 7.485%、上 26.607%、寬 89.807%），拆成六塊 svg，進場時各自充氣彈出 */
+.logo{position:absolute;left:7.485%;top:26.607%;width:89.807%;aspect-ratio:1069.2/564.72}
+.glow{position:absolute;height:auto;max-width:none;pointer-events:none}   /* 原稿標準字底下的紅色光暈 */
 .lp{inset:0;width:100%;height:100%;transform-origin:var(--o)}
 /* 副標：位置、大小照原稿（左緣對齊 D 下方，兩行，第一行粗） */
-.ttl-sub{position:absolute;left:23.5%;top:49.35%;font-family:"DM Sans",sans-serif;font-size:calc(89.81cqw * .0172);font-weight:700;letter-spacing:0;line-height:1.325;color:#fff;white-space:nowrap;overflow:hidden;pointer-events:none}
+.ttl-sub{position:absolute;left:23.5%;top:49.35%;font-family:"DM Sans",sans-serif;font-size:calc(89.807cqw * .0172);font-weight:700;letter-spacing:0;line-height:1.325;color:#fff;white-space:nowrap;overflow:hidden;pointer-events:none}
 .ttl-sub span{display:block}
 .ttl-sub span+span{font-weight:400}
 
