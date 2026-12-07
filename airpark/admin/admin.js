@@ -72,14 +72,14 @@ const WvPdf=(()=>{
     /* 簽名表 */
     y+=12;const s1=M,s2=M+80,s3=M+300,s4=M+372,hs=[30,26,26,26,52],tot=hs.reduce((a,b)=>a+b,0),ys=[y];hs.forEach(h=>ys.push(ys[ys.length-1]+h));
     box(s1,y,R-s1,tot);g.beginPath();
-    [[s1,ys[2]],[s1,ys[3]],[s1,ys[4]]].forEach(([x,yy])=>{g.moveTo(x,yy);g.lineTo(R,yy)});g.moveTo(s3,ys[1]);g.lineTo(R,ys[1]);
+    [[s1,ys[2]],[s1,ys[3]],[s1,ys[4]]].forEach(([x,yy])=>{g.moveTo(x,yy);g.lineTo(R,yy)});
     [s2,s3,s4].forEach(x=>{g.moveTo(x,y);g.lineTo(x,y+tot)});g.stroke();
-    cell("立切結書人\n簽　　名",s1,ys[0],s2-s1,ys[2]-ys[0],10,true);cell("姓名（正楷）",s3,ys[0],s4-s3,hs[0],9.5,true);cell("系級／學號",s3,ys[1],s4-s3,hs[1],10,true);
+    cell("立切結書人\n簽　　名",s1,ys[0],s2-s1,ys[2]-ys[0],10,true);cell("姓名（正楷）",s3,ys[0],s4-s3,ys[2]-ys[0],9.5,true);
     cell("手機號碼",s1,ys[2],s2-s1,hs[2],10,true);cell("出生日期",s3,ys[2],s4-s3,hs[2],10,true);
     cell("緊急聯絡人",s1,ys[3],s2-s1,hs[3],10,true);cell("關係／電話",s3,ys[3],s4-s3,hs[3],10,true);
     cell("法定代理人\n簽　　名\n（未滿十八歲者）",s1,ys[4],s2-s1,hs[4],9,true);cell("關係／電話",s3,ys[4],s4-s3,hs[4],10,true);
     pen();const [by,bm,bd]=d.birth.split("-").map(Number);
-    cell(d.name,s4,ys[0],R-s4,hs[0],13);cell(d.studentId,s4,ys[1],R-s4,hs[1],12);cell(d.phone,s2,ys[2],s3-s2,hs[2],12);
+    cell(d.name,s4,ys[0],R-s4,ys[2]-ys[0],14);cell(d.phone,s2,ys[2],s3-s2,hs[2],12);
     cell(`${by} 年 ${bm} 月 ${bd} 日`,s4,ys[2],R-s4,hs[2],12);cell(d.emgName,s2,ys[3],s3-s2,hs[3],12);cell(d.emgRel,s4,ys[3],R-s4,hs[3],12);
     if(d.guardianSig){cell(d.guardianRel,s4,ys[4],R-s4,hs[4],12);F(8.5);ink();g.fillText("姓名",s2+5,ys[5]-6);pen();F(11);g.fillText(d.guardianName,s2+28,ys[5]-6)}
     const fit=(im,x,yy,w,h)=>{if(!im)return;const k=Math.min(w/im.width,h/im.height);g.drawImage(im,x+(w-im.width*k)/2,yy+(h-im.height*k)/2,im.width*k,im.height*k)};
@@ -99,7 +99,7 @@ const WvPdf=(()=>{
     obj(5,`<</Length ${content.length}>>`,content);
     const xref=len;push(enc(`xref\n0 6\n0000000000 65535 f \n${[1,2,3,4,5].map(n=>String(offs[n]).padStart(10,"0")+" 00000 n \n").join("")}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`));
     return new Blob(parts,{type:"application/pdf"})}
-  function save(blob,name){const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;const t=new Date(),z=n=>String(n).padStart(2,"0");a.download=`airpark-waiver-${t.getFullYear()}${z(t.getMonth()+1)}${z(t.getDate())}-${z(t.getHours())}${z(t.getMinutes())}.pdf`   /* 檔名只用英數：有些瀏覽器遇到中文檔名會變成沒有副檔名的 download */;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+  function save(blob,d){const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=waiverFileName(d);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
   return {pdf,save,canvas};
 })();
 
@@ -107,7 +107,9 @@ const WvPdf=(()=>{
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const z = n => String(n).padStart(2, "0");
 const fmt = ms => { if (!ms) return ""; const d = new Date(ms); return `${d.getFullYear()}/${z(d.getMonth() + 1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
-const stamp = () => { const t = new Date(); return `${t.getFullYear()}${z(t.getMonth() + 1)}${z(t.getDate())}-${z(t.getHours())}${z(t.getMinutes())}`; };
+const ymd = ms => { const d = new Date(ms || Date.now()); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}`; };
+/* PDF 檔名用主網站的 ../waiver-name.js（window.waiverFileName，兩邊共用）；總表：氣DAMN樂園切結書總表_今天.csv */
+const pdfName = w => window.waiverFileName(w).replace(/\.pdf$/, "");
 let toastT = 0;
 function toast(t, ms = 2600) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); if (ms) toastT = setTimeout(() => el.classList.remove("on"), ms); }
 function download(blob, name) { const a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
@@ -118,7 +120,7 @@ const STATE_TXT = { signed: "已完成", pending: "等家長簽", expired: "已�
 /* ===== 讀資料 ===== */
 let all = [], filter = "all";
 async function load() {
-  $("#reBtn").disabled = true;
+  $("#reBtn").disabled = true; $("#reBtn").classList.add("spin");
   try {
     const snap = await getDocs(query(collection(db, "airparkWaivers"), orderBy("createdAt", "desc")));
     all = snap.docs.map(s => { const d = s.data(); return { ...d, id: s.id, at: d.createdAt ? d.createdAt.toMillis() : 0, gAt: d.guardianAt ? d.guardianAt.toMillis() : 0 }; });
@@ -127,29 +129,30 @@ async function load() {
   } catch (e) {
     if (e && e.code === "permission-denied") return false;
     toast("讀取失敗，請再試一次"); throw e;
-  } finally { $("#reBtn").disabled = false; }
+  } finally { $("#reBtn").disabled = false; $("#reBtn").classList.remove("spin"); }
 }
 function shown() {
   const q = $("#q").value.trim().toLowerCase();
-  return all.filter(w => (filter === "all" || stateOf(w) === filter) && (!q || [w.name, w.studentId, w.phone, w.emgName].some(x => String(x || "").toLowerCase().includes(q))));
+  return all.filter(w => (filter === "all" || stateOf(w) === filter) && (!q || [w.name, w.phone, w.emgName, w.emgRel].some(x => String(x || "").toLowerCase().includes(q))));
 }
 function render() {
   const c = { signed: 0, pending: 0, expired: 0 }; all.forEach(w => c[stateOf(w)]++);
-  $("#stats").innerHTML = `<span class="stat"><b>${all.length}</b>份</span><span class="stat"><b>${c.signed}</b>已完成</span><span class="stat"><b>${c.pending}</b>等家長簽</span><span class="stat"><b>${c.expired}</b>已逾期</span>`;
+  const st = (k, t, n) => `<div class="stat ${k}"><span class="stat-l">${t}</span><span class="stat-n">${n}</span></div>`;
+  $("#stats").innerHTML = st("all", "全部", all.length) + st("signed", "已完成", c.signed) + st("pending", "等家長簽", c.pending) + st("expired", "已逾期", c.expired);
   const list = shown();
   $("#rows").innerHTML = list.map(w => { const st = stateOf(w); return `<tr>
-    <td>${esc(fmt(w.at))}</td><td>${esc(w.name)}${w.minor ? '<span class="minor">未成年</span>' : ""}</td><td>${esc(w.studentId)}</td><td>${esc(w.phone)}</td><td>${esc(w.birth)}</td>
+    <td class="n">${esc(fmt(w.at))}</td><td class="nm">${esc(w.name)}${w.minor ? '<span class="minor">未成年</span>' : ""}</td><td class="n">${esc(w.phone)}</td><td class="n">${esc(String(w.birth || "").replace(/-/g, "/"))}</td>
     <td><span class="tag ${st}">${STATE_TXT[st]}</span></td><td>${esc(w.emgName)}（${esc(w.emgRel)}）</td><td>${w.photoConsent ? "同意" : "不同意"}</td>
-    <td><button class="btn sm" data-pdf="${esc(w.id)}">PDF</button></td></tr>`; }).join("");
+    <td class="end"><button class="btn sm" data-pdf="${esc(w.id)}">下載 PDF</button></td></tr>`; }).join("");
   $("#empty").hidden = list.length > 0;
 }
 
 /* ===== 匯出 Excel（CSV，UTF-8 BOM 讓 Excel 直接認中文；手機、學號用 ="…" 保留開頭的 0） ===== */
 function csv() {
-  const head = ["送出時間", "姓名", "系級／學號", "手機", "出生日期", "未成年", "狀態", "緊急聯絡人", "緊急聯絡人關係／電話", "肖像同意", "法定代理人", "法定代理人關係／電話", "法定代理人簽名時間", "文件編號"];
+  const head = ["送出時間", "姓名", "手機", "出生日期", "未成年", "狀態", "緊急聯絡人", "緊急聯絡人關係／電話", "肖像同意", "法定代理人", "法定代理人關係／電話", "法定代理人簽名時間", "文件編號"];
   const cell = v => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const keep = v => v ? `="${String(v).replace(/"/g, '""')}"` : "";
-  const rows = shown().map(w => [fmt(w.at), w.name, keep(w.studentId), keep(w.phone), w.birth, w.minor ? "是" : "否", STATE_TXT[stateOf(w)], w.emgName, w.emgRel, w.photoConsent ? "同意" : "不同意", w.guardianName || "", w.guardianRel || "", fmt(w.gAt), w.id]);
+  const rows = shown().map(w => [fmt(w.at), w.name, keep(w.phone), w.birth, w.minor ? "是" : "否", STATE_TXT[stateOf(w)], w.emgName, w.emgRel, w.photoConsent ? "同意" : "不同意", w.guardianName || "", w.guardianRel || "", fmt(w.gAt), w.id]);
   return "﻿" + [head, ...rows].map(r => r.map(cell).join(",")).join("\r\n");
 }
 
@@ -178,12 +181,11 @@ function zip(files) {
 
 /* ===== PDF ===== */
 const pdfOf = async w => { await loadForm(); return WvPdf.pdf(w); };
-const safe = s => String(s || "").replace(/[\\/:*?"<>|\s]/g, "").slice(0, 20) || "未填";
 $("#rows").addEventListener("click", async e => {
   const b = e.target.closest("[data-pdf]"); if (!b) return;
   const w = all.find(x => x.id === b.dataset.pdf); if (!w) return;
   b.disabled = true;
-  try { const d = new Date(w.at || Date.now()); download(await pdfOf(w), `airpark-waiver-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${w.id.slice(0, 6)}.pdf`); }   /* 檔名只用英數，理由同主網站 */
+  try { download(await pdfOf(w), pdfName(w) + ".pdf"); }
   catch (_) { toast("PDF 產生失敗，請再試一次"); }
   finally { b.disabled = false; }
 });
@@ -194,16 +196,15 @@ $("#zipBtn").addEventListener("click", async () => {
     const files = [], used = new Set();
     for (let i = 0; i < list.length; i++) {
       toast(`產生 PDF ${i + 1}／${list.length}…`, 0);
-      const w = list[i], d = new Date(w.at || Date.now());
-      let name = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}_${safe(w.name)}_${STATE_TXT[stateOf(w)]}`;
-      if (used.has(name)) name += "_" + w.id.slice(0, 6); used.add(name);
+      const w = list[i], base = pdfName(w);
+      let name = base, k = 2; while (used.has(name)) name = `${base}_${k++}`; used.add(name);
       files.push({ name: name + ".pdf", data: new Uint8Array(await (await pdfOf(w)).arrayBuffer()) });
     }
-    download(zip(files), `airpark-waivers-${stamp()}.zip`); toast(`已下載 ${files.length} 份`);
+    download(zip(files), `氣DAMN樂園切結書_全部_${ymd()}.zip`); toast(`已下載 ${files.length} 份`);
   } catch (_) { toast("產生失敗，請再試一次"); }
   finally { btn.disabled = false; }
 });
-$("#csvBtn").addEventListener("click", () => { const list = shown(); if (!list.length) return toast("沒有可以下載的切結書"); download(new Blob([csv()], { type: "text/csv;charset=utf-8" }), `airpark-waivers-${stamp()}.csv`); });
+$("#csvBtn").addEventListener("click", () => { const list = shown(); if (!list.length) return toast("沒有可以下載的切結書"); download(new Blob([csv()], { type: "text/csv;charset=utf-8" }), `氣DAMN樂園切結書總表_${ymd()}.csv`); });
 $("#reBtn").addEventListener("click", async () => { if (await load()) toast("已更新"); });
 $("#q").addEventListener("input", render);
 $("#seg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; filter = b.dataset.f; $$("#seg button").forEach(x => x.classList.toggle("on", x === b)); render(); });
