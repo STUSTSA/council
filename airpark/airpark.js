@@ -1,4 +1,4 @@
-/* 氣DAMN樂園：進場動畫 → 戳五下 → 切結書 → 主網站。一般 script；Firestore 寫入在 waiver-fs.js（module，掛 window.AirparkFS） */
+/* 氣DAMN樂園：進場動畫（什麼都能戳）→ 往下滑轉場進切結書 → 主網站。一般 script；Firestore 寫入在 waiver-fs.js（module，掛 window.AirparkFS） */
 "use strict";
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -31,6 +31,7 @@ const Sfx=(()=>{
     tap(){tick(.16,2200);tone(880,700,.045,.08)},
     enter(){tone(523,784,.1,.14);tone(1047,1568,.14,.08,"sine",.06);tick(.14,2000)},
     back(){tone(784,494,.11,.13);tick(.1,1500)},
+    open(){tick(.12,1800);tone(520,780,.09,.13)},
     check(){tick(.2,3200);tone(1200,1700,.05,.09)},
     ok(){tone(784,784,.08,.13);tone(1175,1175,.18,.11,"sine",.07)},
     no(){tone(300,170,.13,.15,"triangle");tick(.12,900)},
@@ -78,7 +79,7 @@ function enterPage(page){
 }
 
 /* ===== 舞台：進場動畫 ===== */
-const stage=$("#stage"),mascot=$("#mascot"),meter=$$("#meter i");
+const stage=$("#stage"),mascot=$("#mascot"),flow=$("#flow"),waiver=$("#waiver");
 let phase="intro",pokes=0,introAnims=[];
 function introFinish(){introAnims.forEach(a=>{try{a.finish()}catch(_){}});introAnims=[]}
 async function intro(){
@@ -94,17 +95,18 @@ async function intro(){
   A(mascot,[{transform:"translateY(140%) scale(.8,1.2)"},{transform:"translateY(-18%) scale(.92,1.1)",offset:.55},{transform:"translateY(0) scale(1.18,.82)",offset:.75},{transform:"scale(.96,1.04)",offset:.9},{transform:"none"}],{duration:900,easing:"ease-out",delay:2000});
   try{await Promise.all(introAnims.map(a=>a.finished))}catch(_){}
   wash.remove();
-  if(phase!=="intro")return;
   toPlay();
 }
+/* 進場跑完（或中途被點、被捲）：雲開始漂、椰子樹開始搖，往下滑提示浮上來 */
 function toPlay(){if(phase!=="intro")return;phase="play";introFinish();$(".wash",stage)?.remove();
   stage.classList.add("play");$$(".palm",stage).forEach(p=>p.classList.add("sway"));$$(".cloud",stage).forEach(c=>c.classList.add("drift"));
-  setTimeout(()=>{if(phase==="play"&&pokes===0)nudge()},2600)}
+  $$("#cue>*").forEach((el,i)=>anim(el,[{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:MO.slow,easing:MO.out,delay:i*60}));   /* 動裡面的字和箭頭：外框的淡出跟著捲動，已經往下滑時不會閃出來 */
+  setTimeout(()=>{if(pokes===0&&!stage.classList.contains("away"))squash(mascot,.4)},2600)}
 function squash(el,k=1){return anim(el,[{transform:"none"},{transform:`scale(${1+.22*k},${1-.26*k})`,offset:.25},{transform:`scale(${1-.1*k},${1+.14*k})`,offset:.55},{transform:`scale(${1+.04*k},${1-.03*k})`,offset:.8},{transform:"none"}],{duration:560,easing:"ease-out"})}
-function nudge(){squash(mascot,.4)}
 
-/* ===== 戳五下：畫面上每一樣東西（標準字每一塊、雲、椰子樹、吉祥物）都能戳 =====
-   圖片是長方形但內容不規則：先把每張圖縮小取透明度，點下去時從最上層往下找「那一點不透明」的圖 */
+/* ===== 什麼都能戳：畫面上每一樣東西（標準字每一塊、雲、椰子樹、吉祥物）都能戳，被戳的壓扁回彈、冒出「氣」=====
+   圖片是長方形但內容不規則：先把每張圖縮小取透明度，點下去時從最上層往下找「那一點不透明」的圖。
+   用 click（點一下）而不是按下：手指往上滑是在捲動，不算戳 */
 const pks=$$(".pk",stage),alphaMap=new Map();
 function readAlpha(img){try{const w=Math.max(1,Math.round(img.naturalWidth/6)),h=Math.max(1,Math.round(img.naturalHeight/6));
   const cv=document.createElement("canvas");cv.width=w;cv.height=h;const g=cv.getContext("2d",{willReadFrequently:true});g.drawImage(img,0,0,w,h);
@@ -123,38 +125,26 @@ function puff(x,y){const p=document.createElement("span");p.className="puff";p.t
   const dx=(Math.random()*2-1)*90,rot=(Math.random()*2-1)*40;
   anim(p,[{opacity:0,transform:"scale(.4)"},{opacity:1,transform:`translate(${dx*.3}px,-30px) scale(1.2)`,offset:.25},{opacity:0,transform:`translate(${dx}px,-150px) rotate(${rot}deg) scale(.9)`}],{duration:900,easing:MO.out}).finished.then(()=>p.remove())}
 function poke(el,x,y){
-  if(phase!=="play"||pokes>=5)return;
-  meter[pokes].classList.add("on");pokes++;Sfx.play("pop",pokes-1);
+  if(phase!=="play")return;
+  Sfx.play("pop",pokes%5);pokes++;
   const r=el.getBoundingClientRect();puff(x??r.left+r.width/2,y??r.top+r.height*.3);
   squash(el,el.classList.contains("cloud")||el.classList.contains("palm")?.6:1);
-  if(pokes>=5)setTimeout(celebrate,420);
 }
-stage.addEventListener("pointerdown",e=>{
-  if(e.target.closest(".corner"))return;
+stage.addEventListener("click",e=>{
+  if(e.target.closest(".cue"))return;
   if(phase==="intro"){toPlay();return}
-  if(phase!=="play")return;
-  const el=hitAt(e.clientX,e.clientY);if(el){e.preventDefault();poke(el,e.clientX,e.clientY)}});
+  const el=hitAt(e.clientX,e.clientY);if(el)poke(el,e.clientX,e.clientY)});
 mascot.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();poke(mascot)}});
-async function celebrate(){
-  phase="done";Sfx.play("fete");
-  const r=$("#logo").getBoundingClientRect();
-  for(let i=0;i<14;i++){const a=(i/14)*Math.PI*2;setTimeout(()=>puff(r.left+r.width/2+Math.cos(a)*40,r.top+r.height/2+Math.sin(a)*40),i*25)}
-  $$(".cloud",stage).forEach((c,i)=>anim(c,[{transform:"none"},{transform:`translate(${(i%2?1:-1)*30}%,-10%) scale(1.5)`,opacity:0}],{duration:900,easing:MO.in,delay:300,fill:"forwards"}));
-  anim(mascot,[{transform:"none"},{transform:"scale(1.3,1.3)"},{transform:"translateY(-30%) scale(1.1)",opacity:0}],{duration:800,easing:MO.out,delay:200,fill:"forwards"});
-  $$(".lp",stage).forEach((c,i)=>anim(c,[{transform:"none"},{transform:"scale(1.12)",offset:.4},{transform:"none"}],{duration:600,easing:MO.spring,delay:i*40}));
-  await wait(reduceMotion()?0:1100);
-  toWaiver();
-}
 
-/* ===== 換頁 ===== */
-async function leaveStage(){
-  if(stage.hidden)return;
-  $("#skipBtn").hidden=true;
-  await anim(stage,[{transform:"none",opacity:1},{transform:"translateY(-100%)",opacity:1}],{duration:620,easing:MO.in,fill:"forwards"}).finished.catch(()=>{});
-  stage.hidden=true;document.body.classList.remove("locked");
-}
-async function toWaiver(){phase="done";await leaveStage();$("#main").hidden=true;const w=$("#waiver");w.hidden=false;scrollTo(0,0);dateLine();enterPage(w)}
-$("#skipBtn").addEventListener("click",()=>toWaiver());
+/* ===== 往下滑轉場：捲動進度寫進 --p（0＝舞台、1＝紙蓋到頂），各層怎麼散開寫在 CSS ===== */
+let scrollRaf=0;
+function onScroll(){if(scrollRaf)return;scrollRaf=requestAnimationFrame(()=>{scrollRaf=0;if(flow.hidden)return;
+  const p=Math.max(0,Math.min(1,scrollY/Math.max(1,stage.offsetHeight)));
+  if(phase==="intro"&&p>0)toPlay();
+  stage.style.setProperty("--p",p.toFixed(4));stage.classList.toggle("away",p>=1)})}
+addEventListener("scroll",onScroll,{passive:true});addEventListener("resize",onScroll);
+const toWaiver=(smooth=true)=>scrollTo({top:waiver.offsetTop,behavior:smooth&&!reduceMotion()?"smooth":"auto"});
+$("#cue").addEventListener("click",()=>{toPlay();toWaiver()});
 
 /* ===== 切結書：日期、未成年、簽名、驗證、下載 PDF、送出 ===== */
 const form=$("#wvForm");
@@ -329,15 +319,16 @@ form.addEventListener("submit",async e=>{
     store.set(PASS_KEY,{name:data.name,at:Date.now(),code:id.slice(0,6).toUpperCase()});
     Sfx.result(true);toast("切結書已送出");
     form.reset();sigs.P=sigs.G=null;$$(".sigslot",form).forEach(s=>s.classList.remove("done"));setGuard(false);
-    await toMainFrom($("#waiver"));
+    await toMain();
   }catch(err){
     Sfx.result(false);
     toast(err&&err.code==="permission-denied"?"送出失敗：系統還沒開放收件，請洽現場工作人員":"送出失敗，請確認網路後再送一次");
   }
 });
-async function toMainFrom(page){
-  await anim(page,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
-  page.hidden=true;page.style.opacity="";const m=$("#main");m.hidden=false;renderPass();scrollTo(0,0);enterPage(m)}
+/* 送出後：整條（舞台＋切結書）收起來，換主網站 */
+async function toMain(){
+  await anim(flow,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
+  flow.hidden=true;flow.style.opacity="";const m=$("#main");m.hidden=false;renderPass();scrollTo(0,0);enterPage(m)}
 
 /* ===== 主網站：入場憑證、再簽一份、常見問題展開 ===== */
 function renderPass(){const p=store.get(PASS_KEY,null);$("#pass").hidden=!p;if(!p)return;
@@ -346,9 +337,11 @@ function renderPass(){const p=store.get(PASS_KEY,null);$("#pass").hidden=!p;if(!
   $("#passPdf").hidden=!lastPdf;
   $("#passCode").innerHTML=String(p.code).split("").map(c=>`<b>${esc(c)}</b>`).join("")}
 $("#passPdf").addEventListener("click",()=>{if(lastPdf){WvPdf.save(lastPdf.blob,lastPdf.name);Sfx.play("ok")}});
+/* 幫另一個人簽：回到那條，直接停在切結書（舞台在後面當背景） */
 $("#againBtn").addEventListener("click",async()=>{const m=$("#main");
   await anim(m,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
-  m.hidden=true;m.style.opacity="";const w=$("#waiver");w.hidden=false;scrollTo(0,0);dateLine();enterPage(w)});
+  m.hidden=true;m.style.opacity="";flow.hidden=false;dateLine();toPlay();toWaiver(false);onScroll();
+  anim(waiver,[{opacity:0,transform:"translateY(40px)"},{opacity:1,transform:"none"}],{duration:480,easing:MO.out})});
 $$(".faq details").forEach(d=>{const w=$(".dw",d);
   $("summary",d).addEventListener("click",e=>{e.preventDefault();(d._a||{cancel(){}}).cancel();
     if(reduceMotion()){d.open=!d.open;return}
@@ -357,7 +350,8 @@ $$(".faq details").forEach(d=>{const w=$(".dw",d);
 
 /* ===== 開始：簽過的裝置直接看主網站 ===== */
 (function boot(){
-  if(store.get(PASS_KEY,null)){stage.hidden=true;$("#skipBtn").hidden=true;document.body.classList.remove("locked");$("#main").hidden=false;renderPass();enterPage($("#main"));return}
+  if(store.get(PASS_KEY,null)){flow.hidden=true;$("#main").hidden=false;renderPass();enterPage($("#main"));return}
+  if("scrollRestoration" in history)history.scrollRestoration="manual";scrollTo(0,0);dateLine();
   const start=()=>intro();
   if(document.fonts&&document.fonts.ready)Promise.race([document.fonts.ready,wait(1500)]).then(start);else start();
 })();
