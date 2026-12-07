@@ -29,15 +29,16 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   T(await page.evaluate(()=>{const v=[...document.querySelectorAll('.cloud')].filter(c=>c.offsetParent);return v.length>=9&&v.every(c=>c.getAnimations().some(a=>a.animationName==='float'))}),'看得到的雲都在漂（手機：原稿的雲＋底下補的三朵）');
   {const c=await page.evaluate(()=>{const b=document.querySelector('#cue span').getBoundingClientRect(),v=document.querySelector('#cue svg').getBoundingClientRect();return [b.left+b.width/2,v.left+v.width/2,innerWidth/2]});
    T(Math.abs(c[0]-c[2])<1.5&&Math.abs(c[1]-c[2])<1.5,'「往下滑」字和箭頭都在正中間（'+c.map(n=>n.toFixed(1)).join('／')+'）')}
-  /* 畫面上每一樣都能戳：吉祥物的頭、標準字「氣」、右邊椰子樹的葉子、左上的雲，各一下 */
+  /* 畫面上每一樣都能戳：標準字「氣」、右邊椰子樹的葉子、左上的雲、下面的雲，各一下；吉祥物已經拿掉，舞台上的字和圖不能選取、不能拖 */
   const tapRel=async(sel,fx,fy)=>{const r=await page.locator(sel).first().boundingBox();await page.touchscreen.tap(r.x+r.width*fx,r.y+r.height*fy);await page.waitForTimeout(250)};
   const hitName=async(sel,fx,fy)=>page.evaluate(([sel,fx,fy])=>{const r=document.querySelector(sel).getBoundingClientRect();const el=hitAt(r.left+r.width*fx,r.top+r.height*fy);return el?el.getAttribute('src'):null},[sel,fx,fy]);
-  T((await hitName('#mascot',.35,.2)||'').includes('mascot'),'點吉祥物的頭會打到吉祥物');
+  T(await page.locator('#mascot,.mascot').count()===0&&await page.evaluate(()=>{const st=document.getElementById('stage'),cs=getComputedStyle(st);return cs.userSelect==='none'&&cs.webkitTouchCallout!=='default'&&[...st.querySelectorAll('img')].every(i=>i.draggable===false)}),'舞台沒有吉祥物；字和圖不能選取、不能拖');
+  T(await page.evaluate(()=>{const s=getSelection();s.removeAllRanges();const r=document.createRange();r.selectNodeContents(document.getElementById('ttlSub'));s.addRange(r);return getComputedStyle(document.getElementById('ttlSub')).userSelect==='none'}),'副標（DAMN! INFLATABLE PARK）不能反白');
   T((await hitName('.lp',.12,.25)||'').includes('logo-qi'),'點「氣」會打到標準字那一塊');
   T(await hitName('.logo',.5,.62)!=='assets/logo-damn.webp','點字中間的空隙不會打到 DAMN');
-  await tapRel('#mascot',.35,.2);await tapRel('.lp',.12,.25);await tapRel('.palm.r',.6,.3);await tapRel('.scene .cloud',.3,.5);
-  T(await page.locator('.puff').count()>=1&&await page.evaluate(()=>pokes)===4,'戳到的東西會冒「氣」（戳了 4 下）');
-  await tapRel('.lp',.86,.72);await tapRel('#mascot',.5,.5);
+  await tapRel('.lp',.12,.25);await tapRel('.palm.r',.6,.3);await tapRel('.scene .cloud',.3,.5);await tapRel('.sky.near .cloud',.5,.6);
+  T(await page.locator('.puff').count()>=1&&(await page.getAttribute('.puff','src')).includes('puff-damn')&&await page.evaluate(()=>pokes)===4,'戳到的東西會冒「DAMN」（戳了 4 下）');
+  await tapRel('.lp',.86,.72);await tapRel('.palm.r',.6,.3);
   T(await page.evaluate(()=>scrollY)===0,'戳幾下都不會自己換頁');
   await page.screenshot({path:'/tmp/airpark1-poke.png'});
   await page.click('#cue');await page.waitForFunction(()=>document.getElementById('stage').classList.contains('away'),null,{timeout:6000});await page.waitForTimeout(500);
@@ -76,16 +77,16 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   T(await page.isHidden('#flow')&&await page.isVisible('#main'),'簽過的裝置重開直接進主網站');
   await page.click('.faq summary >> nth=0');await page.waitForTimeout(700);T(await page.locator('.faq details[open]').count()===1,'常見問題可展開');
   T(errs.length===0,'手機沒有錯誤訊息 '+errs.join(' | '));
-  /* ---- 寬螢幕：整個重排填滿畫面、雲鋪滿整個寬、吉祥物完整而且不擋提示 ---- */
+  /* ---- 寬螢幕：整個重排填滿畫面、雲鋪滿整個寬、標準字不擋提示 ---- */
   {const cw=await b.newContext({viewport:{width:1920,height:937},serviceWorkers:'block'});await sdk(cw);const pw=await cw.newPage();
    await pw.goto(SITE);await pw.waitForSelector('#stage.play',{timeout:8000});await pw.waitForTimeout(600);await pw.screenshot({path:'/tmp/airpark1-wide.png'});
    const w=await pw.evaluate(()=>{const R=e=>e.getBoundingClientRect(),vis=[...document.querySelectorAll('#stage .cloud')].filter(c=>c.offsetParent).map(R);
-     const m=R(document.getElementById('mascot')),c=R(document.querySelector('#cue span')),lg=R(document.getElementById('logo'));
+     const c=R(document.querySelector('#cue span')),lg=R(document.getElementById('logo'));
      return {n:vis.length,left:Math.min(...vis.map(r=>r.left)),right:Math.max(...vis.map(r=>r.right)),pc:[...document.querySelectorAll('.pc')].every(e=>!e.offsetParent),
-       m:[m.top,m.bottom,m.left,m.right],cue:[c.top,c.bottom,c.left,c.right],logo:lg.width,W:innerWidth,H:innerHeight}});
+       lgB:lg.bottom,cue:[c.top,c.bottom,c.left,c.right],logo:lg.width,W:innerWidth,H:innerHeight}});
    T(w.n>=13&&w.left<=0&&w.right>=w.W&&w.pc,'寬螢幕雲鋪滿整個寬（看得到 '+w.n+' 朵，最左 '+Math.round(w.left)+'、最右 '+Math.round(w.right)+'），原稿被切到的雲換成補齊的');
    T(w.logo>=w.H*.9,'寬螢幕標準字放大（寬 '+Math.round(w.logo)+'px，畫面高 '+w.H+'）');
-   T(w.m[0]>=0&&w.m[1]<=w.H&&(w.m[2]>w.cue[3]||w.m[0]>w.cue[1]),'吉祥物整隻在畫面裡、不擋「往下滑」');
+   T(w.lgB<w.cue[0]&&w.cue[1]<=w.H,'標準字在「往下滑」上面、提示整個在畫面裡');
    await cw.close()}
   const c2=await b.newContext({viewport:{width:1366,height:800},serviceWorkers:'block'});await sdk(c2);const p2=await c2.newPage();const e2=[];p2.on('pageerror',e=>e2.push(e.message));
   await p2.goto(SITE);await p2.mouse.move(683,400);await p2.mouse.wheel(0,300);await p2.waitForTimeout(400);
