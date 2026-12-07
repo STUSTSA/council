@@ -9,50 +9,76 @@
 <link rel="icon" href="../assets/favicon.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="../assets/favicon-32.png?v=2" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png?v=2">
+<link rel="preload" href="fonts/lineseed-tw-bd.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/lineseed-tw-rg.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
+<!-- Noto Serif TC：PDF 排版用（同主網站）；Noto Sans TC：LINE Seed 子集沒有的罕用字備援 -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="admin.css">
 </head>
 <body>
+<!-- 全螢幕背景：海報的紅橘漸層＋原稿的椰子樹和雲（鋪滿整個視窗、固定不捲動），內容浮在上面 -->
+<div class="scene" aria-hidden="true">
+  <img class="palm l" src="../assets/layer-1.webp" alt="">
+  <img class="palm r" src="../assets/layer-0.webp" alt="">
+  <img class="cl far" style="--x:-6%;--y:16%;--w:34vw;--t:26s;--d:-4s" src="../assets/cloud-c.webp" alt="">
+  <img class="cl far" style="--x:66%;--y:24%;--w:30vw;--t:30s;--d:-12s" src="../assets/cloud-a.webp" alt="">
+  <img class="cl mid" style="--x:-10%;--y:58%;--w:46vw;--t:22s;--d:-7s" src="../assets/cloud-b.webp" alt="">
+  <img class="cl mid" style="--x:62%;--y:52%;--w:44vw;--t:24s;--d:-15s" src="../assets/cloud-a.webp" alt="">
+  <img class="cl near" style="--x:-14%;--y:86%;--w:62vw;--t:18s;--d:-3s" src="../assets/cloud-a.webp" alt="">
+  <img class="cl near" style="--x:30%;--y:90%;--w:60vw;--t:20s;--d:-9s" src="../assets/cloud-b.webp" alt="">
+  <img class="cl near" style="--x:66%;--y:84%;--w:58vw;--t:19s;--d:-13s" src="../assets/cloud-b.webp" alt="">
+</div>
 <header class="top">
-  <div class="brand"><b>氣DAMN樂園</b><span>切結書管理</span></div>
-  <div class="who" id="who" hidden><span id="whoMail"></span><button class="btn ghost sm" id="outBtn">登出</button></div>
+  <div class="brand">
+    <span class="wm" role="img" aria-label="氣DAMN樂園">
+      <img src="../assets/logo-qi.svg" alt=""><img src="../assets/logo-damn.svg" alt=""><img src="../assets/logo-arr1.svg" alt=""><img src="../assets/logo-arr2.svg" alt=""><img src="../assets/logo-le.svg" alt=""><img src="../assets/logo-yuan.svg" alt="">
+    </span>
+    <span class="brand-sub">切結書管理</span>
+  </div>
+  <div class="who" id="who" hidden><span class="who-mail" id="whoMail"></span><button class="btn line sm" id="outBtn">登出</button></div>
 </header>
 
 <!-- 未登入 -->
 <section class="gate" id="gate">
-  <h1>切結書管理</h1>
-  <p>只有總管理員能看。請用學生會看板的總管理員 Google 帳號登入。</p>
-  <button class="btn pri" id="inBtn">用 Google 登入</button>
-  <p class="msg" id="gateMsg" role="alert"></p>
+  <div class="gate-hero">
+    <span class="wm big" role="img" aria-label="氣DAMN樂園">
+      <img src="../assets/logo-qi.svg" alt=""><img src="../assets/logo-damn.svg" alt=""><img src="../assets/logo-arr1.svg" alt=""><img src="../assets/logo-arr2.svg" alt=""><img src="../assets/logo-le.svg" alt=""><img src="../assets/logo-yuan.svg" alt="">
+    </span>
+  </div>
+  <div class="gate-body">
+    <h1>切結書管理</h1>
+    <p>只有總管理員看得到。請用學生會看板的總管理員 Google 帳號登入。</p>
+    <button class="btn pri lg" id="inBtn">用 Google 登入</button>
+    <p class="gate-msg" id="gateMsg" role="alert"></p>
+  </div>
 </section>
 
 <!-- 已登入 -->
 <main class="list" id="main" hidden>
+  <div class="stats" id="stats"></div>
   <div class="bar">
-    <div class="stats" id="stats"></div>
-    <div class="acts">
-      <button class="btn pri" id="csvBtn">下載 Excel（CSV）</button>
-      <button class="btn" id="zipBtn">全部 PDF（ZIP）</button>
-      <button class="btn ghost" id="reBtn">重新整理</button>
-    </div>
-  </div>
-  <div class="filters">
-    <input id="q" type="search" placeholder="搜尋姓名、學號、手機" autocomplete="off">
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="搜尋姓名、手機、緊急聯絡人" autocomplete="off"></label>
     <div class="seg" id="seg">
-      <button data-f="all" class="on">全部</button><button data-f="signed">已完成</button><button data-f="pending">等家長簽</button><button data-f="expired">已逾期</button>
+      <button data-f="all" class="on">全部</button><button data-f="signed">已完成</button><button data-f="guardian">家長已簽章</button><button data-f="pending">等家長簽</button><button data-f="expired">已逾期</button>
+    </div>
+    <div class="acts">
+      <button class="btn pri" id="csvBtn">下載 Excel</button>
+      <button class="btn" id="zipBtn">全部 PDF</button>
+      <button class="btn icon" id="reBtn" aria-label="重新整理" title="重新整理"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg></button>
     </div>
   </div>
-  <div class="tblwrap">
+  <div class="card tblwrap">
     <table>
-      <thead><tr><th>送出時間</th><th>姓名</th><th>系級／學號</th><th>手機</th><th>出生日期</th><th>狀態</th><th>緊急聯絡人</th><th>肖像</th><th></th></tr></thead>
+      <thead><tr><th>送出時間</th><th>姓名</th><th>手機</th><th>出生日期</th><th>狀態</th><th>緊急聯絡人</th><th>肖像</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <p class="empty" id="empty" hidden>沒有符合的切結書</p>
   </div>
 </main>
 <div class="toast" id="toast" role="status"></div>
+<script src="../waiver-name.js"></script>
 <script type="module" src="admin.js"></script>
 </body>
 </html>
