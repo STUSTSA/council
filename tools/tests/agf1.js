@@ -13,9 +13,12 @@ const p=await mk(w,h,'light',touch);
 await p.context().route(/127\.0\.0\.1:8300\/data-.*\.json/,r=>r.fulfill({status:404,body:''}));
 await p.evaluate(([o,r])=>{localStorage.setItem('workboard:ghtoken','T');localStorage.setItem('workboard:board-secretariat',JSON.stringify({id:'board-secretariat',issues:[],events:[],members:[],weeks:[],savedAt:'2000-01-01 00:00',labels:[{id:'l1',kind:'地',name:'學生活動中心 S203'},{id:'l2',kind:'地',name:'圖書館會議室'}],sync:{owner:o,repo:r,branch:'main',path:'data-secretariat.json'}}))},API.split('/repos/')[1].split('/').slice(0,2).map(decodeURIComponent));await p.reload();await p.waitForTimeout(3500);await login(p);await p.waitForTimeout(800);
 await p.evaluate(()=>setSection('agenda',{instant:true}));await p.waitForTimeout(1500);
-/* 入口：一張 A4 比例的小文件、有陰影、沒有「開啟文件 ›」 */
-const pk=await p.evaluate(()=>{const s=document.querySelector('#agPeek .ag-pk-p'),r=s.getBoundingClientRect(),c=getComputedStyle(s);return {ratio:r.height/r.width,sh:c.boxShadow,t:s.textContent,old:!!document.querySelector('.ag-open-t'),logo:!!s.querySelector('.ag-pk-logo svg')}});
-A(Math.abs(pk.ratio-297/210)<.02&&/rgba/.test(pk.sh)&&/行政會議/.test(pk.t)&&!pk.old&&pk.logo,tag+'：入口是一張 A4 比例、有陰影的小文件 '+JSON.stringify({r:pk.ratio.toFixed(3)}));
+/* 入口（2026-12-07 第二版：深色展示框裡三張帶傾角的紙＋這次會議資訊）：封面是 A4 比例、有傾角、下緣被框切掉；右邊有進度與部門膠囊、「打開會議資料」 */
+const pk=await p.evaluate(()=>{const s=document.querySelector('#agPeek .ag-pk-cv'),box=document.querySelector('#agPeek'),r=s.getBoundingClientRect(),br=box.getBoundingClientRect(),m=new DOMMatrix(getComputedStyle(s).transform);
+  return {ratio:s.offsetHeight/s.offsetWidth,ang:Math.round(Math.atan2(m.b,m.a)*180/Math.PI),cut:getComputedStyle(box).overflow==='hidden'&&(r.bottom>br.bottom||r.bottom>document.querySelector('#agPeek .ag-pk-i').getBoundingClientRect().top+20),sheets:box.querySelectorAll('.ag-pk-p').length,
+    old:!!document.querySelector('.ag-open-t'),logo:!!s.querySelector('.ag-pk-logo svg'),chips:box.querySelectorAll('.ag-pk-c').length,miss:box.querySelectorAll('.ag-pk-c.miss').length,go:/打開會議資料/.test(box.textContent)}});
+A(Math.abs(pk.ratio-297/210)<.02&&pk.ang<0&&pk.cut&&pk.sheets===3&&!pk.old&&pk.logo,tag+'：入口是深色框裡三張帶傾角的紙、封面 A4 比例、下緣被框切掉（手機：被下面的資訊蓋住） '+JSON.stringify({r:pk.ratio.toFixed(3),ang:pk.ang}));
+A(pk.chips===8&&pk.miss===7&&pk.go,tag+'：右邊有部門膠囊（沒交的另外標）與「打開會議資料」 '+JSON.stringify({c:pk.chips,m:pk.miss}));
 await p.evaluate(()=>document.querySelector('#agPeek').scrollIntoView({block:'center'}));await p.waitForTimeout(300);
 await p.screenshot({path:`${OUT}/agf1_${w}_entry.png`});
 /* 點開：翻轉層出現、中途有 3D 旋轉，結束後是會議資料頁、翻轉層移除 */
