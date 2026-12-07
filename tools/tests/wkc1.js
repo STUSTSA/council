@@ -111,7 +111,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   /* ---------- 3. 一般登入者：照舊生成，不出錯 ---------- */
   const g=await open();await signIn(g,'gen');await g.waitForTimeout(800);
   const gr=await g.evaluate(()=>{const n=state.weeks.length;weekAutoSync();return {...weekLive(),base:weekBase(),same:state.weeks.length===n}});
-  ok(gr.text.includes('（二）完成事項')&&!gr.text.includes('訂場地')&&!gr.base&&gr.same,'一般登入者：不讀版本歷史、不列勾選項目、不會自動建報告');
+  ok(gr.text.includes('（一）完成事項')&&!gr.text.includes('訂場地')&&!gr.base&&gr.same,'一般登入者：不讀版本歷史、不列勾選項目、不會自動建報告');
   ok(g.errs.length===0,'一般登入者頁面沒有錯誤 '+g.errs.join('|'));
 
   await b.close();await t.cleanup();srv.close();
