@@ -371,13 +371,15 @@ function code39(s){let x=0;const bars=[];   /* bars＝[x, 寬]（票上的 SVG �
     for(let i=0;i<9;i++){const w=pt[i]==="1"?2.5:1;if(i%2===0)bars.push([x,w]);x+=w}x+=1}
   return {w:x-1,bars,svg:bars.map(([bx,bw])=>`<rect x="${bx}" width="${bw}" height="10"/>`).join("")}}
 const pad2=n=>String(n).padStart(2,"0");
+const passWhen=at=>{const d=new Date(at);return `${d.getMonth()+1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`};   /* 簽署時間、狀態：票根和限動圖共用 */
+const passState=p=>p.id?"家長已簽":"已簽署";
 function renderPass(){const p=store.get(PASS_KEY,null),el=$("#pass");el.hidden=!p;if(!p)return;
   const nm=$("#passName");nm.textContent=p.name;nm.style.setProperty("--nl",Math.max(4,[...String(p.name)].length));   /* 名字長就縮小（CSS 照字數算字級） */
-  const d=new Date(p.at);$("#passWhen").textContent=`${d.getMonth()+1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  $("#passWhen").textContent=passWhen(p.at);
   const waiting=!!(p.id&&p.wait),old=waiting&&Date.now()-p.at>WAIT_MS;
   mainEl.classList.toggle("minor",!!p.id);mainEl.classList.toggle("wait",waiting);mainEl.classList.toggle("old",old);
   $("#passTag").textContent=!p.id?"":waiting?(old?"連結已過期，請重新填一份":"等家長簽名"):"家長已簽";
-  $("#passStampT").textContent=p.id?"家長已簽":"已簽署";
+  $("#passStampT").textContent=passState(p);
   $("#passPdf").hidden=!lastPdf;
   $("#passCode").innerHTML=String(p.code).split("").map(c=>`<b>${esc(c)}</b>`).join("");
   const bc=code39(p.code),bar=$("#passBar");bar.setAttribute("viewBox",`0 0 ${bc.w} 10`);bar.innerHTML=bc.svg;
@@ -474,7 +476,7 @@ const TkImg=(()=>{
       ["800","Rubik","2026 12.08 12.10 11:00–21:00 0123456789/"],["700","LINE Seed TW","DAMN! INFLATABLE PARK"],["400","LINE Seed TW","JUMP IN. BOUNCE OUT"]];
     await Promise.race([Promise.all(list.map(([w,f,t])=>document.fonts.load(`${w} 40px "${f}"`,t).catch(()=>{}))),wait(3000)])}
   /* p＝localStorage 裡的票根（name、at、id、wait）；回傳 PNG 的 Blob */
-  async function blob(p){const st=p.id?"家長已簽":"已簽署",d=new Date(p.at),when=`${d.getMonth()+1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  async function blob(p){const st=passState(p),when=passWhen(p.at);
     const [a]=await Promise.all([getArt(),fonts(p.name,st)]);
     const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");scene(g,a.bg);
     g.save();g.translate(W/2,H*.49);g.rotate(-3*Math.PI/180);g.translate(-TW/2,-TH/2);
