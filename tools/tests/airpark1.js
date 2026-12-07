@@ -21,11 +21,16 @@ async function count(){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-boar
   await page.goto(SITE);await page.waitForTimeout(1300);await page.screenshot({path:'/tmp/airpark1-intro.png'});
   await page.waitForSelector('#stage.play',{timeout:8000});await page.waitForTimeout(400);await page.screenshot({path:'/tmp/airpark1-play.png'});
   T(await page.isVisible('#hint'),'進場動畫跑完進入戳五下');
-  for(let i=0;i<4;i++){await page.locator('#mascot').tap();await page.waitForTimeout(250)}
-  T(await page.locator('#meter i.on').count()===4,'戳四下亮四個氣');
+  /* 畫面上每一樣都能戳：吉祥物的頭、標準字「氣」、右邊椰子樹的葉子、左上的雲，各一下 */
+  const tapRel=async(sel,fx,fy)=>{const r=await page.locator(sel).first().boundingBox();await page.touchscreen.tap(r.x+r.width*fx,r.y+r.height*fy);await page.waitForTimeout(250)};
+  const hitName=async(sel,fx,fy)=>page.evaluate(([sel,fx,fy])=>{const r=document.querySelector(sel).getBoundingClientRect();const el=hitAt(r.left+r.width*fx,r.top+r.height*fy);return el?el.getAttribute('src'):null},[sel,fx,fy]);
+  T((await hitName('#mascot',.35,.2)||'').includes('mascot'),'點吉祥物的頭會打到吉祥物');
+  T((await hitName('.lp',.12,.25)||'').includes('logo-qi'),'點「氣」會打到標準字那一塊');
+  T(await hitName('.logo',.5,.62)!=='assets/logo-damn.webp','點字中間的空隙不會打到 DAMN');
+  await tapRel('#mascot',.35,.2);await tapRel('.lp',.12,.25);await tapRel('.palm.r',.6,.3);await tapRel('.cloud',.3,.5);
+  {const n=await page.locator('#meter i.on').count();T(n===4,'戳四下亮四個氣（'+n+'）')}
   await page.screenshot({path:'/tmp/airpark1-poke.png'});
-  const m=await page.locator('#mascot').boundingBox();   /* 第五下用往下拉放手 */
-  await page.mouse.move(m.x+m.width/2,m.y+m.height/2);await page.mouse.down();await page.mouse.move(m.x+m.width/2,m.y+m.height/2+90,{steps:6});await page.mouse.up();
+  await tapRel('.lp',.86,.72);
   await page.waitForSelector('#waiver:not([hidden])',{timeout:6000});await page.waitForTimeout(900);
   T(await page.isHidden('#stage'),'灌滿後進切結書、舞台收掉');
   await page.screenshot({path:'/tmp/airpark1-waiver.png'});

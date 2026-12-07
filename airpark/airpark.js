@@ -78,61 +78,69 @@ function enterPage(page){
 }
 
 /* ===== 舞台：進場動畫 ===== */
-const stage=$("#stage"),mascot=$("#mascot"),mSvg=$("#mascot svg"),meter=$$("#meter i");
+const stage=$("#stage"),mascot=$("#mascot"),meter=$$("#meter i");
 let phase="intro",pokes=0,introAnims=[];
-function blink(){const lid=$(".lid",mSvg);anim(lid,[{transform:"scaleY(0)"},{transform:"scaleY(1)",offset:.5},{transform:"scaleY(0)"}],{duration:220,easing:"ease-in-out"})}
-function introFinish(){introAnims.forEach(a=>{try{a.finish()}catch(_){}});introAnims=[];$("#logo").classList.toggle("anim",false)}
+function introFinish(){introAnims.forEach(a=>{try{a.finish()}catch(_){}});introAnims=[]}
 async function intro(){
   const A=(el,kf,o)=>{if(reduceMotion())return null;const a=el.animate(kf,{fill:"backwards",...o});introAnims.push(a);return a};
   const wash=document.createElement("div");wash.className="wash";stage.prepend(wash);
   A(wash,[{opacity:1},{opacity:0}],{duration:700,easing:"linear",fill:"forwards"});
-  $$(".palm",stage).forEach((p,i)=>A(p,[{transform:`translateX(${i?"":"-"}40%) rotate(${i?12:-12}deg)`,opacity:0},{transform:"none",opacity:.9}],{duration:900,easing:MO.out,delay:250+i*120}));
-  $$(".cloud",stage).forEach((c,i)=>A(c,[{transform:"translateY(40%) scale(.6)",opacity:0},{transform:"translateY(-4%) scale(1.04)",opacity:1,offset:.7},{transform:"none",opacity:1}],{duration:900,easing:MO.out,delay:300+i*110}));
-  const logo=$("#logo");if(!reduceMotion())logo.classList.add("anim");
-  A($(".lp-full",logo),[{opacity:0},{opacity:1}],{duration:MO.base,easing:"linear",delay:2260});
+  /* 椰子樹從畫面外側往內搖進來（左邊那棵從左、右邊那棵從右） */
+  $$(".palm",stage).forEach(p=>{const r=p.classList.contains("r");A(p,[{transform:`translateX(${r?"":"-"}40%) rotate(${r?-14:14}deg)`,opacity:0},{transform:"none",opacity:1}],{duration:900,easing:MO.out,delay:r?370:250})});
+  $$(".cloud",stage).forEach((c,i)=>A(c,[{transform:"translateY(30%) scale(.6)",opacity:0},{transform:"translateY(-4%) scale(1.04)",opacity:1,offset:.7},{transform:"none",opacity:1}],{duration:900,easing:MO.out,delay:300+i*110}));
   $$(".lp",stage).forEach((c,i)=>A(c,[{transform:"scale(0,0)",opacity:0},{transform:"scale(1.25,.7)",opacity:1,offset:.45},{transform:"scale(.88,1.18)",offset:.7},{transform:"scale(1.04,.96)",offset:.86},{transform:"none",opacity:1}],{duration:760,easing:"ease-out",delay:850+i*130}));
   $$("#ttlSub span").forEach((s,i)=>A(s,[{transform:"translateY(110%)"},{transform:"none"}],{duration:520,easing:MO.out,delay:1800+i*90}));
-  const mIn=A(mSvg,[{transform:"translateY(140%) scale(.8,1.2)"},{transform:"translateY(-18%) scale(.92,1.1)",offset:.55},{transform:"translateY(0) scale(1.18,.82)",offset:.75},{transform:"scale(.96,1.04)",offset:.9},{transform:"none"}],{duration:900,easing:"ease-out",delay:2000});
+  A(mascot,[{transform:"translateY(140%) scale(.8,1.2)"},{transform:"translateY(-18%) scale(.92,1.1)",offset:.55},{transform:"translateY(0) scale(1.18,.82)",offset:.75},{transform:"scale(.96,1.04)",offset:.9},{transform:"none"}],{duration:900,easing:"ease-out",delay:2000});
   try{await Promise.all(introAnims.map(a=>a.finished))}catch(_){}
-  wash.remove();$("#logo").classList.toggle("anim",false);
+  wash.remove();
   if(phase!=="intro")return;
-  blink();toPlay();
+  toPlay();
 }
 function toPlay(){if(phase!=="intro")return;phase="play";introFinish();$(".wash",stage)?.remove();
   stage.classList.add("play");$$(".palm",stage).forEach(p=>p.classList.add("sway"));$$(".cloud",stage).forEach(c=>c.classList.add("drift"));
   setTimeout(()=>{if(phase==="play"&&pokes===0)nudge()},2600)}
-function nudge(){anim(mSvg,[{transform:"none"},{transform:"scale(1.08,.92)"},{transform:"scale(.96,1.05)"},{transform:"none"}],{duration:520,easing:"ease-out"});blink()}
-stage.addEventListener("pointerdown",e=>{if(phase==="intro"&&!e.target.closest(".corner"))toPlay()});
+function squash(el,k=1){return anim(el,[{transform:"none"},{transform:`scale(${1+.22*k},${1-.26*k})`,offset:.25},{transform:`scale(${1-.1*k},${1+.14*k})`,offset:.55},{transform:`scale(${1+.04*k},${1-.03*k})`,offset:.8},{transform:"none"}],{duration:560,easing:"ease-out"})}
+function nudge(){squash(mascot,.4)}
 
-/* ===== 戳五下：點一下＝壓扁回彈；往下拉再放手＝彈起來 ===== */
+/* ===== 戳五下：畫面上每一樣東西（標準字每一塊、雲、椰子樹、吉祥物）都能戳 =====
+   圖片是長方形但內容不規則：先把每張圖縮小取透明度，點下去時從最上層往下找「那一點不透明」的圖 */
+const pks=$$(".pk",stage),alphaMap=new Map();
+function readAlpha(img){try{const w=Math.max(1,Math.round(img.naturalWidth/6)),h=Math.max(1,Math.round(img.naturalHeight/6));
+  const cv=document.createElement("canvas");cv.width=w;cv.height=h;const g=cv.getContext("2d",{willReadFrequently:true});g.drawImage(img,0,0,w,h);
+  alphaMap.set(img,{w,h,d:g.getImageData(0,0,w,h).data})}catch(_){alphaMap.set(img,null)}}
+pks.forEach(img=>{if(img.complete&&img.naturalWidth)readAlpha(img);else img.addEventListener("load",()=>readAlpha(img),{once:true})});
+function hitAt(x,y){let best=null,ba=40;                         /* 半透明的雲疊在吉祥物上時，點到的是比較實的那一層 */
+  for(let i=pks.length-1;i>=0;i--){const img=pks[i],r=img.getBoundingClientRect();
+    if(x<r.left||x>r.right||y<r.top||y>r.bottom)continue;
+    const m=alphaMap.get(img);if(!m)return best||img;               /* 讀不到透明度就以外框為準 */
+    const px=Math.min(m.w-1,Math.floor((x-r.left)/r.width*m.w)),py=Math.min(m.h-1,Math.floor((y-r.top)/r.height*m.h)),a=m.d[(py*m.w+px)*4+3];
+    if(a>=200)return img;
+    if(a>ba){best=img;ba=a}}
+  return best}
 function puff(x,y){const p=document.createElement("span");p.className="puff";p.textContent="氣";const r=stage.getBoundingClientRect();
   p.style.left=(x-r.left-17)+"px";p.style.top=(y-r.top-40)+"px";stage.appendChild(p);
   const dx=(Math.random()*2-1)*90,rot=(Math.random()*2-1)*40;
   anim(p,[{opacity:0,transform:"scale(.4)"},{opacity:1,transform:`translate(${dx*.3}px,-30px) scale(1.2)`,offset:.25},{opacity:0,transform:`translate(${dx}px,-150px) rotate(${rot}deg) scale(.9)`}],{duration:900,easing:MO.out}).finished.then(()=>p.remove())}
-function poke(x,y,kind="tap"){
+function poke(el,x,y){
   if(phase!=="play"||pokes>=5)return;
   meter[pokes].classList.add("on");pokes++;Sfx.play("pop",pokes-1);
-  const r=mascot.getBoundingClientRect();puff(x??r.left+r.width/2,y??r.top+r.height*.3);
-  if(kind==="tap")anim(mSvg,[{transform:"none"},{transform:"scale(1.22,.74)",offset:.25},{transform:"scale(.9,1.14)",offset:.55},{transform:"scale(1.04,.97)",offset:.8},{transform:"none"}],{duration:560,easing:"ease-out"});
-  else anim(mSvg,[{transform:mSvg.style.transform||"none"},{transform:"translateY(-46%) scale(.9,1.12)",offset:.4},{transform:"translateY(0) scale(1.16,.84)",offset:.7},{transform:"none"}],{duration:720,easing:"ease-out"});
-  mSvg.style.transform="";
+  const r=el.getBoundingClientRect();puff(x??r.left+r.width/2,y??r.top+r.height*.3);
+  squash(el,el.classList.contains("cloud")||el.classList.contains("palm")?.6:1);
   if(pokes>=5)setTimeout(celebrate,420);
 }
-(function(){let d=null;
-  mascot.addEventListener("pointerdown",e=>{if(phase!=="play")return;e.preventDefault();d={y:e.clientY,x:e.clientX,id:e.pointerId,dy:0};try{mascot.setPointerCapture(e.pointerId)}catch(_){}});
-  mascot.addEventListener("pointermove",e=>{if(!d||e.pointerId!==d.id)return;d.dy=Math.max(0,Math.min(120,e.clientY-d.y));if(d.dy>6){const k=d.dy/120;mSvg.style.transform=`scale(${1+k*.35},${1-k*.4})`}});
-  const up=e=>{if(!d||e.pointerId!==d.id)return;const dd=d;d=null;if(e.type==="pointercancel"){mSvg.style.transform="";return}
-    poke(dd.x,dd.y,dd.dy>40?"pull":"tap")};
-  mascot.addEventListener("pointerup",up);mascot.addEventListener("pointercancel",up);
-  mascot.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();poke()}});
-})();
+stage.addEventListener("pointerdown",e=>{
+  if(e.target.closest(".corner"))return;
+  if(phase==="intro"){toPlay();return}
+  if(phase!=="play")return;
+  const el=hitAt(e.clientX,e.clientY);if(el){e.preventDefault();poke(el,e.clientX,e.clientY)}});
+mascot.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();poke(mascot)}});
 async function celebrate(){
   phase="done";Sfx.play("fete");
-  const W=innerWidth,H=innerHeight;
-  for(let i=0;i<14;i++){const a=(i/14)*Math.PI*2;setTimeout(()=>puff(W/2+Math.cos(a)*40,H*.55+Math.sin(a)*40),i*25)}
+  const r=$("#logo").getBoundingClientRect();
+  for(let i=0;i<14;i++){const a=(i/14)*Math.PI*2;setTimeout(()=>puff(r.left+r.width/2+Math.cos(a)*40,r.top+r.height/2+Math.sin(a)*40),i*25)}
   $$(".cloud",stage).forEach((c,i)=>anim(c,[{transform:"none"},{transform:`translate(${(i%2?1:-1)*30}%,-10%) scale(1.5)`,opacity:0}],{duration:900,easing:MO.in,delay:300,fill:"forwards"}));
-  anim(mSvg,[{transform:"none"},{transform:"scale(1.3,1.3)"},{transform:"translateY(-30%) scale(1.1)",opacity:0}],{duration:800,easing:MO.out,delay:200,fill:"forwards"});
-  anim($("#ttl"),[{transform:"translateX(-50%) scale(.78)"},{transform:"translateX(-50%) scale(1)"}],{duration:600,easing:MO.spring,fill:"forwards"});
+  anim(mascot,[{transform:"none"},{transform:"scale(1.3,1.3)"},{transform:"translateY(-30%) scale(1.1)",opacity:0}],{duration:800,easing:MO.out,delay:200,fill:"forwards"});
+  $$(".lp",stage).forEach((c,i)=>anim(c,[{transform:"none"},{transform:"scale(1.12)",offset:.4},{transform:"none"}],{duration:600,easing:MO.spring,delay:i*40}));
   await wait(reduceMotion()?0:1100);
   toWaiver();
 }

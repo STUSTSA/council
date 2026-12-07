@@ -29,48 +29,40 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .cbtn.off .snd-on,.cbtn:not(.off) .snd-off{display:none}
 .skip{min-height:44px;padding:0 18px;border:0;background:color-mix(in srgb,var(--blk) 85%,transparent);color:var(--pri);font-size:14px;letter-spacing:.06em;box-shadow:0 6px 16px -6px rgba(120,30,10,.35)}
 
-/* ===== 舞台：進場動畫＋戳五下（海報視覺，唯一有漸層的地方） ===== */
-.stage{--lw:min(94vw,640px,62vh*1.89);--ttl-top:max(56px,calc(7vh + var(--sa-top)));position:fixed;inset:0;z-index:40;overflow:hidden;background:linear-gradient(160deg,var(--sky3) 0%,var(--sky2) 38%,var(--sky1) 100%);touch-action:none}
-.stage .wash{position:absolute;inset:0;background:var(--cloud)}
-.palm{position:absolute;top:-6%;width:min(44vw,340px);height:auto;opacity:.9;transform-origin:50% 0;pointer-events:none}
-.palm.l{left:-10%}
-.palm.r{right:-10%}
+/* ===== 舞台：進場動畫＋戳五下（海報視覺，唯一有漸層的地方） =====
+   .poster＝原稿整張的比例（1190.55×1683.78），裡面每一層的位置都是原稿上的百分比；
+   手機寬度填滿、電腦高度留出提示的空間。原稿外面的地方：左右接原稿背景最邊緣那一欄的顏色（bg-wide）、下面接原稿最底的顏色 */
+.stage{--pw:min(100vw,(100vh - 150px)*.7071,700px);--ph:calc(var(--pw)*1.41429);position:fixed;inset:0;z-index:40;overflow:hidden;background:#fdf4f5 url(assets/bg-wide.webp) center top/calc(var(--pw)*3) var(--ph) no-repeat;touch-action:none}
+.stage .wash{position:absolute;inset:0;z-index:5;background:var(--cloud)}
+.poster{position:absolute;left:50%;top:0;width:var(--pw);height:var(--ph);transform:translateX(-50%);container-type:inline-size}
+.pbg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* 螢幕比原稿寬（電腦）：原稿左右兩邊淡進背景，雲和椰子樹才不會被切一刀 */
+@media (min-aspect-ratio:3/4){.poster{-webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 97.5%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 97.5%,transparent)}}
+.pk{position:absolute;height:auto;max-width:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none;pointer-events:none;will-change:transform}
+.stage.play{cursor:pointer}
+.palm.l{transform-origin:0 100%}
+.palm.r{transform-origin:100% 100%}
 .palm.sway{animation:sway 5.5s ease-in-out infinite}
-.palm.r.sway{animation-delay:-2.7s}
-@keyframes sway{50%{transform:rotate(3deg)}}
-.cloud{position:absolute;height:auto;pointer-events:none;will-change:transform}
-.cloud.c1{left:-18%;bottom:-4%;width:min(78vw,60vh,720px)}
-.cloud.c2{right:-20%;bottom:-8%;width:min(84vw,66vh,780px)}
-.cloud.c3{left:50%;margin-left:min(-36vw,-28vh);bottom:-6%;width:min(86vw,70vh,800px)}
-.cloud.c4{left:-24%;top:34%;width:52vw;max-width:460px;opacity:.6}
+.palm.r.sway{animation-name:sway-r;animation-delay:-2.7s}
+@keyframes sway{50%{rotate:2.5deg}}
+@keyframes sway-r{50%{rotate:-2.5deg}}
+.cloud{transform-origin:50% 100%}
 .cloud.drift{animation:drift 9s ease-in-out infinite}
-@keyframes drift{50%{transform:translateX(14px) translateY(-6px)}}
-
-/* 標準字：海報原稿的完整標準字（白字＋紅光暈，logo-full）是停住時的樣子；
-   進場時改用六塊白字（同一張畫布大小疊在一起）各自充氣彈出，落定後再淡入完整版、收掉六塊 */
-.ttl{position:absolute;left:50%;top:var(--ttl-top);width:var(--lw);transform:translateX(-50%);transform-origin:50% 0;pointer-events:none;transition:transform var(--mo-layout) var(--mo-out)}
-.stage.play .ttl{transform:translateX(-50%) scale(.78)}
-.logo{position:relative;aspect-ratio:1400/739}
-.lp{position:absolute;inset:0;width:100%;height:100%;visibility:hidden;transform-origin:var(--o);will-change:transform}
-.lp-full{position:absolute;left:-1.2121%;top:-3.5274%;width:102.5813%;height:107.0973%;max-width:none}   /* 光暈超出字的範圍，圖比字大一圈 */
-.logo.anim .lp{visibility:visible}
-/* 副標：位置、大小照海報（左緣對齊 D 下方，兩行，第一行粗） */
-.ttl-sub{position:absolute;left:23.5%;top:49.35%;font-family:"DM Sans",sans-serif;font-size:calc(var(--lw)*.0172);font-weight:700;letter-spacing:0;line-height:1.325;color:#fff;white-space:nowrap;overflow:hidden}
-.ttl-sub span{display:block}
-.ttl-sub span+span{font-weight:400}
-
-/* 吉祥物：紅色圓頭鳥（像字母 e），戳它／往下拉放手 */
-.mascot{position:absolute;left:50%;bottom:calc(3vh + 36px + var(--sa-bottom));width:min(52vw,30vh,280px);aspect-ratio:400/450;transform:translateX(-50%);touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
-.mascot svg{width:100%;height:100%;overflow:visible;transform-origin:50% 100%;will-change:transform}
-.mascot .body,.mascot .lid{fill:url(#mg)}
-.mascot .eye{fill:var(--cloud)}
-.mascot .lid{transform-box:fill-box;transform-origin:center;transform:scaleY(0)}
-.mascot .shadow{fill:rgba(120,20,10,.18)}
-.stage:not(.play) .mascot{pointer-events:none}
+.cloud.drift:nth-of-type(2n){animation-duration:11s;animation-direction:reverse}
+@keyframes drift{50%{translate:12px -5px}}
+.mascot{transform-origin:50% 100%}
 .mascot:focus{outline:none}
 .mascot:focus-visible{outline:2px dashed var(--cloud);outline-offset:8px;border-radius:24px}
 
-.hint{position:absolute;left:50%;top:calc(var(--ttl-top) + var(--lw)*.412 + 18px);width:max-content;max-width:calc(100% - 32px);padding:12px 20px 14px;border-radius:24px;background:var(--pri);color:var(--pri-ink);text-align:center;font-size:15px;font-weight:500;letter-spacing:.1em;opacity:0;transform:translate(-50%,10px);transition:opacity var(--mo-base) var(--mo-out),transform var(--mo-slow) var(--mo-spring)}
+/* 標準字：原稿位置（左 7.485%、上 26.607%、寬 89.81%），拆成六塊白字，進場時各自充氣彈出 */
+.logo{position:absolute;left:7.485%;top:26.607%;width:89.81%;aspect-ratio:1400/739}
+.lp{inset:0;width:100%;height:100%;transform-origin:var(--o)}
+/* 副標：位置、大小照原稿（左緣對齊 D 下方，兩行，第一行粗） */
+.ttl-sub{position:absolute;left:23.5%;top:49.35%;font-family:"DM Sans",sans-serif;font-size:calc(89.81cqw * .0172);font-weight:700;letter-spacing:0;line-height:1.325;color:#fff;white-space:nowrap;overflow:hidden;pointer-events:none}
+.ttl-sub span{display:block}
+.ttl-sub span+span{font-weight:400}
+
+.hint{position:absolute;left:50%;top:calc(var(--ph) + 12px);z-index:4;width:max-content;max-width:calc(100% - 32px);padding:12px 20px 14px;border-radius:24px;background:var(--pri);color:var(--pri-ink);text-align:center;font-size:15px;font-weight:500;letter-spacing:.1em;opacity:0;transform:translate(-50%,10px);transition:opacity var(--mo-base) var(--mo-out),transform var(--mo-slow) var(--mo-spring);pointer-events:none}
 .stage.play .hint{opacity:1;transform:translate(-50%,0)}
 .meter{display:flex;justify-content:center;gap:8px;margin-top:10px}
 .meter i{font-style:normal;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,var(--pri-ink) 22%,transparent);color:var(--pri-ink);font-size:16px;font-weight:700;letter-spacing:0;transition:background-color var(--mo-base),color var(--mo-base),transform var(--mo-slow) var(--mo-spring)}
