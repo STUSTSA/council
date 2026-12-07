@@ -28,10 +28,10 @@
 <link rel="manifest" href="assets/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,200..700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,200..700&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
 <link rel="preload" href="assets/fonts/lineseed-tw-bd.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/lineseed-tw-rg.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="airpark.css?v=3">
+<link rel="stylesheet" href="airpark.css?v=4">
 </head>
 <body>
 
@@ -42,7 +42,7 @@
   </button>
 </div>
 
-<!-- 舞台＋切結書在同一條捲動裡：舞台黏在畫面上（sticky），往下滑時切結書那張紙從下面蓋上來，舞台上的東西照捲動距離散開、淡掉。
+<!-- 舞台＋切結書（簽完換成票根頁）在同一條捲動裡：舞台黏在畫面上（sticky），往下滑時切結書那張紙從下面蓋上來，舞台上的東西照捲動距離散開、淡掉。
      舞台畫面照原稿（氣墊樂園.svg）排：每一層都是從原稿單獨輸出的圖，標準字是原稿的向量，位置用原稿上的百分比。
      .lyr 是每一層的外框（位置＋捲動時的散開：data 寫在 --fx 往橫、--fy 往上下、--fs 放大、--fr 轉幾度），裡面的圖自己負責進場、被戳、漂浮。
      吉祥物（assets/mascot.webp）2026-12-08 從主視覺拿掉，素材留著之後當小 icon。
@@ -94,7 +94,7 @@
       </div>
     </div>
   </div>
-  <button class="cue" id="cue" type="button" data-sfx="enter"><span>往下滑 簽切結書</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button>
+  <button class="cue scue" id="cue" type="button" data-sfx="enter"><span>往下滑 簽切結書</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button>
 </section>
 
 <!-- 切結書：照原本那張紙（氣墊樂園活動參加者切結書.pdf）的排版，直接在紙上填 -->
@@ -160,6 +160,86 @@
   <p id="gNoteMsg"></p>
   <button type="button" class="btn-ghost" id="gRetry" data-sfx="" hidden>再試一次</button>
 </section>
+<!-- 簽完頁：舞台留在後面當背景（雲和椰子樹照樣漂、空的地方點得到、戳得動；標準字和往下滑提示收起來），
+     第一屏是一張斜放的票根，往下滑是活動資訊（不用卡片，字直接排在背景上，用大字、分欄和線分段）。
+     票根所有尺寸都是票寬的百分比（CSS 的 --k），整張像海報一樣等比例縮放 -->
+<main class="mainpg" id="main" hidden>
+  <section class="tkscreen" aria-label="入場憑證">
+    <div class="tkwrap">
+      <article class="tk" id="pass">
+        <div class="tk-main">
+          <p class="tk-top"><span>南臺科技大學學生會</span><span class="en">ADMIT ONE</span></p>
+          <div class="tk-logo" role="img" aria-label="氣DAMN樂園"><span class="tk-ttl en">DAMN! INFLATABLE PARK<br><i>JUMP IN. BOUNCE OUT</i></span></div>
+          <p class="tk-date"><span class="tk-yr en">2026</span><span class="tk-d"><b class="num">12.08</b><small class="en">TUE</small></span><i class="tk-dash" aria-hidden="true"></i><span class="tk-d"><b class="num">12.10</b><small class="en">THU</small></span></p>
+          <dl class="tk-facts">
+            <div><dt class="en">TIME</dt><dd><b class="num">11:00–21:00</b>每日</dd></div>
+            <div><dt class="en">PLACE</dt><dd><b>G棟前草皮</b>南臺科技大學</dd></div>
+            <div><dt class="en">FEE</dt><dd><b>免費入場</b>FREE</dd></div>
+          </dl>
+        </div>
+        <div class="tk-stub">
+          <p class="tk-kind"><b>入場憑證</b><span class="en">ENTRY PASS</span></p>
+          <dl class="tk-who">
+            <div class="w-name"><dt class="en">NAME</dt><dd id="passName"></dd></div>
+            <div class="w-when"><dt class="en">SIGNED</dt><dd class="num" id="passWhen"></dd></div>
+            <div class="w-code"><dt class="en">CODE</dt><dd class="num" id="passCode" aria-label="入場碼"></dd></div>
+          </dl>
+          <span class="ptag" id="passTag"></span>
+          <svg class="tk-bar" id="passBar" aria-hidden="true" preserveAspectRatio="none"></svg>
+          <svg class="tk-stamp" id="passStamp" viewBox="0 0 120 120" aria-hidden="true">
+            <defs>
+              <path id="stRing" d="M60 60m-42.5 0a42.5 42.5 0 1 1 85 0a42.5 42.5 0 1 1-85 0"/>
+              <filter id="stInk" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.6 2.35"/><feComposite in="SourceGraphic" operator="in"/></filter>
+            </defs>
+            <g filter="url(#stInk)">
+              <circle cx="60" cy="60" r="56.5" fill="none" stroke="currentColor" stroke-width="3.2"/>
+              <circle cx="60" cy="60" r="33" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <text class="st-ring"><textPath href="#stRing" textLength="262" lengthAdjust="spacing">STUSTSA · AIR DAMN PARADISE · 2026 ·</textPath></text>
+              <text class="st-date" x="60" y="51" text-anchor="middle">12.08–12.10</text>
+              <text class="st-main" x="60" y="71" text-anchor="middle" id="passStampT">已簽署</text>
+            </g>
+          </svg>
+        </div>
+      </article>
+    </div>
+    <div class="tk-acts">
+      <button type="button" class="btn-badge pg" id="shareBtn" data-sfx="">分享給監護人</button>
+      <button type="button" class="btn-ghost pg" id="hereBtn" data-sfx="enter">家長當場簽</button>
+      <button type="button" class="btn-ghost" id="passPdf" data-sfx="" hidden>下載我的切結書</button>
+      <button type="button" class="btn-ghost" id="againBtn" data-sfx="enter">幫另一個人簽</button>
+    </div>
+    <button type="button" class="tk-cue scue" id="infoCue" data-sfx=""><span>往下看活動資訊</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button>
+  </section>
+  <div class="ipg" id="info">
+    <section class="isec fx">
+      <h2 class="ih" data-en="INFORMATION">活動資訊</h2>
+      <dl class="ifacts">
+        <div><dt class="en">DATE</dt><dd><b class="num">12.08–12.10</b><span>週二至週四</span></dd></div>
+        <div><dt class="en">TIME</dt><dd><b class="num">11:00–21:00</b><span>每日</span></dd></div>
+        <div><dt class="en">PLACE</dt><dd><b>G棟前草皮</b><span>南臺科技大學</span></dd></div>
+        <div><dt class="en">FEE</dt><dd><b>免費入場</b><span>學生會主辦</span></dd></div>
+      </dl>
+    </section>
+    <section class="isec fx">
+      <h2 class="ih" data-en="RULES">場地規則</h2>
+      <ol class="irules">
+        <li><b class="num">01</b><p>入場前脫鞋，取下眼鏡、手機、鑰匙、飾品、皮帶等尖銳或堅硬物品</p></li>
+        <li><b class="num">02</b><p>不翻滾、空翻、推擠、衝撞他人，不攀爬設施邊牆</p></li>
+        <li><b class="num">03</b><p>遵守同時使用人數及身高、體重限制，不帶飲食入場</p></li>
+        <li><b class="num">04</b><p>飲酒後或身體不適時不入場</p></li>
+      </ol>
+    </section>
+    <section class="isec fx">
+      <h2 class="ih" data-en="FAQ">常見問題</h2>
+      <div class="faq">
+        <details><summary>要帶什麼？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">穿方便活動的衣服就好。入場要脫鞋，眼鏡、手機、鑰匙、飾品、皮帶等請先取下。</div></div></details>
+        <details><summary>下雨怎麼辦？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">遇強風、降雨或設施異常時，設施會立即暫停開放，天氣好轉再恢復。</div></div></details>
+        <details><summary>未滿十八歲可以玩嗎？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">可以。送出切結書後按「分享給監護人」把連結傳給家長，家長在自己的手機看過內容、簽好名才算完成；家長在旁邊也可以直接在你的手機上簽。</div></div></details>
+      </div>
+    </section>
+    <p class="foot">© 2026 STUSTSA / AIR DAMN PARADISE. ALL RIGHTS RESERVED.</p>
+  </div>
+</main>
 </div>
 
 <!-- 簽名：在紙上點簽名欄打開，簽完放回欄位裡 -->
@@ -169,55 +249,10 @@
   <div class="sd-actions"><button type="button" id="sdCancel" data-sfx="back">取消</button><button type="button" class="btn-badge" id="sdOk" data-sfx="">簽好了</button></div>
 </dialog>
 
-<!-- 主網站 -->
-<main class="page" id="main" hidden>
-  <div class="main-top">
-    <div class="hero fx"><picture><source media="(max-width:640px)" srcset="assets/poster-sm.webp"><img src="assets/poster.webp" alt="氣DAMN樂園 活動海報：12月8日至10日，G棟前草皮，免費入場" width="1819" height="2573"></picture></div>
-    <div class="main-grid">
-      <section class="blk fx">
-        <h2 class="sec-h" data-en="INFO">活動資訊</h2>
-        <dl class="info">
-          <div><dt>日期</dt><dd>2026/12/8（二）～12/10（四）</dd></div>
-          <div><dt>時間</dt><dd>每日 11:00～21:00</dd></div>
-          <div><dt>地點</dt><dd>G棟前草皮</dd></div>
-          <div><dt>費用</dt><dd><span class="free">免費入場</span></dd></div>
-          <div><dt>主辦</dt><dd>南臺科技大學學生會</dd></div>
-        </dl>
-      </section>
-      <section class="blk pass fx" id="pass">
-        <h2 class="sec-h" data-en="ENTRY PASS">入場憑證</h2>
-        <p class="who" id="passName"></p>
-        <p class="when" id="passWhen"></p>
-        <span class="ptag" id="passTag"></span>
-        <div class="code" id="passCode" aria-label="確認碼"></div>
-        <div class="pass-acts pg"><button class="ghost again pg-share" id="shareBtn" data-sfx="">傳給家長簽</button><button class="ghost again" id="hereBtn" data-sfx="enter">家長當場簽</button></div>
-        <div class="pass-acts"><button class="ghost again" id="passPdf" data-sfx="" hidden>下載我的切結書</button><button class="ghost again" id="againBtn" data-sfx="enter">幫另一個人簽</button></div>
-      </section>
-      <section class="blk fx">
-        <h2 class="sec-h" data-en="RULES">場地規則</h2>
-        <div class="rules">
-          <div class="rule"><svg class="ico" viewBox="0 0 24 24"><path d="M4 16c0-3 2-4 4-4l3-6 3 1-1 5c3 0 7 1 7 4v2H4z"/><path d="M4 18h17"/></svg>入場前脫鞋，取下眼鏡、手機、鑰匙、飾品、皮帶等尖銳或堅硬物品</div>
-          <div class="rule"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></svg>不翻滾、空翻、推擠、衝撞他人，不攀爬設施邊牆</div>
-          <div class="rule"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="7" r="2.5"/><circle cx="16" cy="8" r="2"/><path d="M4.5 19c0-3 2-5 4.5-5s4.5 2 4.5 5M13 19c.3-2.4 1.4-4 3-4s3 1.6 3 4"/></svg>遵守同時使用人數及身高、體重限制，不帶飲食入場</div>
-          <div class="rule"><svg class="ico" viewBox="0 0 24 24"><path d="M8 3h8l-1 7a3 3 0 0 1-6 0z"/><path d="M12 13v6M8.5 21h7"/><path d="m4 4 16 16"/></svg>飲酒後或身體不適時不入場</div>
-        </div>
-      </section>
-      <section class="blk fx">
-        <h2 class="sec-h" data-en="FAQ">常見問題</h2>
-        <div class="faq">
-          <details><summary>要帶什麼？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">穿方便活動的衣服就好。入場要脫鞋，眼鏡、手機、鑰匙、飾品、皮帶等請先取下。</div></div></details>
-          <details><summary>下雨怎麼辦？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">遇強風、降雨或設施異常時，設施會立即暫停開放，天氣好轉再恢復。</div></div></details>
-          <details><summary>未滿十八歲可以玩嗎？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">可以。送出切結書後把連結傳給家長，家長在自己的手機看過內容、簽好名才算完成；家長在旁邊也可以直接在你的手機上簽。</div></div></details>
-        </div>
-      </section>
-    </div>
-  </div>
-  <p class="foot">© 2026 STUSTSA / AIR DAMN PARADISE. ALL RIGHTS RESERVED.</p>
-</main>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="waiver-name.js?v=3"></script>
-<script src="airpark.js?v=3"></script>
-<script type="module" src="waiver-fs.js?v=3"></script>
+<script src="waiver-name.js?v=4"></script>
+<script src="airpark.js?v=4"></script>
+<script type="module" src="waiver-fs.js?v=4"></script>
 </body>
 </html>

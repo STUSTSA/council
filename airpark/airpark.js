@@ -1,4 +1,4 @@
-/* 氣DAMN樂園：進場動畫（什麼都能戳）→ 往下滑轉場進切結書 → 主網站。未滿十八歲：送出後把連結（#g=文件ID）傳給家長，
+/* 氣DAMN樂園：進場動畫（什麼都能戳）→ 往下滑轉場進切結書 → 簽完頁（全螢幕票根＋往下滑的活動資訊，舞台留在後面當背景）。未滿十八歲：送出後把連結（#g=文件ID）傳給家長，
    家長打開是「法定代理人簽名頁」（不跑舞台，直接是那張紙，只開代理人那一列），簽好才算完成。
    一般 script；Firestore 讀寫在 waiver-fs.js（module，比這支晚執行，掛 window.AirparkFS） */
 "use strict";
@@ -86,7 +86,7 @@ function enterPage(page){
 }
 
 /* ===== 舞台：進場動畫 ===== */
-const stage=$("#stage"),flow=$("#flow"),waiver=$("#waiver");
+const stage=$("#stage"),waiver=$("#waiver"),mainEl=$("#main");
 let phase="intro",pokes=0,introAnims=[];
 function introFinish(){introAnims.forEach(a=>{try{a.finish()}catch(_){}});introAnims=[]}
 async function intro(){
@@ -143,7 +143,7 @@ stage.addEventListener("click",e=>{
 
 /* ===== 往下滑轉場：捲動進度寫進 --p（0＝舞台、1＝紙蓋到頂），各層怎麼散開寫在 CSS ===== */
 let scrollRaf=0;
-function onScroll(){if(scrollRaf||GMODE)return;scrollRaf=requestAnimationFrame(()=>{scrollRaf=0;if(flow.hidden)return;
+function onScroll(){if(scrollRaf||GMODE)return;scrollRaf=requestAnimationFrame(()=>{scrollRaf=0;
   const p=Math.max(0,Math.min(1,scrollY/Math.max(1,stage.offsetHeight)));
   if(phase==="intro"&&p>0)toPlay();
   stage.style.setProperty("--p",p.toFixed(4));stage.classList.toggle("away",p>=1)})}
@@ -200,7 +200,7 @@ function birthInfo(){const y=+form.by.value,m=+form.bm.value,d=+form.bd.value;
    家長打開連結時（live）才能簽名、填姓名和關係／電話 */
 const flashGuard=()=>anim($("#guard"),[{backgroundColor:"#fff6d6"},{backgroundColor:"transparent"}],{duration:900,easing:"ease-out"});
 function setGuard(on,live=false){const g=$("#guard");if(on===g.classList.contains("on")&&!live)return;g.classList.toggle("on",on);
-  const slot=$('.sigslot[data-sig="G"]',form);slot.disabled=!live;$(".ph",slot).textContent=live?"點這裡簽名":on?"送出後傳給家長簽":"未滿十八歲才需要";
+  const slot=$('.sigslot[data-sig="G"]',form);slot.disabled=!live;$(".ph",slot).textContent=live?"點這裡簽名":on?"送出後分享給監護人":"未滿十八歲才需要";
   form.guardianName.disabled=form.guardianRel.disabled=!live;
   if(on&&!live)flashGuard()}
 ["by","bm","bd"].forEach(n=>form[n].addEventListener("input",()=>{form[n].value=form[n].value.replace(/\D/g,"");const b=birthInfo();setGuard(!!(b&&b.minor));
@@ -316,7 +316,7 @@ const WvPdf=(()=>{
   function save(blob,d){const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=waiverFileName(d);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
   return {pdf,save,canvas};
 })();
-let lastPdf=null;   /* 送出後主網站的「下載我的切結書」用（只留在這次開著的頁面，不存到裝置） */
+let lastPdf=null;   /* 送出後票根下面的「下載我的切結書」用（只留在這次開著的頁面，不存到裝置） */
 $("#pdfBtn").addEventListener("click",async()=>{const data=GMODE?gData:validate();if(!data)return;
   try{const blob=await busyRun(()=>WvPdf.pdf(data),"產生 PDF…");WvPdf.save(blob,data);Sfx.play("ok")}catch(_){Sfx.result(false);toast("PDF 產生失敗，請再試一次")}});
 
@@ -339,21 +339,45 @@ form.addEventListener("submit",async e=>{
     toast(err&&err.code==="permission-denied"?"送出失敗：系統還沒開放收件，請洽現場工作人員":"送出失敗，請確認網路後再送一次");
   }
 });
-/* 送出後：整條（舞台＋切結書）收起來，換主網站 */
+/* 送出後：切結書收起來，舞台從雲色淡回來當背景，換票根頁 */
 async function toMain(){
-  await anim(flow,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
-  flow.hidden=true;flow.style.opacity="";const m=$("#main");m.hidden=false;renderPass();scrollTo(0,0);enterPage(m)}
+  await anim(waiver,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
+  waiver.style.opacity="";
+  const w=document.createElement("div");w.className="wash";stage.prepend(w);
+  showMain();
+  anim(w,[{opacity:.86},{opacity:0}],{duration:700,easing:"linear",fill:"forwards"}).finished.catch(()=>{}).then(()=>w.remove())}
+/* 票根頁：標準字和往下滑提示收起來（CSS 的 .on-main），雲和椰子樹照樣漂；票根甩進來、按鈕浮上來，活動資訊捲到才浮入 */
+function showMain(){
+  document.body.classList.add("on-main");waiver.hidden=true;mainEl.hidden=false;
+  toPlay();renderPass();scrollTo(0,0);onScroll();
+  if(reduceMotion())return;
+  anim($(".tkwrap"),[{opacity:0,transform:"translateY(70px) rotate(-10deg) scale(.88)"},{opacity:1,transform:"none"}],{duration:780,easing:MO.spring});
+  $$(".tk-acts>button,.tk-cue",mainEl).filter(b=>b.offsetParent).forEach((b,i)=>anim(b,[{opacity:0,transform:"translateY(14px)"},{opacity:1,transform:"none"}],{duration:MO.slow,easing:MO.out,delay:300+i*60,fill:"backwards"}));
+  enterPage(mainEl)}
+$("#infoCue").addEventListener("click",()=>scrollTo({top:$("#info").getBoundingClientRect().top+scrollY,behavior:reduceMotion()?"auto":"smooth"}));
 
-/* ===== 主網站：入場憑證、再簽一份、常見問題展開 =====
-   未成年：家長還沒簽時不給確認碼，貼「等家長簽名」＋「傳給家長簽」「家長當場簽」；即時監聽公開狀態，家長一簽好就換成確認碼 */
+/* ===== 票根頁：入場憑證（票根）、再簽一份、常見問題展開 =====
+   未成年：家長還沒簽時不給入場碼、不蓋章，貼「等家長簽名」＋「分享給監護人」「家長當場簽」；即時監聽公開狀態，家長一簽好就蓋「家長已簽」、出現入場碼 */
+/* 條碼：入場碼的 Code 39（掃得出來）。每個字 5 條 4 空（1＝寬），窄 1、寬 2.5，字和字之間空一條窄的；四周的空白由票面留 */
+const C39={"0":"000110100","1":"100100001","2":"001100001","3":"101100000","4":"000110001","5":"100110000","6":"001110000","7":"000100101","8":"100100100","9":"001100100",
+  A:"100001001",B:"001001001",C:"101001000",D:"000011001",E:"100011000",F:"001011000",G:"000001101",H:"100001100",I:"001001100",J:"000011100",
+  K:"100000011",L:"001000011",M:"101000010",N:"000010011",O:"100010010",P:"001010010",Q:"000000111",R:"100000110",S:"001000110",T:"000010110",
+  U:"110000001",V:"011000001",W:"111000000",X:"010010001",Y:"110010000",Z:"011010000","*":"010010100"};
+function code39(s){let x=0,r="";
+  for(const ch of `*${String(s).toUpperCase().replace(/[^0-9A-Z]/g,"")}*`){const pt=C39[ch];
+    for(let i=0;i<9;i++){const w=pt[i]==="1"?2.5:1;if(i%2===0)r+=`<rect x="${x}" width="${w}" height="10"/>`;x+=w}x+=1}
+  return {w:x-1,svg:r}}
+const pad2=n=>String(n).padStart(2,"0");
 function renderPass(){const p=store.get(PASS_KEY,null),el=$("#pass");el.hidden=!p;if(!p)return;
-  $("#passName").textContent=p.name;
-  const d=new Date(p.at);$("#passWhen").textContent=`簽署於 ${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  const nm=$("#passName");nm.textContent=p.name;nm.style.setProperty("--nl",Math.max(4,[...String(p.name)].length));   /* 名字長就縮小（CSS 照字數算字級） */
+  const d=new Date(p.at);$("#passWhen").textContent=`${d.getMonth()+1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   const waiting=!!(p.id&&p.wait),old=waiting&&Date.now()-p.at>WAIT_MS;
-  el.classList.toggle("minor",!!p.id);el.classList.toggle("wait",waiting);el.classList.toggle("old",old);
+  mainEl.classList.toggle("minor",!!p.id);mainEl.classList.toggle("wait",waiting);mainEl.classList.toggle("old",old);
   $("#passTag").textContent=!p.id?"":waiting?(old?"連結已過期，請重新填一份":"等家長簽名"):"家長已簽";
+  $("#passStampT").textContent=p.id?"家長已簽":"已簽署";
   $("#passPdf").hidden=!lastPdf;
   $("#passCode").innerHTML=String(p.code).split("").map(c=>`<b>${esc(c)}</b>`).join("");
+  const bc=code39(p.code),bar=$("#passBar");bar.setAttribute("viewBox",`0 0 ${bc.w} 10`);bar.innerHTML=bc.svg;
   if(waiting&&!old)watchPass(p.id)}
 let passWatch=null;   /* 等家長簽時的 Firestore 即時監聽：簽好或換成別份就取消 */
 function stopWatch(){if(typeof passWatch==="function")passWatch();passWatch=null}
@@ -361,11 +385,11 @@ function watchPass(id){if(passWatch)return;passWatch="wait";
   needFS().then(fs=>{if(passWatch!=="wait")return;passWatch=fs.watch(id,st=>{if(st==="signed")passSigned(id)})}).catch(()=>{passWatch=null})}
 function passSigned(id){stopWatch();const p=store.get(PASS_KEY,null);if(!p||p.id!==id||!p.wait)return;
   store.set(PASS_KEY,{...p,wait:false});renderPass();
-  anim($("#passTag"),[{opacity:0,transform:"rotate(-3deg) scale(1.4)"},{opacity:1,transform:"rotate(-3deg)"}],{duration:MO.slow,easing:MO.spring});
+  anim($("#passStamp"),[{opacity:0,transform:"scale(1.8)"},{opacity:.9,transform:"scale(.94)",offset:.7},{opacity:.9,transform:"none"}],{duration:520,easing:"ease-out"});   /* 章蓋下去 */
   $$("#passCode b").forEach((b,i)=>anim(b,[{opacity:0,transform:"translateY(14px)"},{opacity:1,transform:"none"}],{duration:MO.slow,easing:MO.out,delay:i*50}));
   Sfx.result(true);toast("家長簽好了，可以入場")}
 $("#passPdf").addEventListener("click",()=>{if(lastPdf){WvPdf.save(lastPdf.blob,lastPdf.d);Sfx.play("ok")}});
-/* 傳給家長：手機叫出分享（可以選 LINE）；沒有分享功能的瀏覽器改成複製連結 */
+/* 分享給監護人：手機叫出分享（可以選 LINE）；沒有分享功能的瀏覽器改成複製連結 */
 const gLink=id=>{const u=new URL(location.href);u.hash="g="+id;return u.href};
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(_){}
   const a=document.createElement("textarea");a.value=t;a.setAttribute("readonly","");a.style.cssText="position:fixed;opacity:0";document.body.appendChild(a);a.select();
@@ -376,10 +400,10 @@ $("#shareBtn").addEventListener("click",async()=>{const p=store.get(PASS_KEY,nul
   if(await copyText(text+url)){Sfx.play("ok");toast("連結已複製，貼到 LINE 傳給家長")}else{Sfx.play("no");toast("沒辦法複製，請改用手機開這一頁")}});
 /* 家長就在旁邊：直接在這支手機打開法定代理人簽名頁 */
 $("#hereBtn").addEventListener("click",()=>{const p=store.get(PASS_KEY,null);if(p&&p.id)location.hash="g="+p.id});
-/* 幫另一個人簽：回到那條，直接停在切結書（舞台在後面當背景） */
-$("#againBtn").addEventListener("click",async()=>{const m=$("#main");
-  await anim(m,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
-  m.hidden=true;m.style.opacity="";flow.hidden=false;dateLine();toPlay();toWaiver(false);onScroll();
+/* 幫另一個人簽：票根頁收起來，直接停在空白的切結書（舞台在後面當背景） */
+$("#againBtn").addEventListener("click",async()=>{
+  await anim(mainEl,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
+  mainEl.hidden=true;mainEl.style.opacity="";document.body.classList.remove("on-main");waiver.hidden=false;dateLine();toWaiver(false);onScroll();
   anim(waiver,[{opacity:0,transform:"translateY(40px)"},{opacity:1,transform:"none"}],{duration:480,easing:MO.out})});
 $$(".faq details").forEach(d=>{const w=$(".dw",d);
   $("summary",d).addEventListener("click",e=>{e.preventDefault();(d._a||{cancel(){}}).cancel();
@@ -429,11 +453,11 @@ async function gSubmit(){
   Sfx.result(true);toast("簽好了，謝謝您")}
 $("#gBackBtn").addEventListener("click",()=>{history.replaceState(null,"",location.pathname+location.search);location.reload()});
 
-/* ===== 開始：家長頁另走一條；簽過的裝置直接看主網站 ===== */
+/* ===== 開始：家長頁另走一條；簽過的裝置直接看票根 ===== */
 (function boot(){
   addEventListener("hashchange",()=>location.reload());   /* 「家長當場簽」換網址後、從家長頁按上一頁：重新開始，照網址決定是哪一頁 */
   if(GMODE){gBoot();return}
-  if(store.get(PASS_KEY,null)){flow.hidden=true;$("#main").hidden=false;renderPass();enterPage($("#main"));return}
+  if(store.get(PASS_KEY,null)){showMain();return}
   if("scrollRestoration" in history)history.scrollRestoration="manual";scrollTo(0,0);dateLine();
   const start=()=>intro();
   if(document.fonts&&document.fonts.ready)Promise.race([document.fonts.ready,wait(1500)]).then(start);else start();
