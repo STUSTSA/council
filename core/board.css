@@ -2779,50 +2779,48 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-pk-s{font-size:12px;color:var(--muted)}
 .ag-wrap{display:grid;grid-template-columns:minmax(112px,150px) minmax(0,1fr) minmax(0,1fr);gap:16px;height:max(520px,calc(100dvh - 150px - var(--sa-top)));margin-bottom:8px}
 .ag-center{min-width:0;min-height:0;overflow:auto;padding:10px 16px 24px}
-/* 紙面（2026-12-06 第五版，DievE：要跟行政會議記錄範例 PDF 盡量一模一樣）：數字都是量範例 PDF 得到的 pt（A4＝595.32×841.92pt），
+/* 紙面（2026-12-07 第六版，DievE：改成黑體，排版照 Claude 的想法排乾淨，架構不變）：封面、目錄、內文（壹 主席致詞、貳 各部門工作報告「一、 部門」、參 臨時動議、肆 散會）照舊，
+   字型改黑體、留白加大、字級分三層（標題粗、內文 11pt、說明與頁首頁尾 9～10.5pt 灰），左右邊界 42pt（15mm）。
    螢幕上用 --pt（白紙寬度÷595.32，手機最小 0.8px）把整張紙等比例縮放，所以預覽的排版就是 PDF 的排版；列印時 --pt＝1pt。
-   字型：標楷體（Windows DFKai-SB／標楷體、Mac BiauKai），沒有的裝置（Android、Linux）用網站自帶的全字庫正楷體（上面的 @font-face）。
-   版面：左 5mm（14.2pt）、右 8mm（內文到 572pt，頁首到 586.7pt）、上 68pt、下 54pt；頁首（機密文件章、單位｜會議名稱 會議資料、民國日期）與頁尾（頁碼「- N -」、左下學生會標誌）
+   版面：上 64pt、下 56pt、左右 42pt（跟 @page agenda 一樣）；頁首（機密文件章、單位｜會議名稱 會議資料、民國日期）與頁尾（頁碼、左下學生會標誌）
    螢幕上畫在每張紙裡（.ag-hd、.ag-ft），列印時改用紙張邊界（meeting.js 的 agPageCss 產生 @page 邊界框，每一頁都有），封面只有左下大標誌。 */
-/* 楷體字檔（2026-12-07，DievE：Android 存出來不是標楷體）：網站自帶全字庫正楷體（TW-Kai 98.1，政府資料開放授權條款第 1 版，來源與子集做法見 core/fonts/README.md）。
-   兩個檔：常用字（Big5 常用字＋符號＋英數，約 3.2MB）與次常用字（Big5 次常用字，約 4.8MB）；瀏覽器只在紙上有那一群的字時才下載。
-   有標楷體的電腦（Windows DFKai-SB／標楷體、Mac BiauKai）直接用系統的，不下載 */
-@font-face{font-family:"TW-Kai Web";src:url("fonts/tw-kai-common.woff2") format("woff2");font-display:swap}
-@font-face{font-family:"TW-Kai Web 2";src:url("fonts/tw-kai-more.woff2") format("woff2");font-display:swap}
-.ag-paper{max-width:210mm;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;container-type:inline-size;--pt:max(calc(100cqw / 595.32),.8px);color:var(--ink);--blk2:#f1f1f4;font-family:"DFKai-SB","標楷體","BiauKai","TW-Kai Web","TW-Kai Web 2","Times New Roman",serif}
-.ag-sheet{position:relative;box-sizing:border-box;min-height:calc(841.92 * var(--pt));padding:calc(28 * var(--pt)) calc(23 * var(--pt)) calc(54 * var(--pt)) calc(14.2 * var(--pt));font-size:calc(12 * var(--pt));line-height:1.5;border-radius:4px;background:var(--blk);box-shadow:0 10px 40px rgba(0,0,0,.25)/* 例外：陰影黑，同工作報告白紙 */}
-.ag-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 calc(-14.4 * var(--pt)) calc(12 * var(--pt)) 0;line-height:1.3}
-.ag-stamp{flex:none;padding:0 calc(3 * var(--pt));border:calc(1 * var(--pt)) solid var(--prog-lo);color:var(--prog-lo);font-size:calc(10 * var(--pt));line-height:calc(14 * var(--pt))}
-.ag-hdt{display:grid;justify-items:end;text-align:right;gap:0;font-size:calc(11 * var(--pt))}
-.ag-hdt .num{font-family:inherit;font-size:calc(10 * var(--pt))}
-.ag-ft{position:absolute;left:0;right:0;bottom:0;height:calc(54 * var(--pt));font-size:calc(10 * var(--pt))}
-.ag-pn{position:absolute;left:0;right:0;top:calc(7 * var(--pt));text-align:center}
-.ag-logo{position:absolute;left:calc(21 * var(--pt));bottom:calc(19 * var(--pt));display:block;width:calc(53 * var(--pt));height:calc(18 * var(--pt))}
+.ag-paper{max-width:210mm;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;container-type:inline-size;--pt:max(calc(100cqw / 595.32),.8px);color:var(--ink);--blk2:#f1f1f4;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+.ag-sheet{position:relative;box-sizing:border-box;min-height:calc(841.92 * var(--pt));padding:calc(26 * var(--pt)) calc(42 * var(--pt)) calc(56 * var(--pt));font-size:calc(11 * var(--pt));line-height:1.65;border-radius:4px;background:var(--blk);box-shadow:0 10px 40px rgba(0,0,0,.25)/* 例外：陰影黑，同工作報告白紙 */}
+.ag-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 calc(22 * var(--pt));line-height:1.4}
+.ag-stamp{flex:none;padding:0 calc(4 * var(--pt));border:calc(.75 * var(--pt)) solid var(--prog-lo);border-radius:calc(2 * var(--pt));color:var(--prog-lo);font-size:calc(8.5 * var(--pt));font-weight:500;letter-spacing:.08em;line-height:calc(14 * var(--pt))}
+.ag-hdt{display:grid;justify-items:end;text-align:right;gap:0;font-size:calc(9 * var(--pt));color:var(--muted)}
+.ag-hdt b{font-weight:500;color:var(--ink)}
+.ag-hdt .num{font-family:inherit;font-size:calc(8.5 * var(--pt))}
+.ag-ft{position:absolute;left:0;right:0;bottom:0;height:calc(56 * var(--pt));font-size:calc(9 * var(--pt));color:var(--muted)}
+.ag-pn{position:absolute;left:0;right:0;top:calc(10 * var(--pt));text-align:center;letter-spacing:.1em}
+.ag-logo{position:absolute;left:calc(42 * var(--pt));bottom:calc(20 * var(--pt));display:block;width:calc(53 * var(--pt));height:calc(18 * var(--pt))}
 .ag-logo svg{width:100%;height:100%}
-/* 封面：副標 14pt、標題 22pt 粗、橫線 439pt 置中、四行欄位 14pt 行距 22pt，左下大標誌 */
-.ag-cover{padding-top:calc(68 * var(--pt))}
-.ag-cover .ag-logo{left:calc(28 * var(--pt));bottom:calc(24 * var(--pt));width:calc(73 * var(--pt));height:calc(25 * var(--pt))}
-.ag-cv-org{margin:calc(262 * var(--pt)) 0 0;text-align:center;font-size:calc(14 * var(--pt));line-height:1}
-.ag-cv-h{margin:calc(18 * var(--pt)) 0 0;text-align:center;font-size:calc(22 * var(--pt));font-weight:700;line-height:1}
-.ag-cv-mid hr{width:calc(439 * var(--pt));max-width:calc(100% - 63.8 * var(--pt));border:0;border-top:calc(.75 * var(--pt)) solid var(--ink);margin:calc(25 * var(--pt)) 0 calc(21 * var(--pt)) calc(63.8 * var(--pt))}
-.ag-cv-f{margin:0 0 0 calc(115.5 * var(--pt));font-size:calc(14 * var(--pt));line-height:calc(22 * var(--pt))}
-.ag-cv-f b{font-weight:700}
+/* 封面：單位一行灰色小字、會議名稱 26pt 粗、一條短粗線，下面四行欄位（左欄標籤灰、右欄內容，換行對齊內容），整塊置中；左下大標誌 */
+.ag-cover{padding-top:calc(64 * var(--pt))}
+.ag-cover .ag-logo{bottom:calc(26 * var(--pt));width:calc(73 * var(--pt));height:calc(25 * var(--pt))}
+.ag-cv-mid{width:min(100%,calc(360 * var(--pt)));margin:calc(230 * var(--pt)) auto 0}
+.ag-cv-org{margin:0;text-align:center;font-size:calc(10.5 * var(--pt));letter-spacing:.14em;color:var(--muted);line-height:1.4}
+.ag-cv-h{margin:calc(14 * var(--pt)) 0 0;text-align:center;font-size:calc(26 * var(--pt));font-weight:700;letter-spacing:.04em;line-height:1.3}
+.ag-cv-mid hr{width:calc(40 * var(--pt));border:0;border-top:calc(2 * var(--pt)) solid var(--ink);margin:calc(24 * var(--pt)) auto calc(30 * var(--pt))}
+.ag-cv-f{display:grid;grid-template-columns:calc(84 * var(--pt)) minmax(0,1fr);gap:0 calc(10 * var(--pt));margin:0 0 calc(8 * var(--pt));font-size:calc(11.5 * var(--pt));line-height:1.6}
+.ag-cv-f b{font-weight:500;font-size:calc(10 * var(--pt));letter-spacing:.06em;color:var(--muted);line-height:calc(11.5 * 1.6 * var(--pt))}
 .ag-cv-f .md-e{padding:0 2px}
+.ag-cv-f .md-date+.md-date{margin-left:.6em}
 .ag-cv-h .md-title{display:inline-block;margin:0;font-size:inherit;font-weight:inherit;padding:0 4px}
 .ag-cv-h .md-in{text-align:center}
-/* 目錄：「- 目錄 -」28pt、橫線、條目 16pt 粗（後面 12pt 細字頁碼）、子條目 12pt */
-.ag-toc-h{margin:calc(69 * var(--pt)) 0 0 calc(19.9 * var(--pt));font-size:calc(28 * var(--pt));font-weight:700;line-height:1}
-.ag-toc hr{border:0;border-top:calc(.75 * var(--pt)) solid var(--ink);margin:calc(13 * var(--pt)) calc(5.3 * var(--pt)) calc(20 * var(--pt)) calc(14.8 * var(--pt))}
-.ag-toc-i{margin:0 0 calc(20 * var(--pt)) calc(19.9 * var(--pt));font-size:calc(16 * var(--pt));font-weight:700;line-height:1}
-.ag-toc-i span{font-size:calc(12 * var(--pt));font-weight:400}
-.ag-toc-s{margin:0 0 0 calc(43.9 * var(--pt));line-height:calc(18 * var(--pt))}
-.ag-toc-s.is-d{margin-left:calc(67.9 * var(--pt))}
-/* 內文：「會議議程及說明」18pt 粗、說明段 12pt 行距 21pt；左邊一條直線（.ag-bar，跨頁每頁都畫）；壹貳參肆 14pt 粗、各部門 12pt 粗「一、 部門」 */
-.ag-h1{margin:calc(10 * var(--pt)) 0 0;font-size:calc(18 * var(--pt));font-weight:700;line-height:1}
-.ag-intro{margin:calc(5.5 * var(--pt)) 0 calc(42.5 * var(--pt));line-height:calc(21 * var(--pt));text-align:justify}
-.ag-bar{border-left:calc(1 * var(--pt)) solid var(--ink);margin-left:calc(9.8 * var(--pt));padding-left:calc(16.8 * var(--pt))}
-.ag-h2{margin:0 0 calc(13 * var(--pt));font-size:calc(14 * var(--pt));font-weight:700;line-height:1.2}
-.ag-h2.is-end{margin-top:calc(18 * var(--pt))}
+/* 目錄：「- 目錄 -」20pt 粗、一條細線，壹 13pt 粗（後面頁碼灰字），（一）（二）（三）11pt、各部門再縮一層灰字 */
+.ag-toc-h{margin:calc(44 * var(--pt)) 0 0;font-size:calc(20 * var(--pt));font-weight:700;letter-spacing:.2em;line-height:1.2}
+.ag-toc hr{border:0;border-top:calc(.75 * var(--pt)) solid var(--ink);margin:calc(14 * var(--pt)) 0 calc(22 * var(--pt))}
+.ag-toc-i{margin:0 0 calc(12 * var(--pt));font-size:calc(13 * var(--pt));font-weight:700;line-height:1.4}
+.ag-toc-i span{margin-left:.4em;font-size:calc(9.5 * var(--pt));font-weight:400;color:var(--muted)}
+.ag-toc-s{margin:0 0 0 calc(18 * var(--pt));line-height:calc(21 * var(--pt))}
+.ag-toc-s.is-d{margin-left:calc(40 * var(--pt));color:var(--muted)}
+/* 內文：「會議議程及說明」16pt 粗、說明段 10.5pt 灰；左邊一條淡細線（.ag-bar，跨頁每頁都畫）；壹貳參肆 13pt 粗、各部門 11.5pt 粗「一、 部門」 */
+.ag-h1{margin:calc(4 * var(--pt)) 0 0;font-size:calc(16 * var(--pt));font-weight:700;letter-spacing:.06em;line-height:1.3}
+.ag-intro{margin:calc(8 * var(--pt)) 0 calc(28 * var(--pt));font-size:calc(10.5 * var(--pt));line-height:1.75;color:var(--muted);text-align:justify}
+.ag-bar{border-left:calc(.75 * var(--pt)) solid var(--hair);padding-left:calc(16 * var(--pt))}
+.ag-h2{margin:0 0 calc(10 * var(--pt));font-size:calc(13 * var(--pt));font-weight:700;letter-spacing:.04em;line-height:1.4}
+.ag-h2.is-end{margin-top:calc(22 * var(--pt))}
 /* 紙上原地編輯（2026-12-07，DievE：直接在文件上改，不要長一個框出來）：輸入框跟原本的字同字型、同大小、同位置，沒有底色、外框，寬度跟著字（field-sizing），只留一條淡底線表示正在打字 */
 .ag-paper .md-in{display:inline-block;vertical-align:baseline;field-sizing:content;width:auto;min-width:3em;max-width:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:var(--ink);font:inherit;line-height:inherit;letter-spacing:inherit;caret-color:var(--ink);box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--ink) 30%,transparent);resize:none}
 .ag-paper textarea.md-in{display:block;width:100%}
@@ -2877,20 +2875,20 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .md-item{margin:0 -6px;padding:0 6px;border-radius:4px;cursor:pointer;transition:background-color var(--mo-base) var(--mo-out),box-shadow var(--mo-base) var(--mo-out)}   /* 文件裡一張報告卡：只是排好版的文字，點了選到那一張 */
 .md-item:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .md-item.is-sel{background:color-mix(in srgb,var(--ink) 6%,transparent);box-shadow:inset 3px 0 0 var(--ink)}
-.md-it{margin:0;padding-left:calc(108.5 * var(--pt));text-indent:calc(-18 * var(--pt));line-height:calc(18 * var(--pt))}   /* 要報告的卡片：跟週報的編號清單同一層（範例的「1. 」） */
+.md-it{margin:0;padding-left:calc(46 * var(--pt));text-indent:calc(-14 * var(--pt));line-height:calc(18.5 * var(--pt))}   /* 要報告的卡片：跟週報的編號清單同一層（範例的「1. 」） */
 .md-it b{font-weight:400}
-.md-ist{margin-left:.5em;font-size:calc(10 * var(--pt));color:var(--muted)}
-.md-alert{margin:0;padding-left:calc(26.1 * var(--pt));line-height:calc(18 * var(--pt));color:var(--prog-lo)}   /* 沒交：紙上只寫紅字（範例沒有色塊；左邊膠囊照舊整顆紅） */
+.md-ist{margin-left:.5em;font-size:calc(9 * var(--pt));color:var(--muted)}
+.md-alert{margin:0;padding-left:calc(14 * var(--pt));line-height:calc(18.5 * var(--pt));color:var(--prog-lo)}   /* 沒交：紙上只寫紅字（範例沒有色塊；左邊膠囊照舊整顆紅） */
 .md-empty{margin:24px 0;text-align:center;color:var(--muted)}
 .md-wk{margin:0}   /* 紙上的週報文字（會議資料）：一行一段，照行首的寫法對到範例的四層縮排（meeting.js 的 agWkHTML） */
-.md-wl{margin:0;padding-left:calc(26.1 * var(--pt));line-height:calc(18 * var(--pt));overflow-wrap:anywhere}   /* （一）（二）：粗體 */
+.md-wl{margin:0;padding-left:calc(14 * var(--pt));line-height:calc(18.5 * var(--pt));overflow-wrap:anywhere}   /* （一）（二）：粗體 */
 .md-wl.is-h{font-weight:700}
-.md-wl.is-h:not(:first-child){margin-top:calc(9 * var(--pt))}
-.md-wl.is-say{padding-left:calc(60.5 * var(--pt))}   /* 說 明： */
-.md-wl.is-say+.md-wl{margin-top:calc(9 * var(--pt))}
-.md-wl.is-li{padding-left:calc(126.5 * var(--pt));text-indent:calc(-18 * var(--pt))}   /* 1. 2. 3.：編號凸出、換行對齊文字 */
-.md-wl.is-li2{padding-left:calc(144 * var(--pt));text-indent:calc(-18 * var(--pt))}   /* (1) (2)：再一層 */
-.md-wl.is-tx{padding-left:calc(126.5 * var(--pt))}
+.md-wl.is-h:not(:first-child){margin-top:calc(8 * var(--pt))}
+.md-wl.is-say{padding-left:calc(30 * var(--pt));color:var(--muted)}   /* 說 明： */
+.md-wl.is-say+.md-wl{margin-top:calc(4 * var(--pt))}
+.md-wl.is-li{padding-left:calc(46 * var(--pt));text-indent:calc(-14 * var(--pt))}   /* 1. 2. 3.：編號凸出、換行對齊文字 */
+.md-wl.is-li2{padding-left:calc(64 * var(--pt));text-indent:calc(-18 * var(--pt))}   /* (1) (2)：再一層 */
+.md-wl.is-tx{padding-left:calc(46 * var(--pt))}
 #agOv .anim-ctl{flex-wrap:wrap;justify-content:flex-end}   /* 頁首按鈕多（一鍵生成、存成 PDF、複製文字、儲存、關閉）：放不下就換行；手機見下面 640px 那段 */
 @media (max-width:999px){
   .ag-wrap{grid-template-columns:minmax(0,1fr);gap:10px;height:auto}
@@ -2912,12 +2910,12 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
   #agOv .anim-ctl{flex:1 1 100%;flex-wrap:nowrap;gap:6px}   /* 手機：頁首按鈕自己一整列、平分寬度，不換行也不超出右邊（不同手機字型寬度不同，2026-12-07） */
   #agOv .anim-ctl>button{flex:1 1 0;min-width:0;padding-inline:2px}
 }
-.md-sec{position:relative;margin:0 0 calc(1 * var(--pt))}
-.md-sec::before{content:"";position:absolute;left:calc(-10 * var(--pt));top:0;bottom:0;width:3px;border-radius:2px;background:var(--ink);opacity:0;transition:opacity var(--mo-base) var(--mo-out)}   /* 右邊工具現在對著哪一段 */
+.md-sec{position:relative;margin:0 0 calc(14 * var(--pt))}
+.md-sec::before{content:"";position:absolute;left:calc(-17.5 * var(--pt));top:0;bottom:0;width:3px;border-radius:2px;background:var(--ink);opacity:0;transition:opacity var(--mo-base) var(--mo-out)}   /* 右邊工具現在對著哪一段 */
 .md-sec.is-sel::before{opacity:.75}
-.md-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 calc(11 * var(--pt)) calc(24.1 * var(--pt));font-size:inherit;font-weight:700;line-height:calc(18 * var(--pt))}   /* 「一、 秘書處」 */
+.md-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 calc(4 * var(--pt));font-size:calc(11.5 * var(--pt));font-weight:700;line-height:calc(18.5 * var(--pt))}   /* 「一、 秘書處」 */
 .md-chip{font-weight:400}
-.md-trk{margin:0;padding-left:calc(26.1 * var(--pt));line-height:calc(18 * var(--pt))}
+.md-trk{margin:0;padding-left:calc(14 * var(--pt));line-height:calc(18.5 * var(--pt))}
 .md-trk b{margin-right:.5em;font-weight:700}
 .md-e{border-radius:8px;cursor:text;transition:background-color var(--mo-base) var(--mo-out)}
 .md-e:hover,.md-e:focus-visible{background:var(--blk2);outline:0}
@@ -2927,9 +2925,9 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .md-in{width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.7;color:var(--ink)}
 .ag-st{margin:12px 0 0;font-size:12.5px}
 /* 列印（存成 PDF，meeting.js 的 agPrint）：只印白紙，A4；左右工具、頁首按鈕都不印。封面一頁、目錄一頁、內文接著排；選到那一段的標示與「加上…」的提示字不印，沒交的紅字照印。
-   紙張邊界照範例（上 68pt、右 8.5pt、下 54pt、左 14.2pt；內文右邊再留 14.5pt，跟螢幕一樣到 572pt）。頁首、頁碼、標誌放在邊界框裡，每一頁都有：
+   紙張邊界上 64pt、左右 42pt、下 56pt（2026-12-07 第六版），跟螢幕上的紙一樣。頁首、頁碼、標誌放在邊界框裡，每一頁都有：
    內容有會議名稱、日期，所以 @page 的邊界框由 meeting.js 的 agPageCss 產生（<style id="agPageCss">），這裡只放紙張大小與邊界。紙張與 html／body 的列印設定跟「工作報告」段共用 */
-@page agenda{size:A4;margin:68pt 8.5pt 54pt 14.2pt}
+@page agenda{size:A4;margin:64pt 42pt 56pt 42pt}
 @media print{
   body.ag-open{overflow:visible}
   body.ag-open>:not(#agOv),#agOv>.anim-top,.ag-left,.ag-right,.ag-st,.ag-hd,.ag-ft,.ag-paper .md-ph,.md-hint,.md-sec::before{display:none}
@@ -2938,9 +2936,9 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
   .ag-wrap{display:block;height:auto;margin:0}
   .ag-center{overflow:visible;padding:0}
   .ag-paper{page:agenda;display:block;width:auto;max-width:none;margin:0;container-type:normal;--pt:1pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .ag-sheet{min-height:0;padding:1px calc(14.5 * var(--pt)) 0 0;border-radius:0;box-shadow:none;break-before:page}   /* 上面留 1px：前一頁最後一行才不會被切到這一頁 */
+  .ag-sheet{min-height:0;padding:1px 0 0;border-radius:0;box-shadow:none;break-before:page}   /* 上面留 1px：前一頁最後一行才不會被切到這一頁 */
   .ag-sheet:first-child{break-before:auto}
-  .ag-cover{height:calc(719.92pt - 1px)}   /* A4 高 841.92pt 扣掉上下邊界：封面撐滿一頁 */
+  .ag-cover{height:calc(721.92pt - 1px)}   /* A4 高 841.92pt 扣掉上下邊界：封面撐滿一頁 */
   .md-item,.md-item.is-sel{background:none;box-shadow:none}
   .md-h,.ag-h2{break-after:avoid}
 }
