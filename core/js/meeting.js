@@ -290,14 +290,26 @@ function agItems(){
    沒交的部門不放舊週報：紙上那一段寫紅字、左邊膠囊照舊亮紅。秘書手動打的文字不會被蓋掉；文字跟最新週報不一樣（改過，或部門重新生成）先問要不要換。只動文件上的文字，不改部門資料。 */
 const agCycle=date=>addDays(date,-((pd(date).getDay()-WEEK_DUE_DAY+7)%7));
 /* 這一輪部門還沒有週報（部門編輯者這週還沒存過東西，自動週報沒建起來）、但有要報告的卡片或完成事項：用部門自己的資料當場排一份同格式的週報
-   （weekly.js 的 weeklyText，跟部門的「每週報告」同一個產生器），所以每個部門在紙上都是「（一）週例行政工作回報、說明、編號，（二）完成事項」，
+   （weekly.js 的 weeklyText，跟部門的「每週報告」同一個產生器），所以每個部門在紙上都是「（一）完成事項，（二）週例行政工作回報、說明、編號」，
    不會有的部門變成卡片清單加狀態小字（2026-12-07，DievE：秘書處的格式跟權益部不同）。只用在這一輪或之後的會議；過去的會議不補。 */
 function agWeekOf(dept,date){
   const d=mnData(dept),from=agCycle(date),to=addDays(from,7);if(!d)return null;
   const w=d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()&&w.date>=from&&w.date<to).sort((a,b)=>b.date.localeCompare(a.date))[0]:null;
-  if(w||typeof weeklyText!=="function"||(from!==agCycle(today())&&date<today()))return w||null;
+  if(w)return {...w,text:agWkOrder(String(w.text))};
+  if(typeof weeklyText!=="function"||(from!==agCycle(today())&&date<today()))return null;
   const name=((window.BOARD_DEPTS||[]).find(x=>x.id===dept)||{}).name||"",r=weeklyText(d,name);
   return r.n?{date:today(),text:r.text,auto:true}:null;
+}
+/* 舊格式的週報（（一）週例行政工作回報在前、（二）完成事項在後）放進會議資料時把兩段對調、重新編（一）（二），每個部門都是完成事項在前（2026-12-07，DievE）。
+   只認這兩段標題；部門自己加的其他段（（三）提醒各部門事項…）照原本順序接在後面 */
+function agWkOrder(text){
+  const L=text.split("\n"),H=/^([ \u3000]*)[（(]([一二三四五六七八九十]+)[）)]\s*/,cn="一二三四五六七八九十";
+  const hs=L.map((x,i)=>H.test(x)?i:-1).filter(i=>i>=0);if(hs.length<2)return text;
+  const head=L.slice(0,hs[0]),bl=hs.map((s,k)=>L.slice(s,hs[k+1]===undefined?L.length:hs[k+1]));
+  const wi=bl.findIndex(b=>/週例行政工作回報/.test(b[0])),di=bl.findIndex(b=>/完成事項/.test(b[0]));
+  if(wi<0||di<0||di<wi)return text;
+  const out=[bl[di],...bl.filter((_,k)=>k!==di)];
+  return [...head,...out.flatMap((b,k)=>[b[0].replace(H,(m,sp)=>`${sp}（${cn[k]||k+1}）`),...b.slice(1)])].join("\n");
 }
 const agLate=it=>!String(it.text||"").trim()&&!agWeekOf(it.dept,AG.doc.date);   /* 這一輪沒交週報，文件上也沒有手動補的文字 */
 async function agPull(){

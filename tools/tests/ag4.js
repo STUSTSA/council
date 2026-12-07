@@ -26,10 +26,10 @@ await p.evaluate(()=>{agItemOf('events').text='活動部手動打的文字';agIt
 await p.click('#agPull');await p.waitForTimeout(2500);
 const r=await p.evaluate(()=>({mk:agItemOf('marketing').text,fin:agItemOf('finance').text,wo:agItemOf('works').weekDate,ev:agItemOf('events').text,toast:(document.querySelector('.toast')||{}).textContent||''}));
 A(r.mk.includes('美髮店合作')&&!r.mk.includes('舊的公關'),tag+'：這一輪的週報放進文件（不是舊的那份）');
-A(r.fin.includes('（一）週例行政工作回報')&&r.fin.includes('請款進度')&&!r.fin.includes('上一輪的財務週報')&&r.wo===T,tag+'：只有上一輪舊週報的部門不放舊的，改用它的資料排同格式的週報');
+A(r.fin.includes('（二）週例行政工作回報')&&r.fin.indexOf('（一）完成事項')<r.fin.indexOf('（二）週例')&&r.fin.includes('請款進度')&&!r.fin.includes('上一輪的財務週報')&&r.wo===T,tag+'：只有上一輪舊週報的部門不放舊的，改用它的資料排同格式的週報');
 A(r.ev==='活動部手動打的文字',tag+'：手動打的文字沒有被蓋掉');
 A(/已放進 1 個部門的週報/.test(r.toast)&&/還沒交：/.test(r.toast)&&!/行銷|工務|活動/.test(r.toast.split('還沒交')[1]),tag+'：提示放了幾個、誰還沒交 '+r.toast);
-const d=await p.evaluate(()=>{const s=x=>document.querySelector(`#agDoc [data-md=${x}]`);return {wk:s('marketing').querySelector('.md-wk').textContent,dup:[...s('marketing').querySelectorAll('.md-wl')].some(x=>x.textContent.includes('二、公關部')),zz:!!document.querySelector('#zz'),late:!!s('finance').querySelector('.md-wk')&&/週例行政工作回報/.test(s('finance').textContent)&&!s('finance').querySelector('.md-ist'),alert:s('affairs')?s('affairs').classList.contains('is-alert'):true,ind:getComputedStyle(s('marketing').querySelector('.md-wl:nth-child(3)')).paddingLeft}});
+const d=await p.evaluate(()=>{const s=x=>document.querySelector(`#agDoc [data-md=${x}]`);return {wk:s('marketing').querySelector('.md-wk').textContent,dup:[...s('marketing').querySelectorAll('.md-wl')].some(x=>x.textContent.includes('二、公關部')),zz:!!document.querySelector('#zz'),late:!!s('finance').querySelector('.md-wk')&&/週例行政工作回報/.test(s('finance').textContent)&&!s('finance').querySelector('.md-ist'),alert:s('affairs')?s('affairs').classList.contains('is-alert'):true,ind:getComputedStyle(s('marketing').querySelector('.md-wl.is-li')).paddingLeft}});
 A(d.wk.includes('美髮店合作<b id=zz>粗</b>')&&!d.zz,tag+'：紙上印出週報文字，HTML 不變標籤');
 A(!d.dup,tag+'：週報第一行的部門標題不重複印');
 A(d.late&&d.alert,tag+'：有卡片沒週報的部門也是週報格式、沒有狀態小字；什麼都沒有的整段紅');

@@ -101,9 +101,10 @@ function weeklyText(d,title,base,rep){
     if(got.length)add("e:"+e.id,ymd(new Date(o.at)),got.length>1?[e.name+"：",...got.map((x,i)=>`            (${i+1}) ${x}`)].join("\n"):e.name+"："+got[0])});
   const done=[...dm.values()].sort((a,b)=>b.d.localeCompare(a.d));
   /* 議程式版面（秘書處行政會議議程的寫法，使用者 2026-11-21 給的標準）：部門標題一行（CFG.dept.agenda，例「三、學權部」；沒設就用部門名稱），
-     下面縮排：（一）週例行政工作回報＝有「報告」標記的卡片標題、（二）完成事項＝完成紀錄往前七天（標題後面不加說明，項目直接分行）；編號清單、只列標題，沒有符號與段數 */
+     下面縮排：（一）完成事項＝完成紀錄往前七天、（二）週例行政工作回報＝有「報告」標記的卡片標題（2026-12-07 起完成事項在前）（標題後面不加說明，項目直接分行）；編號清單、只列標題，沒有符號與段數 */
   const list=(items,none)=>items.length?items.map((x,i)=>`        ${i+1}. ${x}`):[`        ${none}`];
-  const L=[title,"    （一）週例行政工作回報","    說 明：本週行政工作相關執行狀況如下：",...list(rep.map(e=>e.name),"本週沒有標記報告的項目"),"    （二）完成事項",...list(done.map(x=>x.t),"本週沒有完成項目")];
+  /* 順序（2026-12-07，DievE：先完成事項，才是工作回報事項）：（一）完成事項、（二）週例行政工作回報＋說明 */
+  const L=[title,"    （一）完成事項",...list(done.map(x=>x.t),"本週沒有完成項目"),"    （二）週例行政工作回報","    說 明：本週行政工作相關執行狀況如下：",...list(rep.map(e=>e.name),"本週沒有標記報告的項目")];
   return {start,end,text:L.join("\n"),n:rep.length+done.length};
 }
 /* 每週報告自動更新（2026-12-06，DievE：做過的事直接出現在報告上，不必再按一次生成；自己可以上去手動調整或新增文字）。不改資料結構、不改規則：

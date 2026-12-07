@@ -65,7 +65,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   const signIn=async(p,sub)=>{await p.evaluate(async sub=>{const m=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
     await m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential(JSON.stringify({sub,email:`${sub}@example.test`,email_verified:true,name:`${sub} 同學`})))},sub);
     return p.waitForFunction(()=>acct.user&&acct.user.uid&&storeFsBase,null,{timeout:10000}).then(()=>p.evaluate(()=>acct.user.uid))};
-  const done=txt=>{const L=txt.split('\n'),i=L.findIndex(x=>x.includes('（二）完成事項'));return L.slice(i+1).map(x=>x.trim().replace(/^\d+\. /,''))};
+  const done=txt=>{const L=txt.split('\n'),i=L.findIndex(x=>x.includes('完成事項')),j=L.findIndex((x,k)=>k>i&&/^\s*（[一二三四]）/.test(x));return L.slice(i+1,j<0?L.length:j).map(x=>x.trim().replace(/^\d+\. /,''))};   /* 2026-12-07 起完成事項是（一）、在週例行政工作回報前面：取到下一段標題為止 */
 
   /* ---------- 1. 編輯者：這七天勾的項目列進完成事項 ---------- */
   const p=await open();const uid=await signIn(p,'ed');

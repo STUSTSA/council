@@ -21,9 +21,10 @@ A(bt.n===5&&bt.rows===1&&bt.l>=0&&bt.r<=w&&!bt.clip,w+'：頁首五顆按鈕一�
 await p.click('[data-ag-tg]');await p.waitForTimeout(900);
 const ring=await p.evaluate(()=>{const x=document.querySelector('.ag-chips .wk-d.is-alert');x.setAttribute('aria-pressed','true');return getComputedStyle(x).boxShadow});
 A(/inset/.test(ring),w+'：選到的紅膠囊外框環畫在膠囊裡（不會被收合區切掉） '+ring);
-const d=await p.evaluate(()=>{const s=x=>document.querySelector(`#agDoc [data-md=${x}]`);return {mkItems:s('marketing').querySelectorAll('.md-item').length,mkWk:!!s('marketing').querySelector('.md-wk'),finItems:s('finance').querySelectorAll('.md-item').length,finTx:s('finance').textContent,copy:agDocText(AG.doc)}});
+const d=await p.evaluate(()=>{const s=x=>document.querySelector(`#agDoc [data-md=${x}]`);return {mkItems:s('marketing').querySelectorAll('.md-item').length,mkWk:!!s('marketing').querySelector('.md-wk'),mkTx:s('marketing').textContent,finItems:s('finance').querySelectorAll('.md-item').length,finTx:s('finance').textContent,copy:agDocText(AG.doc)}});
 A(d.mkWk&&d.mkItems===0,w+'：有週報文字的部門不再另列要報告的卡片');
-A(d.finItems===0&&/（一）週例行政工作回報/.test(d.finTx)&&/請款進度/.test(d.finTx)&&!/進行中|按時更新|持續進行/.test(d.finTx),w+'：沒交週報但有報告卡片的部門也排成同一個週報格式、沒有狀態小字');
+A(/（一）完成事項[\s\S]*衛生棉補給站點[\s\S]*（二）週例行政工作回報[\s\S]*數位校務改革/.test(d.mkTx),w+'：舊格式的週報放進來時完成事項換到前面、重新編（一）（二）');
+A(d.finItems===0&&/（一）完成事項[\s\S]*（二）週例行政工作回報/.test(d.finTx)&&/請款進度/.test(d.finTx)&&!/進行中|按時更新|持續進行/.test(d.finTx),w+'：沒交週報但有報告卡片的部門也排成同一個週報格式、沒有狀態小字');
 A((d.copy.match(/數位校務改革/g)||[]).length===1,w+'：複製文字也不重複');
 await p.evaluate(()=>toast('沒有新的週報要放；還沒交：秘書處、行銷部、財務部、活動部、社務部、公關部、工務部'));await p.waitForTimeout(400);
 const tw=await p.evaluate(()=>{const r=document.querySelector('#toast').getBoundingClientRect();return {w:r.width,l:r.left,r:r.right,h:r.height}});
