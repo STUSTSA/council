@@ -1423,13 +1423,12 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
   .tb-lens{left:6px;top:0;width:50px;height:44px}
   .tabbar.multi .tb-tabs{min-height:calc(var(--tb-n,1)*48px)}   /* 有擴充套組：列的高度固定成最多那一組，換成格數少的那組時列不跳動（nav.js 寫 --tb-n） */
 }
-/* 滑動換套組（2026-12-06 起；12-07 不用長按，在列上直接垂直於列滑；nav.js 的換組手勢；只有會長室、秘書處這種有兩組以上的單位）：
-   滑的時候整條列浮起（.stacking：放大 4%、手機 2%，陰影加深）；換組的動畫期間（.stk-run）分頁那一層裁在列的圓角裡面，兩組一進一出不會露到列外；
-   要去的那一組（.tb-ghost）疊在同一個位置、不能點。每組一個小點（.tb-dots）：手機在列的左邊直排、桌面在設定鍵下面橫排；只在滑的時候與換完後 1.2 秒（.dots-show）看得到 */
+/* 翻面換套組（2026-12-06 起；12-07 改成整塊分頁列像雙面板翻過去；nav.js 的換組手勢，只有會長室、秘書處這種有兩組以上的單位）：
+   翻的時候 nav.js 只寫 .tb-main 的 rotate（獨立屬性），透視放在工具列上（離 700px）；滑的時候整條列浮起（.stacking：放大 4%、手機 2%，陰影加深）。
+   每組一個小點（.tb-dots）：手機在列的左邊直排、桌面在設定鍵下面橫排；只在滑的時候與換完後 1.2 秒（.dots-show）看得到 */
+#tabbar.multi{perspective:700px}
 #tabbar.stacking{scale:1.04}
 #tabbar.stacking .tb-main{box-shadow:0 0 0 1px var(--hair),0 22px 44px -12px var(--stack-sh)}
-#tabbar.stk-run .tb-main{overflow:hidden}
-.tb-tabs.tb-ghost{position:absolute;pointer-events:none}
 .tb-dots{position:absolute;display:flex;gap:5px;pointer-events:none;opacity:0;transition:opacity .25s var(--mo-out)}
 .tb-dots i{width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.45;transition:opacity .25s,background-color .25s,transform .3s var(--mo-spring)}
 .tb-dots i.on{opacity:1;background:var(--ink);transform:scale(1.25)}

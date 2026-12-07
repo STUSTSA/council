@@ -1,6 +1,6 @@
 /* stk1：功能列的擴充套組（2026-12-06，DievE：會長室、秘書處改成各部門一樣的功能列，長按功能列再滑＝換到自己的擴充套組；nav.js 的換組手勢、config.js 的 EXT_TABS）。
    1. 一般部門（權益部）只有一組、沒有小點；長按滑動不會換組
-   2. 秘書處：第一組跟各部門一樣（即時回報、完成紀錄、進度）；不用長按，在列上直接往上滑：一滑列就浮起（.stacking）、小點出現，整套換成「點名｜會議資料」，畫面到點名頁（第一次＝第一格），鏡片在點名
+   2. 秘書處：第一組跟各部門一樣（即時回報、完成紀錄、進度）；不用長按，在列上直接往上滑：一滑列就浮起（.stacking）、小點出現，整塊分頁列像雙面板翻到「點名｜會議資料」，畫面到點名頁（第一次＝第一格），鏡片在點名
    3. 往下滑回一般組＝回到原本那一頁（即時回報）；慢慢滑不夠（10px）彈回、不換組；先左右移動＝照舊拖鏡片，不換組；點分頁照舊；桌面在列上捲滾輪也能換組
    4. 桌面 1366：直立列往左滑＝換組；列的高度在兩組之間不變
    5. 會長室：擴充組＝預約審核｜收藏一覽；舊網址 ?tab=ext 到預約審核；首頁「預約會長」連到 ?tab=book
@@ -14,7 +14,7 @@ const tabs=p=>p.evaluate(()=>[...document.querySelectorAll('#tabbar .tb-tabs:not
 const ctr=p=>p.evaluate(()=>{const e=document.querySelector('#tabbar .tb-tabs:not(.tb-ghost) .tab.on')||document.querySelector('#tabbar .tb-tabs:not(.tb-ghost) .tab');const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,rail:innerWidth>=900}});
 const swipe=async(p,d,steps=10)=>{const r=await ctr(p);await p.mouse.move(r.x,r.y);await p.mouse.down();let st=null;
   for(let i=1;i<=steps;i++){const v=d*i/steps;await (r.rail?p.mouse.move(r.x+v,r.y):p.mouse.move(r.x,r.y+v));await p.waitForTimeout(steps>10?40:16);
-    if(i===Math.ceil(steps/2)){await p.waitForTimeout(300);st=await p.evaluate(()=>({s:document.getElementById('tabbar').classList.contains('stacking'),dots:getComputedStyle(document.querySelector('#tabbar .tb-dots')||document.body).opacity}))}}
+    if(i===Math.ceil(steps/2)){await p.waitForTimeout(300);st=await p.evaluate(()=>({s:document.getElementById('tabbar').classList.contains('stacking'),dots:getComputedStyle(document.querySelector('#tabbar .tb-dots')||document.body).opacity,rot:document.querySelector('#tabbar .tb-main').style.rotate}))}}
   await p.mouse.up();await p.waitForTimeout(900);return st};
 /* 1 一般部門 */
 {const p=await open('rights',390,844,true);
@@ -25,11 +25,12 @@ const swipe=async(p,d,steps=10)=>{const r=await ctr(p);await p.mouse.move(r.x,r.
 {const p=await open('secretariat',390,844,true);
  const t0=await tabs(p);ok(t0==='live,done,progress','秘書處第一組跟各部門一樣三格（完成紀錄自己一格，2026-12-07）：'+t0);
  const st=await swipe(p,-60);ok(st.s&&st.dots==='1','直接往上滑（不用長按）：滑的時候列浮起、小點出現');
+ ok(/^x /.test(st.rot||''),'滑到一半：整塊分頁列繞水平軸翻（雙面板）：'+st.rot);
  if(out)await p.screenshot({path:out+'/秘書處_手機_點名.png'});
  ok(await tabs(p)==='attend,agenda','往上滑：換到擴充組（點名、會議資料）：'+await tabs(p));
  ok(await p.evaluate(()=>curSec)==='attend'&&await p.evaluate(()=>document.querySelector('#tabbar .tab.on')?.dataset.tab)==='attend','畫面到點名頁、鏡片在點名');
  ok(await p.evaluate(()=>!!document.querySelector('.sgroup[data-sec=attend].cur #attPanel')&&!!document.querySelector('.sgroup[data-sec=agenda] #agEntry')),'點名、會議資料各自一頁');
- ok(await p.evaluate(()=>!document.querySelector('#tabbar .tb-ghost')&&!document.getElementById('tabbar').classList.contains('stk-run')),'換完沒有殘留的另一組、裁切也收掉');
+ ok(await p.evaluate(()=>!document.querySelector('#tabbar .tb-main').style.rotate&&document.querySelectorAll('#tabbar .tab').length===2),'翻完板子轉正、只剩新的那一組');
  await p.click('#tabbar .tab[data-tab=agenda]');await p.waitForTimeout(700);ok(await p.evaluate(()=>curSec)==='agenda','點「會議資料」到會議資料頁');
  await swipe(p,60);ok(await p.evaluate(()=>curSec)==='live'&&await tabs(p)===t0,'往下滑：回一般組、回到即時回報');
  await swipe(p,-60);ok(await p.evaluate(()=>curSec)==='agenda','再滑回擴充組：回到上次停的會議資料');

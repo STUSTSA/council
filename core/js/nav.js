@@ -32,7 +32,7 @@ const lens={
   drag:null,releaseAt:0,releasing:false,raf:0,last:0,shown:false,
 };
 const gearSt={p:spring(0,.5,300),ox:spring(0,.5,300),oy:spring(0,.5,300),down:false};
-function tabEls(){return [...$("#tabbar").querySelectorAll(".tb-tabs:not(.tb-ghost) .tab")]}   /* .tb-ghost＝換組時跟著手指進出的另一組（不算分頁） */
+function tabEls(){return [...$("#tabbar").querySelectorAll(".tab")]}
 /* 桌面（左側直排只有圖示）：按下、拖過、點到某個分頁時，名稱在那一格右邊浮出來約 1.4 秒（.tip，樣式在 board.css 桌面那段；手機的文字本來就在鏡片那一格，.tip 沒作用） */
 let tipTimer=0;
 function tabTip(k){clearTimeout(tipTimer);tabEls().forEach(b=>b.classList.toggle("tip",!!k&&b.dataset.tab===k));if(k)tipTimer=setTimeout(tabTip,1400)}
@@ -44,12 +44,12 @@ const tbGeoDrop=()=>{tbGeo=null};
 function tbGeoGet(tb,main,el,gear){
   if(tbGeo)return tbGeo;
   const cs=tabCenters();if(!cs.length||!cs[0].x&&!cs[0].y)return null;   /* 還沒排版（藏著）：不記，下次再量 */
-  return tbGeo={cs,tabs:tabEls(),box:tb.querySelector(".tb-tabs:not(.tb-ghost)"),mw:main.offsetWidth,mh:main.offsetHeight,ew:el.offsetWidth,eh:el.offsetHeight,gw:gear.offsetWidth,gh:gear.offsetHeight};
+  return tbGeo={cs,tabs:tabEls(),box:tb.querySelector(".tb-tabs"),mw:main.offsetWidth,mh:main.offsetHeight,ew:el.offsetWidth,eh:el.offsetHeight,gw:gear.offsetWidth,gh:gear.offsetHeight};
 }
 /* 用版面位置（offset）計算，不受全螢幕／縮放動畫影響 */
 function tabCenters(){
   /* 相對於 .tb-main（鏡片的定位容器）。分頁有 scale（--ts）時會變成圖示的 offsetParent，所以要看圖示的 offset 是相對誰 */
-  const box=$("#tabbar").querySelector(".tb-tabs:not(.tb-ghost)");
+  const box=$("#tabbar").querySelector(".tb-tabs");
   return tabEls().map(b=>{const ind=b.querySelector(".tab-ind"),inB=ind.offsetParent===b,ix=(inB?b.offsetLeft:0)+ind.offsetLeft,iy=(inB?b.offsetTop:0)+ind.offsetTop;
     return {k:b.dataset.tab,x:box.offsetLeft+ix+ind.offsetWidth/2,y:box.offsetTop+b.offsetTop+b.offsetHeight/2,top:box.offsetTop+iy}});
 }
@@ -112,7 +112,7 @@ function renderTabbar(){
     tb.innerHTML=`<div class="tb-main"><span class="tb-lens" aria-hidden="true"></span><div class="tb-tabs" role="tablist"></div></div><button type="button" class="tb-gear" id="setBtn" aria-label="設定" aria-expanded="false">${ico("sliders","solo")}</button>`;weekDotSync();
     document.body.append(tb);setupTabbar(tb);
   }
-  const tabs=TABS(),box=tb.querySelector(".tb-tabs:not(.tb-ghost)"),sig=tabs.map(t=>t[0]).join();
+  const tabs=TABS(),box=tb.querySelector(".tb-tabs"),sig=tabs.map(t=>t[0]).join();
   if(box._sig!==sig){box._sig=sig;box.innerHTML=tabBtns(tabs);lens.shown=false;tbGeoDrop()}
   /* 套組：記下這一組停在哪一頁；有兩組以上時旁邊放每組一個小點（換組時才看得到）、桌面直立列的高度固定成最多那一組（換組時列不跳動） */
   const sus=SUITES(),si=suiteOf(curSec);suiteLast[si]=secOf(curSec);
@@ -218,40 +218,44 @@ function setupTabbar(tb){
   /* 觸控時瀏覽器會先把指標鎖在按下的那顆按鈕；改鎖到整列時，那顆按鈕送出的 lostpointercapture 會冒泡上來，不能當成放開 */
   main.addEventListener("lostpointercapture",e=>{if(e.target===main)dragEnd()});
   addEventListener("pointerup",dragEnd);addEventListener("pointercancel",dragEnd);addEventListener("blur",dragEnd);
-  /* ---------- 滑動換套組（2026-12-06 起；12-07 DievE：不要長按、不要從按鈕拖，在功能列上直接上滑下滑就換，整套一起被換掉；只有兩組以上的單位：config.js 的 EXT_TABS） ----------
-     在分頁列任何地方按下後，往「垂直於列」的方向滑（手機往上＝下一組、往下＝上一組；桌面直立列往左＝下一組、往右＝上一組）：
-     移動超過 8px 而且主要是垂直於列的方向＝換組手勢（主要沿著列＝原本的拖鏡片，按在鏡片那一格才會動）。一進入換組：整條列微微浮起（.stacking）、旁邊出現每組一個小點，
-     整排分頁（連鏡片）跟著手指出去，要去的那一組（.tb-ghost）從列的另一邊跟著進來；沒有下一組的方向只跟手 1/4（橡皮筋）。
-     放開時滑超過 22px（或列厚度的 35%）、或快速甩一下（速度超過 0.35px/ms）＝換組：畫面到那一組上次停的分頁（第一次＝第一格），
-     新的一組從放開的位置彈進來定位、舊的一組繼續滑出去淡掉；不夠就彈回。桌面另外可以在列上捲滑鼠滾輪換組（往下＝下一組）。
-     只動 translate／opacity（不碰鏡片動畫在寫的 transform）；減少動態時直接換 */
-  const STK_EZ="cubic-bezier(.2,.9,.25,1.12)";
+  /* ---------- 翻面換套組（2026-12-06 起；12-07 DievE：直接上滑下滑、不用長按；再改成「整個版子換」＝雙面的板子，不是框裡的圖示換一組；只有兩組以上的單位：config.js 的 EXT_TABS） ----------
+     在分頁列任何地方按下後往「垂直於列」的方向滑（手機往上＝下一組、往下＝上一組；桌面直立列往左＝下一組、往右＝上一組）：
+     移動超過 8px 而且主要是垂直於列的方向＝換組手勢（主要沿著列＝原本的拖鏡片）。整塊分頁列（外框、分頁、鏡片一起）像一塊雙面板跟著手指翻（手機繞水平軸、桌面繞直立軸，
+     每滑 1px 轉 1.8°），翻過 90° 那一刻背面就是另一組（換上那一組的分頁、鏡片先藏著（visibility，不等淡出））；沒有下一組的方向最多翹 25°（橡皮筋）。
+     放開時翻過 60°、或快速甩一下＝翻完（約 0.42 秒、最後輕微回彈），畫面到那一組上次停的分頁（第一次＝第一格），鏡片在新的那一格放大淡入；不夠就翻回原面。
+     滑的時候整條列微微浮起（.stacking）、旁邊出現每組一個小點。桌面另外可以在列上捲滑鼠滾輪換組（往下＝下一組）。
+     只動 rotate（獨立屬性，不碰鏡片動畫在寫的 transform／scale）；減少動態時直接換 */
+  const FLIP_PX=1.8;
   let stk=null,dotT=0,wheelAcc=0,wheelT=0;
-  const perp=e=>isRail()?e.clientX:e.clientY,along=e=>isRail()?e.clientY:e.clientX,thick=()=>isRail()?main.offsetWidth:main.offsetHeight,trv=x=>isRail()?`${x}px 0`:`0 ${x}px`;
+  const perp=e=>isRail()?e.clientX:e.clientY,along=e=>isRail()?e.clientY:e.clientX;
   main.addEventListener("pointerdown",e=>{
     if(e.button>0||stk&&stk.on||SUITES().length<2||!e.target.closest(".tb-tabs"))return;
-    stk={id:e.pointerId,p0:perp(e),a0:along(e),on:false,v:0,to:-1,g:{},t:performance.now(),lp:perp(e),lt:performance.now(),vel:0};
+    stk={id:e.pointerId,p0:perp(e),a0:along(e),on:false,th:0,dir:0,to:-1,lp:perp(e),lt:performance.now(),vel:0};
   });
   function stkStart(k){
     k.on=true;
     if(lens.drag){lens.drag=null;tb.classList.remove("dragging");tabEls().forEach(b=>b.classList.remove("hov"));lens.off.t=0;lens.val.t=Math.round(lens.val.x)}   /* 按在鏡片那一格：放掉拖鏡片 */
     tabTip();lens.press.t=0;lens.sx.t=1;lens.sy.t=1;tbKick();
-    k.cur=suiteOf(curSec);k.n=SUITES().length;k.box=main.querySelector(".tb-tabs:not(.tb-ghost)");k.lens=main.querySelector(".tb-lens");
-    clearTimeout(dotT);tb.classList.remove("dots-show");tb.classList.add("stacking","stk-run");
+    k.cur=suiteOf(curSec);k.n=SUITES().length;k.box=main.querySelector(".tb-tabs");k.lens=main.querySelector(".tb-lens");k.old=k.box.innerHTML;k.oldSig=k.box._sig;k.back=false;
+    if(k.tm)k.tm.cancel();clearTimeout(dotT);tb.classList.remove("dots-show");tb.classList.add("stacking");
   }
-  /* 要去的那一組：排好在分頁那一層的同一個位置，等著跟手指進來 */
-  function stkGhost(k,i){
-    if(k.g[i])return k.g[i];const b=k.box,g=document.createElement("div");
-    g.className="tb-tabs tb-ghost";g.setAttribute("aria-hidden","true");g.inert=true;g.innerHTML=tabBtns(SUITES()[i]);
-    Object.assign(g.style,{left:b.offsetLeft+"px",top:b.offsetTop+"px",width:b.offsetWidth+"px",opacity:0});g.style.setProperty("--tb-n",b.style.getPropertyValue("--tb-n"));
-    main.append(g);return k.g[i]=g;
+  /* 板子轉到 th 度（有正負＝往哪邊翻；0～180）：過了 90° 換成背面那一組，畫面上的角度＝th−180（背面朝向看的人，字不會反過來） */
+  function flipTo(k,th){
+    k.th=th;const back=Math.abs(th)>90&&k.to>=0;
+    if(back!==k.back){k.back=back;
+      if(back){k.box.innerHTML=tabBtns(SUITES()[k.to]);k.box._sig="";k.lens.style.visibility="hidden"}
+      else{k.box.innerHTML=k.old;k.box._sig=k.oldSig;k.lens.style.visibility=""}
+      tbGeoDrop()}
+    const shown=back?th-Math.sign(th)*180:th;
+    main.style.rotate=Math.abs(shown)<.05?"":`${isRail()?"y":"x"} ${shown.toFixed(2)}deg`;
   }
+  /* 手指位移 d（px，垂直於列）→ 角度：往上（桌面往左）＝下一組；手機往上滑＝板子下緣往上翻過來（繞 x 軸正轉），桌面往左＝右緣往左翻過來 */
   function stkPlace(k,d){
-    const H=thick()||1,to=d<0?(k.cur+1<k.n?k.cur+1:-1):d>0?(k.cur>0?k.cur-1:-1):-1,v=to<0?d*.25:d,f=Math.min(1,Math.abs(v)/H);
-    k.v=v;k.to=to;
-    k.box.style.translate=k.lens.style.translate=trv(v.toFixed(1));k.box.style.opacity=(1-f*.9).toFixed(3);
-    Object.entries(k.g).forEach(([i,g])=>{if(+i!==to)g.style.opacity=0});
-    if(to>=0){const g=stkGhost(k,to);g.style.translate=trv((v+(d<0?H:-H)).toFixed(1));g.style.opacity=Math.min(1,f*1.4).toFixed(3)}
+    const to=d<0?(k.cur+1<k.n?k.cur+1:-1):d>0?(k.cur>0?k.cur-1:-1):-1;
+    if(to!==k.to&&k.back)flipTo(k,0);   /* 翻回原面再換方向 */
+    k.to=to;const sg=isRail()?Math.sign(d):-Math.sign(d);
+    const a=to<0?Math.min(25,Math.abs(d)*.4):Math.min(180,Math.abs(d)*FLIP_PX);
+    flipTo(k,sg*a);
   }
   addEventListener("pointermove",e=>{
     const k=stk;if(!k||e.pointerId!==k.id)return;
@@ -263,39 +267,40 @@ function setupTabbar(tb){
     const now=performance.now();k.vel=(perp(e)-k.lp)/Math.max(8,now-k.lt);k.lp=perp(e);k.lt=now;
     stkPlace(k,perp(e)-k.p0);
   });
-  /* 換組：分頁那一層直接換成新的一組，從「跟著手指的那一組」的位置彈進來；舊的內容放進那一層殼（.tb-ghost）繼續滑出去 */
+  /* 從目前角度轉到 end（0＝翻回原面、±180＝翻完），用時間補間（過 90° 要換面，CSS 動畫做不到）；最後一成時間輕微超過再回來 */
+  function flipRun(k,end,done){
+    const from=k.th,dur=reduceMotion()?0:Math.max(220,Math.abs(end-from)/180*420),t0=performance.now();
+    const ez=t=>{const c=1.4;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};   /* easeOutBack（輕微回彈） */
+    const step=now=>{const t=dur?Math.min(1,(now-t0)/dur):1;flipTo(k,from+(end-from)*(t<1?ez(t):1));if(t<1)requestAnimationFrame(step);else done()};
+    requestAnimationFrame(step);
+  }
   function stkCommit(k){
-    const H=thick()||1,rm=reduceMotion(),g=k.g[k.to],gFrom=g.style.translate,gOp=g.style.opacity,bFrom=k.box.style.translate,bOp=k.box.style.opacity,old=k.box.innerHTML;
-    Object.entries(k.g).forEach(([i,x])=>{if(x!==g)x.remove()});k.box.style.translate=k.lens.style.translate=k.box.style.opacity="";
-    const sus=SUITES(),last=suiteLast[k.to],to=sus[k.to].some(t=>t[0]===last)?last:sus[k.to][0][0];
-    tabGo(to);
-    tb.classList.add("dots-show");dotT=setTimeout(()=>tb.classList.remove("dots-show"),1200);
-    if(rm){g.remove();tb.classList.remove("stk-run");return}
-    g.innerHTML=old;g.querySelectorAll(".lit,.on").forEach(b=>b.classList.remove("lit","on"));g.style.translate=bFrom;g.style.opacity=bOp;
-    const out=g.animate([{translate:bFrom,opacity:bOp},{translate:trv(Math.sign(k.v)*H),opacity:0}],{duration:200,easing:MO.in,fill:"forwards"});
-    k.box.animate([{translate:gFrom,opacity:gOp},{translate:"0 0",opacity:1}],{duration:380,easing:STK_EZ});
-    k.lens.animate([{translate:gFrom,scale:.5,opacity:0},{translate:"0 0",scale:1,opacity:1}],{duration:380,easing:STK_EZ});
-    out.finished.catch(()=>{}).then(()=>{g.remove();setTimeout(()=>tb.classList.remove("stk-run"),180)});
+    const end=Math.sign(k.th||(isRail()?-1:1))*180;
+    flipRun(k,end,()=>{
+      main.style.rotate="";k.lens.style.visibility="";
+      const sus=SUITES(),last=suiteLast[k.to],to=sus[k.to].some(t=>t[0]===last)?last:sus[k.to][0][0];
+      k.box._sig="";tabGo(to);   /* renderTabbar 會照新的那一組重畫分頁、鏡片直接定位到新的那一格 */
+      tb.classList.add("dots-show");dotT=setTimeout(()=>tb.classList.remove("dots-show"),1200);
+      if(!reduceMotion())requestAnimationFrame(()=>requestAnimationFrame(()=>k.lens.animate([{scale:.5,opacity:0},{scale:1,opacity:1}],{duration:340,easing:"cubic-bezier(.2,.9,.25,1.12)"})));
+    });
   }
   function stkUp(e){
     const k=stk;if(!k||e&&e.pointerId!==undefined&&e.pointerId!==k.id)return;stk=null;if(!k.on)return;
     suppress=true;setTimeout(()=>suppress=false,120);tb.classList.remove("stacking");tbKick();
-    const H=thick()||1,fling=Math.abs(k.vel)>.35&&Math.sign(k.vel)===Math.sign(k.v),go=k.to>=0&&(Math.abs(k.v)>Math.min(22,H*.35)||fling&&Math.abs(k.v)>4);
+    const fling=Math.abs(k.vel)>.35&&k.to>=0&&Math.abs(k.th)>8,go=k.to>=0&&(Math.abs(k.th)>60||fling);
     if(go)return stkCommit(k);
-    const from=k.box.style.translate,op=k.box.style.opacity;k.box.style.translate=k.lens.style.translate=k.box.style.opacity="";Object.values(k.g).forEach(g=>g.remove());
-    if(!reduceMotion()){[k.box,k.lens].forEach(el=>el.animate([{translate:from},{translate:"0 0"}],{duration:300,easing:STK_EZ}));k.box.animate([{opacity:op},{opacity:1}],{duration:200})}
-    setTimeout(()=>tb.classList.remove("stk-run"),reduceMotion()?0:320);
+    flipRun(k,0,()=>{main.style.rotate="";k.lens.style.visibility=""});
   }
   addEventListener("pointerup",stkUp);addEventListener("pointercancel",stkUp);addEventListener("blur",()=>stkUp());
-  /* 桌面：在列上捲滾輪換組（累積 40 才算一次，換完 0.5 秒內不再換；往下＝下一組） */
+  /* 桌面：在列上捲滾輪換組（累積 40 才算一次，換完 0.6 秒內不再換；往下＝下一組） */
   main.addEventListener("wheel",e=>{
     if(SUITES().length<2||stk)return;e.preventDefault();
-    const now=performance.now();if(now-wheelT<500){wheelAcc=0;return}
+    const now=performance.now();if(now-wheelT<600){wheelAcc=0;return}
     wheelAcc+=e.deltaY||e.deltaX;if(Math.abs(wheelAcc)<40)return;
-    const k={on:false,v:0,to:-1,g:{}};stkStart(k);const d=wheelAcc>0?-1:1;wheelAcc=0;wheelT=now;
-    stkPlace(k,d*thick()*.4);tb.classList.remove("stacking");
-    if(k.to<0){stkPlace(k,0);k.box.style.translate=k.lens.style.translate=k.box.style.opacity="";tb.classList.remove("stk-run");return}
-    stkCommit(k);
+    const k={on:false,th:0,to:-1};stkStart(k);tb.classList.remove("stacking");const d=wheelAcc>0?-1:1;wheelAcc=0;wheelT=now;
+    k.to=d<0?(k.cur+1<k.n?k.cur+1:-1):(k.cur>0?k.cur-1:-1);
+    if(k.to<0){const sg=isRail()?d:-d;flipTo(k,sg*1);flipRun(k,0,()=>{main.style.rotate=""});return}   /* 沒有那一組：不動 */
+    k.th=(isRail()?d:-d)*.1;stkCommit(k);
   },{passive:false});
   /* 設定鍵：LiquidButton */
   gear.addEventListener("pointerdown",e=>{
