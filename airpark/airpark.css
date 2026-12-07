@@ -233,7 +233,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .on-main .stage{--wash:.86}
 .on-main .stage .brand,.on-main .stage .cue{display:none}
 .mainpg{position:relative;z-index:1;margin-top:calc(-1*var(--sh));pointer-events:none}
-.tkscreen{--tilt:-3deg;--tkw:min(88vw,calc((var(--sh) - 220px)/1.76),440px);--k:calc(var(--tkw)/100);position:relative;min-height:var(--sh);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,2vh,22px);padding:calc(var(--sa-top) + 64px) 16px calc(var(--sa-bottom) + 10px)}
+.tkscreen{--tilt:-3deg;--rsv:220px;--tkw:min(88vw,calc((var(--sh) - var(--rsv))/1.76),440px);--k:calc(var(--tkw)/100);position:relative;min-height:var(--sh);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,2vh,22px);padding:calc(var(--sa-top) + 64px) 16px calc(var(--sa-bottom) + 10px)}
 .tkscreen>*{pointer-events:auto}
 .tkwrap{margin:calc(var(--tkw)*.026) 0;filter:drop-shadow(0 calc(var(--k)*2.4) calc(var(--k)*2.6) rgba(110,18,4,.34));animation:bob 5s ease-in-out infinite}   /* 上下留票斜放多出來的高度（寬×sin 傾角÷2） */
 @keyframes bob{50%{translate:0 -6px}}
@@ -279,6 +279,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .mainpg.wait .w-code,.mainpg.wait .tk-bar,.mainpg.wait .tk-stamp,.mainpg.wait .tk-st{display:none}
 .mainpg .pg{display:none}
 .mainpg.wait:not(.old) .pg{display:inline-flex}
+.mainpg.wait .ig{display:none}   /* 等家長簽的票根還不能入場，不給存成限動圖 */
 /* 票根下面的按鈕（跟切結書同一套）與「往下看活動資訊」 */
 .tk-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;max-width:640px}
 .tk-acts button{box-shadow:0 10px 22px -12px rgba(110,18,4,.6)}
@@ -314,8 +315,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
   .ptag{margin-top:calc(var(--k)*1.8);padding:calc(var(--k)*.7) calc(var(--k)*1.5) calc(var(--k)*.5) calc(var(--k)*1.5 + .12em);font-size:calc(var(--k)*1.7)}
 }
 @media (max-width:640px){
+  .tkscreen{--rsv:270px}   /* 手機按鈕排兩排（限動圖一整排＋其他），票小一點，第一屏才放得下票、按鈕和往下看的提示 */
   .tk-acts{gap:8px}
   .tk-acts button{--px:10px;--ls:.08em;flex:1 1 calc(50% - 4px);min-height:46px;font-size:15px}
+  .tk-acts .ig{flex-basis:100%}   /* 限動圖是主要按鈕：手機自己一整排 */
 }
 /* 往下滑的活動資訊：不用卡片、不畫線、沒有英文小標，字直接排在背景上（舞台蒙上雲色），段落靠字級、粗細和留白分開。
    電腦左欄段落標題、右欄內容；手機上下排。數字：日期時間 Rubik 600、規則編號 Rubik 300（大而細） */
