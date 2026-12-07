@@ -498,7 +498,7 @@ function agLeftHTML(){
   const grip=`<svg class="ag-grip" viewBox="0 0 8 14" aria-hidden="true"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg>`;
   return agTg(`會議與報告順序<span class="ag-tgn">${miss?`${miss} 個部門沒交`:"都交了"}</span>`)+`<div class="ag-tb"><div class="ag-tbi">
     <span class="md-lab">會議</span><div class="ag-past" id="agPast" role="tablist" aria-label="會議"><button type="button" class="ag-pd" role="tab" data-md-pick="" aria-selected="${cur===td}">今天</button>${past.map(a=>`<button type="button" class="ag-pd" role="tab" data-md-pick="${esc(a.date)}" aria-selected="${a.date===cur}">${esc(fmt(a.date).slice(5))}</button>`).join("")}</div>
-    <span class="md-lab ag-ol">報告順序<span>拖曳調整</span></span><div class="ag-chips">${list.map((it,i)=>`<button type="button" class="ag-dp${agEmpty(it)?" is-alert":""}" data-md-sel="${esc(it.dept)}" aria-pressed="${it.dept===AG.sel}" title="${agEmpty(it)?"還沒有報告事項":"拖曳可以換報告順序"}"><span class="ag-no num">${i+1}</span><span class="ag-dn">${esc(it.deptName)}</span>${agEmpty(it)?'<span class="ag-miss">未交</span>':""}${grip}</button>`).join("")}</div>
+    <span class="md-lab ag-ol">報告順序<span>拖曳調整</span></span><div class="ag-chips">${list.map((it,i)=>`<button type="button" class="ag-dp${agEmpty(it)?" is-alert":""}" data-md-sel="${esc(it.dept)}" aria-pressed="${it.dept===AG.sel}"><span class="ag-no num">${i+1}</span><span class="ag-dn">${esc(it.deptName)}</span>${agEmpty(it)?'<span class="ag-miss">未交</span>':""}${grip}</button>`).join("")}</div>
     <div class="ag-pres${pres?" on":""}"><span class="ag-pres-t" id="agPresT">會長室報告</span><button type="button" class="sw${pres?" on":""}" role="switch" aria-checked="${pres}" aria-labelledby="agPresT" data-ag-pres><i></i></button></div>
   </div></div>`;
 }
@@ -531,8 +531,8 @@ function agCardBodyHTML(it){
     <p class="sub">這裡改的是文件上的內容，不會改到部門的卡片。</p></div>`;
 }
 function agRenderTools(){
+  const list=agList(AG.doc),it=list.find(i=>i.dept===AG.sel)||list[0];AG.sel=it?it.dept:"";   /* 先定好選到哪個部門，左欄一打開就畫得出反白 */
   const l=$("#agLeft");if(l&&!l.querySelector(".is-drag"))l.innerHTML=agLeftHTML();
-  const list=agList(AG.doc),it=list.find(i=>i.dept===AG.sel)||list[0];AG.sel=it?it.dept:"";
   $("#agNoteD").textContent=it?it.deptName:"";$("#agCardD").textContent=it?it.deptName:"";
   const typing=b=>document.activeElement&&document.activeElement.closest&&document.activeElement.closest(b);   /* 正在打字就不重畫（游標才不會跳） */
   if(!typing("#agNoteBody"))$("#agNoteBody").innerHTML=agNoteHTML(it);
@@ -554,12 +554,18 @@ function agPick(dept,id){
 }
 /* 右邊兩塊：點哪一塊哪一塊放大 */
 function agFocus(rb){const r=$("#agRight");if(r&&rb&&r.dataset.focus!==rb)r.dataset.focus=rb}
-/* 「會議」分頁裡的入口（2026-12-07 DievE：不要陽春的預覽框，直接放一張有微陰影的文件，點開翻轉到全螢幕才進會議資料頁）：
-   一張 A4 比例的小封面（單位、會議名稱、民國日期、幾條灰線代表內文、左下學生會標誌），下面一行狀態；整張可點，點了 openAgenda 的翻轉 */
+/* 「會議資料」那一頁的入口（2026-12-07 DievE 從四版挑 A；看了深色展示框說太浮誇——一張紙就好、排版接近參考圖的名片那塊、配色不要激進；
+   再看說排版方向對了但線太複雜，要再更簡單一點——不畫線，部門膠囊、小字、紙上的欄位都拿掉）：
+   一塊沒有框線的圓角色塊（.ag-peek，頁面底色）。左邊只有四樣：大字會議名稱、日期時間地點、「n／N 個部門交了報告」、「打開會議資料」；
+   右邊一張大封面（.ag-pk-cv：只有會議名稱「會議資料」和左下標誌），輕微傾角、柔和陰影，往上疊過框的上緣（DievE：大一點、蓋過上面那層），電腦版下緣被框切掉。
+   日期、時間、地點各包一小段，放不下時整段換行。
+   整塊可點，滑過時封面浮起；點了 openAgenda 把封面放大蓋滿畫面打開（agZoom）。哪些部門沒交在編輯頁左欄（紅點） */
 function agPeekHTML(){
-  const d=AG.doc,has=agList(d).filter(i=>!agEmpty(i)).length,all=agList(d).length;
-  return `<span class="ag-pk-p"><span class="ag-pk-org">南臺科技大學學生會</span><span class="ag-pk-t">${esc(d.title||"行政會議")}<small>會議資料</small></span><span class="ag-pk-m num">${esc(agRoc(d.date))}</span><span class="ag-pk-lines" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="ag-pk-logo">${suLogoColor("南臺科大學生會")}</span></span>
-    <span class="ag-pk-s">${agSaved()?`已存 ${esc((d.at||"").slice(5,16))}`:"草稿"}・${has}／${all} 個部門有報告</span>`;
+  const d=AG.doc,L=agList(d),n=L.filter(i=>!agEmpty(i)).length,t=esc(d.title||"行政會議"),when=[agRoc(d.date),d.time,d.place].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("");
+  return `<span class="ag-pk-st"><span class="ag-pk-p ag-pk-cv"><span class="ag-pk-in"><span class="ag-pk-t">${t}<small>會議資料</small></span><span class="ag-pk-logo">${suLogoColor("南臺科大學生會")}</span></span></span></span>
+    <span class="ag-pk-i"><b class="ag-pk-h">${t}</b><span class="ag-pk-d num">${when}</span>
+      <span class="ag-pk-s"><b class="num">${n}</b>／${L.length} 個部門交了報告</span>
+      <span class="ag-pk-go">打開會議資料<span aria-hidden="true">→</span></span></span>`;
 }
 function renderAgenda(){
   const e=$("#agEntry");if(!e||!$("#agOv"))return;e.hidden=!CFG.meeting;if(!CFG.meeting)return;
@@ -732,28 +738,27 @@ document.addEventListener("keydown",e=>{const el=e.target;if(e.key==="Enter"&&el
 function openAgenda(mode){
   const ov=$("#agOv");if(!ov||!ov.hidden)return;AG.mode=mode==="minutes"?"minutes":"agenda";AG.card="";
   const from=pageUnder(ov),show=()=>{ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();renderAgenda();PageFx.swap(from,ov)};
-  const sheet=AG.mode==="agenda"&&$("#agPeek .ag-pk-p");
+  const sheet=AG.mode==="agenda"&&$("#agPeek .ag-pk-cv");
   if(!sheet||reduceMotion()||!sheet.getClientRects().length)return show();
-  agFlip(sheet,()=>{ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();renderAgenda()});   /* 翻完背面已經蓋滿畫面：直接接上會議資料頁（不再播一般換頁，底下那頁才不會在淡出時透出來） */
+  agZoom(sheet,()=>{ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();renderAgenda()});   /* 放大完紙已經蓋滿畫面（顏色也換成頁面底色）：直接接上會議資料頁（不再播一般換頁，底下那頁才不會在淡出時透出來） */
 }
-/* 翻轉打開（DievE 2026-12-07）：入口那張小文件複製一份蓋在原位，一邊放大到整個畫面、一邊繞直軸翻 180°；
-   背面是頁面底色，翻完放大到全螢幕時直接接上會議資料頁，翻轉層再很快淡掉移除。
-   做法：翻轉層固定是整個視窗大小，用 transform 從小文件的位置與大小（translate＋scale3d，z 也一起縮，透視才不會在小的時候太誇張）變到原尺寸；
-   正面的內容照小文件原本的大小排版、再反向放大，起點看起來跟原本那張一模一樣。減少動態時直接換頁。 */
-function agFlip(sheet,show){
-  const r=sheet.getBoundingClientRect(),W=innerWidth,H=innerHeight,sx=r.width/W,sy=r.height/H;
-  const fx=document.createElement("div");fx.className="ag-flip";fx.setAttribute("aria-hidden","true");
-  fx.innerHTML=`<div class="ag-flip-c"><div class="ag-flip-f"><span class="ag-pk-p">${sheet.innerHTML}</span></div><div class="ag-flip-b"></div></div>`;
-  document.body.append(fx);
-  const c=fx.firstChild,f=c.firstChild;
-  f.style.width=r.width+"px";f.style.height=r.height+"px";f.style.transform=`scale(${1/sx},${1/sy})`;
+/* 打開（2026-12-07 DievE：翻轉不夠自然，不用硬轉，照那個長方形的比例放大、蓋過畫面變全螢幕就好）：入口那張封面複製一份蓋在原位，
+   一邊轉正、移到畫面中間，一邊**等比例**放大到蓋滿整個畫面（寬高取大的倍數，不壓扁、不拉長、不翻面）；
+   放大途中紙上的字先淡掉、紙的白在前半段（紙還小的時候）換成頁面底色，蓋滿時直接接上會議資料頁，放大層再很快淡掉移除。
+   一開始照入口裁切封面的那一塊（.ag-pk-st）裁切，放大途中打開成整個畫面；那一塊不裁切（手機）就不裁。減少動態時直接換頁。 */
+function agZoom(sheet,show){
+  const b=sheet.getBoundingClientRect(),w=sheet.offsetWidth,h=sheet.offsetHeight,W=innerWidth,H=innerHeight;   /* 封面帶傾角：大小用排版尺寸，中心用畫面上的外框中心 */
+  const m=new DOMMatrix(getComputedStyle(sheet).transform),ang=Math.atan2(m.b,m.a)*180/Math.PI,k=Math.max(W/w,H/h)*1.04;   /* 等比例蓋滿：多 4%，邊緣不露縫 */
+  const fx=document.createElement("div");fx.className="ag-zoom";fx.setAttribute("aria-hidden","true");
+  fx.innerHTML=`<span class="ag-pk-p">${sheet.innerHTML}</span>`;document.body.append(fx);
+  const p=fx.firstChild,D=MO.layout,E="cubic-bezier(.6,0,.2,1)";p.style.width=w+"px";p.style.height=h+"px";
   sheet.style.visibility="hidden";
-  const tx=r.left+r.width/2-W/2,ty=r.top+r.height/2-H/2,P=`perspective(${Math.round(Math.max(W,H)*2.2)}px) `;   /* 透視距離跟畫面大小走：翻到一半時不會變成很尖的楔形 */
-  const a=c.animate([
-    {transform:`${P}translate(${tx}px,${ty}px) scale3d(${sx},${sy},${sx}) rotateY(0deg)`,borderRadius:`${4/sx}px / ${4/sy}px`},
-    {transform:`${P}translate(${tx*.55}px,${ty*.55}px) scale3d(${sx+(1-sx)*.35},${sy+(1-sy)*.35},${sx+(1-sx)*.35}) rotateY(-90deg)`,offset:.42},
-    {transform:`${P}translate(0px,0px) scale3d(1,1,1) rotateY(-180deg)`,borderRadius:"0px"}
-  ],{duration:MO.layout+120,easing:"cubic-bezier(.5,0,.15,1)",fill:"forwards"});
+  const a=p.animate([{transform:`translate(${b.left+b.width/2-W/2}px,${b.top+b.height/2-H/2}px) rotate(${ang}deg)`},{transform:`translate(0px,0px) rotate(0deg) scale(${k})`}],{duration:D,easing:E,fill:"forwards"});
+  const bg=getComputedStyle(document.body).backgroundColor;p.animate([{backgroundColor:getComputedStyle(sheet).backgroundColor,offset:.08,easing:"ease-in-out"},{backgroundColor:bg,offset:.5},{backgroundColor:bg}],{duration:D,fill:"forwards"});   /* 紙還小的時候就換成頁面底色（前半段）：深色模式不會整個畫面白一下，也不會放到很大才變灰 */
+  const tx=p.querySelector(".ag-pk-in");if(tx)tx.animate([{opacity:1},{opacity:0}],{duration:D*.3,easing:MO.out,fill:"forwards"});   /* 字不跟著放大：先淡掉 */
+  const c=sheet.parentElement,cs=getComputedStyle(c);
+  if(cs.overflow!=="visible"){const r=c.getBoundingClientRect(),px=v=>Math.max(0,Math.round(v))+"px",rad=["borderTopLeftRadius","borderTopRightRadius","borderBottomRightRadius","borderBottomLeftRadius"].map(x=>(parseFloat(cs[x])||0)+"px").join(" ");
+    fx.animate([{clipPath:`inset(${px(r.top)} ${px(W-r.right)} ${px(H-r.bottom)} ${px(r.left)} round ${rad})`},{clipPath:"inset(0px 0px 0px 0px round 0px)"}],{duration:D*.45,easing:MO.out,fill:"forwards"})}   /* 起點跟入口一樣被框的下緣切掉 */
   const end=()=>{sheet.style.visibility="";show();fx.animate([{opacity:1},{opacity:0}],{duration:MO.fast,easing:MO.out,fill:"forwards"}).finished.then(()=>fx.remove(),()=>fx.remove())};
   a.finished.then(end,end);
 }
