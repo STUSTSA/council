@@ -424,16 +424,33 @@ function agSecHTML(it,n){
     ${cards}${extra.map((y,j)=>`<div class="md-item"><p class="md-it"><span class="num">${(wk?0:evs.length)+j+1}.</span> <b>${esc(y.title)}</b><span class="md-ist">臨時項目</span></p></div>`).join("")}</section>`;
 }
 const agEd=(k,v,ph,cls="")=>`<span class="md-e${cls?" "+cls:""}" data-ed="${k}" tabindex="0">${v?esc(v):agPh(ph)}</span>`;
+/* 封面的時間、地點、主席（DievE 2026-12-07：用系統卡片上的標籤）：
+   時間＝跟即時回報時間頁同一種膠囊（.te-pl，時、分各一段 .sg）：滑鼠滾輪、方向鍵、手指上下滑調整（時 ±1、分 ±5），「--:--」加上結束時刻，× 清掉；
+   地點＝地點標籤（圖釘），主席＝人員標籤（人像），點了在旁邊跳出小框：輸入框＋快速選項（地點＝「地」標籤，主席＝點名名冊，職稱高的在前）。
+   存法不變（AG.doc.time 字串「14:00」或「14:00–16:00」、place、chair）；列印時只印文字，膠囊外框、圖示、「加上…」不印。舊的自由文字時間照原樣顯示成一顆可清掉的膠囊 */
+const AG_TM=/^(\d{2}):(\d{2})(?:[–-](\d{2}):(\d{2}))?$/;
+function agTimeHTML(v){
+  if(!v)return `<button type="button" class="te-pl dsh ag-tadd" data-agtset="s">加上時間</button>`;
+  const m=AG_TM.exec(v),cx=`<button type="button" class="te-cx" data-agtclr aria-label="清除時間">${ico("close","solo")}</button>`;
+  if(!m)return `<span class="te-pl ag-tpl"><span class="ag-tfree">${esc(v)}</span>${cx}</span>`;
+  const sg=(k,x,l)=>`<button type="button" class="sg num" data-agsg="${k}" data-own-gesture aria-label="${l}">${x}</button>`;
+  const st=`<span class="te-pl ag-tpl">${sg("h",m[1],"時")}:${sg("m",m[2],"分")}${m[3]?"":cx}</span>`;
+  const en=m[3]?`<span class="ag-tdash">–</span><span class="te-pl ag-tpl">${sg("eh",m[3],"結束時")}:${sg("em",m[4],"結束分")}<button type="button" class="te-cx" data-agtclr="e" aria-label="清除結束時刻">${ico("close","solo")}</button></span>`
+    :`<button type="button" class="te-pl dsh num ag-tadd" data-agtset="e" aria-label="加上結束時刻">--:--</button>`;
+  return `<span class="ag-tm">${st}${en}</span>`;
+}
+const AG_TAG={place:{ico:"pin",ph:"加上地點",max:40,l:"地點"},chair:{ico:"user",ph:"加上主席",max:40,l:"主席"}};
+const agTagHTML=(k,v)=>`<button type="button" class="ag-tag${v?"":" dsh"}" data-agtag="${k}" aria-haspopup="dialog">${ico(AG_TAG[k].ico,"solo")}<span>${v?esc(v):AG_TAG[k].ph}</span></button>`;
 function agDocHTML(){
   const d=AG.doc,its=agItems(),prev=agPrev(d.date),proj=agProjects(),secs=agList(d).map(i=>its.find(x=>x.dept===i.dept)).filter(Boolean),org="南臺科技大學學生會",title=d.title||"行政會議";
   const hdt=`${org}${d.term?" "+d.term:""} | ${title} 會議資料`;
   const hd=`<header class="ag-hd"><span class="ag-stamp">機密文件</span><span class="ag-hdt"><b>${esc(hdt)}</b><span class="num">${esc(agRoc(d.date,true))}</span></span></header>`;
   const ft=n=>`<footer class="ag-ft"><span class="ag-pn">- ${n} -</span><span class="ag-logo">${suLogoColor("南臺科大學生會")}</span></footer>`;
   const cover=`<section class="ag-sheet ag-cover"><div class="ag-cv-mid"><p class="ag-cv-org">- ${org} ${agEd("term",d.term,"加上學年度學期")} -</p>
-      <h3 class="ag-cv-h"><span class="md-title md-e" data-ed="title" tabindex="0">${esc(title)}</span> 會議資料</h3><hr>
-      <p class="ag-cv-f"><b>會議日期／時間</b><span><span class="md-date md-e" data-ed="date" tabindex="0">${esc(agRoc(d.date))}</span>${agEd("time",d.time,"加上時間","md-date")}</span></p>
-      <p class="ag-cv-f"><b>會議地點</b><span>${agEd("place",d.place,"加上地點")}</span></p>
-      <p class="ag-cv-f"><b>會議主席</b><span>${agEd("chair",d.chair,"加上主席")}</span></p>
+      <h3 class="ag-cv-h"><span class="md-title md-e" data-ed="title" tabindex="0">${esc(title)}</span> 會議資料</h3>
+      <p class="ag-cv-f"><b>會議日期／時間</b><span><span class="md-date md-e" data-ed="date" tabindex="0">${esc(agRoc(d.date))}</span>${agTimeHTML(d.time)}</span></p>
+      <p class="ag-cv-f"><b>會議地點</b><span>${agTagHTML("place",d.place)}</span></p>
+      <p class="ag-cv-f"><b>會議主席</b><span>${agTagHTML("chair",d.chair)}</span></p>
       <p class="ag-cv-f"><b>出席人員</b><span>${agEd("attend",d.attend,"加上出席人員")}</span></p></div>
     <footer class="ag-ft"><span class="ag-logo">${suLogoColor("南臺科大學生會")}</span></footer></section>`;
   const toc=`<section class="ag-sheet ag-toc">${hd}<h3 class="ag-toc-h">- 目錄 -</h3><hr>
@@ -476,24 +493,21 @@ function agPageCss(line,date){
    點哪一塊哪一塊放大、另一塊縮小（#agRight 的 data-focus，flex-grow 平滑過渡）。左欄手機收成一列標題。 */
 const agTg=(label)=>`<button type="button" class="ag-tg" data-ag-tg><span class="ag-tgt">${label}</span><span class="ev-chev" aria-hidden="true">▾</span></button>`;
 function agLeftHTML(){
-  const td=today(),cur=AG.doc.date;
+  const td=today(),cur=AG.doc.date,list=agList(AG.doc),miss=list.filter(agEmpty).length,pres=agPresOn(AG.doc);
   const past=[...(state.agendas||[])].filter(a=>a.date!==td).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6);   /* 今天那場（存過也一樣）只由「今天」膠囊代表 */
-  return agTg("會議與部門")+`<div class="ag-tb"><div class="ag-tbi">
-    <span class="md-lab">會議</span><div class="wk-depts ag-past" id="agPast" role="tablist" aria-label="會議"><button type="button" class="wk-d" role="tab" data-md-pick="" aria-selected="${cur===td}">今天</button>${past.map(a=>`<button type="button" class="wk-d" role="tab" data-md-pick="${esc(a.date)}" aria-selected="${a.date===cur}">${esc(fmt(a.date).slice(5))}</button>`).join("")}</div>
-    <span class="md-lab">部門順序（長按拖曳）</span><div class="wk-depts ag-chips">${agList(AG.doc).map(it=>`<button type="button" class="wk-d${agEmpty(it)?" is-alert":""}" data-md-sel="${esc(it.dept)}" aria-pressed="${it.dept===AG.sel}" title="${agEmpty(it)?"還沒有報告事項":"長按拖曳可以換報告順序"}">${esc(it.deptName)}</button>`).join("")}</div>
-    <div class="ag-pres"><span class="ag-pres-t" id="agPresT">會長室要報告</span><button type="button" class="sw${agPresOn(AG.doc)?" on":""}" role="switch" aria-checked="${agPresOn(AG.doc)}" aria-labelledby="agPresT" data-ag-pres><i></i></button></div>
+  const grip=`<svg class="ag-grip" viewBox="0 0 8 14" aria-hidden="true"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg>`;
+  return agTg(`會議與報告順序<span class="ag-tgn">${miss?`${miss} 個部門沒交`:"都交了"}</span>`)+`<div class="ag-tb"><div class="ag-tbi">
+    <span class="md-lab">會議</span><div class="ag-past" id="agPast" role="tablist" aria-label="會議"><button type="button" class="ag-pd" role="tab" data-md-pick="" aria-selected="${cur===td}">今天</button>${past.map(a=>`<button type="button" class="ag-pd" role="tab" data-md-pick="${esc(a.date)}" aria-selected="${a.date===cur}">${esc(fmt(a.date).slice(5))}</button>`).join("")}</div>
+    <span class="md-lab ag-ol">報告順序<span>拖曳調整</span></span><div class="ag-chips">${list.map((it,i)=>`<button type="button" class="ag-dp${agEmpty(it)?" is-alert":""}" data-md-sel="${esc(it.dept)}" aria-pressed="${it.dept===AG.sel}" title="${agEmpty(it)?"還沒有報告事項":"拖曳可以換報告順序"}"><span class="ag-no num">${i+1}</span><span class="ag-dn">${esc(it.deptName)}</span>${agEmpty(it)?'<span class="ag-miss">未交</span>':""}${grip}</button>`).join("")}</div>
+    <div class="ag-pres${pres?" on":""}"><span class="ag-pres-t" id="agPresT">會長室報告</span><button type="button" class="sw${pres?" on":""}" role="switch" aria-checked="${pres}" aria-labelledby="agPresT" data-ag-pres><i></i></button></div>
   </div></div>`;
 }
 /* 右邊兩塊：標題旁寫現在是哪個部門，內容照選到的那一段畫 */
 function agNoteHTML(it){
   if(!it)return `<p class="sub">點左邊的部門，或點中間文件裡的一段，這裡就能編輯那個部門的內容。</p>`;
-  const last=agItems().find(x=>x.dept===it.dept),fsOk=fsMode()&&deptSourceOf(it.dept)==="firestore",extra=it.extra||[],d=esc(it.dept);
-  if(AG.mode!=="minutes"){   /* 會議資料（合併議程）：只確保議程完整——這個部門的議程文字 */
-    const miss=agList(AG.doc).filter(agEmpty).map(i=>i.deptName);
-    return `<label class="ag-fl">${esc(it.deptName)}的議程文字</label><textarea class="ag-rec" id="agTx" data-agd="${d}" maxlength="6000" rows="6" placeholder="沒有要報告的卡片時，可以在這裡手動輸入／貼上這個部門的文字">${esc(it.text||"")}</textarea>
-    <div class="ag-btns ag-btns2"><button type="button" class="wk-d" data-md-refresh${last&&last.w?"":" disabled"}>換成最新週報</button><button type="button" class="wk-d" data-md-clear${String(it.text||"").trim()?"":" disabled"}>清空文字</button></div>
-    <p class="sub">${miss.length?`還沒有議程的部門：${esc(miss.join("、"))}（紅色）`:"每個部門都有議程了"}。</p>`;
-  }
+  const fsOk=fsMode()&&deptSourceOf(it.dept)==="firestore",extra=it.extra||[],d=esc(it.dept);
+  if(AG.mode!=="minutes")   /* 會議資料（合併議程）：右邊只有一塊編輯區＝這個部門印在紙上的文字（2026-12-07 DievE：右邊只要刷新鈕跟編輯區；換成最新週報＝標題列的「刷新」） */
+    return `<textarea class="ag-rec ag-tx" id="agTx" data-agd="${d}" maxlength="6000" aria-label="${esc(it.deptName)}的報告文字" placeholder="${esc(it.deptName)}還沒有報告文字，可以在這裡直接輸入或貼上">${esc(it.text||"")}</textarea>`;
   return `<label class="ag-fl">${esc(it.deptName)}的記錄</label><textarea class="ag-rec" id="agRec" data-agd="${d}" maxlength="2000" rows="4" placeholder="會議中的純文字記錄（複製文字時帶出）">${esc(it.rec||"")}</textarea>
     <label class="ag-fl">臨時項目</label>
     ${extra.map((y,j)=>`<div class="ag-xi"><input class="ag-rec ag-one" data-agx="title" data-j="${j}" data-agd="${d}" maxlength="100" value="${esc(y.title||"")}" placeholder="臨時項目名稱"><button type="button" class="wk-d" data-md-xdel="${d}" data-j="${j}" aria-label="刪除臨時項目">刪除</button><textarea class="ag-rec" data-agx="note" data-j="${j}" data-agd="${d}" maxlength="1000" rows="2" placeholder="內容">${esc(y.note||"")}</textarea></div>`).join("")}
@@ -540,11 +554,12 @@ function agPick(dept,id){
 }
 /* 右邊兩塊：點哪一塊哪一塊放大 */
 function agFocus(rb){const r=$("#agRight");if(r&&rb&&r.dataset.focus!==rb)r.dataset.focus=rb}
-/* 「會議」分頁裡的入口卡：一小張白紙縮圖（標題、日期時間地點、各部門第一行），整張可點，點了打開 #agOv */
+/* 「會議」分頁裡的入口（2026-12-07 DievE：不要陽春的預覽框，直接放一張有微陰影的文件，點開翻轉到全螢幕才進會議資料頁）：
+   一張 A4 比例的小封面（單位、會議名稱、民國日期、幾條灰線代表內文、左下學生會標誌），下面一行狀態；整張可點，點了 openAgenda 的翻轉 */
 function agPeekHTML(){
-  const d=AG.doc,when=[fmt(d.date),d.time,d.place].filter(Boolean).map(esc).join("　");
-  const has=agList(d).filter(i=>!agEmpty(i)),rows=has.slice(0,4).map(i=>{const e=agEvs(i.dept)[0];return `<p><b>${esc(i.deptName)}</b>${esc(e?agCardView(i,e).name:String(i.text||i.rec||"").trim().split("\n")[0].slice(0,40))}</p>`}).join("");
-  return `<span class="ag-pk-p"><span class="ag-pk-t">${esc(d.title||"行政會議")}</span><span class="ag-pk-m">${when}</span>${rows||'<span class="ag-pk-e">還沒有部門報告</span>'}</span><span class="ag-pk-s">${agSaved()?`已存　${esc((d.at||"").slice(5,16))}`:"草稿：還沒存"}・${has.length} 個部門有報告</span>`;
+  const d=AG.doc,has=agList(d).filter(i=>!agEmpty(i)).length,all=agList(d).length;
+  return `<span class="ag-pk-p"><span class="ag-pk-org">南臺科技大學學生會</span><span class="ag-pk-t">${esc(d.title||"行政會議")}<small>會議資料</small></span><span class="ag-pk-m num">${esc(agRoc(d.date))}</span><span class="ag-pk-lines" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="ag-pk-logo">${suLogoColor("南臺科大學生會")}</span></span>
+    <span class="ag-pk-s">${agSaved()?`已存 ${esc((d.at||"").slice(5,16))}`:"草稿"}・${has}／${all} 個部門有報告</span>`;
 }
 function renderAgenda(){
   const e=$("#agEntry");if(!e||!$("#agOv"))return;e.hidden=!CFG.meeting;if(!CFG.meeting)return;
@@ -554,7 +569,7 @@ function renderAgenda(){
   if($("#agOv").hidden)return;   /* 還沒打開文件頁：只更新入口縮圖 */
   if(AG.ed)return;   /* 就地編輯中不重畫（游標才不會跳） */
   {const mn=AG.mode==="minutes",ov=$("#agOv");ov.dataset.mode=AG.mode;$("#agTitle").textContent=mn?"會議記錄":"行政會議資料";$("#agTitle").dataset.en=mn?"MINUTES":"AGENDA";
-   $("#agNoteT").textContent=mn?"會議記錄":"議程內容";$("#agRight").dataset.focus=mn?($("#agRight").dataset.focus||"card"):"note"}
+   $("#agNoteT").textContent=mn?"會議記錄":"編輯";$("#agRight").dataset.focus=mn?($("#agRight").dataset.focus||"card"):"note"}
   const y=$("#agDoc"),top=$("#agOv .ag-scroll").scrollTop;y.innerHTML=agDocHTML();$("#agOv .ag-scroll").scrollTop=top;agRenderTools();
   const ok=agList(AG.doc).some(agKeep);
   $("#agGo").disabled=AG.busy||!ok;$("#agCopy").disabled=!ok;$("#agPdf").disabled=!ok;{const d=$("#agDrive");d.hidden=!driveReady();d.disabled=!ok}
@@ -592,6 +607,63 @@ async function agEditStart(el){
   w.addEventListener("blur",()=>end(true));
   w.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();end(false)}else if(e.key==="Enter"&&(f.one||e.ctrlKey||e.metaKey)){e.preventDefault();end(true)}});
 }
+/* 封面時間膠囊：調一格（不重畫整頁，只換那一段的數字；停 0.8 秒後再重畫紙，內文的日期時間行跟著換） */
+const agP2=n=>String(n).padStart(2,"0");
+function agTmTick(sg,dir){
+  const m=AG_TM.exec(AG.doc.time||"");if(!m)return;
+  const v={h:+m[1],m:+m[2],eh:m[3]?+m[3]:null,em:m[4]?+m[4]:null},k=sg.dataset.agsg;
+  if(v[k]==null)return;
+  v[k]=k.endsWith("h")?(v[k]+dir+24)%24:(Math.round(v[k]/5)*5+dir*5+60)%60;
+  AG.doc.time=`${agP2(v.h)}:${agP2(v.m)}`+(v.eh!=null?`–${agP2(v.eh)}:${agP2(v.em)}`:"");
+  sg.textContent=agP2(v[k]);agChanged();
+  clearTimeout(AG.tmT);AG.tmT=setTimeout(()=>{if(!AG.ed)renderAgenda()},800);
+}
+/* 要先確認有編輯權限（沒登入會跳登入）；確認過記在 AG.tmOk，滾輪每一格才不會一直問 */
+async function agTmOk(){if(AG.tmOk)return true;if(AG.tmAsk)return false;AG.tmAsk=true;const ok=await agLogin();AG.tmAsk=false;AG.tmOk=ok;return ok}
+document.addEventListener("wheel",e=>{const sg=e.target.closest&&e.target.closest("#agDoc [data-agsg]");if(!sg||!e.deltaY)return;e.preventDefault();
+  if(!AG.tmOk){const d=e.deltaY<0?1:-1;agTmOk().then(ok=>{if(ok)agTmTick(sg,d)});return}
+  const now=performance.now();if(now-(AG.tmW||0)<70)return;AG.tmW=now;agTmTick(sg,e.deltaY<0?1:-1)},{passive:false});
+document.addEventListener("keydown",e=>{const sg=e.target.closest&&e.target.closest("#agDoc [data-agsg]");if(!sg||(e.key!=="ArrowUp"&&e.key!=="ArrowDown"))return;e.preventDefault();
+  agTmOk().then(ok=>{if(ok)agTmTick(sg,e.key==="ArrowUp"?1:-1)})});
+/* 手指按住一段上下滑：每 18px 一格（.sg 是 touch-action:none，畫面不會跟著捲） */
+document.addEventListener("pointerdown",e=>{const sg=e.pointerType==="touch"&&e.target.closest&&e.target.closest("#agDoc [data-agsg]");if(!sg)return;
+  const y0=e.clientY;let n=0;
+  const mv=m=>{const k=Math.trunc((y0-m.clientY)/18);if(k===n||!AG.tmOk)return;const d=k>n?1:-1;n=k;agTmTick(sg,d)};
+  const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);removeEventListener("pointercancel",up)};
+  agTmOk();addEventListener("pointermove",mv);addEventListener("pointerup",up);addEventListener("pointercancel",up)});
+/* 地點、主席標籤：點了在標籤下面跳出小框（輸入框＋快速選項）。開著的時候 AG.ed 佔著（紙不重畫）；
+   點選項、Enter、點框外面＝寫回，Esc＝不改；捲動也收起（寫回） */
+function agTagOpts(k){
+  if(k==="place")return labelsOf("地").slice(0,12).map(l=>({v:l.name,t:l.name}));
+  if(!Array.isArray(AT.members))return [];
+  return AT.members.filter(m=>m.active).sort((a,b)=>atRank(a.role)-atRank(b.role)||(a.dept||"").localeCompare(b.dept||"","zh-Hant")).slice(0,16).map(m=>({v:m.name,t:m.name,r:m.role}));
+}
+function agTagPopHTML(k,cur){
+  const o=agTagOpts(k);
+  return `<input class="md-in" maxlength="${AG_TAG[k].max}" value="${esc(cur)}" placeholder="輸入${AG_TAG[k].l}" aria-label="${AG_TAG[k].l}">
+    <div class="ag-tops">${o.map(x=>`<button type="button" class="ag-dp ag-top" data-agtv="${esc(x.v)}" aria-pressed="${x.v===cur}"><span class="ag-dn">${esc(x.t)}</span>${x.r?`<span class="ag-tr">${esc(x.r)}</span>`:""}</button>`).join("")}</div>
+    ${o.length?"":`<p class="sub">${k==="place"?"在標籤設定加「地」標籤，就會列在這裡":"點名名冊有人之後，這裡就能直接選"}</p>`}`;
+}
+async function agTagPop(btn){
+  if(AG.ed||!(await agLogin()))return;
+  const k=btn.dataset.agtag,cur=AG.doc[k]||"",ov=$("#agOv");
+  const pop=document.createElement("div");pop.className="ag-tpop";pop.setAttribute("role","dialog");pop.setAttribute("aria-label",AG_TAG[k].l);
+  pop.innerHTML=agTagPopHTML(k,cur);ov.append(pop);btn.classList.add("is-on");
+  const r=btn.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
+  pop.style.left=Math.max(8,Math.min(r.left,innerWidth-pw-8))+"px";pop.style.top=(r.bottom+6+ph>innerHeight-8?Math.max(8,r.top-6-ph):r.bottom+6)+"px";
+  if(!reduceMotion())pop.animate([{opacity:0,transform:"translateY(-6px) scale(.97)"},{opacity:1,transform:"none"}],{duration:MO.base,easing:MO.out});
+  const inp=pop.querySelector("input");inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);
+  let done=false;AG.ed={el:btn,k,pop};
+  const end=v=>{if(done)return;done=true;AG.ed=null;btn.classList.remove("is-on");pop.remove();
+    removeEventListener("pointerdown",out,true);$("#agOv .ag-scroll").removeEventListener("scroll",sc);
+    if(v!=null&&v.trim()!==cur){AG.doc[k]=agCut(v,AG_TAG[k].max).trim();agChanged()}renderAgenda()};
+  const out=e=>{if(pop.contains(e.target))return;if(btn.contains(e.target))AG.tagShut=performance.now();end(inp.value)};   /* 再點同一顆標籤＝收起，不是收起又打開 */
+  const sc=()=>end(inp.value);
+  addEventListener("pointerdown",out,true);$("#agOv .ag-scroll").addEventListener("scroll",sc,{passive:true});
+  pop.addEventListener("click",e=>{const o=e.target.closest("[data-agtv]");if(o)end(o.dataset.agtv)});
+  inp.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();end(null)}else if(e.key==="Enter"){e.preventDefault();end(inp.value)}});
+  if(k==="chair"&&AT.members===undefined&&typeof atSee==="function"&&atSee())atLoad().then(()=>{if(!done){const q=pop.querySelector(".ag-tops");const t=document.createElement("div");t.innerHTML=agTagPopHTML(k,inp.value);q.replaceWith(t.querySelector(".ag-tops"));const p=pop.querySelector(".sub");if(p&&agTagOpts(k).length)p.remove()}});   /* 名冊還沒讀過：讀完補上選項 */
+}
 /* 改過：存過的自動存（停 0.9 秒），還沒存的留在草稿 */
 function agChanged(){if(agSaved()){clearTimeout(AG.t);AG.t=setTimeout(()=>agSaveDoc(true),900)}}
 async function agSaveDoc(quiet){
@@ -626,13 +698,10 @@ document.addEventListener("click",async e=>{
   if(t.closest("#agRight button")&&document.activeElement&&document.activeElement.blur)document.activeElement.blur();   /* 按鈕按下去後右邊要能重畫 */
   const tg=t.closest("[data-ag-tg]");if(tg){tg.closest(".ag-tools").classList.toggle("is-open");return}
   const pk=t.closest("[data-md-pick]");if(pk){clearTimeout(AG.t);AG.doc=agDraftOf(pk.dataset.mdPick||today());AG.sel="";renderAgenda();return}
-  const rf=t.closest("[data-md-refresh]");if(rf&&!rf.disabled){if(!(await agLogin()))return;const it=agItemOf(AG.sel),x=agItems().find(i=>i.dept===AG.sel);if(!it||!x||!x.w)return;
-    it.text=agCut(String(x.w.text),6000);it.weekDate=x.w.date;agChanged();renderAgenda();toast("已換成最新週報");return}
   const ps0=t.closest("[data-ag-pres]");if(ps0){if(!(await agLogin()))return;   /* 會長室要報告：開關只換 .on（滑動有過渡），再重畫紙與膠囊 */
     const want=!agPresOn(AG.doc);AG.doc.pres=want;ps0.classList.toggle("on",want);ps0.setAttribute("aria-checked",want);
     if(!want&&AG.sel===AG_PRES){AG.sel="";AG.card=""}
     agChanged();setTimeout(()=>{renderAgenda();if(want)agSelect(AG_PRES,true)},reduceMotion()?0:260);return}
-  const cl=t.closest("[data-md-clear]");if(cl&&!cl.disabled){if(!(await agLogin()))return;const it=agItemOf(AG.sel);if(!it)return;it.text="";agChanged();renderAgenda();return}
   const sc=t.closest("#agDoc [data-md]");if(sc){const it=t.closest("[data-agc]");if(it)agPick(sc.dataset.md,it.dataset.agc);else if(!t.closest("[data-ed],button"))agPick(sc.dataset.md,"")}
   const sg=t.closest("[data-agst]");if(sg){if(!(await agLogin()))return;const it=agItemOf(AG.sel);if(!it||!AG.card)return;it.cards={...(it.cards||{})};it.cards[AG.card]={...(it.cards[AG.card]||{}),stk:sg.dataset.agst};agChanged();renderAgenda();return}
   if(t.closest("[data-agreset]")&&!t.closest("[data-agreset]").disabled){if(!(await agLogin()))return;const it=agItemOf(AG.sel);if(!it||!AG.card)return;it.cards={...(it.cards||{})};delete it.cards[AG.card];agChanged();renderAgenda();return}
@@ -649,6 +718,11 @@ document.addEventListener("click",async e=>{
   if(t.closest("#agCopy")){navigator.clipboard.writeText(agDocText(AG.doc)).then(()=>toast("已複製議程與會議紀錄"),()=>toast("複製失敗"));return}
   if(t.closest("#agGo")){clearTimeout(AG.t);agSaveDoc(false);return}
   if(t.closest("#agPull")){agPull();return}
+  const ts=t.closest("#agDoc [data-agtset]");if(ts){if(!(await agLogin()))return;   /* 加上時間（預設 12:00）／加上結束時刻（開始後一小時） */
+    const m=AG_TM.exec(AG.doc.time||"");AG.doc.time=ts.dataset.agtset==="e"&&m?`${m[1]}:${m[2]}–${agP2((+m[1]+1)%24)}:${m[2]}`:"12:00";agChanged();renderAgenda();
+    const f=$(`#agDoc [data-agsg="${ts.dataset.agtset==="e"?"eh":"h"}"]`);if(f)f.focus();return}
+  const tc=t.closest("#agDoc [data-agtclr]");if(tc){if(!(await agLogin()))return;const m=AG_TM.exec(AG.doc.time||"");AG.doc.time=tc.dataset.agtclr==="e"&&m?`${m[1]}:${m[2]}`:"";agChanged();renderAgenda();return}
+  const tg2=t.closest("#agDoc [data-agtag]");if(tg2){if(performance.now()-(AG.tagShut||0)>400)agTagPop(tg2);return}
   if(t.closest("#agPdf")){if(!t.closest("#agPdf").disabled)agPrint();return}
   const ed=t.closest("[data-ed]");if(ed&&!t.closest("summary"))agEditStart(ed);
 });
@@ -657,8 +731,31 @@ document.addEventListener("keydown",e=>{const el=e.target;if(e.key==="Enter"&&el
 /* 會議資料自己一頁（#agOv，常駐在 body，打開才顯示）：跟編輯紀錄、工作報告同一種全螢幕頁，換頁動畫、返回鍵、Esc 都照那兩個的做法（Back.layers.agenda） */
 function openAgenda(mode){
   const ov=$("#agOv");if(!ov||!ov.hidden)return;AG.mode=mode==="minutes"?"minutes":"agenda";AG.card="";
-  const from=pageUnder(ov);ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();
-  renderAgenda();PageFx.swap(from,ov);
+  const from=pageUnder(ov),show=()=>{ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();renderAgenda();PageFx.swap(from,ov)};
+  const sheet=AG.mode==="agenda"&&$("#agPeek .ag-pk-p");
+  if(!sheet||reduceMotion()||!sheet.getClientRects().length)return show();
+  agFlip(sheet,()=>{ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();renderAgenda()});   /* 翻完背面已經蓋滿畫面：直接接上會議資料頁（不再播一般換頁，底下那頁才不會在淡出時透出來） */
+}
+/* 翻轉打開（DievE 2026-12-07）：入口那張小文件複製一份蓋在原位，一邊放大到整個畫面、一邊繞直軸翻 180°；
+   背面是頁面底色，翻完放大到全螢幕時直接接上會議資料頁，翻轉層再很快淡掉移除。
+   做法：翻轉層固定是整個視窗大小，用 transform 從小文件的位置與大小（translate＋scale3d，z 也一起縮，透視才不會在小的時候太誇張）變到原尺寸；
+   正面的內容照小文件原本的大小排版、再反向放大，起點看起來跟原本那張一模一樣。減少動態時直接換頁。 */
+function agFlip(sheet,show){
+  const r=sheet.getBoundingClientRect(),W=innerWidth,H=innerHeight,sx=r.width/W,sy=r.height/H;
+  const fx=document.createElement("div");fx.className="ag-flip";fx.setAttribute("aria-hidden","true");
+  fx.innerHTML=`<div class="ag-flip-c"><div class="ag-flip-f"><span class="ag-pk-p">${sheet.innerHTML}</span></div><div class="ag-flip-b"></div></div>`;
+  document.body.append(fx);
+  const c=fx.firstChild,f=c.firstChild;
+  f.style.width=r.width+"px";f.style.height=r.height+"px";f.style.transform=`scale(${1/sx},${1/sy})`;
+  sheet.style.visibility="hidden";
+  const tx=r.left+r.width/2-W/2,ty=r.top+r.height/2-H/2,P=`perspective(${Math.round(Math.max(W,H)*2.2)}px) `;   /* 透視距離跟畫面大小走：翻到一半時不會變成很尖的楔形 */
+  const a=c.animate([
+    {transform:`${P}translate(${tx}px,${ty}px) scale3d(${sx},${sy},${sx}) rotateY(0deg)`,borderRadius:`${4/sx}px / ${4/sy}px`},
+    {transform:`${P}translate(${tx*.55}px,${ty*.55}px) scale3d(${sx+(1-sx)*.35},${sy+(1-sy)*.35},${sx+(1-sx)*.35}) rotateY(-90deg)`,offset:.42},
+    {transform:`${P}translate(0px,0px) scale3d(1,1,1) rotateY(-180deg)`,borderRadius:"0px"}
+  ],{duration:MO.layout+120,easing:"cubic-bezier(.5,0,.15,1)",fill:"forwards"});
+  const end=()=>{sheet.style.visibility="";show();fx.animate([{opacity:1},{opacity:0}],{duration:MO.fast,easing:MO.out,fill:"forwards"}).finished.then(()=>fx.remove(),()=>fx.remove())};
+  a.finished.then(end,end);
 }
 function closeAgenda(instant){
   const ov=$("#agOv");if(!ov||ov.hidden)return;Back.closed("agenda");
@@ -671,7 +768,8 @@ document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.tar
 document.addEventListener("focusin",e=>{const rb=e.target.closest&&e.target.closest("#agRight [data-rb]");if(rb)agFocus(rb.dataset.rb)});
 
 /* 左邊窄欄：滑鼠滾輪本來就能捲；滑鼠按住拖曳也能上下捲（拖超過 5px 就不算點擊）。
-   部門膠囊長按 0.35 秒（手指或滑鼠）就浮起來，上下拖到想要的位置放開＝換議程裡的報告順序（紙上跟著換、存過的自動存）；長按前手指先動＝只是捲頁 */
+   報告順序的部門列：滑鼠按住直接上下拖（動超過 4px 就浮起來），手指長按 0.35 秒浮起來，拖到想要的位置放開＝換議程裡的報告順序（紙上跟著換、編號重排、存過的自動存）；
+   手指長按前先動＝只是捲頁 */
 document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#agLeft [data-md-sel]"))e.preventDefault()});
 document.addEventListener("pointerdown",e=>{
   const l=e.target.closest&&e.target.closest("#agLeft");if(!l||e.button)return;
@@ -680,7 +778,7 @@ document.addEventListener("pointerdown",e=>{
   let mode="",timer=0,moved=false;
   const chips=()=>[...l.querySelectorAll("[data-md-sel]")];
   const tm=ev=>{if(mode==="drag")ev.preventDefault()};
-  const noclick=()=>addEventListener("click",x=>{x.stopPropagation();x.preventDefault()},{capture:true,once:true});
+  const noclick=()=>{const k=x=>{x.stopPropagation();x.preventDefault()};addEventListener("click",k,{capture:true,once:true});setTimeout(()=>removeEventListener("click",k,true),300)};   /* 只擋放開時那一下點擊；放開在別的元素上沒有點擊時，不要留著擋下一次 */
   const place=m=>{   /* 浮起來的膠囊跟著指標；用排版位置（不受滑動動畫影響）算指標在第幾格，換格就把膠囊移過去（其他顆滑過去） */
     const all=chips(),op=pill.offsetParent||l,h=pill.offsetHeight,top0=all[0].offsetTop,step=all.length>1?all[1].offsetTop-all[0].offsetTop:h+5;
     const rel=m.clientY-op.getBoundingClientRect().top+(op.scrollTop||0),idx=Math.max(0,Math.min(all.length-1,Math.round((rel-top0-h/2)/step))),cur=all.indexOf(pill);
@@ -689,8 +787,10 @@ document.addEventListener("pointerdown",e=>{
       all.forEach(c=>{if(c===pill)return;const d=before.get(c)-c.getBoundingClientRect().top;if(d&&!reduceMotion())c.animate([{transform:`translateY(${d}px)`},{transform:"none"}],{duration:MO.fast,easing:MO.out})})}
     pill.style.transform="";const r=pill.getBoundingClientRect();pill.style.transform=`translateY(${m.clientY-(r.top+r.height/2)}px)`;
   };
+  const lift=()=>{mode="drag";pill.classList.add("is-drag");l.classList.add("is-dragging");if(navigator.vibrate)try{navigator.vibrate(12)}catch(_){}};
   const mv=m=>{
     if(mode==="drag"){place(m);return}
+    if(pill&&mouse&&!moved&&Math.abs(m.clientY-y0)>4){clearTimeout(timer);moved=true;lift();place(m);return}   /* 滑鼠：按住拖就是換順序，不用等長按 */
     if(Math.abs(m.clientY-y0)>(mouse?5:8)||Math.abs(m.clientX-x0)>8){
       moved=true;clearTimeout(timer);
       if(mode!=="scroll"){if(canScroll)mode="scroll";else{stop();return}}
@@ -707,7 +807,7 @@ document.addEventListener("pointerdown",e=>{
     AG.doc.items.sort((a,b)=>(order.indexOf(a.dept)+1||99)-(order.indexOf(b.dept)+1||99));   /* 不在膠囊列的（關掉的會長室）排最後 */
     agChanged();renderAgenda();
   };
-  if(pill){timer=setTimeout(()=>{if(moved)return;mode="drag";pill.classList.add("is-drag");l.classList.add("is-dragging");if(navigator.vibrate)try{navigator.vibrate(12)}catch(_){}},350)}
+  if(pill){timer=setTimeout(()=>{if(!moved)lift()},350)}
   else if(!canScroll)return;
   addEventListener("pointermove",mv);addEventListener("pointerup",up);addEventListener("pointercancel",up);document.addEventListener("touchmove",tm,{passive:false});
 });

@@ -56,17 +56,17 @@ const SHELL_HTML=`<div class="pager" id="pager">
       <!-- 秘書處：會議資料入口（「會議」分頁只有「會議資料」「點名」兩個區塊；點進會議資料才打開自己一個頁面 #agOv，meeting.js 的 renderAgenda。
            2026-12-06（DievE：會議記錄也先拿掉）：「會議記錄」入口（#mnEntry）從畫面拿掉；議程裡已寫的記錄、結論資料不動） -->
       <section class="panel follow-panel meet-panel ag-entry" id="agEntry" aria-labelledby="agH" hidden>
-        <div class="panel-head"><h2 class="sec-h" id="agH" data-en="AGENDA">會議資料</h2><span class="ag-open-t">開啟文件 ›</span></div>
+        <div class="panel-head"><h2 class="sec-h" id="agH" data-en="AGENDA">會議資料</h2></div>
         <div class="ag-peek" id="agPeek" role="button" tabindex="0" aria-label="開啟行政會議資料"></div>
       </section>
       <div class="ag-ov" id="agOv" role="dialog" aria-modal="true" aria-label="行政會議資料" hidden>
-        <div class="anim-top" data-fx-keep><div class="anim-title"><b class="sec-h" id="agTitle" data-en="AGENDA">行政會議資料</b></div><div class="anim-ctl"><button type="button" class="icon" id="agPull">一鍵生成</button><button type="button" class="icon" id="agPdf">存成 PDF</button><button type="button" class="icon" id="agCopy">複製文字</button><button type="button" class="icon" id="agDrive" hidden>存到雲端</button><button type="button" class="primary" id="agGo">儲存</button><button type="button" id="agClose" aria-label="關閉行政會議資料">關閉</button></div></div>
+        <div class="anim-top" data-fx-keep><div class="anim-title"><b class="sec-h" id="agTitle" data-en="AGENDA">行政會議資料</b></div><div class="anim-ctl"><button type="button" class="icon" id="agPdf">存成 PDF</button><button type="button" class="icon" id="agCopy">複製文字</button><button type="button" class="icon" id="agDrive" hidden>存到雲端</button><button type="button" class="primary" id="agGo">儲存</button><button type="button" id="agClose" aria-label="關閉行政會議資料">關閉</button></div></div>
         <div class="ag-scroll">
           <div class="ag-wrap">
             <aside class="ag-tools ag-left" id="agLeft" aria-label="會議與部門報告"></aside>
             <div class="ag-center"><article class="md-doc ag-paper" id="agDoc" spellcheck="false"></article></div>
             <aside class="ag-right" id="agRight" data-focus="card" aria-label="文字備註與卡片編輯">
-              <section class="ag-rb ag-note" data-rb="note"><h3 class="ag-rh"><span id="agNoteT">文字備註</span><span class="ag-rd" id="agNoteD"></span></h3><div class="ag-rbi" id="agNoteBody"></div></section>
+              <section class="ag-rb ag-note" data-rb="note"><h3 class="ag-rh"><span id="agNoteT">文字備註</span><span class="ag-rd" id="agNoteD"></span><button type="button" class="icon ag-pull" id="agPull">刷新</button></h3><div class="ag-rbi" id="agNoteBody"></div></section>
               <section class="ag-rb ag-cardbox" data-rb="card"><h3 class="ag-rh"><span>卡片編輯</span><span class="ag-rd" id="agCardD"></span></h3><div class="ag-rbi" id="agCardBody"></div></section>
             </aside>
           </div>

@@ -1,5 +1,5 @@
 /* 會議資料手機版（2026-12-07，DievE：手機上存成 PDF 下載不下來、介面多處被切）：
-   頁首五顆按鈕一整列不超出（412、360 寬）；選到的紅膠囊外框環畫在膠囊裡；有週報文字的部門不再另列要報告的卡片（不重複）；
+   頁首四顆按鈕一整列不超出（412、360 寬）；沒交的部門列有紅點「未交」；有週報文字的部門不再另列要報告的卡片（不重複）；
    長的提示訊息寬度可到畫面寬減 32px（不是半個畫面）；紙面黑體、封面欄位原地編輯沒有框；存成 PDF 的檔名照正式檔命名；安卓 App 裡改叫 CouncilApp.print、舊版 App 提示更新。
    GitHub API 用 common.js 模擬，固定 8300 埠。SHOTS＝截圖資料夾。壞了以非 0 結束 */
 const c=require('./common');c.q='?d=secretariat';const OUT=process.env.SHOTS||'.';(async()=>{const {b,mk,login,st}=await c.setup();
@@ -17,10 +17,10 @@ await p.evaluate(([o,r])=>{localStorage.setItem('workboard:ghtoken','T');localSt
 await p.evaluate(()=>setSection('agenda',{instant:true}));await p.waitForTimeout(1500);
 await p.click('#agPeek');await p.waitForTimeout(1500);
 const bt=await p.evaluate(()=>{const b=[...document.querySelectorAll('#agOv .anim-ctl button')].filter(x=>x.getClientRects().length).map(x=>x.getBoundingClientRect());return {n:b.length,rows:new Set(b.map(r=>Math.round(r.top))).size,l:Math.min(...b.map(r=>r.left)),r:Math.max(...b.map(r=>r.right)),clip:[...document.querySelectorAll('#agOv .anim-ctl button')].some(x=>x.getClientRects().length&&x.scrollWidth>x.clientWidth+1)}});
-A(bt.n===5&&bt.rows===1&&bt.l>=0&&bt.r<=w&&!bt.clip,w+'：頁首五顆按鈕一整列、不超出畫面、字沒被切 '+JSON.stringify(bt));
+A(bt.n===4&&bt.rows===1&&bt.l>=0&&bt.r<=w&&!bt.clip,w+'：頁首四顆按鈕一整列、不超出畫面、字沒被切 '+JSON.stringify(bt));
 await p.click('[data-ag-tg]');await p.waitForTimeout(900);
-const ring=await p.evaluate(()=>{const x=document.querySelector('.ag-chips .wk-d.is-alert');x.setAttribute('aria-pressed','true');return getComputedStyle(x).boxShadow});
-A(/inset/.test(ring),w+'：選到的紅膠囊外框環畫在膠囊裡（不會被收合區切掉） '+ring);
+const ring=await p.evaluate(()=>{const x=document.querySelector('.ag-chips .ag-dp.is-alert'),r=x.getBoundingClientRect(),l=document.querySelector('#agLeft').getBoundingClientRect();return {miss:!!x.querySelector('.ag-miss'),in:r.left>=l.left&&r.right<=l.right}});
+A(ring.miss&&ring.in,w+'：沒交的部門列有「未交」紅點、整列在收合區裡不被切 '+JSON.stringify(ring));
 const d=await p.evaluate(()=>{const s=x=>document.querySelector(`#agDoc [data-md=${x}]`);return {mkItems:s('marketing').querySelectorAll('.md-item').length,mkWk:!!s('marketing').querySelector('.md-wk'),mkTx:s('marketing').textContent,finItems:s('finance').querySelectorAll('.md-item').length,finTx:s('finance').textContent,copy:agDocText(AG.doc)}});
 A(d.mkWk&&d.mkItems===0,w+'：有週報文字的部門不再另列要報告的卡片');
 A(/（一）完成事項[\s\S]*衛生棉補給站點[\s\S]*（二）週例行政工作回報[\s\S]*數位校務改革/.test(d.mkTx),w+'：舊格式的週報放進來時完成事項換到前面、重新編（一）（二）');
@@ -33,8 +33,8 @@ if(w===412)await p.screenshot({path:`${OUT}/agm1_${w}.png`});
 /* 紙面字型（2026-12-07 改黑體）：紙與封面欄位都用 Noto Sans TC；封面欄位在紙上原地編輯（同字型同大小、沒有框） */
 const ft=await p.evaluate(()=>getComputedStyle(document.querySelector('.ag-paper')).fontFamily);
 A(/^"Noto Sans TC"/.test(ft)&&!/Kai|標楷/.test(ft),w+'：紙面是黑體 '+ft);
-await p.evaluate(()=>document.querySelector('[data-ed=place]').scrollIntoView({block:'center'}));await p.waitForTimeout(300);
-await p.click('[data-ed=place]');await p.waitForTimeout(400);
+await p.evaluate(()=>document.querySelector('[data-ed=term]').scrollIntoView({block:'center'}));await p.waitForTimeout(300);
+await p.click('[data-ed=term]');await p.waitForTimeout(400);
 const ie=await p.evaluate(()=>{const i=document.querySelector('.ag-paper .md-in'),c=getComputedStyle(i),pc=getComputedStyle(i.parentElement.parentElement);return {fam:c.fontFamily===pc.fontFamily,size:c.fontSize===pc.fontSize,bd:c.borderTopWidth,bg:c.backgroundColor,ol:c.outlineStyle}});
 A(ie.fam&&ie.size&&ie.bd==='0px'&&ie.bg==='rgba(0, 0, 0, 0)'&&ie.ol==='none',w+'：封面欄位原地編輯：同字型同大小、沒有外框底色 '+JSON.stringify(ie));
 await p.keyboard.press('Escape');await p.waitForTimeout(400);

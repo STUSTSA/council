@@ -2799,18 +2799,31 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
    手機（1000px 以下）：單欄，左欄收成一列可展開的標題（.ag-tg，grid-template-rows 0fr↔1fr 展開），白紙在中間、右邊兩塊在白紙下面，不放大縮小。 */
 #agDrive[hidden]{display:none}   /* 還沒設定雲端硬碟時藏起來（.icon 的 display 會蓋過 hidden 屬性） */
 .ag-entry .panel-head{margin-bottom:10px}
-.ag-open-t{font-size:13px;color:var(--muted)}
-.ag-peek{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;cursor:pointer;border-radius:6px;outline:0}
 #agOv[data-mode="agenda"] .ag-cardbox,#agOv[data-mode="minutes"] :is(#agPull,#agPdf){display:none}   /* 會議資料（合併議程）只有一塊右欄；會議記錄才有卡片編輯 */
-.ag-peek:focus-visible{box-shadow:0 0 0 2px var(--ink)}
-.ag-pk-p{position:relative;display:grid;width:100%;box-sizing:border-box;text-align:left;gap:3px;max-height:150px;overflow:hidden;padding:16px 20px;border-radius:6px;background:var(--blk);color:var(--ink);box-shadow:0 6px 24px rgba(0,0,0,.2)/* 例外：陰影黑 */;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent);transition:transform var(--mo-base) var(--mo-spring)}
-.ag-peek:hover .ag-pk-p,.ag-peek:focus-visible .ag-pk-p{transform:translateY(-2px)}
-.ag-pk-t{font-size:16px;font-weight:600}
-.ag-pk-m{font-size:12px;color:var(--muted);margin-bottom:6px}
-.ag-pk-p p{margin:0;font-size:12.5px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ag-pk-p p b{display:inline-block;min-width:4.5em;margin-right:8px;font-weight:600}
-.ag-pk-e{font-size:12.5px;color:var(--muted)}
-.ag-pk-s{font-size:12px;color:var(--muted)}
+/* 入口：一張有微陰影的小文件（2026-12-07 DievE：不要陽春的預覽框）。A4 比例、置中，樣子是封面縮小版；滑過浮起一點、陰影變深；點了翻轉放大（.ag-flip） */
+.ag-peek{display:grid;justify-items:center;gap:12px;padding:6px 0 4px;cursor:pointer;outline:0;-webkit-tap-highlight-color:transparent}
+.ag-pk-p{position:relative;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;width:min(220px,58vw);aspect-ratio:210/297;padding:30px 18px 0;border-radius:4px;background:var(--blk);color:var(--ink);text-align:center;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  box-shadow:0 1px 2px rgba(0,0,0,.08),0 8px 22px rgba(0,0,0,.12)/* 例外：陰影黑（微陰影） */;transition:transform var(--mo-base) var(--mo-spring),box-shadow var(--mo-base) var(--mo-out)}
+.ag-peek:hover .ag-pk-p,.ag-peek:focus-visible .ag-pk-p{transform:translateY(-3px);box-shadow:0 2px 4px rgba(0,0,0,.08),0 14px 32px rgba(0,0,0,.16)/* 例外：陰影黑 */}
+.ag-peek:active .ag-pk-p{transform:scale(.98)}
+.ag-peek:focus-visible .ag-pk-p{outline:2px solid var(--ink);outline-offset:4px}
+.ag-pk-org{font-size:7.5px;letter-spacing:.12em;color:var(--muted)}
+.ag-pk-t{margin-top:18px;font-size:15px;font-weight:700;line-height:1.3;letter-spacing:.04em}
+.ag-pk-t small{display:block;margin-top:2px;font-size:10px;font-weight:500;letter-spacing:.2em;color:var(--muted)}
+.ag-pk-m{margin-top:14px;font-size:8.5px;color:var(--muted)}
+.ag-pk-lines{display:grid;justify-items:center;gap:5px;width:100%;margin-top:26px}
+.ag-pk-lines i{display:block;width:62%;height:3px;border-radius:2px;background:var(--hair)}
+.ag-pk-lines i:nth-child(2){width:48%}.ag-pk-lines i:nth-child(3){width:56%}.ag-pk-lines i:nth-child(4){width:38%}
+.ag-pk-logo{position:absolute;left:16px;bottom:14px;width:52px;height:auto}
+.ag-pk-logo svg{display:block;width:100%;height:auto}
+.ag-pk-s{font-size:12.5px;color:var(--muted)}
+/* 翻轉打開（meeting.js 的 agFlip）：蓋在整個畫面上的一層，裡面一張卡片從小文件的位置翻 180° 放大到全螢幕；正面＝小文件、背面＝頁面底色 */
+.ag-flip{position:fixed;inset:0;z-index:95;pointer-events:none}
+.ag-flip-c{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.ag-flip-f,.ag-flip-b{position:absolute;inset:0;overflow:hidden;border-radius:inherit;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.ag-flip-f{right:auto;bottom:auto;transform-origin:0 0}
+.ag-flip-f>.ag-pk-p{width:100%;height:100%;transition:none}
+.ag-flip-b{background:var(--bg);box-shadow:inset 0 0 0 1px var(--hair);transform:rotateY(180deg)}
 .ag-wrap{display:grid;grid-template-columns:minmax(112px,150px) minmax(0,1fr) minmax(0,1fr);gap:16px;height:max(520px,calc(100dvh - 150px - var(--sa-top)));margin-bottom:8px}
 .ag-center{min-width:0;min-height:0;overflow:auto;padding:10px 16px 24px}
 /* 紙面（2026-12-07 第六版，DievE：改成黑體，排版照 Claude 的想法排乾淨，架構不變）：封面、目錄、內文（壹 主席致詞、貳 各部門工作報告「一、 部門」、參 臨時動議、肆 散會）照舊，
@@ -2829,13 +2842,12 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-pn{position:absolute;left:0;right:0;top:calc(10 * var(--pt));text-align:center;letter-spacing:.1em}
 .ag-logo{position:absolute;left:calc(42 * var(--pt));bottom:calc(20 * var(--pt));display:block;width:calc(53 * var(--pt));height:calc(18 * var(--pt))}
 .ag-logo svg{width:100%;height:100%}
-/* 封面：單位一行灰色小字、會議名稱 26pt 粗、一條短粗線，下面四行欄位（左欄標籤灰、右欄內容，換行對齊內容），整塊置中；左下大標誌 */
+/* 封面：單位一行灰色小字、會議名稱 26pt 粗（標題下的短粗線 2026-12-07 DievE 說拿掉），下面四行欄位（左欄標籤灰、右欄內容，換行對齊內容），整塊置中；左下大標誌 */
 .ag-cover{padding-top:calc(64 * var(--pt))}
 .ag-cover .ag-logo{bottom:calc(26 * var(--pt));width:calc(73 * var(--pt));height:calc(25 * var(--pt))}
 .ag-cv-mid{width:min(100%,calc(360 * var(--pt)));margin:calc(230 * var(--pt)) auto 0}
 .ag-cv-org{margin:0;text-align:center;font-size:calc(10.5 * var(--pt));letter-spacing:.14em;color:var(--muted);line-height:1.4}
-.ag-cv-h{margin:calc(14 * var(--pt)) 0 0;text-align:center;font-size:calc(26 * var(--pt));font-weight:700;letter-spacing:.04em;line-height:1.3}
-.ag-cv-mid hr{width:calc(40 * var(--pt));border:0;border-top:calc(2 * var(--pt)) solid var(--ink);margin:calc(24 * var(--pt)) auto calc(30 * var(--pt))}
+.ag-cv-h{margin:calc(14 * var(--pt)) 0 calc(48 * var(--pt));text-align:center;font-size:calc(26 * var(--pt));font-weight:700;letter-spacing:.04em;line-height:1.3}
 .ag-cv-f{display:grid;grid-template-columns:calc(84 * var(--pt)) minmax(0,1fr);gap:0 calc(10 * var(--pt));margin:0 0 calc(8 * var(--pt));font-size:calc(11.5 * var(--pt));line-height:1.6}
 .ag-cv-f b{font-weight:500;font-size:calc(10 * var(--pt));letter-spacing:.06em;color:var(--muted);line-height:calc(11.5 * 1.6 * var(--pt))}
 .ag-cv-f .md-e{padding:0 2px}
@@ -2860,22 +2872,40 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-paper textarea.md-in{display:block;width:100%}
 .ag-paper .md-in:focus{outline:0}
 
-.ag-tools{min-height:0;overflow:auto;border-radius:16px;padding:12px 10px;box-shadow:inset 0 0 0 1px var(--hair)}
+/* 左欄（2026-12-07 第二版，DievE：會議、部門順序、會長室那塊重新設計）：不包外框，三段由上而下——
+   會議：一排小膠囊（今天、之前幾場的日期），選到的反白；
+   報告順序：每個部門一列（.ag-dp）＝左邊報告序號、部門名、沒交的紅點「未交」、右邊拖曳把手；選到的反白；滑鼠按住直接拖、手指長按拖；
+   會長室報告：最下面一列開關，開了會長室排進報告順序。手機收成一列可展開的標題（.ag-tg，右邊寫幾個部門沒交）。 */
+.ag-tools{min-height:0;overflow:auto;padding:2px 4px 8px 0}
 .ag-tg{display:none;width:100%;align-items:center;gap:8px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.ag-tgn{font-size:12px;font-weight:400;color:var(--muted)}
 .ag-tg .ev-chev{margin-left:auto}
 .ag-tb{display:grid;grid-template-rows:1fr;transition:grid-template-rows var(--mo-base) var(--mo-out)}
 .ag-tbi{min-height:0}
 .ag-tbi>.md-lab:first-child{margin-top:0}
-.ag-tools .wk-depts{flex-direction:column;align-items:stretch;gap:5px;margin-bottom:6px}
-.ag-tools .wk-d{justify-content:flex-start;min-height:30px;padding:3px 10px 2px;font-size:12.5px;overflow-wrap:anywhere}
-.ag-chips .wk-d[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.ag-chips .wk-d{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.ag-chips .wk-d.is-alert{background:var(--prog-lo);border-color:var(--prog-lo);color:#fff}   /* 沒交報告的部門：整顆膠囊亮紅色 */
-.ag-chips .wk-d.is-alert[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px var(--bg)}   /* 選到的紅膠囊：外框環畫在膠囊裡面（畫在外面會被手機收合區的 overflow 切掉左右兩邊，2026-12-07） */
-.ag-chips .wk-d.is-drag{position:relative;z-index:3;pointer-events:none;transition:none;box-shadow:0 8px 22px color-mix(in srgb,#000 38%,transparent)}   /* 長按浮起、拖曳換報告順序 */
-.ag-pres{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--hair)}   /* 會長室要報告：部門膠囊下面一列小開關（.sw，樣式在「秘書處會議編輯的授權」段），預設關 */
-.ag-pres-t{font-size:12.5px;line-height:1.35;color:var(--muted)}
-.ag-left.is-dragging{overflow:hidden}
+.ag-tools .md-lab{margin:16px 0 8px}
+.ag-ol{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.ag-ol span{font-size:11px;letter-spacing:0;opacity:.75}
+.ag-past{display:flex;flex-wrap:wrap;gap:5px}
+.ag-pd{min-height:28px;padding:2px 11px 0;border:0;border-radius:999px;background:var(--blk2);color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer;transition:background-color var(--mo-fast) var(--mo-out),color var(--mo-fast) var(--mo-out)}
+.ag-pd[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+.ag-chips{position:relative;display:grid;gap:3px}   /* position:relative：拖曳時用列的 offsetTop 算位置（相對這一塊，不受外層捲動影響） */
+.ag-dp{display:flex;align-items:center;gap:8px;width:100%;min-height:38px;padding:0 8px 0 6px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;cursor:grab;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background-color var(--mo-fast) var(--mo-out),color var(--mo-fast) var(--mo-out)}
+.ag-dp:hover{background:var(--blk2)}
+.ag-dp[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.ag-no{flex:none;width:20px;font-size:11.5px;text-align:center;color:var(--muted)}
+.ag-dp[aria-pressed="true"] .ag-no{color:inherit;opacity:.6}
+.ag-dn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-miss{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--prog-lo)}   /* 沒交：紅點＋小字（以前整顆膠囊紅，太吵） */
+.ag-miss::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ag-dp[aria-pressed="true"] .ag-miss{color:color-mix(in srgb,var(--prog-lo) 70%,var(--bg))}
+.ag-grip{flex:none;width:8px;height:14px;fill:currentColor;opacity:.3;transition:opacity var(--mo-fast) var(--mo-out)}
+.ag-dp:hover .ag-grip{opacity:.6}
+.ag-dp.is-drag{position:relative;z-index:3;pointer-events:none;transition:none;cursor:grabbing;background:var(--blk);color:var(--ink);box-shadow:0 8px 22px color-mix(in srgb,#000 30%,transparent)}   /* 拖曳中：浮起來的一列 */
+.ag-left.is-dragging{overflow:hidden;cursor:grabbing}
+.ag-pres{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;margin-top:12px;padding:0 7px 0 12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--hair)}   /* 會長室報告：跟部門列對齊的一列開關（.sw，樣式在「秘書處會議編輯的授權」段），預設關 */
+.ag-pres-t{font-size:13px;line-height:1.35;white-space:nowrap;color:var(--muted);transition:color var(--mo-fast) var(--mo-out)}
+.ag-pres.on .ag-pres-t{color:var(--ink)}
 .ag-n{margin-left:6px}
 .ag-right{display:flex;flex-direction:column;gap:12px;min-height:0}
 .ag-rb{display:flex;flex-direction:column;min-height:56px;flex:1 1 0;overflow:hidden;border-radius:16px;padding:10px 14px;box-shadow:inset 0 0 0 1px var(--hair);cursor:pointer;transition:flex-grow var(--mo-slow) var(--mo-out),box-shadow var(--mo-base) var(--mo-out)}
@@ -2906,6 +2936,36 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-btns2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ag-btns .wk-d:disabled{opacity:.45;cursor:default}
 .ag-rb .sub{margin:6px 0 0;font-size:12px;line-height:1.6}
+/* 會議資料的右欄（2026-12-07 DievE：右邊只要刷新鈕跟編輯區）：標題列＝「編輯　部門名」＋右邊「刷新」（＝一鍵帶入各部門最新週報）；下面整塊是這個部門印在紙上的文字 */
+.ag-rh .ag-pull{margin-left:auto;align-self:center}
+#agOv[data-mode="agenda"] .ag-note .ag-rbi{display:flex;flex-direction:column}
+.ag-tx{flex:1;min-height:200px;padding:2px 0;border:0;border-radius:0;font-size:14px;line-height:1.75}
+.ag-tx:focus{outline:0}
+/* 封面的時間、地點、主席標籤（meeting.js 的 agTimeHTML／agTagHTML）：時間＝即時回報時間頁的膠囊（.te-pl／.sg，樣式在那一段），在紙上縮成跟字一樣高；
+   地點、主席＝跟卡片上人員標籤（.lc-tag）同一種淡底膠囊，前面一個小圖示；還沒填的是虛線框「加上…」。列印時全部只剩文字 */
+.ag-cv-f .te-pl,.ag-tag{height:auto;min-height:0;padding:calc(1.5 * var(--pt)) calc(8 * var(--pt));font-size:inherit;line-height:1.35;vertical-align:baseline}
+.ag-cv-f .sg{padding:calc(1 * var(--pt)) calc(2 * var(--pt));font-size:inherit;cursor:ns-resize}
+.ag-cv-f .sg:hover,.ag-cv-f .sg:focus-visible{background:color-mix(in srgb,var(--acc2) 22%,transparent);outline:0}
+.ag-tm{display:inline-flex;align-items:center;gap:calc(4 * var(--pt))}
+.ag-cv-f .md-date+.ag-tm,.ag-cv-f .md-date+.te-pl{margin-left:.6em}
+.ag-tdash{color:var(--muted)}
+.ag-cv-f .te-cx{top:calc(-5 * var(--pt));right:calc(-5 * var(--pt));width:calc(10 * var(--pt));height:calc(10 * var(--pt));min-height:0;box-shadow:0 0 0 calc(1 * var(--pt)) var(--blk)}   /* 紙上的清除鈕跟著紙縮小（手機上一直看得到，不能蓋住數字） */
+.ag-cv-f .te-cx .ico{width:calc(6 * var(--pt));height:calc(6 * var(--pt))}
+.ag-tag{display:inline-flex;align-items:center;gap:calc(4 * var(--pt));margin-left:calc(-2 * var(--pt));border:0;border-radius:999px;background:var(--blk2);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--mo-fast) var(--mo-out),box-shadow var(--mo-fast) var(--mo-out)}
+.ag-tag .ico{width:calc(10 * var(--pt));height:calc(10 * var(--pt));flex:none;color:var(--muted)}
+.ag-tag:hover,.ag-tag.is-on{box-shadow:inset 0 0 0 1px var(--ink)}
+.ag-tag.dsh{border:calc(1 * var(--pt)) dashed var(--rest);background:transparent;box-shadow:none;color:var(--muted)}
+.ag-tag.dsh:hover,.ag-tag.dsh.is-on{border-color:var(--ink);color:var(--ink)}
+.ag-tfree{padding:0 2px}
+/* 地點、主席的小框：輸入框＋快速選項（地點＝「地」標籤、主席＝點名名冊，職稱小字） */
+.ag-tpop{position:fixed;z-index:96;display:grid;gap:10px;width:min(280px,calc(100vw - 16px));max-height:min(360px,60vh);overflow:auto;box-sizing:border-box;padding:12px;border-radius:16px;background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--hair),0 12px 32px rgba(0,0,0,.18)/* 例外：陰影黑 */}
+.ag-tpop .md-in{padding:8px 10px;border:1px solid var(--hair);border-radius:10px;background:transparent}
+.ag-tpop .md-in:focus{outline:0;border-color:var(--ink)}
+.ag-tops{display:grid;gap:2px}
+.ag-top{cursor:pointer;min-height:34px;padding:0 10px}
+.ag-tr{flex:none;font-size:11.5px;color:var(--muted)}
+.ag-dp.ag-top[aria-pressed="true"] .ag-tr{color:inherit;opacity:.7}
+.ag-tpop .sub{margin:0;font-size:12px}
 .md-item{margin:0 -6px;padding:0 6px;border-radius:4px;cursor:pointer;transition:background-color var(--mo-base) var(--mo-out),box-shadow var(--mo-base) var(--mo-out)}   /* 文件裡一張報告卡：只是排好版的文字，點了選到那一張 */
 .md-item:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .md-item.is-sel{background:color-mix(in srgb,var(--ink) 6%,transparent);box-shadow:inset 3px 0 0 var(--ink)}
@@ -2927,7 +2987,8 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 @media (max-width:999px){
   .ag-wrap{grid-template-columns:minmax(0,1fr);gap:10px;height:auto}
   .ag-left{order:1}.ag-center{order:2;overflow:visible;padding:0}.ag-right{order:3}
-  .ag-tools{overflow:visible}
+  .ag-tools{overflow:visible;padding:10px 12px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--hair)}
+  .ag-tx{min-height:260px}
   .ag-tg{display:flex;min-height:28px}
   .ag-tools:not(.is-open) .ag-tb{grid-template-rows:0fr}
   .ag-tbi{overflow:hidden}
@@ -2964,7 +3025,8 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 @page agenda{size:A4;margin:64pt 42pt 56pt 42pt}
 @media print{
   body.ag-open{overflow:visible}
-  body.ag-open>:not(#agOv),#agOv>.anim-top,.ag-left,.ag-right,.ag-st,.ag-hd,.ag-ft,.ag-paper .md-ph,.md-hint,.md-sec::before{display:none}
+  body.ag-open>:not(#agOv),#agOv>.anim-top,.ag-left,.ag-right,.ag-st,.ag-hd,.ag-ft,.ag-paper .md-ph,.md-hint,.md-sec::before,.ag-tadd,.ag-tag.dsh,.ag-cv-f .te-cx,.ag-tag .ico,.ag-tpop{display:none}
+  .ag-cv-f .te-pl,.ag-tag,.ag-cv-f .sg{padding:0;border:0;background:none;box-shadow:none;color:inherit}   /* 封面的時間、地點、主席：只印文字 */
   body.ag-open #agOv{position:static;display:block;padding:0;background:#fff}   /* 例外：白紙（列印） */
   .ag-scroll{overflow:visible;padding:0}
   .ag-wrap{display:block;height:auto;margin:0}
