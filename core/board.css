@@ -73,9 +73,10 @@ body.log-open{overflow:hidden}
   button:hover{transform:none!important}
 }
 /* 被指到放大、按下縮回。自己有指到／按壓樣子的按鈕在這裡用 :not(:where()) 排除（權重不變，不用在各元件再蓋回去）：
-   今日／明日卡片（notify.js 的 ndPress 做按壓、指到只換底色）、海報月曆的日期（指到＝淡圓、按下 .pc-d:active）、月份選單的月份（指到只換底色）、完成紀錄的週疊卡標題（整張卡片的標題條，放大會蓋到別張） */
+   今日／明日卡片（notify.js 的 ndPress 做按壓、指到只換底色）、海報月曆的日期（指到＝淡圓、按下 .pc-d:active）、月份選單的月份（指到只換底色）、完成紀錄的週疊卡標題（整張卡片的標題條，放大會蓋到別張）、
+   會議資料左欄的部門列與標籤小框的選項（.ag-dp：整列寬的清單，指到只換底色；放大會超出會捲動的欄、被邊緣切出直線） */
 @media (hover:hover){
-  button:not(:where(.nd-card,.pc-d,.wks-h,.cal-pop button)):hover{transform:scale(1.05)}
+  button:not(:where(.nd-card,.pc-d,.wks-h,.cal-pop button,.ag-dp)):hover{transform:scale(1.05)}
 }
 button:not(:where(.nd-card,.wks-h)):active{transform:scale(.96)}
 button.ghost{border-color:var(--muted)}
@@ -2800,13 +2801,13 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 #agDrive[hidden]{display:none}   /* 還沒設定雲端硬碟時藏起來（.icon 的 display 會蓋過 hidden 屬性） */
 .ag-entry .panel-head{margin-bottom:10px}
 #agOv[data-mode="agenda"] .ag-cardbox,#agOv[data-mode="minutes"] :is(#agPull,#agPdf){display:none}   /* 會議資料（合併議程）只有一塊右欄；會議記錄才有卡片編輯 */
-/* 入口（2026-12-07 DievE 從四版挑 A；第三版：一張紙就好、排版接近參考圖的名片那塊、配色不要激進）：
-   白底細框的圓角框（.ag-peek，底色 --blk、1.5px --ink 框線，深淺模式都照主題）。左邊（.ag-pk-i）這次會議：大字會議名稱、日期時間地點、
-   交件進度條、n／N、部門小膠囊（交了＝實心，沒交＝外框＋紅點）、「打開會議資料」；右邊（.ag-pk-st）一張封面（.ag-pk-cv），斜 −8°、柔和陰影，
-   紙比框高、下緣被框切掉（框 overflow:hidden）。紙裡的字用 cqw 跟紙寬等比例，翻轉時複製出來的那張才一模一樣。
-   整塊可點；滑過時封面浮起、轉正一點。640px 以下：名稱與日期在左上，封面在右上被框的右緣切掉，進度、膠囊、按鈕整排在下面 */
-.ag-peek{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,44%);grid-template-areas:"i s";min-height:320px;overflow:hidden;box-sizing:border-box;border:1.5px solid var(--ink);border-radius:var(--r-lg);background:var(--blk);color:var(--ink);cursor:pointer;outline:0;-webkit-tap-highlight-color:transparent}
-.ag-peek:focus-visible{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
+/* 入口（2026-12-07 DievE 從四版挑 A；第三版：一張紙就好、排版接近參考圖的名片那塊、配色不要激進；第四版：線太複雜，能不畫線就不畫）：
+   沒有框線的圓角色塊（.ag-peek，底色＝頁面底色 --bg，在卡片裡像一塊凹下去的展示台；深淺模式都照主題）。左邊（.ag-pk-i）這次會議：大字會議名稱、日期時間地點、
+   n／N 個部門交了報告、部門小膠囊（交了＝實心，沒交＝卡片底色＋紅點，都不畫外框）、「打開會議資料」；右邊（.ag-pk-st）一張封面（.ag-pk-cv），斜 −8°、柔和陰影，
+   紙比框高、下緣被框切掉（框 overflow:hidden）。紙裡的字用 cqw 跟紙寬等比例，翻轉時複製出來的那張才一模一樣；封面上沒填的欄位不畫。
+   整塊可點；滑過時封面浮起、轉正一點。640px 以下：名稱與日期在左上，封面在右上被框的右緣切掉，交件數、膠囊、按鈕整排在下面 */
+.ag-peek{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,44%);grid-template-areas:"i s";min-height:320px;overflow:hidden;border-radius:var(--r-lg);background:var(--bg);color:var(--ink);cursor:pointer;outline:0;-webkit-tap-highlight-color:transparent}
+.ag-peek:focus-visible{box-shadow:0 0 0 3px var(--blk),0 0 0 5px var(--ink)}
 .ag-pk-st{grid-area:s;position:relative;display:block;--w:clamp(210px,21vw,280px)}
 .ag-pk-p{position:absolute;display:block;box-sizing:border-box;width:var(--w);aspect-ratio:210/297;border-radius:3px;background:var(--blk);color:var(--ink);container-type:inline-size;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
   box-shadow:0 1px 3px rgba(0,0,0,.08),0 14px 34px rgba(0,0,0,.14)/* 例外：陰影黑（柔和） */;transition:transform var(--mo-slow) var(--mo-spring),box-shadow var(--mo-base) var(--mo-out)}
@@ -2822,7 +2823,6 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-pk-f{display:grid;grid-template-columns:26cqw minmax(0,1fr);align-items:center;font-size:3.3cqw;line-height:1.4}
 .ag-pk-f em{font-style:normal;font-size:2.8cqw;color:var(--muted)}
 .ag-pk-f span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ag-pk-f i{display:block;width:60%;height:1.4cqw;border-radius:1cqw;background:var(--hair)}   /* 還沒填的欄位：灰條 */
 .ag-pk-logo{position:absolute;left:7cqw;bottom:6cqw;width:22cqw}
 .ag-pk-logo svg{display:block;width:100%;height:auto}
 /* 左邊：這次會議 */
@@ -2831,13 +2831,11 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-pk-k{font-size:12px;letter-spacing:.12em;color:var(--muted)}
 .ag-pk-h{font-size:clamp(24px,3vw,36px);font-weight:700;letter-spacing:.04em;line-height:1.25}
 .ag-pk-d{font-size:14px;color:var(--muted)}
-.ag-pk-bar{display:block;height:6px;border-radius:999px;background:var(--blk2);overflow:hidden}
-.ag-pk-bar i{display:block;width:var(--p);height:100%;border-radius:inherit;background:var(--ink)}
 .ag-pk-s{font-size:13px;color:var(--muted)}
 .ag-pk-s b{margin-right:2px;font-size:20px;font-weight:600;color:var(--ink)}
 .ag-pk-cs{display:flex;flex-wrap:wrap;gap:6px}
 .ag-pk-c{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:2px 12px 0;border-radius:999px;background:var(--ink);color:var(--bg);font-size:12.5px}   /* 交了：實心 */
-.ag-pk-c.miss{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--hair)}   /* 沒交：淡外框＋紅點 */
+.ag-pk-c.miss{background:var(--blk);color:var(--ink)}   /* 沒交：卡片底色＋紅點（不畫外框） */
 .ag-pk-c.miss::before{content:"";width:6px;height:6px;margin-top:-2px;border-radius:50%;background:var(--late)}
 .ag-pk-go{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:40px;margin-top:4px;padding:0 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600}
 .ag-pk-go span{transition:transform var(--mo-base) var(--mo-spring)}
@@ -2908,23 +2906,25 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 /* 左欄（2026-12-07 第二版，DievE：會議、部門順序、會長室那塊重新設計）：不包外框，三段由上而下——
    會議：一排小膠囊（今天、之前幾場的日期），選到的反白；
    報告順序：每個部門一列（.ag-dp）＝左邊報告序號、部門名、沒交的紅點「未交」、右邊拖曳把手；選到的反白；滑鼠按住直接拖、手指長按拖；
-   會長室報告：最下面一列開關，開了會長室排進報告順序。手機收成一列可展開的標題（.ag-tg，右邊寫幾個部門沒交）。 */
-.ag-tools{min-height:0;overflow:auto;padding:2px 4px 8px 0}
+   會長室報告：最下面一列開關（不包框，跟部門列同高同內距），開了會長室排進報告順序。手機收成一列可展開的標題（.ag-tg，右邊寫幾個部門沒交）。
+   這一欄自己捲動：不畫任何超出列範圍的陰影或提示泡泡（會被欄的邊緣切出直線，2026-12-07 DievE：很多裁切痕跡）；
+   列高 34px，九列（含會長室）加兩排會議膠囊在最矮的 520px 也放得下；真的放不下時上下緣淡出，不是一刀切掉；左右留 4px 給鍵盤焦點框。 */
+.ag-tools{min-height:0;overflow:auto;padding:6px 4px 12px;-webkit-mask-image:linear-gradient(transparent,#000 6px,#000 calc(100% - 12px),transparent);mask-image:linear-gradient(transparent,#000 6px,#000 calc(100% - 12px),transparent)}
 .ag-tg{display:none;width:100%;align-items:center;gap:8px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
-.ag-tgn{font-size:12px;font-weight:400;color:var(--muted)}
+.ag-tgn{margin-left:8px;font-size:12px;font-weight:400;color:var(--muted)}   /* 手機標題列右邊的「n 個部門沒交」：跟標題空一格 */
 .ag-tg .ev-chev{margin-left:auto}
 .ag-tb{display:grid;grid-template-rows:1fr;transition:grid-template-rows var(--mo-base) var(--mo-out)}
 .ag-tbi{min-height:0}
 .ag-tbi>.md-lab:first-child{margin-top:0}
-.ag-tools .md-lab{margin:16px 0 8px}
-.ag-ol{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.ag-tools .md-lab{margin:14px 0 6px}
+.ag-tools .ag-ol{display:flex;align-items:baseline;justify-content:space-between;gap:6px}   /* 「報告順序」左、「拖曳調整」右（比 .md-lab 的 display:block 具體） */
 .ag-ol span{font-size:11px;letter-spacing:0;opacity:.75}
 .ag-past{display:flex;flex-wrap:wrap;gap:5px}
 .ag-pd{min-height:28px;padding:2px 11px 0;border:0;border-radius:999px;background:var(--blk2);color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer;transition:background-color var(--mo-fast) var(--mo-out),color var(--mo-fast) var(--mo-out)}
 .ag-pd[aria-selected="true"]{background:var(--ink);color:var(--bg)}
-.ag-chips{position:relative;display:grid;gap:3px}   /* position:relative：拖曳時用列的 offsetTop 算位置（相對這一塊，不受外層捲動影響） */
-.ag-dp{display:flex;align-items:center;gap:8px;width:100%;min-height:38px;padding:0 8px 0 6px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;cursor:grab;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background-color var(--mo-fast) var(--mo-out),color var(--mo-fast) var(--mo-out)}
-.ag-dp:hover{background:var(--blk2)}
+.ag-chips{position:relative;display:grid;gap:2px}   /* position:relative：拖曳時用列的 offsetTop 算位置（相對這一塊，不受外層捲動影響） */
+.ag-dp{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:0 8px 0 6px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;cursor:grab;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background-color var(--mo-fast) var(--mo-out),color var(--mo-fast) var(--mo-out)}
+.ag-dp:hover,.ag-dp.is-drag{background:var(--blk2)}   /* 拖曳中的那一列跟滑過一樣只換底色；選到的那一列拖的時候維持反白 */
 .ag-dp[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .ag-no{flex:none;width:20px;font-size:11.5px;text-align:center;color:var(--muted)}
 .ag-dp[aria-pressed="true"] .ag-no{color:inherit;opacity:.6}
@@ -2933,10 +2933,10 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-miss::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .ag-dp[aria-pressed="true"] .ag-miss{color:color-mix(in srgb,var(--prog-lo) 70%,var(--bg))}
 .ag-grip{flex:none;width:8px;height:14px;fill:currentColor;opacity:.3;transition:opacity var(--mo-fast) var(--mo-out)}
-.ag-dp:hover .ag-grip{opacity:.6}
-.ag-dp.is-drag{position:relative;z-index:3;pointer-events:none;transition:none;cursor:grabbing;background:var(--blk);color:var(--ink);box-shadow:0 8px 22px color-mix(in srgb,#000 30%,transparent)}   /* 拖曳中：浮起來的一列 */
+.ag-dp:hover .ag-grip,.ag-dp.is-drag .ag-grip{opacity:.6}
+.ag-dp.is-drag{position:relative;z-index:3;pointer-events:none;transition:none;cursor:grabbing}   /* 拖曳中：跟著指標走的一列；不加外陰影（陰影會被欄的邊緣切出直線） */
 .ag-left.is-dragging{overflow:hidden;cursor:grabbing}
-.ag-pres{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;margin-top:12px;padding:0 7px 0 12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--hair)}   /* 會長室報告：跟部門列對齊的一列開關（.sw，樣式在「秘書處會議編輯的授權」段），預設關 */
+.ag-pres{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;margin-top:8px;padding:0 4px 0 0}   /* 會長室報告：一列開關，不包框，字跟「會議」「報告順序」對齊（.sw，樣式在「秘書處會議編輯的授權」段），預設關 */
 .ag-pres-t{font-size:13px;line-height:1.35;white-space:nowrap;color:var(--muted);transition:color var(--mo-fast) var(--mo-out)}
 .ag-pres.on .ag-pres-t{color:var(--ink)}
 .ag-n{margin-left:6px}
@@ -2975,8 +2975,11 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-tx{flex:1;min-height:200px;padding:2px 0;border:0;border-radius:0;font-size:14px;line-height:1.75}
 .ag-tx:focus{outline:0}
 /* 封面的時間、地點、主席標籤（meeting.js 的 agTimeHTML／agTagHTML）：時間＝即時回報時間頁的膠囊（.te-pl／.sg，樣式在那一段），在紙上縮成跟字一樣高；
-   地點、主席＝跟卡片上人員標籤（.lc-tag）同一種淡底膠囊，前面一個小圖示；還沒填的是虛線框「加上…」。列印時全部只剩文字 */
-.ag-cv-f .te-pl,.ag-tag{height:auto;min-height:0;padding:calc(1.5 * var(--pt)) calc(8 * var(--pt));font-size:inherit;line-height:1.35;vertical-align:baseline}
+   地點、主席＝跟卡片上人員標籤（.lc-tag）同一種淡底膠囊，前面一個小圖示；還沒填的是虛線框「加上…」。列印時全部只剩文字。
+   紙上的輔色換成紙的字色（.ag-cv-f 的 --acc2）：主題輔色在深色與幾個主題是淺色、黃色，印在白紙上看不清（2026-12-07 櫻花深色的時間幾乎看不到），
+   所以時間膠囊跟地點、主席一樣是淡灰底黑字，選到的那一段黑底白字 */
+.ag-cv-f{--acc2:var(--ink);--acc2-ink:var(--blk)}
+.ag-cv-f .te-pl,.ag-tag{height:auto;min-height:0;padding:calc(1.5 * var(--pt)) calc(8 * var(--pt));background:var(--blk2);font-size:inherit;line-height:1.35;vertical-align:baseline}
 .ag-cv-f .sg{padding:calc(1 * var(--pt)) calc(2 * var(--pt));font-size:inherit;cursor:ns-resize}
 .ag-cv-f .sg:hover,.ag-cv-f .sg:focus-visible{background:color-mix(in srgb,var(--acc2) 22%,transparent);outline:0}
 .ag-tm{display:inline-flex;align-items:center;gap:calc(4 * var(--pt))}
@@ -2987,8 +2990,8 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-tag{display:inline-flex;align-items:center;gap:calc(4 * var(--pt));margin-left:calc(-2 * var(--pt));border:0;border-radius:999px;background:var(--blk2);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--mo-fast) var(--mo-out),box-shadow var(--mo-fast) var(--mo-out)}
 .ag-tag .ico{width:calc(10 * var(--pt));height:calc(10 * var(--pt));flex:none;color:var(--muted)}
 .ag-tag:hover,.ag-tag.is-on{box-shadow:inset 0 0 0 1px var(--ink)}
-.ag-tag.dsh{border:calc(1 * var(--pt)) dashed var(--rest);background:transparent;box-shadow:none;color:var(--muted)}
-.ag-tag.dsh:hover,.ag-tag.dsh.is-on{border-color:var(--ink);color:var(--ink)}
+.ag-tag.dsh,.ag-cv-f button.te-pl.dsh{border:calc(1 * var(--pt)) dashed var(--rest);background:transparent;box-shadow:none;color:var(--muted)}   /* 還沒填：虛線框（時間的「結束」也一樣） */
+.ag-tag.dsh:hover,.ag-tag.dsh.is-on,.ag-cv-f button.te-pl.dsh:hover{border-color:var(--ink);color:var(--ink)}
 .ag-tfree{padding:0 2px}
 /* 地點、主席的小框：輸入框＋快速選項（地點＝「地」標籤、主席＝點名名冊，職稱小字） */
 .ag-tpop{position:fixed;z-index:96;display:grid;gap:10px;width:min(280px,calc(100vw - 16px));max-height:min(360px,60vh);overflow:auto;box-sizing:border-box;padding:12px;border-radius:16px;background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--hair),0 12px 32px rgba(0,0,0,.18)/* 例外：陰影黑 */}
@@ -3020,7 +3023,8 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 @media (max-width:999px){
   .ag-wrap{grid-template-columns:minmax(0,1fr);gap:10px;height:auto}
   .ag-left{order:1}.ag-center{order:2;overflow:visible;padding:0}.ag-right{order:3}
-  .ag-tools{overflow:visible;padding:10px 12px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--hair)}
+  .ag-tools{overflow:visible;padding:10px 12px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--hair);-webkit-mask-image:none;mask-image:none}
+  .ag-dp,.ag-pres{min-height:40px}   /* 手指點的高度 */
   .ag-tx{min-height:260px}
   .ag-tg{display:flex;min-height:28px}
   .ag-tools:not(.is-open) .ag-tb{grid-template-rows:0fr}
