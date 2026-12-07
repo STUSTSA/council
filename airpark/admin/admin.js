@@ -114,8 +114,8 @@ let toastT = 0;
 function toast(t, ms = 2600) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); if (ms) toastT = setTimeout(() => el.classList.remove("on"), ms); }
 function download(blob, name) { const a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
 const DAY7 = 7 * 864e5;
-const stateOf = w => w.status === "signed" ? "signed" : (w.at && Date.now() < w.at + DAY7 ? "pending" : "expired");
-const STATE_TXT = { signed: "已完成", pending: "等家長簽", expired: "已逾期" };
+const stateOf = w => w.status === "signed" ? (w.minor ? "guardian" : "signed") : (w.at && Date.now() < w.at + DAY7 ? "pending" : "expired");
+const STATE_TXT = { signed: "已完成", guardian: "家長已簽章", pending: "等家長簽", expired: "已逾期" };
 
 /* ===== 讀資料 ===== */
 let all = [], filter = "all";
@@ -136,9 +136,9 @@ function shown() {
   return all.filter(w => (filter === "all" || stateOf(w) === filter) && (!q || [w.name, w.phone, w.emgName, w.emgRel].some(x => String(x || "").toLowerCase().includes(q))));
 }
 function render() {
-  const c = { signed: 0, pending: 0, expired: 0 }; all.forEach(w => c[stateOf(w)]++);
+  const c = { signed: 0, guardian: 0, pending: 0, expired: 0 }; all.forEach(w => c[stateOf(w)]++);
   const st = (k, t, n) => `<div class="stat ${k}"><span class="stat-l">${t}</span><span class="stat-n">${n}</span></div>`;
-  $("#stats").innerHTML = st("all", "全部", all.length) + st("signed", "已完成", c.signed) + st("pending", "等家長簽", c.pending) + st("expired", "已逾期", c.expired);
+  $("#stats").innerHTML = st("all", "全部", all.length) + st("signed", "已完成", c.signed) + st("guardian", "家長已簽章", c.guardian) + st("pending", "等家長簽", c.pending) + st("expired", "已逾期", c.expired);
   const list = shown();
   $("#rows").innerHTML = list.map(w => { const st = stateOf(w); return `<tr>
     <td class="n">${esc(fmt(w.at))}</td><td class="nm">${esc(w.name)}${w.minor ? '<span class="minor">未成年</span>' : ""}</td><td class="n">${esc(w.phone)}</td><td class="n">${esc(String(w.birth || "").replace(/-/g, "/"))}</td>
