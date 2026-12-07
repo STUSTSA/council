@@ -310,7 +310,7 @@ async function agPull(){
 /* 存成 PDF：用 util.js 的 printDoc（瀏覽器列印另存；App 走系統列印），列印樣式在 board.css「行政會議資料」段。
    檔名照秘書處正式檔的命名（DievE 2026-12-07 給的範例）：【第八次行政會議｜會議資料】 南臺科大學生會 STUSTSA；會議名稱就是封面上的標題（沒改過＝行政會議） */
 const agFileName=d=>`【${String(d.title||"行政會議").replace(/[\\/:*?"<>|]/g," ").trim()||"行政會議"}｜會議資料】 南臺科大學生會 STUSTSA`;
-/* 紙上的楷體（board.css 的 TW-Kai Web）：瀏覽器畫紙面時才按需要下載（有標楷體的電腦不下載）；存 PDF 前等字檔都到了才印，不然 PDF 會是別的字型。最多等 8 秒 */
+/* 存 PDF 前等網頁字型（Noto Sans TC，Google Fonts）都到了才印，不然 PDF 會是別的字型。最多等 8 秒 */
 async function agPrint(){
   try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,8000))])}catch(_){}
   printDoc(agFileName(AG.doc));
@@ -413,10 +413,10 @@ function agDocHTML(){
   const ft=n=>`<footer class="ag-ft"><span class="ag-pn">- ${n} -</span><span class="ag-logo">${suLogoColor("南臺科大學生會")}</span></footer>`;
   const cover=`<section class="ag-sheet ag-cover"><div class="ag-cv-mid"><p class="ag-cv-org">- ${org} ${agEd("term",d.term,"加上學年度學期")} -</p>
       <h3 class="ag-cv-h"><span class="md-title md-e" data-ed="title" tabindex="0">${esc(title)}</span> 會議資料</h3><hr>
-      <p class="ag-cv-f"><b>會議日期/時間：</b><span class="md-date md-e" data-ed="date" tabindex="0">${esc(agRoc(d.date))}</span>${agEd("time",d.time,"加上時間","md-date")}</p>
-      <p class="ag-cv-f"><b>會議地點：</b>${agEd("place",d.place,"加上地點","md-date")}</p>
-      <p class="ag-cv-f"><b>會議主席：</b>${agEd("chair",d.chair,"加上主席")}</p>
-      <p class="ag-cv-f"><b>出席人員：</b>${agEd("attend",d.attend,"加上出席人員")}</p></div>
+      <p class="ag-cv-f"><b>會議日期／時間</b><span><span class="md-date md-e" data-ed="date" tabindex="0">${esc(agRoc(d.date))}</span>${agEd("time",d.time,"加上時間","md-date")}</span></p>
+      <p class="ag-cv-f"><b>會議地點</b><span>${agEd("place",d.place,"加上地點")}</span></p>
+      <p class="ag-cv-f"><b>會議主席</b><span>${agEd("chair",d.chair,"加上主席")}</span></p>
+      <p class="ag-cv-f"><b>出席人員</b><span>${agEd("attend",d.attend,"加上出席人員")}</span></p></div>
     <footer class="ag-ft"><span class="ag-logo">${suLogoColor("南臺科大學生會")}</span></footer></section>`;
   const toc=`<section class="ag-sheet ag-toc">${hd}<h3 class="ag-toc-h">- 目錄 -</h3><hr>
     <p class="ag-toc-i">壹、 會議議程及說明<span>（請參見資料 第 03 頁）</span></p>
@@ -438,19 +438,19 @@ function agDocHTML(){
 }
 /* 列印的頁首頁尾（2026-12-06）：@page agenda 的邊界框每一頁都會印，內容有會議名稱與日期，所以在這裡產生（文字用 CSS 字串跳脫、換行換成空白；用 textContent 放進 <style>）。
    左上「機密文件」章、左下標誌用 SVG 圖（data URL；邊界框不能放 HTML）。封面（:first）只放左下大標誌。紙張大小與邊界在 board.css 的 @page agenda */
-const AG_FONT='"DFKai-SB","標楷體","BiauKai","TW-Kai Web","TW-Kai Web 2","Times New Roman",serif';   /* 跟 board.css 的 .ag-paper 同一串 */
+const AG_FONT='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';   /* 跟 board.css 的 .ag-paper 同一串（2026-12-07 改黑體） */
 const agCss=v=>`"${String(v).replace(/[\\"]/g,"\\$&").replace(/[\r\n]+/g," ")}"`;
 const agSvgUrl=svg=>`url("data:image/svg+xml,${encodeURIComponent(svg).replace(/[()'"]/g,c=>"%"+c.charCodeAt(0).toString(16))}")`;
 function agPageCss(line,date){
   let st=document.getElementById("agPageCss");if(!st){st=document.createElement("style");st.id="agPageCss";document.head.appendChild(st)}
   const logo=w=>agSvgUrl(suLogoColor("南臺科大學生會").replace("<svg ",`<svg width="${w}" height="${Math.round(w*186/547)}" `));   /* 標誌的 viewBox 547×186；寬度用 px（1pt＝4/3px） */
-  const stamp=agSvgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="21" viewBox="0 0 60 21"><rect x=".7" y=".7" width="58.6" height="19.6" fill="none" stroke="#c00000" stroke-width="1.3"/><text x="30" y="15.2" text-anchor="middle" font-size="13" font-family='${AG_FONT.replace(/"/g,"")}' fill="#c00000">機密文件</text></svg>`);
+  const stamp=agSvgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="52" height="19" viewBox="0 0 52 19"><rect x=".5" y=".5" width="51" height="18" rx="2.5" fill="none" stroke="#c00000" stroke-width="1"/><text x="26" y="13.4" text-anchor="middle" font-size="11" font-weight="500" letter-spacing="1" font-family='${AG_FONT.replace(/"/g,"")}' fill="#c00000">機密文件</text></svg>`);
   const css=`@page agenda{
-  @top-left{content:${stamp};vertical-align:top;padding-top:25pt}
-  @top-right{content:${agCss(line)} "\\A" ${agCss(date)};white-space:pre;text-align:right;vertical-align:top;padding-top:30pt;font:700 10.5pt/1.45 ${AG_FONT};color:#000}
-  @bottom-center{content:"- " counter(page) " -";vertical-align:top;padding-top:7pt;font:10pt ${AG_FONT};color:#000}
-  @bottom-left{content:${logo(71)};vertical-align:bottom;padding:0 0 19pt 6.8pt}}
-@page agenda:first{@top-left{content:none}@top-right{content:none}@bottom-center{content:none}@bottom-left{content:${logo(97)};padding:0 0 24pt 13.8pt}}`;
+  @top-left{content:${stamp};vertical-align:top;padding-top:26pt}
+  @top-right{content:${agCss(line)} "\\A" ${agCss(date)};white-space:pre;text-align:right;vertical-align:top;padding-top:26pt;font:500 9pt/1.4 ${AG_FONT};color:#5d5d66}
+  @bottom-center{content:"- " counter(page) " -";vertical-align:top;padding-top:10pt;font:9pt ${AG_FONT};letter-spacing:.1em;color:#5d5d66}
+  @bottom-left{content:${logo(71)};vertical-align:bottom;padding:0 0 20pt}}
+@page agenda:first{@top-left{content:none}@top-right{content:none}@bottom-center{content:none}@bottom-left{content:${logo(97)};padding:0 0 26pt}}`;
   if(st.textContent!==css)st.textContent=css;
 }
 /* 編輯頁（2026-11-23 照 DievE 畫的排版）：最左窄欄＝會議與部門膠囊（點一個部門＝加進文件並選到那一段，已在文件裡的＝跳到那一段），中間白紙，

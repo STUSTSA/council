@@ -1,6 +1,6 @@
 /* 會議資料手機版（2026-12-07，DievE：手機上存成 PDF 下載不下來、介面多處被切）：
    頁首五顆按鈕一整列不超出（412、360 寬）；選到的紅膠囊外框環畫在膠囊裡；有週報文字的部門不再另列要報告的卡片（不重複）；
-   長的提示訊息寬度可到畫面寬減 32px（不是半個畫面）；紙面用網站自帶楷體、封面欄位原地編輯沒有框；存成 PDF 的檔名照正式檔命名；安卓 App 裡改叫 CouncilApp.print、舊版 App 提示更新。
+   長的提示訊息寬度可到畫面寬減 32px（不是半個畫面）；紙面黑體、封面欄位原地編輯沒有框；存成 PDF 的檔名照正式檔命名；安卓 App 裡改叫 CouncilApp.print、舊版 App 提示更新。
    GitHub API 用 common.js 模擬，固定 8300 埠。SHOTS＝截圖資料夾。壞了以非 0 結束 */
 const c=require('./common');c.q='?d=secretariat';const OUT=process.env.SHOTS||'.';(async()=>{const {b,mk,login,st}=await c.setup();
 let bad=0;const A=(x,m)=>{if(!x){bad++;console.log('FAIL',m)}else console.log('ok',m)};const API=c.API;
@@ -29,9 +29,9 @@ await p.evaluate(()=>toast('沒有新的週報要放；還沒交：秘書處、�
 const tw=await p.evaluate(()=>{const r=document.querySelector('#toast').getBoundingClientRect();return {w:r.width,l:r.left,r:r.right,h:r.height}});
 A(tw.w>w*0.7&&tw.l>=15&&tw.r<=w-15&&tw.h<70,w+'：長提示寬度用到畫面寬（不擠成半個畫面的大團） '+JSON.stringify(tw));
 if(w===412)await p.screenshot({path:`${OUT}/agm1_${w}.png`});
-/* 紙面字型：沒有標楷體的裝置用網站自帶的全字庫正楷體；封面欄位在紙上原地編輯（同字型同大小、沒有框） */
-const ft=await p.evaluate(async()=>{await document.fonts.ready;return [...document.fonts].some(f=>f.family==='TW-Kai Web'&&f.status==='loaded')});
-A(ft,w+'：紙上的楷體用網站自帶的全字庫正楷體（已載入）');
+/* 紙面字型（2026-12-07 改黑體）：紙與封面欄位都用 Noto Sans TC；封面欄位在紙上原地編輯（同字型同大小、沒有框） */
+const ft=await p.evaluate(()=>getComputedStyle(document.querySelector('.ag-paper')).fontFamily);
+A(/^"Noto Sans TC"/.test(ft)&&!/Kai|標楷/.test(ft),w+'：紙面是黑體 '+ft);
 await p.evaluate(()=>document.querySelector('[data-ed=place]').scrollIntoView({block:'center'}));await p.waitForTimeout(300);
 await p.click('[data-ed=place]');await p.waitForTimeout(400);
 const ie=await p.evaluate(()=>{const i=document.querySelector('.ag-paper .md-in'),c=getComputedStyle(i),pc=getComputedStyle(i.parentElement.parentElement);return {fam:c.fontFamily===pc.fontFamily,size:c.fontSize===pc.fontSize,bd:c.borderTopWidth,bg:c.backgroundColor,ol:c.outlineStyle}});
