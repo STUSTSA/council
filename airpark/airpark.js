@@ -355,6 +355,7 @@ function showMain(){
   if(reduceMotion())return;
   anim($(".tkwrap"),[{opacity:0,transform:"translateY(70px) rotate(-10deg) scale(.88)"},{opacity:1,transform:"none"}],{duration:780,easing:MO.spring});
   $$(".tk-acts>button,.tk-cue",mainEl).filter(b=>b.offsetParent).forEach((b,i)=>anim(b,[{opacity:0,transform:"translateY(14px)"},{opacity:1,transform:"none"}],{duration:MO.slow,easing:MO.out,delay:300+i*60,fill:"backwards"}));
+  const ig=$("#igBtn");if(ig.offsetParent)anim(ig,[{transform:"none"},{transform:"scale(1.06)"},{transform:"none"}],{duration:620,easing:"ease-in-out",delay:1300,iterations:2});   /* 主要按鈕：浮上來後輕輕跳兩下 */
   enterPage(mainEl)}
 $("#infoCue").addEventListener("click",()=>scrollTo({top:$("#info").getBoundingClientRect().top+scrollY,behavior:reduceMotion()?"auto":"smooth"}));
 
@@ -365,10 +366,10 @@ const C39={"0":"000110100","1":"100100001","2":"001100001","3":"101100000","4":"
   A:"100001001",B:"001001001",C:"101001000",D:"000011001",E:"100011000",F:"001011000",G:"000001101",H:"100001100",I:"001001100",J:"000011100",
   K:"100000011",L:"001000011",M:"101000010",N:"000010011",O:"100010010",P:"001010010",Q:"000000111",R:"100000110",S:"001000110",T:"000010110",
   U:"110000001",V:"011000001",W:"111000000",X:"010010001",Y:"110010000",Z:"011010000","*":"010010100"};
-function code39(s){let x=0,r="";
+function code39(s){let x=0;const bars=[];   /* bars＝[x, 寬]（票上的 SVG 和限動圖共用） */
   for(const ch of `*${String(s).toUpperCase().replace(/[^0-9A-Z]/g,"")}*`){const pt=C39[ch];
-    for(let i=0;i<9;i++){const w=pt[i]==="1"?2.5:1;if(i%2===0)r+=`<rect x="${x}" width="${w}" height="10"/>`;x+=w}x+=1}
-  return {w:x-1,svg:r}}
+    for(let i=0;i<9;i++){const w=pt[i]==="1"?2.5:1;if(i%2===0)bars.push([x,w]);x+=w}x+=1}
+  return {w:x-1,bars,svg:bars.map(([bx,bw])=>`<rect x="${bx}" width="${bw}" height="10"/>`).join("")}}
 const pad2=n=>String(n).padStart(2,"0");
 function renderPass(){const p=store.get(PASS_KEY,null),el=$("#pass");el.hidden=!p;if(!p)return;
   const nm=$("#passName");nm.textContent=p.name;nm.style.setProperty("--nl",Math.max(4,[...String(p.name)].length));   /* 名字長就縮小（CSS 照字數算字級） */
@@ -380,7 +381,8 @@ function renderPass(){const p=store.get(PASS_KEY,null),el=$("#pass");el.hidden=!
   $("#passPdf").hidden=!lastPdf;
   $("#passCode").innerHTML=String(p.code).split("").map(c=>`<b>${esc(c)}</b>`).join("");
   const bc=code39(p.code),bar=$("#passBar");bar.setAttribute("viewBox",`0 0 ${bc.w} 10`);bar.innerHTML=bc.svg;
-  if(waiting&&!old)watchPass(p.id)}
+  if(waiting&&!old)watchPass(p.id);
+  if(!waiting)setTimeout(()=>{const go=()=>{const j=prepStory();if(j)j.catch(()=>{})};window.requestIdleCallback?requestIdleCallback(go,{timeout:2000}):go()},1500)}   /* 限動圖先在背景做好（等票根甩進來的動畫跑完） */
 let passWatch=null;   /* 等家長簽時的 Firestore 即時監聽：簽好或換成別份就取消 */
 function stopWatch(){if(typeof passWatch==="function")passWatch();passWatch=null}
 function watchPass(id){if(passWatch)return;passWatch="wait";
@@ -402,6 +404,100 @@ $("#shareBtn").addEventListener("click",async()=>{const p=store.get(PASS_KEY,nul
   if(await copyText(text+url)){Sfx.play("ok");toast("連結已複製，貼到 LINE 傳給家長")}else{Sfx.play("no");toast("沒辦法複製，請改用手機開這一頁")}});
 /* 家長就在旁邊：直接在這支手機打開法定代理人簽名頁 */
 $("#hereBtn").addEventListener("click",()=>{const p=store.get(PASS_KEY,null);if(p&&p.id)location.hash="g="+p.id});
+/* ===== 存成圖片發 IG 限動：1080×1920（限動尺寸），海報背景（漸層、椰子樹、雲）＋一張直的票根 =====
+   票根照 CSS 的直式票根（.tk，手機那種）重畫在 canvas 上：票寬 760，所有尺寸照 CSS 一樣用票寬的百分比（K＝票寬 1%）。票根排版改了這裡要跟著改。
+   公開發的圖不放入場碼（條碼換成固定的 AIRPARK：看起來還是票，不能拿來入場），也不放手機、生日：只有名字、簽署時間、狀態（已簽署／家長已簽）和學生會的印。
+   進票根頁就先在背景做好，按按鈕時直接叫出分享（iPhone 要在按下的當下呼叫分享才叫得出來）；電腦或不能分享檔案的瀏覽器改成下載 PNG */
+const TkImg=(()=>{
+  const W=1080,H=1920,TW=760,K=TW/100,TH=TW*1.76,CUT=TH*.62,NR=K*3.6,RAD=K*4.2,PX=K*6.6,CW=TW-2*PX;
+  const INK="#3a1208",MUTED="#8a5a48",TR="#e60f1d";
+  const SANS='"DM Sans","Noto Sans TC",system-ui,"PingFang TC","Microsoft JhengHei",sans-serif',NUM='"Rubik","DM Sans",sans-serif',SEED='"LINE Seed TW","DM Sans",sans-serif';
+  const BG=["bg-wide","layer-1","layer-0","cloud-a","cloud-b","cloud-c","layer-5","layer-6","layer-7"],LOGO=["qi","damn","arr1","arr2","le","yuan"];
+  const load=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+  let art=null,stampUrl=null;
+  const getArt=()=>art||(art=Promise.all([...BG.map(n=>load(`assets/${n}.webp`)),...LOGO.map(n=>load(`assets/logo-${n}.svg`))])
+    .then(a=>({bg:Object.fromEntries(BG.map((n,i)=>[n,a[i]])),logo:a.slice(BG.length)})));
+  /* 印：拿頁面上那顆學生會的印（同一份 SVG、同一個墨跡濾鏡）做成圖 */
+  function stamp(){if(!stampUrl){const s=$("#passStamp").cloneNode(true);["id","class","aria-hidden"].forEach(a=>s.removeAttribute(a));
+      s.setAttribute("width","600");s.setAttribute("height","600");s.setAttribute("style","color:#e2231a");
+      stampUrl=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(s)],{type:"image/svg+xml"}))}
+    return load(stampUrl)}
+  /* 一行字：照 CSS 的行框放（x＝左緣，top＝行框上緣，lh＝行高），字距加在每個字後面（跟 CSS 一樣）；回傳整行寬（含字距）和基線 */
+  function text(g,s,x,top,wt,size,fam,{lh=size*1.2,ls=0,color=INK,align="left",base=null}={}){
+    g.font=`${wt} ${size}px ${fam}`;g.fillStyle=color;g.textBaseline="alphabetic";
+    const m=g.measureText("Hg"),A=m.fontBoundingBoxAscent||size*.93,D=m.fontBoundingBoxDescent||size*.25;
+    const y=base??top+(lh-(A+D))/2+A,ch=[...String(s)],ws=ch.map(c=>g.measureText(c).width),tw=ws.reduce((a,b)=>a+b,0)+ls*ch.length;
+    let cx=align==="right"?x-tw:align==="center"?x-tw/2:x;ch.forEach((c,i)=>{g.fillText(c,cx,y);cx+=ws[i]+ls});
+    return {w:tw,base:y}}
+  function width(g,s,wt,size,fam,ls=0){g.font=`${wt} ${size}px ${fam}`;return [...String(s)].reduce((a,c)=>a+g.measureText(c).width+ls,0)}
+  /* 背景：漸層、左右上角的椰子樹、票後面兩朵雲、底下一排雲（同票根頁的舞台） */
+  function scene(g,b){g.fillStyle="#f07a3a";g.fillRect(0,0,W,H);if(b["bg-wide"])g.drawImage(b["bg-wide"],0,0,W,H);
+    const put=(n,x,y,w,a=1)=>{const i=b[n];if(!i)return;g.globalAlpha=a;g.drawImage(i,x,y,w,w*i.height/i.width);g.globalAlpha=1};
+    put("layer-1",-130,-40,560);put("layer-0",W-500,-60,600);
+    put("layer-6",-260,600,700,.75);put("layer-7",640,700,640,.75);
+    put("cloud-c",-300,1330,980,.9);put("cloud-a",420,1300,1000,.9);put("layer-5",-140,1500,860);put("cloud-b",300,1560,1120);put("cloud-c",-200,1700,900)}
+  /* 票的外形：圓角、撕線兩端的半圓缺口 */
+  function shape(g){g.beginPath();g.moveTo(RAD,0);g.lineTo(TW-RAD,0);g.arcTo(TW,0,TW,RAD,RAD);g.lineTo(TW,CUT-NR);g.arc(TW,CUT,NR,-Math.PI/2,Math.PI/2,true);
+    g.lineTo(TW,TH-RAD);g.arcTo(TW,TH,TW-RAD,TH,RAD);g.lineTo(RAD,TH);g.arcTo(0,TH,0,TH-RAD,RAD);g.lineTo(0,CUT+NR);g.arc(0,CUT,NR,Math.PI/2,-Math.PI/2,true);
+    g.lineTo(0,RAD);g.arcTo(0,0,RAD,0,RAD);g.closePath()}
+  /* 紅色標準字：原稿六塊向量疊成遮罩，填票上的紅色漸層（同 .tk-logo::before） */
+  function logo(g,imgs,x,y,w,h){const s=2,o=document.createElement("canvas");o.width=Math.round(w*s);o.height=Math.round(h*s);const q=o.getContext("2d");
+    imgs.forEach(i=>{if(i)q.drawImage(i,0,0,o.width,o.height)});q.globalCompositeOperation="source-in";
+    const r=110*Math.PI/180,dx=Math.sin(r),dy=-Math.cos(r),L=Math.abs(o.width*dx)+Math.abs(o.height*dy),cx=o.width/2,cy=o.height/2;
+    const gr=q.createLinearGradient(cx-dx*L/2,cy-dy*L/2,cx+dx*L/2,cy+dy*L/2);gr.addColorStop(0,TR);gr.addColorStop(.42,TR);gr.addColorStop(1,"#f2621e");
+    q.fillStyle=gr;q.fillRect(0,0,o.width,o.height);g.drawImage(o,x,y,w,h)}
+  /* 票身：主辦、標準字（副標照原稿位置）、年份＋大日期、最下面一排時間地點費用 */
+  function body(g,imgs){let y=K*6.4;
+    text(g,"南臺科技大學學生會",PX,y,700,K*3.1,SANS,{lh:K*3.1*1.3,ls:K*3.1*.1});y+=K*3.1*1.3+K*5.2;
+    const LW=K*82,LH=LW*564.72/1069.2;logo(g,imgs,PX,y,LW,LH);
+    const ts=LW*.014964,tl=ts*1.4751,tx=PX+LW*.23372,ty=y+LH*.49587;
+    text(g,"DAMN! INFLATABLE PARK",tx,ty,700,ts,SEED,{lh:tl,color:TR});text(g,"JUMP IN. BOUNCE OUT",tx,ty+tl,400,ts,SEED,{lh:tl,color:TR});
+    y+=LH+K*3.4;text(g,"2026",PX,y,400,K*2.6,NUM,{lh:K*2.6,ls:K*2.6*.5,color:TR});y+=K*2.6+K*1.6;
+    const ds=K*12,dl=ds*.9,dls=-ds*.01,w1=text(g,"12.08",PX,y,800,ds,NUM,{lh:dl,ls:dls}).w,w2=width(g,"12.10",800,ds,NUM,dls);
+    text(g,"12.10",PX+CW,y,800,ds,NUM,{lh:dl,ls:dls,align:"right"});text(g,"至",(PX+w1+PX+CW-w2)/2,y+(dl-K*3.4)/2,500,K*3.4,SANS,{lh:K*3.4,color:MUTED,align:"center"});
+    const fb=K*4.3,fbl=fb*1.2,fs=K*2.5,fsl=fs*1.3,fy=CUT-K*5-(fbl+K*.6+fsl),cols=[1.32,1,.78];let fx=PX;
+    [["11:00–21:00","每日",600,NUM],["G棟前草皮","南臺科技大學",900,SANS],["免費入場","學生會主辦",900,SANS]].forEach(([b,s,wt,fam],i)=>{
+      text(g,b,fx,fy,wt,fb,fam,{lh:fbl});text(g,s,fx,fy+fbl+K*.6,400,fs,SANS,{lh:fsl,color:MUTED});fx+=CW*cols[i]/3.1})}
+  /* 副券：撕線、入場憑證＋狀態、名字＋簽署時間、條碼（固定 AIRPARK）、印 */
+  async function stubPart(g,name,when,st){const top=CUT;
+    g.save();g.strokeStyle="rgba(58,18,8,.38)";g.lineWidth=K*.5;g.setLineDash([K*1.5,K*1.5]);g.beginPath();g.moveTo(NR+K*1.6,top+K*.25);g.lineTo(TW-NR-K*1.6,top+K*.25);g.stroke();g.restore();
+    let y=top+K*6;const kb=text(g,"入場憑證",PX,y,900,K*5.6,SANS,{lh:K*5.6*1.2,ls:K*5.6*.1});
+    text(g,st,PX+CW,0,700,K*3.2,SANS,{ls:K*3.2*.12,color:TR,align:"right",base:kb.base});y+=K*5.6*1.2+K*3.6;
+    const ww=width(g,when,400,K*4.4,NUM),room=CW-ww-K*5,nw=width(g,name,900,K*7.6,SANS,K*7.6*.06),ns=nw>room?Math.max(K*3.6,K*7.6*room/nw):K*7.6;   /* 名字長就縮小（照實際寬度），太長才截斷 */
+    let nm=name;while([...nm].length>1&&width(g,nm,900,ns,SANS,ns*.06)>room)nm=[...nm].slice(0,-2).join("")+"…";
+    const nb=text(g,nm,PX,y,900,ns,SANS,{lh:ns*1.1,ls:ns*.06});text(g,when,PX+CW,0,400,K*4.4,NUM,{color:MUTED,align:"right",base:nb.base});
+    const bc=code39("AIRPARK"),bw=CW*.68,bh=K*8.6,by=TH-K*5.4-bh,sx=bw/bc.w;g.fillStyle=INK;bc.bars.forEach(([x,w])=>g.fillRect(PX+x*sx,by,w*sx,bh));
+    const S=K*33,im=await stamp();
+    if(im){g.save();g.globalAlpha=.9;g.globalCompositeOperation="multiply";g.translate(TW-K*3.2-S/2,TH-K*2.6-S/2);g.rotate(-13*Math.PI/180);g.drawImage(im,-S/2,-S/2,S,S);g.restore()}}
+  async function fonts(name,st){const zh="南臺科技大學學生會入場憑證南臺科技大學學生會主辦每日至免費入場G棟前草皮"+st+name;
+    const list=[["900","Noto Sans TC",zh],["700","Noto Sans TC",zh],["500","Noto Sans TC","至"],["400","Noto Sans TC",zh],["700","DM Sans","G"+name],["400","DM Sans","G"+name],
+      ["800","Rubik","2026 12.08 12.10 11:00–21:00 0123456789/"],["700","LINE Seed TW","DAMN! INFLATABLE PARK"],["400","LINE Seed TW","JUMP IN. BOUNCE OUT"]];
+    await Promise.race([Promise.all(list.map(([w,f,t])=>document.fonts.load(`${w} 40px "${f}"`,t).catch(()=>{}))),wait(3000)])}
+  /* p＝localStorage 裡的票根（name、at、id、wait）；回傳 PNG 的 Blob */
+  async function blob(p){const st=p.id?"家長已簽":"已簽署",d=new Date(p.at),when=`${d.getMonth()+1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    const [a]=await Promise.all([getArt(),fonts(p.name,st)]);
+    const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");scene(g,a.bg);
+    g.save();g.translate(W/2,H*.49);g.rotate(-3*Math.PI/180);g.translate(-TW/2,-TH/2);
+    shape(g);g.fillStyle="#fffaf1";g.shadowColor="rgba(110,18,4,.34)";g.shadowOffsetY=K*2.4;g.shadowBlur=K*2.6;g.fill();g.shadowColor="transparent";g.clip();
+    body(g,a.logo);await stubPart(g,String(p.name),when,st);g.restore();
+    return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("toBlob")),"image/png"))}
+  return {blob,W,H};
+})();
+/* 限動圖：同一張票根只做一次（名字、時間、狀態沒變就用做好的） */
+const Story={key:"",blob:null,job:null};
+function prepStory(){const p=store.get(PASS_KEY,null);if(!p||(p.id&&p.wait))return null;const k=[p.name,p.at,p.id?"g":"s"].join("|");
+  if(Story.key===k)return Story.blob?Promise.resolve(Story.blob):Story.job;
+  Story.key=k;Story.blob=null;
+  return Story.job=TkImg.blob(p).then(b=>{if(Story.key===k){Story.blob=b;Story.job=null}return b},e=>{if(Story.key===k){Story.key="";Story.job=null}throw e})}
+function saveFile(blob,name){const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},4000)}
+/* 手機（觸控）而且能分享檔案：叫出分享（IG 限動、存到相簿都在裡面）；電腦或不能分享檔案：下載 PNG */
+$("#igBtn").addEventListener("click",async()=>{const name="氣DAMN樂園票根.png";let blob=Story.blob,late=false;
+  if(!blob){late=true;try{blob=await busyRun(()=>prepStory()||Promise.reject(new Error("no pass")),"做圖中…")}catch(_){Sfx.result(false);toast("圖片做不出來，請再試一次");return}}
+  const file=new File([blob],name,{type:"image/png"});
+  if(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});Sfx.play("ok");return}
+    catch(e){if(e&&e.name==="AbortError")return;if(late&&e&&e.name==="NotAllowedError"){Sfx.play("tap");toast("圖片好了，再按一次");return}}}
+  saveFile(blob,name);Sfx.play("ok");toast("圖片存好了，可以發 IG 限動")});
 /* 幫另一個人簽：票根頁收起來，直接停在空白的切結書（舞台在後面當背景） */
 $("#againBtn").addEventListener("click",async()=>{
   await anim(mainEl,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
