@@ -37,8 +37,6 @@ const Sfx=(()=>{
     no(){tone(300,170,.13,.15,"triangle");tick(.12,900)},
     /* 戳氣墊：短而軟的「啵」，第 n 下音高往上 */
     pop(n=0){const f=330*Math.pow(1.12,n);tone(f,f*2.1,.09,.18,"sine");tick(.12,1400+n*200)},
-    fete(){[523,659,784,1047,1319].forEach((f,i)=>{tone(f,f,.22,.13,"triangle",i*.11);tone(f*2,f*2,.16,.05,"sine",i*.11+.03)});
-      [0,.04,.3,.42,.66,.8,1.02,1.2,1.45].forEach((t,i)=>tick(.1,3000+i*260,.55+t));[1047,1319,1568].forEach(f=>tone(f,f,.9,.07,"sine",.62));tone(2093,2093,.5,.04,"sine",1.1)},
   };
   function fire(k,a){if(!on()||document.hidden||!K[k])return;const t=performance.now();if(!ctx&&!(t-gestAt<1000&&init()))return;
     if(t-(last[k]||-1e9)<40)return;last[k]=t;const go=()=>{try{K[k](a)}catch(_){}};if(ctx.state==="running")go();else ctx.resume().then(go,()=>{})}
@@ -46,7 +44,7 @@ const Sfx=(()=>{
   const begin=()=>{gestAt=performance.now();if(on()&&ctx&&ctx.state!=="running")ctx.resume().catch(()=>{})};
   addEventListener("pointerdown",begin,true);addEventListener("keydown",begin,true);addEventListener("pointerup",begin,true);
   addEventListener("click",e=>{begin();const m=e.target.closest&&e.target.closest("[data-sfx]");const k=m?m.dataset.sfx:(e.target.closest&&e.target.closest("button,summary,.pbox")?"tap":"");if(k)queue(k,1)},true);
-  return {play:(k,a)=>queue(k,k==="fete"?3:2,a),result:ok=>queue(ok?"ok":"no",2)};
+  return {play:(k,a)=>queue(k,2,a),result:ok=>queue(ok?"ok":"no",2)};
 })();
 function syncSnd(){$("#sndBtn").classList.toggle("off",store.get(SND_KEY,true)===false)}
 $("#sndBtn").addEventListener("click",()=>{const on=store.get(SND_KEY,true)===false;store.set(SND_KEY,on);syncSnd();if(on)Sfx.play("check")});
