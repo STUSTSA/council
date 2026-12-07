@@ -481,11 +481,9 @@ function rptDrive(){
   driveSave(rptDoc.file,driveHTML(rptDoc.file,c.innerHTML));
 }
 function rptPrint(){
-  const t=document.title,r=rptRange||{from:"",to:""};
-  document.title=rptDoc?rptDoc.file:`${CFG.dept.name||""}工作報告_${r.from.replaceAll("-","")}-${r.to.replaceAll("-","")}`;
+  const r=rptRange||{from:"",to:""};
   rptPrintPrep();
-  const back=()=>{document.title=t;removeEventListener("afterprint",back)};addEventListener("afterprint",back);
-  try{window.print()}catch(_){dispatchEvent(new Event("afterprint"));toast("這個環境不能列印：請用瀏覽器打開網站再匯出")}
+  printDoc(rptDoc?rptDoc.file:`${CFG.dept.name||""}工作報告_${r.from.replaceAll("-","")}-${r.to.replaceAll("-","")}`);   /* util.js：瀏覽器列印另存；App 走系統列印 */
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&rptOpen&&!$("#dlg").open)closeReport()});
 /* 報告裡「查看看板即時動態」的網址：目前這個看板（含 ?d=部門），不帶 # 後面的畫面狀態 */

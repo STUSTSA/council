@@ -37,6 +37,16 @@ const toast=m=>{const t=$("#toast");if(!t)return;t.textContent=m;
   try{if(!t.popover)t.popover="manual";if(t.matches(":popover-open"))t.hidePopover();t.showPopover()}catch(_){}
   void t.offsetWidth;t.classList.add("show");clearTimeout(t._h);clearTimeout(t._h2);
   t._h=setTimeout(()=>{t.classList.remove("show");t._h2=setTimeout(()=>{try{t.hidePopover()}catch(_){}},300)},2000)};
+/* 存成 PDF（工作報告、點名表、會議資料共用）：檔名＝name（瀏覽器另存 PDF 的預設檔名取自 document.title），印完把標題換回來。
+   瀏覽器：window.print()，在列印畫面選「另存為 PDF」。我們的安卓 App（tools/android 的 WebView）不支援 window.print，改叫 App 的 CouncilApp.print：
+   App 開系統的列印畫面（一樣可以選「另存為 PDF」），關掉時送回 afterprint。舊版 App 沒有這個鍵：提示更新 App 或用 Chrome 開 */
+function printDoc(name){
+  const t=document.title,back=()=>{document.title=t;removeEventListener("afterprint",back)};
+  document.title=name;addEventListener("afterprint",back);
+  const app=window.CouncilApp,fail=m=>{dispatchEvent(new Event("afterprint"));toast(m)};
+  if(app){if(typeof app.print==="function")try{app.print(name);return}catch(_){}return fail("這版 App 還不能存 PDF：請重新下載安裝 App，或用 Chrome 打開網站再存")}
+  try{window.print()}catch(_){fail("這個環境不能列印：請用瀏覽器打開網站再匯出")}
+}
 /* ===== 處理中（防呆，2026-11-24）：會寫入資料、要等的動作一律包在 busyRun 裡 =====
    一開始就蓋一層透明的擋住點按與鍵盤（不能連按、不能在寫到一半時改別的）；超過 BUSY_SHOW 還沒好才淡入遮罩與「處理中…」膠囊（很快就好的不閃）；
    超過 BUSY_LONG 還沒好：改寫「還在處理…」並出現「先關掉」（只收起這一層，動作繼續；沒連上網路時寫入可能一直等，不能把人鎖死）。
