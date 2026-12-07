@@ -266,7 +266,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ---------- 秘書處：行政會議資料（2026-11-21 第三版：一份文件、就地編輯；2026-11-23 第四版：文件預覽＋左右工具） ----------
-   版面跟工作報告的預覽同一個感覺：中間是白紙文件（沿用工作報告白紙的配色變數），左邊工具（切換會議、加入部門報告）、右邊工具（目前選到那一段：
+   版面跟工作報告的預覽同一個感覺：白紙文件（沿用工作報告白紙的配色變數）、左邊工具（切換會議、加入部門報告）、編輯欄 #agRight（目前選到那一段；2026-12-08 起電腦版編輯在中間、白紙在最右：
    換成最新週報、清空、把要報告的卡片名稱與說明貼進文件）；手機（1000px 以下）兩邊工具收成兩列可展開的標題，白紙在下面。點紙上的任何一段＝選到那一段。
    會議分頁的一張卡就是文件本身：像正式文件的樣子直接看（會議名稱與日期、上次決議追蹤、一個部門一段：週報內容、要報告的卡片、結論、臨時項目、整體決議），
    不用先進「編輯模式」。要改的地方點一下就地變成輸入框（半介面化），點別處或 Enter 就收回成文件的樣子；其他地方保持文件原貌。
@@ -275,7 +275,7 @@ document.addEventListener("click",e=>{
    - 儲存：還沒存過的是草稿（記憶體裡），按「儲存」存成這一天的議程（一天一份）；存過的之後每改一處就自動存。上面一排「今天」「11/13」…可以切到以前的會議。複製文字＝議程＋會議紀錄。
    存在哪：GitHub 模式存進秘書處自己的資料檔（state.agendas）；firestore 模式存 meetingMinutes/{日期} 的 agenda 欄位（秘書處與總管理員讀寫，其他人讀不到）。
    資料：agendas[]＝{id,date,title,by,at,prev,items:[{dept,deptName,weekDate,text,decision,notes{卡片id:結論},extra[{id,title,note}]}]}。畫面插入的文字一律 esc。 */
-const AG={mode:"agenda",card:"",doc:null,busy:false,t:0,ed:null,again:false,sel:""};   /* sel：右邊工具現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
+const AG={mode:"agenda",card:"",doc:null,busy:false,t:0,ed:null,again:false,sel:""};   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
 /* 各部門最新一份週報（有內容的）：fresh＝這週產出的 */
 function agItems(){
   const last=d=>(d&&d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()).sort((a,b)=>b.date.localeCompare(a.date))[0]:null)||null;
@@ -415,12 +415,12 @@ const agCn=i=>{const d="一二三四五六七八九十";i++;return i<=10?d[i-1]:
 const agRoc=(ymd,half)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(ymd||""))return fmt(ymd);const [y,m,d]=ymd.split("-").map(Number),w="日一二三四五六"[pd(ymd).getDay()];return `${y-1911} 年 ${m} 月 ${d} 日${half?` (${w})`:`（${w}）`}`};
 function agSecHTML(it,n){
   const evs=agEvs(it.dept),extra=(it.extra||[]).filter(y=>y.title);
-  const empty=agEmpty(it),ag=AG.mode!=="minutes",wk=ag&&String(it.text||"").trim()?`<div class="md-wk">${agWkHTML(it)}</div>`:"",late=ag&&!empty&&agLate(it);   /* 沒有報告事項可以呈現：整段紅色警示；要補內容在右邊「文字備註」手動輸入 */
-  /* 文件上只放大標題（部門、報告事項的編號與名稱、臨時項目名稱）；說明、結論、記錄這些細部內容都在右邊區塊編輯，複製文字時才一起帶出 */
+  const empty=agEmpty(it),ag=AG.mode!=="minutes",wk=ag&&String(it.text||"").trim()?`<div class="md-wk">${agWkHTML(it)}</div>`:"",late=ag&&!empty&&agLate(it);   /* 沒有報告事項可以呈現：整段紅色警示；要補內容點這一段、在編輯框手動輸入（提示不寫左右：電腦編輯在中間、手機在紙下面；列印不印提示） */
+  /* 文件上只放大標題（部門、報告事項的編號與名稱、臨時項目名稱）；說明、結論、記錄這些細部內容都在編輯欄（#agRight）編輯，複製文字時才一起帶出 */
   /* 會議資料有週報文字時不再另列要報告的卡片：週報的「（一）週例行政工作回報」就是這些卡片的標題，再列一次會重複（2026-12-07 DievE 回報權益部重複）；沒有週報文字時照舊列卡片 */
   const cards=(wk?[]:evs).map((e,i)=>{const c=agCardView(it,e);
     return `<div class="md-item${AG.card===e.id&&it.dept===AG.sel?" is-sel":""}" data-agc="${esc(e.id)}"><p class="md-it"><span class="num">${i+1}.</span> <b>${esc(c.name)}</b>${ag?"":`<span class="md-ist">${esc(c.st)}</span>`}</p></div>`}).join("");   /* 會議資料不印狀態小字（2026-12-07，DievE）；會議記錄照舊 */
-  return `<section class="md-sec${it.dept===AG.sel?" is-sel":""}${empty?" is-alert":""}" data-md="${esc(it.dept)}"><h5 class="md-h">${agCn(n)}、 ${esc(it.deptName)}</h5>${empty?`<p class="md-alert">${esc(it.deptName)}還沒有報告事項可以呈現<span class="md-hint">：請在右邊「文字備註」手動輸入</span>。</p>`:""}${late?`<p class="md-alert">本週週報還沒交。</p>`:""}${wk}
+  return `<section class="md-sec${it.dept===AG.sel?" is-sel":""}${empty?" is-alert":""}" data-md="${esc(it.dept)}"><h5 class="md-h">${agCn(n)}、 ${esc(it.deptName)}</h5>${empty?`<p class="md-alert">${esc(it.deptName)}還沒有報告事項可以呈現<span class="md-hint">：點這一段，在編輯框手動輸入</span>。</p>`:""}${late?`<p class="md-alert">本週週報還沒交。</p>`:""}${wk}
     ${cards}${extra.map((y,j)=>`<div class="md-item"><p class="md-it"><span class="num">${(wk?0:evs.length)+j+1}.</span> <b>${esc(y.title)}</b><span class="md-ist">臨時項目</span></p></div>`).join("")}</section>`;
 }
 const agEd=(k,v,ph,cls="")=>`<span class="md-e${cls?" "+cls:""}" data-ed="${k}" tabindex="0">${v?esc(v):agPh(ph)}</span>`;
@@ -489,7 +489,7 @@ function agPageCss(line,date){
   if(st.textContent!==css)st.textContent=css;
 }
 /* 編輯頁（2026-11-23 照 DievE 畫的排版）：最左窄欄＝會議與部門膠囊（點一個部門＝加進文件並選到那一段，已在文件裡的＝跳到那一段），中間白紙，
-   右邊上下兩塊：文字備註（選到那一段的純文字記錄，印在紙上該段的紅字「記錄」）、卡片編輯（要報告的卡片、改部門卡片的「會議報告事項」）；
+   編輯欄（#agRight）上下兩塊：文字備註（選到那一段的純文字記錄，印在紙上該段的紅字「記錄」）、卡片編輯（要報告的卡片、改部門卡片的「會議報告事項」）；
    點哪一塊哪一塊放大、另一塊縮小（#agRight 的 data-focus，flex-grow 平滑過渡）。左欄手機收成一列標題。 */
 const agTg=(label)=>`<button type="button" class="ag-tg" data-ag-tg><span class="ag-tgt">${label}</span><span class="ev-chev" aria-hidden="true">▾</span></button>`;
 function agLeftHTML(){
@@ -502,11 +502,11 @@ function agLeftHTML(){
     <div class="ag-pres${pres?" on":""}"><span class="ag-pres-t" id="agPresT">會長室報告</span><button type="button" class="sw${pres?" on":""}" role="switch" aria-checked="${pres}" aria-labelledby="agPresT" data-ag-pres><i></i></button></div>
   </div></div>`;
 }
-/* 右邊兩塊：標題旁寫現在是哪個部門，內容照選到的那一段畫 */
+/* 編輯欄兩塊：標題旁寫現在是哪個部門，內容照選到的那一段畫 */
 function agNoteHTML(it){
   if(!it)return `<p class="sub">點左邊的部門，或點中間文件裡的一段，這裡就能編輯那個部門的內容。</p>`;
   const fsOk=fsMode()&&deptSourceOf(it.dept)==="firestore",extra=it.extra||[],d=esc(it.dept);
-  if(AG.mode!=="minutes")   /* 會議資料（合併議程）：右邊只有一塊編輯區＝這個部門印在紙上的文字（2026-12-07 DievE：右邊只要刷新鈕跟編輯區；換成最新週報＝標題列的「刷新」） */
+  if(AG.mode!=="minutes")   /* 會議資料（合併議程）：編輯欄只有一塊編輯區＝這個部門印在紙上的文字（2026-12-07 DievE：右邊只要刷新鈕跟編輯區——當時編輯欄在右邊，2026-12-08 起在中間；換成最新週報＝標題列的「刷新」） */
     return `<textarea class="ag-rec ag-tx" id="agTx" data-agd="${d}" maxlength="6000" aria-label="${esc(it.deptName)}的報告文字" placeholder="${esc(it.deptName)}還沒有報告文字，可以在這裡直接輸入或貼上">${esc(it.text||"")}</textarea>`;
   return `<label class="ag-fl">${esc(it.deptName)}的記錄</label><textarea class="ag-rec" id="agRec" data-agd="${d}" maxlength="2000" rows="4" placeholder="會議中的純文字記錄（複製文字時帶出）">${esc(it.rec||"")}</textarea>
     <label class="ag-fl">臨時項目</label>
@@ -544,7 +544,7 @@ function agSelect(dept,scroll){
   if(!same){agRenderTools();if(MTS.sel!==dept){MTS.sel=dept;renderMeet()}}   /* 下面的「會議報告事項」跟著換部門 */
   if(scroll){const el=$(`#agDoc [data-md="${CSS.escape(dept)}"]`);if(el)el.scrollIntoView({behavior:reduceMotion()?"auto":"smooth",block:"start"})}
 }
-/* 點紙上的某一項：選到那一部門那一張，右邊「卡片編輯」放大；點紙上別處＝回到那個部門的文字備註 */
+/* 點紙上的某一項：選到那一部門那一張，編輯欄的「卡片編輯」放大；點紙上別處＝回到那個部門的文字備註 */
 function agPick(dept,id){
   if(AG.mode!=="minutes")id="";   /* 會議資料（合併議程）不編輯單張卡片 */
   AG.sel=dept;AG.card=id||"";
@@ -552,7 +552,7 @@ function agPick(dept,id){
   document.querySelectorAll("#agDoc [data-agc]").forEach(x=>x.classList.toggle("is-sel",!!id&&x.dataset.agc===id&&x.closest("[data-md]").dataset.md===dept));
   agRenderTools();agFocus(id?"card":"note");
 }
-/* 右邊兩塊：點哪一塊哪一塊放大 */
+/* 編輯欄兩塊：點哪一塊哪一塊放大 */
 function agFocus(rb){const r=$("#agRight");if(r&&rb&&r.dataset.focus!==rb)r.dataset.focus=rb}
 /* 「會議資料」那一頁的入口（2026-12-07 DievE 從四版挑 A；看了深色展示框說太浮誇——一張紙就好、排版接近參考圖的名片那塊、配色不要激進；
    再看說排版方向對了但線太複雜，要再更簡單一點——不畫線，部門膠囊、小字、紙上的欄位都拿掉）：
@@ -701,7 +701,7 @@ document.addEventListener("click",async e=>{
   if(t.closest("#agPeek")){openAgenda("agenda");return}
   if(t.closest("#agClose")){closeAgenda();return}
   if(!t.closest("#agOv"))return;
-  if(t.closest("#agRight button")&&document.activeElement&&document.activeElement.blur)document.activeElement.blur();   /* 按鈕按下去後右邊要能重畫 */
+  if(t.closest("#agRight button")&&document.activeElement&&document.activeElement.blur)document.activeElement.blur();   /* 按鈕按下去後編輯欄要能重畫 */
   const tg=t.closest("[data-ag-tg]");if(tg){tg.closest(".ag-tools").classList.toggle("is-open");return}
   const pk=t.closest("[data-md-pick]");if(pk){clearTimeout(AG.t);AG.doc=agDraftOf(pk.dataset.mdPick||today());AG.sel="";renderAgenda();return}
   const ps0=t.closest("[data-ag-pres]");if(ps0){if(!(await agLogin()))return;   /* 會長室要報告：開關只換 .on（滑動有過渡），再重畫紙與膠囊 */
@@ -817,7 +817,7 @@ document.addEventListener("pointerdown",e=>{
   addEventListener("pointermove",mv);addEventListener("pointerup",up);addEventListener("pointercancel",up);document.addEventListener("touchmove",tm,{passive:false});
 });
 
-/* 右邊所有欄位：邊打邊存進議程（週報文字 it.text、記錄 it.rec、臨時項目 it.extra、卡片欄位 it.cards[卡片id]、結論 it.notes[卡片id]），紙上稍後同步（打字中不重畫右邊，游標才不會跳） */
+/* 編輯欄所有欄位：邊打邊存進議程（週報文字 it.text、記錄 it.rec、臨時項目 it.extra、卡片欄位 it.cards[卡片id]、結論 it.notes[卡片id]），紙上稍後同步（打字中不重畫編輯欄，游標才不會跳） */
 let agRedraw=0;
 document.addEventListener("input",async e=>{
   const ta=e.target;if(!ta.matches||!ta.matches("#agTx,#agRec,#agCc,[data-agk],[data-agx]"))return;
