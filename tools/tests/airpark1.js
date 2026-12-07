@@ -76,6 +76,10 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
    T(t.top>=0&&t.bottom<=t.H&&t.left>=0&&t.right<=t.W&&t.acts<=t.H&&t.rot!=='none','手機第一屏：斜放的票根整張和下面的按鈕都在畫面裡（票 '+Math.round(t.top)+'～'+Math.round(t.bottom)+'，畫面高 '+t.H+'）');
    T(t.rubik&&t.bars===40&&t.stamp==='已簽署'&&t.stampOn,'票根：入場碼用 Rubik、條碼是入場碼的 Code 39（40 條）、蓋「已簽署」章');
    T(t.cards===0&&t.stage==='visible'&&t.brand==='none','票根頁背景是舞台（雲和椰子樹，標準字收起來），資訊不再用卡片包')}
+  T(await page.evaluate(()=>{const leaf=[...document.querySelectorAll('#main *')].filter(e=>!e.children.length&&!e.closest('.tk-ttl,#passCode,svg'));
+     const txt=leaf.map(e=>e.textContent).join(' '),cs=s=>getComputedStyle(document.querySelector(s));
+     return !/[A-Za-z]{3,}/.test(txt)&&cs('.tk-facts').borderTopStyle==='none'&&cs('.isec').borderTopStyle==='none'&&cs('.irules li').borderBottomStyle==='none'&&!document.querySelector('.tk-dash,[data-en]')}),'票根和資訊：沒有裝飾用的英文、沒有線（只留標準字的副標）');
+  T(await page.evaluate(()=>{const w=s=>getComputedStyle(document.querySelector(s)).fontWeight;return document.querySelectorAll('#passStamp path').length===28&&w('.tk-date b')==='800'&&w('.w-code')==='700'&&w('.w-when')==='400'&&w('.irules b')==='300'}),'印章是學生會的印；數字 Rubik 分粗細（日期 800、入場碼 700、時間 400、規則編號 300）');
   await page.screenshot({path:'/tmp/airpark1-main.png',fullPage:true});
   let docs=await count();T(docs.length===1,'Firestore 有一筆');
   const f=docs[0]&&docs[0].fields||{};T(f.photoConsent&&f.photoConsent.booleanValue===false&&f.minor.booleanValue===false&&f.sig.stringValue.startsWith('data:image/png;base64,')&&f.status.stringValue==='signed'&&f.v.integerValue==='2','欄位內容正確（不同意、成年、簽名 PNG、送出就是 signed）');

@@ -112,11 +112,13 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .page{max-width:1100px;margin:0 auto;padding:calc(72px + var(--sa-top)) max(16px,var(--sa-right)) calc(40px + var(--sa-bottom)) max(16px,var(--sa-left))}
 .fx{will-change:transform}
 /* 英文小標（原稿副標的 LINE Seed TW，字距拉開）、數字（Rubik） */
-.en{font-family:"LINE Seed TW","DM Sans",sans-serif;font-weight:700;letter-spacing:.2em}
 .num{font-family:"Rubik","DM Sans",sans-serif}
 /* 按鈕：跟海報同一套（紅色膠囊、白底紅字）；切結書下面、票根下面都用 */
-.btn-badge{min-height:52px;padding:0 34px;border:0;background:#e83928;color:#fff;font-size:16px;font-weight:700;letter-spacing:.12em;box-shadow:0 8px 18px -8px rgba(150,20,10,.55)}
-.btn-ghost{min-height:52px;padding:0 28px;border:1.5px solid #e83928;background:#fffefb;color:#e83928;font-size:16px;font-weight:700;letter-spacing:.12em}
+/* 視覺置中（2026-12-08 量過字的墨跡）：字距加在每個字的後面，左邊補字距的 7 成；Noto Sans TC 的字身比行框中心高約 .04em，上面補 .07em。
+   左右內距寫在 --px、字距寫在 --ls，改大小時只改這兩個，補償跟著算 */
+.btn-badge,.btn-ghost{--ls:.12em;min-height:52px;padding:.07em var(--px) 0 calc(var(--px) + var(--ls)*.7);font-size:16px;font-weight:700;letter-spacing:var(--ls)}
+.btn-badge{--px:34px;border:0;background:#e83928;color:#fff;box-shadow:0 8px 18px -8px rgba(150,20,10,.55)}
+.btn-ghost{--px:28px;border:1.5px solid #e83928;background:#fffefb;color:#e83928}
 
 /* ===== 切結書：一張紙（照原本 PDF 的排版），直接在紙上填 =====
    紙是白的、明體、黑框表格；填進去的字是藍黑色（像原子筆）。紙從舞台下面捲上來，後面就是舞台的背景 */
@@ -221,7 +223,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .sigpad .redo{position:absolute;right:8px;top:8px;min-height:32px;padding:3px 14px 2px;font-size:13px}
 .sigpad.bad{border-color:var(--late);animation:shake .32s var(--mo-out)}
 .sd-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
-.sd-actions .btn-badge{min-height:46px;padding:0 26px}
+.sd-actions .btn-badge{--px:26px;min-height:46px}
 
 /* ===== 簽完頁：舞台當背景＋全螢幕票根＋往下滑的活動資訊 =====
    舞台留在後面（雲、椰子樹照樣漂，票根以外空的地方點得到、戳得動），標準字和往下滑提示收起來；往下捲時舞台照原本的方式散開、蒙上雲色（比切結書濃，字才清楚）。
@@ -239,50 +241,42 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
   -webkit-mask:radial-gradient(circle at 0 var(--cut),#0000 var(--nr),#000 calc(var(--nr) + .5px)) left/51% 100% no-repeat,radial-gradient(circle at 100% var(--cut),#0000 var(--nr),#000 calc(var(--nr) + .5px)) right/51% 100% no-repeat;
   mask:radial-gradient(circle at 0 var(--cut),#0000 var(--nr),#000 calc(var(--nr) + .5px)) left/51% 100% no-repeat,radial-gradient(circle at 100% var(--cut),#0000 var(--nr),#000 calc(var(--nr) + .5px)) right/51% 100% no-repeat}
 :where(.tk) :is(p,dl,dd){margin:0}
-/* 票身：上排主辦／ADMIT ONE、紅色標準字（原稿向量疊成遮罩，副標照原稿位置放在字裡）、大日期、最下面一排時間地點費用 */
+/* 票身：主辦、紅色標準字（原稿向量疊成遮罩，副標照原稿位置放在字裡）、大日期、最下面一排時間地點費用。
+   不畫線、不放裝飾用的英文（2026-12-08 DievE）；數字用 Rubik，粗細分層次：日期 800、時間 600、年份 400 */
 .tk-main{position:relative;display:flex;flex-direction:column;min-height:0;padding:calc(var(--k)*6.4) calc(var(--k)*6.6) calc(var(--k)*5)}
-.tk-top{display:flex;justify-content:space-between;align-items:baseline;gap:1em;font-size:calc(var(--k)*3.1);font-weight:700;letter-spacing:.1em;line-height:1.3}
-.tk-top .en{font-size:.9em;color:var(--tr)}
+.tk-top{font-size:calc(var(--k)*3.1);font-weight:700;letter-spacing:.1em;line-height:1.3}
 .tk-logo{position:relative;flex:none;width:calc(var(--k)*var(--lg));margin-top:calc(var(--k)*5.2);aspect-ratio:1069.2/564.72}
 .tk-logo::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,var(--tr) 42%,#f2621e);
   -webkit-mask:url(assets/logo-qi.svg) 0 0/100% 100% no-repeat,url(assets/logo-damn.svg) 0 0/100% 100% no-repeat,url(assets/logo-arr1.svg) 0 0/100% 100% no-repeat,url(assets/logo-arr2.svg) 0 0/100% 100% no-repeat,url(assets/logo-le.svg) 0 0/100% 100% no-repeat,url(assets/logo-yuan.svg) 0 0/100% 100% no-repeat;
   mask:url(assets/logo-qi.svg) 0 0/100% 100% no-repeat,url(assets/logo-damn.svg) 0 0/100% 100% no-repeat,url(assets/logo-arr1.svg) 0 0/100% 100% no-repeat,url(assets/logo-arr2.svg) 0 0/100% 100% no-repeat,url(assets/logo-le.svg) 0 0/100% 100% no-repeat,url(assets/logo-yuan.svg) 0 0/100% 100% no-repeat}
 .tk-ttl{position:absolute;left:23.372%;top:49.587%;font-family:"LINE Seed TW","DM Sans",sans-serif;font-size:calc(var(--k)*var(--lg)*.014964);font-weight:700;letter-spacing:0;line-height:1.4751;color:var(--tr);white-space:nowrap}   /* 副標：位置、字級照舞台上的 .ttl-sub（標準字寬的 1.4964%） */
 .tk-ttl i{font-style:normal;font-weight:400}
-.tk-date{display:grid;grid-template-columns:auto minmax(calc(var(--k)*4),1fr) auto;align-items:start;column-gap:calc(var(--k)*2.6);margin-top:calc(var(--k)*3.4)}
-.tk-yr{grid-column:1/-1;margin-bottom:calc(var(--k)*1.4);font-size:calc(var(--k)*2.5);letter-spacing:.5em;line-height:1;color:var(--tr)}
-.tk-d{display:flex;flex-direction:column;align-items:flex-start}
-.tk-d b{font-size:calc(var(--k)*12);font-weight:900;line-height:.9;letter-spacing:-.01em}
-.tk-d small{margin-top:calc(var(--k)*1.3);font-size:calc(var(--k)*2.3);letter-spacing:.3em;line-height:1;color:var(--tr)}
-.tk-dash{margin-top:calc(var(--k)*5);border-top:calc(var(--k)*.9) solid currentColor}
-.tk-facts{display:grid;grid-template-columns:1.32fr 1fr .78fr;margin-top:auto;padding-top:calc(var(--k)*3);border-top:calc(var(--k)*.45) solid currentColor}
-.tk-facts div{min-width:0}
-.tk-facts dt,.tk-who dt{font-size:calc(var(--k)*2.2);line-height:1.3;color:var(--tr)}
-.tk-facts dd{margin-top:calc(var(--k)*1);font-size:calc(var(--k)*2.5);line-height:1.3;color:var(--muted)}
-.tk-facts dd b{display:block;font-size:calc(var(--k)*4.3);font-weight:900;line-height:1.2;color:var(--ink);white-space:nowrap}
-.tk-facts .num{font-weight:800}
-/* 副券：撕線、入場憑證、姓名、簽署時間、入場碼、條碼（入場碼的 Code 39），右下蓋一個章；未成年等家長時換成「等家長簽名」斜貼標、不給碼 */
+.tk-date{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;margin-top:calc(var(--k)*3.4)}
+.tk-yr{grid-column:1/-1;margin-bottom:calc(var(--k)*1.6);font-size:calc(var(--k)*2.6);font-weight:400;letter-spacing:.5em;line-height:1;color:var(--tr)}
+.tk-date b{font-size:calc(var(--k)*12);font-weight:800;line-height:.9;letter-spacing:-.01em}
+.tk-to{justify-self:center;font-size:calc(var(--k)*3.4);font-style:normal;font-weight:500;line-height:1;color:var(--muted)}
+.tk-facts{display:grid;grid-template-columns:1.32fr 1fr .78fr;margin-top:auto}
+.tk-facts p{min-width:0;font-size:calc(var(--k)*2.5);line-height:1.3;color:var(--muted)}
+.tk-facts b{display:block;margin-bottom:calc(var(--k)*.6);font-size:calc(var(--k)*4.3);font-weight:900;line-height:1.2;color:var(--ink);white-space:nowrap}
+.tk-facts .num{font-weight:600}
+/* 副券：撕線、入場憑證＋狀態（已簽署／家長已簽）、姓名、簽署時間、入場碼、條碼（入場碼的 Code 39），右下蓋學生會的印；
+   未成年等家長時換成「等家長簽名」斜貼標，不給碼、不蓋印。數字：入場碼 Rubik 700、時間 400 */
 .tk-stub{position:relative;display:flex;flex-direction:column;min-height:0;padding:calc(var(--k)*6) calc(var(--k)*6.6) calc(var(--k)*5.4)}
 .tk-stub::before{content:"";position:absolute;top:0;left:calc(var(--nr) + var(--k)*1.6);right:calc(var(--nr) + var(--k)*1.6);border-top:calc(var(--k)*.5) dashed color-mix(in srgb,var(--ink) 38%,transparent)}
 .tk-kind{display:flex;align-items:baseline;justify-content:space-between;gap:1em}
 .tk-kind b{font-size:calc(var(--k)*5.6);font-weight:900;letter-spacing:.1em;line-height:1.2}
-.tk-kind .en{font-size:calc(var(--k)*2.3);color:var(--tr)}
-.tk-who{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:calc(var(--k)*3) calc(var(--k)*5);margin-top:calc(var(--k)*3.4)}
-.w-name{min-width:0}
-.w-code{grid-column:1/-1}   /* 手機：姓名、簽署時間一排，入場碼自己一排（右下留給章） */
-.tk-who dd{margin-top:calc(var(--k)*.8);line-height:1.1}
-#passName{font-size:calc(var(--k)*min(7.6,44/var(--nl,4)));font-weight:900;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.w-when dd{font-size:calc(var(--k)*4.6);font-weight:700}
-.w-code dd{font-size:calc(var(--k)*7.8);font-weight:900;letter-spacing:.06em}
+.tk-st{font-size:calc(var(--k)*3.2);font-weight:700;letter-spacing:.12em;line-height:1.2;color:var(--tr)}
+.tk-who{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:calc(var(--k)*2.6) calc(var(--k)*5);margin-top:calc(var(--k)*3.6);line-height:1.1}
+.w-code{grid-column:1/-1}   /* 手機：姓名、簽署時間一排，入場碼自己一排（右下留給印） */
+#passName{min-width:0;font-size:calc(var(--k)*min(7.6,44/var(--nl,4)));font-weight:900;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-when{font-size:calc(var(--k)*4.4);font-weight:400;color:var(--muted)}
+.w-code{font-size:calc(var(--k)*8.2);font-weight:700;letter-spacing:.08em}
 .w-code b{font-weight:inherit}
 .tk-bar{display:block;width:68%;height:calc(var(--k)*8.6);margin-top:auto;fill:currentColor}
-.tk-stamp{position:absolute;right:calc(var(--k)*3.5);bottom:calc(var(--k)*1.8);width:calc(var(--k)*31);height:auto;color:#e2231a;rotate:-13deg;opacity:.9;mix-blend-mode:multiply;pointer-events:none}
-.st-ring{font:700 9.6px "LINE Seed TW","DM Sans",sans-serif;fill:currentColor}
-.st-date{font:800 8.6px "Rubik","DM Sans",sans-serif;letter-spacing:.3px;fill:currentColor}
-.st-main{font:900 15.5px "Noto Sans TC",sans-serif;letter-spacing:1px;fill:currentColor}
-.ptag{display:none;align-self:flex-start;margin-top:calc(var(--k)*3.6);padding:calc(var(--k)*1.5) calc(var(--k)*3.4) calc(var(--k)*1.3) calc(var(--k)*3.4 + .12em);background:var(--tr);color:#fff;font-size:calc(var(--k)*4);font-weight:700;letter-spacing:.12em;line-height:1.4;transform:rotate(-3deg)}
+.tk-stamp{position:absolute;right:calc(var(--k)*3.2);bottom:calc(var(--k)*2.6);width:calc(var(--k)*33);height:auto;color:#e2231a;rotate:-13deg;opacity:.9;mix-blend-mode:multiply;pointer-events:none}
+.ptag{display:none;align-self:flex-start;margin-top:calc(var(--k)*3.6);padding:calc(var(--k)*1.6) calc(var(--k)*3.4) calc(var(--k)*1.2) calc(var(--k)*3.4 + .12em);background:var(--tr);color:#fff;font-size:calc(var(--k)*4);font-weight:700;letter-spacing:.12em;line-height:1.4;transform:rotate(-3deg)}
 .mainpg.wait .ptag{display:inline-block}
-.mainpg.wait .w-code,.mainpg.wait .tk-bar,.mainpg.wait .tk-stamp{display:none}
+.mainpg.wait .w-code,.mainpg.wait .tk-bar,.mainpg.wait .tk-stamp,.mainpg.wait .tk-st{display:none}
 .mainpg .pg{display:none}
 .mainpg.wait:not(.old) .pg{display:inline-flex}
 /* 票根下面的按鈕（跟切結書同一套）與「往下看活動資訊」 */
@@ -299,61 +293,54 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
   .tk-main{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:calc(var(--k)*3.6);padding:calc(var(--k)*3.4) calc(var(--k)*3.8) calc(var(--k)*3)}
   .tk-top{grid-column:1/-1;font-size:calc(var(--k)*1.2)}
   .tk-logo{align-self:center;margin-top:calc(var(--k)*1)}
-  .tk-date{align-self:center;grid-template-columns:auto;row-gap:calc(var(--k)*1.2);margin-top:calc(var(--k)*1)}
-  .tk-yr{margin-bottom:0;font-size:calc(var(--k)*1.15)}
-  .tk-d{flex-direction:row;gap:calc(var(--k)*.9)}
-  .tk-d b{font-size:calc(var(--k)*5.9)}
-  .tk-d small{margin-top:calc(var(--k)*.5);font-size:calc(var(--k)*1.1)}
-  .tk-dash{width:calc(var(--k)*5);margin:calc(var(--k)*.4) 0;border-top-width:calc(var(--k)*.45)}
-  .tk-facts{grid-column:1/-1;grid-template-columns:1.2fr 1fr 1fr;padding-top:calc(var(--k)*1.5);border-top-width:calc(var(--k)*.22)}
-  .tk-facts dt,.tk-who dt{font-size:calc(var(--k)*.95)}
-  .tk-facts dd{margin-top:calc(var(--k)*.5);font-size:calc(var(--k)*1.05)}
-  .tk-facts dd b{font-size:calc(var(--k)*1.95)}
+  .tk-date{align-self:center;grid-template-columns:auto;justify-items:start;margin-top:calc(var(--k)*1)}
+  .tk-yr{margin-bottom:calc(var(--k)*1);font-size:calc(var(--k)*1.2)}
+  .tk-date b{font-size:calc(var(--k)*5.9)}
+  .tk-to{justify-self:start;margin:calc(var(--k)*.7) 0 calc(var(--k)*.7) calc(var(--k)*.3);font-size:calc(var(--k)*1.5)}
+  .tk-facts{grid-column:1/-1;grid-template-columns:1.2fr 1fr 1fr}
+  .tk-facts p{font-size:calc(var(--k)*1.05)}
+  .tk-facts b{margin-bottom:calc(var(--k)*.3);font-size:calc(var(--k)*1.95)}
   .tk-stub{padding:calc(var(--k)*3.4) calc(var(--k)*3.2) calc(var(--k)*3)}
   .tk-stub::before{top:calc(var(--nr) + var(--k)*.8);bottom:calc(var(--nr) + var(--k)*.8);left:0;right:auto;border-top:0;border-left:calc(var(--k)*.22) dashed color-mix(in srgb,var(--ink) 38%,transparent)}
-  .tk-kind{flex-direction:column;align-items:flex-start;gap:calc(var(--k)*.4)}
+  .tk-kind{flex-direction:column;align-items:flex-start;gap:calc(var(--k)*.5)}
   .tk-kind b{font-size:calc(var(--k)*2.6)}
-  .tk-kind .en{order:-1;font-size:calc(var(--k)*1)}
-  .tk-who{grid-template-columns:minmax(0,1fr);gap:calc(var(--k)*1.5);margin-top:calc(var(--k)*2)}
-  .tk-who dd{margin-top:calc(var(--k)*.35)}
+  .tk-st{font-size:calc(var(--k)*1.35)}
+  .tk-who{grid-template-columns:minmax(0,1fr);gap:calc(var(--k)*1.2);margin-top:calc(var(--k)*2.2)}
   #passName{font-size:calc(var(--k)*min(3.3,20/var(--nl,4)))}
-  .w-when dd{font-size:calc(var(--k)*1.9)}
-  .w-code dd{font-size:calc(var(--k)*3.7)}
+  .w-when{font-size:calc(var(--k)*1.8)}
+  .w-code{margin-top:calc(var(--k)*.6);font-size:calc(var(--k)*3.9)}
   .tk-bar{width:100%;height:calc(var(--k)*4.2)}
-  .tk-stamp{right:calc(var(--k)*1.6);bottom:calc(var(--k)*3.2);width:calc(var(--k)*12.5)}
-  .ptag{margin-top:calc(var(--k)*1.8);padding:calc(var(--k)*.65) calc(var(--k)*1.5) calc(var(--k)*.55) calc(var(--k)*1.5 + .12em);font-size:calc(var(--k)*1.7)}
+  .tk-stamp{right:calc(var(--k)*1.8);bottom:calc(var(--k)*5.4);width:calc(var(--k)*12.5)}
+  .ptag{margin-top:calc(var(--k)*1.8);padding:calc(var(--k)*.7) calc(var(--k)*1.5) calc(var(--k)*.5) calc(var(--k)*1.5 + .12em);font-size:calc(var(--k)*1.7)}
 }
 @media (max-width:640px){
   .tk-acts{gap:8px}
-  .tk-acts button{flex:1 1 calc(50% - 4px);min-height:46px;padding:0 10px;font-size:15px;letter-spacing:.08em}
+  .tk-acts button{--px:10px;--ls:.08em;flex:1 1 calc(50% - 4px);min-height:46px;font-size:15px}
 }
-/* 往下滑的活動資訊：不用卡片，字直接排在背景上（舞台蒙上雲色）。每段上面一條粗線，左欄段落標題、右欄內容；手機上下排 */
-.ipg{position:relative;max-width:1160px;margin:0 auto;padding:clamp(44px,9vh,100px) max(22px,var(--sa-right)) calc(36px + var(--sa-bottom)) max(22px,var(--sa-left));pointer-events:auto;--rule:color-mix(in srgb,var(--ink) 24%,transparent)}
-.isec{display:grid;gap:clamp(18px,2.6vw,40px);padding:clamp(20px,2.6vw,30px) 0 clamp(40px,6vw,72px);border-top:3px solid var(--ink)}
+/* 往下滑的活動資訊：不用卡片、不畫線、沒有英文小標，字直接排在背景上（舞台蒙上雲色），段落靠字級、粗細和留白分開。
+   電腦左欄段落標題、右欄內容；手機上下排。數字：日期時間 Rubik 600、規則編號 Rubik 300（大而細） */
+.ipg{position:relative;max-width:1160px;margin:0 auto;padding:clamp(44px,9vh,100px) max(22px,var(--sa-right)) calc(36px + var(--sa-bottom)) max(22px,var(--sa-left));pointer-events:auto}
+.isec{display:grid;gap:clamp(20px,2.6vw,40px);padding:0 0 clamp(64px,9vw,112px)}
 @media (min-width:900px){.isec{grid-template-columns:minmax(0,3fr) minmax(0,8fr)}}
 .ih{margin:0;font-size:clamp(30px,4vw,50px);font-weight:900;letter-spacing:.04em;line-height:1.1}
-.ih::before{content:attr(data-en);display:block;margin-bottom:10px;font:700 12px/1.4 "LINE Seed TW","DM Sans",sans-serif;letter-spacing:.26em;color:var(--pri)}
-.ifacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 0;margin:0}
+.ifacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 20px}
 @media (min-width:900px){.ifacts{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.ifacts>div{min-width:0;padding:2px 14px 0 16px;border-left:1.5px solid var(--rule)}
-.ifacts dt{font-size:11.5px;color:var(--pri)}
-.ifacts dd{margin:10px 0 0}
+.ifacts p{min-width:0;margin:0}
 .ifacts b{display:block;font-size:clamp(20px,2vw,27px);font-weight:900;line-height:1.15;white-space:nowrap}
-.ifacts .num{font-weight:800}
-.ifacts dd span{display:block;margin-top:6px;font-size:13.5px;line-height:1.5;color:var(--muted)}
+.ifacts .num{font-size:clamp(22px,2.2vw,30px);font-weight:600}
+.ifacts span{display:block;margin-top:6px;font-size:13.5px;line-height:1.5;color:var(--muted)}
 .irules{list-style:none;margin:0;padding:0}
-.irules li{display:grid;grid-template-columns:clamp(58px,7vw,96px) minmax(0,1fr);align-items:baseline;gap:8px;padding:18px 0;border-bottom:1.5px solid var(--rule)}
+.irules li{display:grid;grid-template-columns:clamp(64px,7.4vw,104px) minmax(0,1fr);align-items:baseline;gap:8px;padding:14px 0}
 .irules li:first-child{padding-top:0}
-.irules b{font-size:clamp(36px,4.6vw,60px);font-weight:900;line-height:1;color:var(--pri)}
+.irules b{font-size:clamp(42px,5.2vw,68px);font-weight:300;line-height:1;letter-spacing:-.02em;color:var(--pri)}
 .irules p{margin:0;font-size:clamp(16px,1.6vw,20px);font-weight:500;line-height:1.6}
-.faq details{border-bottom:1.5px solid var(--rule)}
-.faq summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:62px;font-size:clamp(17px,1.7vw,21px);font-weight:700}
+.faq summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;font-size:clamp(17px,1.7vw,21px);font-weight:700}
 .faq summary::-webkit-details-marker{display:none}
 .faq summary .ico{width:24px;height:24px;transition:transform var(--mo-base) var(--mo-out)}
 .faq details[open] summary .ico{transform:rotate(45deg)}
 .faq .dw{overflow:hidden}
 .faq .db{max-width:40em;padding:0 0 20px;font-size:15.5px;line-height:1.8}
-.foot{margin:8px 0 0;text-align:center;font-family:"DM Sans",sans-serif;font-size:11px;letter-spacing:.12em;color:var(--muted)}
+.foot{margin:8px 0 0;text-align:center;font-size:12px;letter-spacing:.12em;color:var(--muted)}
 
 /* ===== 處理中、提示 ===== */
 .busy{position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;transition:background .25s}
