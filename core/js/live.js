@@ -86,7 +86,7 @@ const lvTimes=ev=>{const tm=new Map((ev.times||[]).map(t=>[t.id,t]));return [...
 const teName=(t,b)=>b?`<input class="te-nm" data-kptx="${esc(b.id)}" value="${esc(b.text)}" maxlength="${StoreMap.TXT_MAX}" placeholder="標題（例如：協商會議）" aria-label="名稱">`:`<input class="te-nm" data-kplb="${esc(t.id)}" value="${esc(t.label)}" maxlength="${StoreMap.TXT_MAX}" placeholder="標題（例如：協商會議）" aria-label="名稱">`;
 function lcTimeHTML(ev){const par=parentOf(ev);
   return lvTimes(ev).map(([t,b])=>{const o=teSplit(t),id=esc(t.id),on=k=>lvSeg&&lvSeg.tid===t.id&&lvSeg.k===k;
-    const sg=(k,v,l)=>`<button type="button" class="sg num${on(k)?" on":""}" data-sg="${k}" data-tid="${id}" aria-label="${l}">${esc(v)}</button>`;
+    const sg=(k,v,l)=>`<button type="button" class="sg num${on(k)?" on":""}" data-sg="${k}" data-tid="${id}" data-own-gesture aria-label="${l}">${esc(v)}</button>`;   /* data-own-gesture：滾輪、上下滑是調時間，頁面的拉到底回彈（nav.js 的 elastic）不接 */
     const hm=(p,v,x)=>`<span class="te-pl">${sg(p+"h",v.slice(0,2),p?"結束時":"時")}:${sg(p+"m",v.slice(3,5),p?"結束分":"分")}<button type="button" class="te-cx" data-teclr="${x}" data-tid="${id}" aria-label="清除">${ico("close","solo")}</button></span>`;
     const add=(k,l)=>`<button type="button" class="te-pl dsh num" data-teset="${k}" data-tid="${id}" aria-label="${l}">--:--</button>`;
     return `<div class="te" data-te="${id}">${teName(t,b)}
@@ -471,13 +471,17 @@ document.addEventListener("change",e=>{
 document.addEventListener("wheel",e=>{const sg=kp&&e.target.closest&&e.target.closest(".lc-ed .sg");if(!sg||!e.deltaY)return;e.preventDefault();
   if(!lvSeg||lvSeg.tid!==sg.dataset.tid||lvSeg.k!==sg.dataset.sg){lvSeg={tid:sg.dataset.tid,k:sg.dataset.sg,buf:""}}
   const now=performance.now();if(now-(lvSeg.w||0)<70)return;lvSeg.w=now;lvSegTick(e.deltaY<0?1:-1)},{passive:false});
-/* 時間頁：觸控時按住一段上下滑（每 18px 一格） */
+/* 時間頁：觸控時按住一段上下滑（每 18px 一格）。整個畫面不能跟著動（2026-12-07 DievE 回報）：
+   除了 .sg 的 touch-action:none，手指按下去的那個節點上再聽 touchmove 並 preventDefault——每調一格就重畫，按下的那顆按鈕會被換掉，
+   之後的 touchmove 只送給那個已經不在頁面上的節點（不會冒泡到 document），所以聽在它身上（同 lvDrag 的做法），放開就拿掉 */
 (()=>{let d=null;
-  document.addEventListener("pointerdown",e=>{const sg=e.pointerType==="touch"&&kp&&e.target.closest&&e.target.closest(".lc-ed .sg");if(!sg)return;d={sg,y:e.clientY,n:0}});
-  addEventListener("pointermove",e=>{if(!d)return;const n=Math.trunc((d.y-e.clientY)/18);if(n===d.n)return;
+  const tm=e=>{if(e.cancelable)e.preventDefault()};
+  const stop=()=>{if(d&&d.tg){d.tg.removeEventListener("touchmove",tm);d.tg.removeEventListener("touchend",stop);d.tg.removeEventListener("touchcancel",stop)}d=null};
+  document.addEventListener("touchstart",e=>{const sg=e.touches.length===1&&kp&&e.target.closest&&e.target.closest(".lc-ed .sg");if(!sg)return;stop();const tg=e.target;
+    d={sg,tg,y:e.touches[0].clientY,n:0};tg.addEventListener("touchmove",tm,{passive:false});tg.addEventListener("touchend",stop);tg.addEventListener("touchcancel",stop)},{passive:true});
+  addEventListener("pointermove",e=>{if(!d||e.pointerType!=="touch")return;const n=Math.trunc((d.y-e.clientY)/18);if(n===d.n)return;
     if(!lvSeg||lvSeg.tid!==d.sg.dataset.tid||lvSeg.k!==d.sg.dataset.sg)lvSeg={tid:d.sg.dataset.tid,k:d.sg.dataset.sg,buf:""};
     const step=n>d.n?1:-1;d.n=n;d.moved=true;lvDragAt=performance.now();lvSegTick(step)});
-  addEventListener("pointerup",()=>{d=null});addEventListener("pointercancel",()=>{d=null});
 })();
 /* 整理這張卡片（存檔前）：去掉前後空白、名稱網址都空的超連結不留、時間行的文字寫進時間標記的名稱。
    一律以 blocks 為準：trim 之後先用 blocks 重新攤平 desc，再 evBlocksFix（03 審查 P0-1） */
