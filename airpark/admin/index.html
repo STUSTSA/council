@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#e8352b">
+<title>切結書管理｜氣DAMN樂園</title>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>氣DAMN樂園</b><span>切結書管理</span></div>
+  <div class="who" id="who" hidden><span id="whoMail"></span><button class="btn ghost sm" id="outBtn">登出</button></div>
+</header>
+
+<!-- 未登入 -->
+<section class="gate" id="gate">
+  <h1>切結書管理</h1>
+  <p>只有總管理員能看。請用學生會看板的總管理員 Google 帳號登入。</p>
+  <button class="btn pri" id="inBtn">用 Google 登入</button>
+  <p class="msg" id="gateMsg" role="alert"></p>
+</section>
+
+<!-- 已登入 -->
+<main class="list" id="main" hidden>
+  <div class="bar">
+    <div class="stats" id="stats"></div>
+    <div class="acts">
+      <button class="btn pri" id="csvBtn">下載 Excel（CSV）</button>
+      <button class="btn" id="zipBtn">全部 PDF（ZIP）</button>
+      <button class="btn ghost" id="reBtn">重新整理</button>
+    </div>
+  </div>
+  <div class="filters">
+    <input id="q" type="search" placeholder="搜尋姓名、學號、手機" autocomplete="off">
+    <div class="seg" id="seg">
+      <button data-f="all" class="on">全部</button><button data-f="signed">已完成</button><button data-f="pending">等家長簽</button><button data-f="expired">已逾期</button>
+    </div>
+  </div>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th>送出時間</th><th>姓名</th><th>系級／學號</th><th>手機</th><th>出生日期</th><th>狀態</th><th>緊急聯絡人</th><th>肖像</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="empty" id="empty" hidden>沒有符合的切結書</p>
+  </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="admin.js"></script>
+</body>
+</html>
