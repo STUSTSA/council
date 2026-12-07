@@ -2781,10 +2781,15 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-center{min-width:0;min-height:0;overflow:auto;padding:10px 16px 24px}
 /* 紙面（2026-12-06 第五版，DievE：要跟行政會議記錄範例 PDF 盡量一模一樣）：數字都是量範例 PDF 得到的 pt（A4＝595.32×841.92pt），
    螢幕上用 --pt（白紙寬度÷595.32，手機最小 0.8px）把整張紙等比例縮放，所以預覽的排版就是 PDF 的排版；列印時 --pt＝1pt。
-   字型：標楷體（Windows DFKai-SB／標楷體、Mac BiauKai／Kaiti TC、Linux AR PL UKai），都沒有的裝置（Android）用 Google Fonts 的霞鶩文楷 TC（meeting.js 打開會議資料時才載入）。
+   字型：標楷體（Windows DFKai-SB／標楷體、Mac BiauKai），沒有的裝置（Android、Linux）用網站自帶的全字庫正楷體（上面的 @font-face）。
    版面：左 5mm（14.2pt）、右 8mm（內文到 572pt，頁首到 586.7pt）、上 68pt、下 54pt；頁首（機密文件章、單位｜會議名稱 會議資料、民國日期）與頁尾（頁碼「- N -」、左下學生會標誌）
    螢幕上畫在每張紙裡（.ag-hd、.ag-ft），列印時改用紙張邊界（meeting.js 的 agPageCss 產生 @page 邊界框，每一頁都有），封面只有左下大標誌。 */
-.ag-paper{max-width:210mm;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;container-type:inline-size;--pt:max(calc(100cqw / 595.32),.8px);color:var(--ink);--blk2:#f1f1f4;font-family:"DFKai-SB","標楷體","BiauKai","Kaiti TC","AR PL UKai TW","LXGW WenKai TC","Times New Roman",serif}
+/* 楷體字檔（2026-12-07，DievE：Android 存出來不是標楷體）：網站自帶全字庫正楷體（TW-Kai 98.1，政府資料開放授權條款第 1 版，來源與子集做法見 core/fonts/README.md）。
+   兩個檔：常用字（Big5 常用字＋符號＋英數，約 3.2MB）與次常用字（Big5 次常用字，約 4.8MB）；瀏覽器只在紙上有那一群的字時才下載。
+   有標楷體的電腦（Windows DFKai-SB／標楷體、Mac BiauKai）直接用系統的，不下載 */
+@font-face{font-family:"TW-Kai Web";src:url("fonts/tw-kai-common.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"TW-Kai Web 2";src:url("fonts/tw-kai-more.woff2") format("woff2");font-display:swap}
+.ag-paper{max-width:210mm;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;container-type:inline-size;--pt:max(calc(100cqw / 595.32),.8px);color:var(--ink);--blk2:#f1f1f4;font-family:"DFKai-SB","標楷體","BiauKai","TW-Kai Web","TW-Kai Web 2","Times New Roman",serif}
 .ag-sheet{position:relative;box-sizing:border-box;min-height:calc(841.92 * var(--pt));padding:calc(28 * var(--pt)) calc(23 * var(--pt)) calc(54 * var(--pt)) calc(14.2 * var(--pt));font-size:calc(12 * var(--pt));line-height:1.5;border-radius:4px;background:var(--blk);box-shadow:0 10px 40px rgba(0,0,0,.25)/* 例外：陰影黑，同工作報告白紙 */}
 .ag-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 calc(-14.4 * var(--pt)) calc(12 * var(--pt)) 0;line-height:1.3}
 .ag-stamp{flex:none;padding:0 calc(3 * var(--pt));border:calc(1 * var(--pt)) solid var(--prog-lo);color:var(--prog-lo);font-size:calc(10 * var(--pt));line-height:calc(14 * var(--pt))}
@@ -2804,7 +2809,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-cv-f b{font-weight:700}
 .ag-cv-f .md-e{padding:0 2px}
 .ag-cv-h .md-title{display:inline-block;margin:0;font-size:inherit;font-weight:inherit;padding:0 4px}
-.ag-cv-h .md-in{width:min(14em,100%);font-size:inherit;font-weight:inherit;text-align:center}
+.ag-cv-h .md-in{text-align:center}
 /* 目錄：「- 目錄 -」28pt、橫線、條目 16pt 粗（後面 12pt 細字頁碼）、子條目 12pt */
 .ag-toc-h{margin:calc(69 * var(--pt)) 0 0 calc(19.9 * var(--pt));font-size:calc(28 * var(--pt));font-weight:700;line-height:1}
 .ag-toc hr{border:0;border-top:calc(.75 * var(--pt)) solid var(--ink);margin:calc(13 * var(--pt)) calc(5.3 * var(--pt)) calc(20 * var(--pt)) calc(14.8 * var(--pt))}
@@ -2818,7 +2823,10 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-bar{border-left:calc(1 * var(--pt)) solid var(--ink);margin-left:calc(9.8 * var(--pt));padding-left:calc(16.8 * var(--pt))}
 .ag-h2{margin:0 0 calc(13 * var(--pt));font-size:calc(14 * var(--pt));font-weight:700;line-height:1.2}
 .ag-h2.is-end{margin-top:calc(18 * var(--pt))}
-.ag-paper .md-in{color:var(--ink)}
+/* 紙上原地編輯（2026-12-07，DievE：直接在文件上改，不要長一個框出來）：輸入框跟原本的字同字型、同大小、同位置，沒有底色、外框，寬度跟著字（field-sizing），只留一條淡底線表示正在打字 */
+.ag-paper .md-in{display:inline-block;vertical-align:baseline;field-sizing:content;width:auto;min-width:3em;max-width:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:var(--ink);font:inherit;line-height:inherit;letter-spacing:inherit;caret-color:var(--ink);box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--ink) 30%,transparent);resize:none}
+.ag-paper textarea.md-in{display:block;width:100%}
+.ag-paper .md-in:focus{outline:0}
 
 .ag-tools{min-height:0;overflow:auto;border-radius:16px;padding:12px 10px;box-shadow:inset 0 0 0 1px var(--hair)}
 .ag-tg{display:none;width:100%;align-items:center;gap:8px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}

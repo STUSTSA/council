@@ -310,7 +310,11 @@ async function agPull(){
 /* 存成 PDF：用 util.js 的 printDoc（瀏覽器列印另存；App 走系統列印），列印樣式在 board.css「行政會議資料」段。
    檔名照秘書處正式檔的命名（DievE 2026-12-07 給的範例）：【第八次行政會議｜會議資料】 南臺科大學生會 STUSTSA；會議名稱就是封面上的標題（沒改過＝行政會議） */
 const agFileName=d=>`【${String(d.title||"行政會議").replace(/[\\/:*?"<>|]/g," ").trim()||"行政會議"}｜會議資料】 南臺科大學生會 STUSTSA`;
-function agPrint(){printDoc(agFileName(AG.doc))}
+/* 紙上的楷體（board.css 的 TW-Kai Web）：瀏覽器畫紙面時才按需要下載（有標楷體的電腦不下載）；存 PDF 前等字檔都到了才印，不然 PDF 會是別的字型。最多等 8 秒 */
+async function agPrint(){
+  try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,8000))])}catch(_){}
+  printDoc(agFileName(AG.doc));
+}
 const agProjects=()=>[];   /* 活動專案：活動部專案卡片（另一個工作）做好後，回傳 [{id,name,text}]；現在沒有資料 */
 /* 上次決議追蹤：議程最前面列「日期更早、而且有寫決議的最近一份議程」的各部門決議（沒有決議的部門不列）；存的時候把那份存成 a.prev 快照 */
 function agPrev(date){
@@ -434,7 +438,7 @@ function agDocHTML(){
 }
 /* 列印的頁首頁尾（2026-12-06）：@page agenda 的邊界框每一頁都會印，內容有會議名稱與日期，所以在這裡產生（文字用 CSS 字串跳脫、換行換成空白；用 textContent 放進 <style>）。
    左上「機密文件」章、左下標誌用 SVG 圖（data URL；邊界框不能放 HTML）。封面（:first）只放左下大標誌。紙張大小與邊界在 board.css 的 @page agenda */
-const AG_FONT='"DFKai-SB","標楷體","BiauKai","Kaiti TC","AR PL UKai TW","LXGW WenKai TC","Times New Roman",serif';
+const AG_FONT='"DFKai-SB","標楷體","BiauKai","TW-Kai Web","TW-Kai Web 2","Times New Roman",serif';   /* 跟 board.css 的 .ag-paper 同一串 */
 const agCss=v=>`"${String(v).replace(/[\\"]/g,"\\$&").replace(/[\r\n]+/g," ")}"`;
 const agSvgUrl=svg=>`url("data:image/svg+xml,${encodeURIComponent(svg).replace(/[()'"]/g,c=>"%"+c.charCodeAt(0).toString(16))}")`;
 function agPageCss(line,date){
@@ -635,7 +639,6 @@ document.addEventListener("keydown",e=>{const el=e.target;if(e.key==="Enter"&&el
 /* 會議資料自己一頁（#agOv，常駐在 body，打開才顯示）：跟編輯紀錄、工作報告同一種全螢幕頁，換頁動畫、返回鍵、Esc 都照那兩個的做法（Back.layers.agenda） */
 function openAgenda(mode){
   const ov=$("#agOv");if(!ov||!ov.hidden)return;AG.mode=mode==="minutes"?"minutes":"agenda";AG.card="";
-  if(!document.getElementById("agFont"))document.head.insertAdjacentHTML("beforeend",'<link id="agFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">');   /* 紙上的楷體：沒有標楷體的裝置（Android）才會真的下載字檔 */
   const from=pageUnder(ov);ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();
   renderAgenda();PageFx.swap(from,ov);
 }
