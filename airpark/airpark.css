@@ -7,10 +7,12 @@
   color-scheme:light;accent-color:var(--pri)}
 
 /* ===== 基礎 ===== */
+/* LINE Seed TW：原稿的副標與往下滑提示用。只留用得到的字（英數、提示那幾個中文），授權見 assets/fonts/OFL.txt */
+@font-face{font-family:"LINE Seed TW";src:url(assets/fonts/lineseed-tw-rg.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"LINE Seed TW";src:url(assets/fonts/lineseed-tw-bd.woff2) format("woff2");font-weight:700;font-display:swap}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y}
 body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:15px/1.6 "DM Sans","Noto Sans TC",system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:hidden}
-body.locked{overflow:hidden}
 [hidden]{display:none}
 /* 有自己 display 的元件，hidden 要寫在同一個權重上才蓋得過 */
 button[hidden],.pass[hidden]{display:none}
@@ -23,35 +25,45 @@ button:active{transform:scale(.96)}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .ico{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-/* ===== 角落按鈕：音效開關、略過 ===== */
+/* ===== 角落按鈕：音效開關 ===== */
 .corner{position:fixed;top:calc(12px + var(--sa-top));right:calc(12px + var(--sa-right));z-index:60;display:flex;gap:8px}
 .cbtn{width:44px;height:44px;min-height:0;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--blk) 85%,transparent);color:var(--pri);box-shadow:0 6px 16px -6px rgba(120,30,10,.35)}
 .cbtn.off .snd-on,.cbtn:not(.off) .snd-off{display:none}
-.skip{min-height:44px;padding:0 18px;border:0;background:color-mix(in srgb,var(--blk) 85%,transparent);color:var(--pri);font-size:14px;letter-spacing:.06em;box-shadow:0 6px 16px -6px rgba(120,30,10,.35)}
 
-/* ===== 舞台：進場動畫＋戳五下（海報視覺，唯一有漸層的地方） =====
-   .poster＝原稿整張的比例（1190.55×1683.78），裡面每一層的位置都是原稿上的百分比。
-   整個舞台只有原稿這一張：寬度或高度先碰到螢幕邊就停（手機寬度填滿、上下置中；電腦高度填滿）。
-   背景（bg-wide＝原稿背景、左右接最邊緣那一欄）鋪滿整個舞台，手機上下拉長到螢幕高；
-   .scene（雲、椰子樹、吉祥物）四邊淡進背景，看不出原稿的邊；標準字和提示不淡 */
-.stage{--pw:min(100vw,100vh*.7071,760px);--ph:calc(var(--pw)*1.41429);--pt:max(0px,(100vh - var(--ph))/2);position:fixed;inset:0;z-index:40;overflow:hidden;background:#fdf4f5 url(assets/bg-wide.webp) center/calc(var(--pw)*3) max(100vh,var(--ph)) no-repeat;touch-action:none}
-.stage .wash{position:absolute;inset:0;z-index:5;background:var(--cloud)}
+/* ===== 舞台：進場動畫、什麼都能戳、往下滑轉場（海報視覺，唯一有漸層的地方） =====
+   舞台和切結書在同一條捲動（.flow）裡：舞台黏在畫面上（sticky，高度＝畫面高），切結書跟在後面、從下面蓋上來。
+   JS 只把捲動進度寫進 --p（0＝在舞台、1＝紙蓋到頂）；每一層（.lyr）照自己的 --fx 橫移、--fy 上下、--fs 放大、--fr 轉角（以原稿寬為單位）散開淡掉，
+   背景同時蒙一層雲色，紙比較清楚。整段捲動是瀏覽器原本的捲動，沒有攔截。
+   .poster＝原稿整張的比例（1190.55×1683.78），裡面每一層的位置都是原稿上的百分比；寬或高先碰到螢幕邊就停、置中。
+   背景（bg-wide＝原稿背景、左右接最邊緣那一欄）鋪滿整個舞台；.scene（雲、椰子樹、吉祥物）四邊淡進背景，看不出原稿的邊 */
+.flow{position:relative;background:#fdf4f5}
+.stage{--sh:100vh;--p:0;--pw:min(100vw,var(--sh)*.7071,760px);--ph:calc(var(--pw)*1.41429);--pt:max(0px,(var(--sh) - var(--ph))/2);position:sticky;top:0;z-index:0;height:var(--sh);overflow:hidden;background:#fdf4f5 url(assets/bg-wide.webp) center/calc(var(--pw)*3) max(var(--sh),var(--ph)) no-repeat;touch-action:pan-y}
+@supports (height:100svh){.stage{--sh:100svh}}
+.stage::after{content:"";position:absolute;inset:0;z-index:5;background:var(--cloud);opacity:calc(var(--p)*.6);pointer-events:none}
+.stage .wash{position:absolute;inset:0;z-index:6;background:var(--cloud)}
 .poster{position:absolute;left:50%;top:var(--pt);width:var(--pw);height:var(--ph);transform:translateX(-50%);container-type:inline-size}
-.scene{position:absolute;inset:0;-webkit-mask-image:linear-gradient(transparent,#000 5%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 5%,#000 86%,transparent)}
-/* 螢幕比原稿寬（電腦）：左右也淡進去 */
-@media (min-aspect-ratio:3/4){.scene{-webkit-mask-image:linear-gradient(transparent,#000 5%,#000 86%,transparent),linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 5%,#000 86%,transparent),linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect}}
-.pk{position:absolute;height:auto;max-width:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none;pointer-events:none;will-change:transform}
+/* 上下淡 5%／14%；左右：原稿比螢幕窄（電腦、平板）淡 14%，手機原稿貼齊螢幕邊只淡 2.5%（雲、椰子樹動起來時看不到原稿邊上的切口） */
+.scene{--hf:2.5%;position:absolute;inset:0;-webkit-mask-image:linear-gradient(transparent,#000 5%,#000 86%,transparent),linear-gradient(90deg,transparent,#000 var(--hf),#000 calc(100% - var(--hf)),transparent);mask-image:linear-gradient(transparent,#000 5%,#000 86%,transparent),linear-gradient(90deg,transparent,#000 var(--hf),#000 calc(100% - var(--hf)),transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+@media (min-aspect-ratio:3/4),(min-width:761px){.scene{--hf:14%}}
+.lyr{position:absolute;transform-origin:var(--o,50% 50%);transform:translate(calc(var(--fx,0)*var(--p)*var(--pw)),calc(var(--fy,0)*var(--p)*var(--pw))) rotate(calc(var(--fr,0)*var(--p)*1deg)) scale(calc(1 + var(--fs,0)*var(--p)));opacity:calc(1 - clamp(0,(var(--p) - .3)/.55,1));will-change:transform}
+.lyr.brand{inset:0;opacity:calc(1 - clamp(0,(var(--p) - .08)/.5,1))}
+.lyr>.pk{position:relative;display:block;width:100%}
+/* 紙蓋到頂之後舞台只剩背景：上面的東西藏起來、動畫暫停，捲回來再出現 */
+.stage.away .scene,.stage.away .brand,.stage.away .cue{visibility:hidden}
+.stage.away *{animation-play-state:paused}
+.pk{position:absolute;height:auto;max-width:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none;pointer-events:none}
 .stage.play{cursor:pointer}
+/* 椰子樹往外輕輕搖；雲各自慢慢漂、微微鼓起來（幅度、週期、起點每朵不同：--dx、--dy、--t、--d）。
+   貼著原稿邊的雲只往外漂、從那個邊縮放（--co），才不會露出原稿邊上的切口 */
 .palm.l{transform-origin:0 100%}
 .palm.r{transform-origin:100% 100%}
 .palm.sway{animation:sway 5.5s ease-in-out infinite}
 .palm.r.sway{animation-name:sway-r;animation-delay:-2.7s}
-@keyframes sway{50%{rotate:2.5deg}}
-@keyframes sway-r{50%{rotate:-2.5deg}}
-.cloud{transform-origin:50% 100%}
-.cloud.drift{animation:drift 9s ease-in-out infinite}
-.cloud.drift:nth-of-type(2n){animation-duration:11s;animation-direction:reverse}
-@keyframes drift{50%{translate:12px -5px}}
+@keyframes sway{50%{rotate:-3deg}}
+@keyframes sway-r{50%{rotate:3deg}}
+.cloud{transform-origin:var(--co,50% 100%)}
+.cloud.drift{animation:float var(--t,10s) ease-in-out var(--d,0s) infinite}
+@keyframes float{50%{translate:var(--dx,2cqw) var(--dy,-1cqw);scale:1.035}}
 .mascot{transform-origin:50% 100%}
 .mascot:focus{outline:none}
 .mascot:focus-visible{outline:2px dashed var(--cloud);outline-offset:8px;border-radius:24px}
@@ -60,19 +72,19 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .logo{position:absolute;left:7.485%;top:26.607%;width:89.807%;aspect-ratio:1069.2/564.72}
 .glow{position:absolute;height:auto;max-width:none;pointer-events:none}   /* 原稿標準字底下的紅色光暈 */
 .lp{inset:0;width:100%;height:100%;transform-origin:var(--o)}
-/* 副標：位置、大小照原稿（左緣對齊 D 下方，兩行，第一行粗） */
-.ttl-sub{position:absolute;left:23.5%;top:49.35%;font-family:"DM Sans",sans-serif;font-size:calc(89.807cqw * .0172);font-weight:700;letter-spacing:0;line-height:1.325;color:#fff;white-space:nowrap;overflow:hidden;pointer-events:none}
+/* 副標：原稿是 LINE Seed TW 16（第一行 Bold、第二行 Regular），左緣 x=339.01、第一行基線 y=745.39、行距 23.6（原稿單位）。
+   換算到標準字外框：左 23.372%、行框上緣 49.587%（LINE Seed 的字身高 1.61em、行高 23.6÷16＝1.4751），字級＝原稿寬的 16÷1190.55 */
+.ttl-sub{position:absolute;left:23.372%;top:49.587%;font-family:"LINE Seed TW","DM Sans",sans-serif;font-size:1.3439cqw;font-weight:700;letter-spacing:0;line-height:1.4751;color:#fff;white-space:nowrap;overflow:hidden;pointer-events:none}
 .ttl-sub span{display:block}
 .ttl-sub span+span{font-weight:400}
 
-/* 提示：放在原稿「免費入場／G棟前草皮」那一格，用同樣的樣子：紅色斜膠囊＋白字紅邊的粗字 */
-.hint{position:absolute;left:6.26%;top:58.6%;z-index:4;font-size:1cqw;opacity:0;transform:translateY(2em);transition:opacity var(--mo-base) var(--mo-out),transform var(--mo-slow) var(--mo-spring);pointer-events:none}
-.stage.play .hint{opacity:1;transform:none}
-.hint .badge{display:inline-block;padding:.55em 1.3em .65em;border-radius:999px;background:#e83928;color:#fff;font-size:3.6em;font-weight:700;letter-spacing:.08em;line-height:1.2;transform:rotate(-4deg);transform-origin:0 100%;box-shadow:0 .25em .8em -.3em rgba(150,20,10,.45)}
-.meter{display:flex;gap:.6em;margin:1.2em 0 0 .4em}
-.meter i{font-style:normal;font-size:8.6em;font-weight:900;line-height:1;color:rgba(255,255,255,.5);-webkit-text-stroke:.09em #e60012;paint-order:stroke fill;transition:color var(--mo-base),transform var(--mo-slow) var(--mo-spring)}
-.meter i.on{color:#fff;transform:translateY(-.08em) scale(1.12)}
-.puff{position:absolute;z-index:3;color:var(--cloud);font-weight:900;font-size:34px;pointer-events:none;text-shadow:0 0 10px rgba(255,246,236,.9)}
+/* 往下滑提示：舞台最下面正中間，海報上的紅字（LINE Seed TW）＋往下的箭頭輕輕跳。一往下捲就淡掉；點了也會捲到切結書 */
+.cue{position:absolute;left:50%;bottom:calc(var(--sa-bottom) + clamp(10px,2.6vh,26px));z-index:7;translate:-50% 0;display:flex;flex-direction:column;align-items:center;min-height:0;padding:8px 18px 2px;border:0;background:none;color:#e60012;font:700 15px/1.4 "LINE Seed TW","Noto Sans TC",sans-serif;letter-spacing:.24em;opacity:calc(1 - var(--p)*5);visibility:hidden}
+.stage.play .cue{visibility:visible}
+.cue span{padding-left:.24em}   /* 字距會加在每個字的後面，左邊補一樣多，整行才在正中間 */
+.cue svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:cue 1.6s ease-in-out infinite}
+@keyframes cue{50%{transform:translateY(5px)}}
+.puff{position:absolute;z-index:4;color:var(--cloud);font-weight:900;font-size:34px;pointer-events:none;text-shadow:0 0 10px rgba(255,246,236,.9)}
 
 /* ===== 頁面共用（切結書、主網站） ===== */
 .page{max-width:1100px;margin:0 auto;padding:calc(72px + var(--sa-top)) max(16px,var(--sa-right)) calc(40px + var(--sa-bottom)) max(16px,var(--sa-left))}
@@ -83,8 +95,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .fx{will-change:transform}
 
 /* ===== 切結書：一張紙（照原本 PDF 的排版），直接在紙上填 =====
-   紙是白的、明體、黑框表格；填進去的字是藍黑色（像原子筆）。紙放在海報的暖色背景上 */
-.wv{max-width:none;min-height:100dvh;padding:calc(64px + var(--sa-top)) max(12px,var(--sa-right)) calc(36px + var(--sa-bottom)) max(12px,var(--sa-left));background:#fdf4f5 url(assets/bg-wide.webp) center top/300% 100vh no-repeat fixed}
+   紙是白的、明體、黑框表格；填進去的字是藍黑色（像原子筆）。紙從舞台下面捲上來，後面就是舞台的背景 */
+.wv{position:relative;z-index:1;max-width:none;min-height:100dvh;padding:calc(64px + var(--sa-top)) max(12px,var(--sa-right)) calc(36px + var(--sa-bottom)) max(12px,var(--sa-left))}   /* 沒有自己的底：後面是黏住的舞台 */
 .paper{--line:#222;--pen:#1d2f6f;position:relative;max-width:794px;margin:0 auto;padding:56px 60px 48px;background:#fffefb;color:#1a1a1a;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;font-size:15px;line-height:1.85;box-shadow:0 1px 2px rgba(80,20,10,.12),0 18px 40px -18px rgba(120,30,10,.45);border-radius:2px}
 .p-org{text-align:center;font-size:16px;letter-spacing:.3em}
 .p-title{margin:2px 0 22px;text-align:center;font-size:28px;font-weight:700;letter-spacing:.38em;text-indent:.38em;line-height:1.4}
@@ -235,4 +247,5 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 /* ===== 減少動態：唯一允許 !important 的地方 ===== */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto;animation:none!important;transition:none!important}
+  .lyr{transform:none}
 }

@@ -1,5 +1,5 @@
-/* 氣墊樂園網站（airpark/）：手機走完整流程（進場 → 戳五下 → 切結書驗證 → 簽名送出 → 主網站憑證）、
-   電腦走未成年流程（出現法定代理人、兩個簽名）、簽過的裝置直接進主網站。
+/* 氣墊樂園網站（airpark/）：手機走完整流程（進場 → 什麼都能戳 → 點「往下滑」轉場 → 切結書驗證 → 簽名送出 → 主網站憑證）、
+   電腦用滾輪往下滑（舞台散開、紙蓋上來）走未成年流程（出現法定代理人、兩個簽名）、簽過的裝置直接進主網站。
    要 Firestore 模擬器：cd backend && npx firebase emulators:exec --only firestore --project demo-stustsa-board "node ../tools/tests/airpark1.js"
    網站：repo 根目錄開 python3 -m http.server 8300。截圖存到 /tmp/airpark1-*.png（不 commit） */
 const {chromium}=require('playwright');const fs=require('fs'),path=require('path');const ROOT=path.join(__dirname,'..','..');
@@ -22,7 +22,11 @@ async function count(){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-boar
   await sdk(ctx);const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
   await page.goto(SITE);await page.waitForTimeout(1300);await page.screenshot({path:'/tmp/airpark1-intro.png'});
   await page.waitForSelector('#stage.play',{timeout:8000});await page.waitForTimeout(400);await page.screenshot({path:'/tmp/airpark1-play.png'});
-  T(await page.isVisible('#hint'),'進場動畫跑完進入戳五下');
+  T(await page.isVisible('#cue')&&!(await page.$('#hint')),'進場動畫跑完：舞台下方出現「往下滑」，沒有戳五下');
+  T(await page.evaluate(()=>document.fonts.check('700 16px "LINE Seed TW"')&&getComputedStyle(document.querySelector('.ttl-sub')).fontFamily.startsWith('"LINE Seed TW"')),'副標用 LINE Seed TW');
+  T(await page.evaluate(()=>[...document.querySelectorAll('.cloud')].every(c=>c.getAnimations().some(a=>a.animationName==='float'))),'每朵雲都在漂');
+  {const c=await page.evaluate(()=>{const b=document.querySelector('#cue span').getBoundingClientRect(),v=document.querySelector('#cue svg').getBoundingClientRect();return [b.left+b.width/2,v.left+v.width/2,innerWidth/2]});
+   T(Math.abs(c[0]-c[2])<1.5&&Math.abs(c[1]-c[2])<1.5,'「往下滑」字和箭頭都在正中間（'+c.map(n=>n.toFixed(1)).join('／')+'）')}
   /* 畫面上每一樣都能戳：吉祥物的頭、標準字「氣」、右邊椰子樹的葉子、左上的雲，各一下 */
   const tapRel=async(sel,fx,fy)=>{const r=await page.locator(sel).first().boundingBox();await page.touchscreen.tap(r.x+r.width*fx,r.y+r.height*fy);await page.waitForTimeout(250)};
   const hitName=async(sel,fx,fy)=>page.evaluate(([sel,fx,fy])=>{const r=document.querySelector(sel).getBoundingClientRect();const el=hitAt(r.left+r.width*fx,r.top+r.height*fy);return el?el.getAttribute('src'):null},[sel,fx,fy]);
@@ -30,11 +34,13 @@ async function count(){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-boar
   T((await hitName('.lp',.12,.25)||'').includes('logo-qi'),'點「氣」會打到標準字那一塊');
   T(await hitName('.logo',.5,.62)!=='assets/logo-damn.webp','點字中間的空隙不會打到 DAMN');
   await tapRel('#mascot',.35,.2);await tapRel('.lp',.12,.25);await tapRel('.palm.r',.6,.3);await tapRel('.cloud',.3,.5);
-  {const n=await page.locator('#meter i.on').count();T(n===4,'戳四下亮四個氣（'+n+'）')}
+  T(await page.locator('.puff').count()>=1&&await page.evaluate(()=>pokes)===4,'戳到的東西會冒「氣」（戳了 4 下）');
+  await tapRel('.lp',.86,.72);await tapRel('#mascot',.5,.5);
+  T(await page.evaluate(()=>scrollY)===0,'戳幾下都不會自己換頁');
   await page.screenshot({path:'/tmp/airpark1-poke.png'});
-  await tapRel('.lp',.86,.72);
-  await page.waitForSelector('#waiver:not([hidden])',{timeout:6000});await page.waitForTimeout(900);
-  T(await page.isHidden('#stage'),'灌滿後進切結書、舞台收掉');
+  await page.click('#cue');await page.waitForFunction(()=>document.getElementById('stage').classList.contains('away'),null,{timeout:6000});await page.waitForTimeout(500);
+  {const st=await page.evaluate(()=>({p:+getComputedStyle(document.getElementById('stage')).getPropertyValue('--p'),top:document.querySelector('.paper').getBoundingClientRect().top}));
+   T(st.p===1&&st.top>0&&st.top<120,'點「往下滑」捲到切結書：紙在最上面、舞台退到後面（紙頂 '+Math.round(st.top)+'px）')}
   await page.screenshot({path:'/tmp/airpark1-waiver.png'});
   const txt=await page.textContent('#waiver');
   T(txt.includes('本人確認無心臟疾病、高血壓、癲癇、氣喘')&&txt.includes('不因本切結書而免除')&&txt.includes('天圓地方周邊活動場域（紓壓體驗區）'),'切結書全文在頁面上');
@@ -63,14 +69,20 @@ async function count(){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-boar
   let docs=await count();T(docs.length===1,'Firestore 有一筆');
   const f=docs[0]&&docs[0].fields||{};T(f.photoConsent&&f.photoConsent.booleanValue===false&&f.minor.booleanValue===false&&f.sig.stringValue.startsWith('data:image/png;base64,'),'欄位內容正確（不同意、成年、簽名 PNG）');
   T(docs[0]&&docs[0].name.split('/').pop().slice(0,6).toUpperCase()===code,'確認碼＝文件 ID 前 6 碼');
+  T(await page.isHidden('#flow'),'送出後舞台和切結書收起來');
   await page.reload();await page.waitForTimeout(800);
-  T(await page.isHidden('#stage')&&await page.isVisible('#main'),'簽過的裝置重開直接進主網站');
+  T(await page.isHidden('#flow')&&await page.isVisible('#main'),'簽過的裝置重開直接進主網站');
   await page.click('.faq summary >> nth=0');await page.waitForTimeout(700);T(await page.locator('.faq details[open]').count()===1,'常見問題可展開');
   T(errs.length===0,'手機沒有錯誤訊息 '+errs.join(' | '));
-  /* ---- 電腦：未成年、略過動畫 ---- */
+  /* ---- 電腦：滾輪往下滑轉場、未成年 ---- */
   const c2=await b.newContext({viewport:{width:1366,height:800},serviceWorkers:'block'});await sdk(c2);const p2=await c2.newPage();const e2=[];p2.on('pageerror',e=>e2.push(e.message));
-  await p2.goto(SITE);await p2.waitForSelector('#stage.play',{timeout:8000});await p2.screenshot({path:'/tmp/airpark1-desk-play.png'});
-  await p2.click('#skipBtn');await p2.waitForSelector('#waiver:not([hidden])');await p2.waitForTimeout(800);
+  await p2.goto(SITE);await p2.mouse.move(683,400);await p2.mouse.wheel(0,300);await p2.waitForTimeout(400);
+  T(await p2.evaluate(()=>document.getElementById('stage').classList.contains('play')),'進場中往下滑：動畫直接跑完');
+  {const st=await p2.evaluate(()=>({p:+getComputedStyle(document.getElementById('stage')).getPropertyValue('--p'),logo:+getComputedStyle(document.querySelector('.brand')).opacity,cue:+getComputedStyle(document.getElementById('cue')).opacity}));
+   T(st.p>.2&&st.p<.6&&st.logo<1&&st.cue===0,'滑到一半：舞台散開淡掉、提示消失（--p '+st.p.toFixed(2)+'，標準字 '+st.logo.toFixed(2)+'）')}
+  await p2.screenshot({path:'/tmp/airpark1-desk-play.png'});
+  await p2.mouse.wheel(0,700);await p2.waitForTimeout(500);
+  T(await p2.evaluate(()=>document.getElementById('stage').classList.contains('away')),'滑過舞台高度：紙蓋到頂，舞台只剩背景');
   await p2.screenshot({path:'/tmp/airpark1-desk-waiver.png'});
   await fill(p2,{name:'陳小華',studentId:'高一',phone:'0922333444',by:'2010',bm:'01',bd:'02',emgName:'陳媽媽',emgRel:'母親 0933444555'});
   await p2.waitForTimeout(700);T((await p2.getAttribute('#guard','class')).includes('on')&&!(await p2.isDisabled('[name=guardianName]')),'未成年：法定代理人那列打開');
@@ -84,6 +96,9 @@ async function count(){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-boar
   await p2.screenshot({path:'/tmp/airpark1-desk-main.png'});
   docs=await count();const mn=docs.find(d=>d.fields.minor.booleanValue);
   T(docs.length===2&&mn&&mn.fields.guardianSig.stringValue.startsWith('data:image/png'),'未成年那筆有代理人簽名');
+  await p2.click('#againBtn');await p2.waitForTimeout(900);
+  {const st=await p2.evaluate(()=>({flow:!document.getElementById('flow').hidden,top:document.querySelector('.paper').getBoundingClientRect().top,name:document.querySelector('#wvForm [name=name]').value}));
+   T(st.flow&&st.top>0&&st.top<120&&st.name==='','幫另一個人簽：直接回到空白的切結書')}
   T(e2.length===0,'電腦沒有錯誤訊息 '+e2.join(' | '));
   await b.close();console.log(`airpark1：${ok} 項通過，${bad} 項失敗`);process.exit(bad?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});
