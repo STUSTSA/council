@@ -762,33 +762,6 @@ function agZoom(sheet,show){
   const end=()=>{sheet.style.visibility="";show();fx.animate([{opacity:1},{opacity:0}],{duration:MO.fast,easing:MO.out,fill:"forwards"}).finished.then(()=>fx.remove(),()=>fx.remove())};
   a.finished.then(end,end);
 }
-/* 翻轉打開（DievE 2026-12-07）：入口那張小文件複製一份蓋在原位，一邊放大到整個畫面、一邊繞直軸翻 180°；
-   背面是頁面底色，翻完放大到全螢幕時直接接上會議資料頁，翻轉層再很快淡掉移除。
-   做法：翻轉層固定是整個視窗大小，用 transform 從小文件的位置與大小（translate＋scale3d，z 也一起縮，透視才不會在小的時候太誇張）變到原尺寸；
-   正面的內容照小文件原本的大小排版、再反向放大，起點看起來跟原本那張一模一樣（封面原本的傾角也一起轉正；一開始照展示框裁切）。減少動態時直接換頁。 */
-function agFlip(sheet,show){
-  const b=sheet.getBoundingClientRect(),w=sheet.offsetWidth,h=sheet.offsetHeight,W=innerWidth,H=innerHeight,sx=w/W,sy=h/H;   /* 封面帶傾角：大小用排版尺寸，中心用畫面上的外框中心 */
-  const m=new DOMMatrix(getComputedStyle(sheet).transform),ang=Math.atan2(m.b,m.a)*180/Math.PI;
-  const box=sheet.closest(".ag-peek"),br=box.getBoundingClientRect(),rad=parseFloat(getComputedStyle(box).borderTopLeftRadius)||0,px=v=>Math.max(0,Math.round(v))+"px";
-  const fx=document.createElement("div");fx.className="ag-flip";fx.setAttribute("aria-hidden","true");
-  fx.innerHTML=`<div class="ag-flip-c"><div class="ag-flip-f"><span class="ag-pk-p">${sheet.innerHTML}</span></div><div class="ag-flip-b"></div></div>`;
-  document.body.append(fx);
-  const c=fx.firstChild,f=c.firstChild;
-  f.style.width=w+"px";f.style.height=h+"px";f.style.transform=`scale(${1/sx},${1/sy})`;
-  sheet.style.visibility="hidden";
-  const tx=b.left+b.width/2-W/2,ty=b.top+b.height/2-H/2,P=`perspective(${Math.round(Math.max(W,H)*2.2)}px) `,k=.35;   /* 透視距離跟畫面大小走：翻到一半時不會變成很尖的楔形 */
-  const T=(x,y,r,s1,s2,ry)=>`${P}translate(${x}px,${y}px) rotate(${r}deg) scale3d(${s1},${s2},${s1}) rotateY(${ry}deg)`;
-  const D=MO.layout+120;
-  const a=c.animate([
-    {transform:T(tx,ty,ang,sx,sy,0),borderRadius:`${3/sx}px / ${3/sy}px`},
-    {transform:T(tx*.55,ty*.55,ang*.4,sx+(1-sx)*k,sy+(1-sy)*k,-90),offset:.42},
-    {transform:T(0,0,0,1,1,-180),borderRadius:"0px"}
-  ],{duration:D,easing:"cubic-bezier(.5,0,.15,1)",fill:"forwards"});
-  /* 一開始照展示框裁切（紙的下緣本來就被框切掉），翻起來的途中框打開成整個畫面 */
-  fx.animate([{clipPath:`inset(${px(br.top)} ${px(W-br.right)} ${px(H-br.bottom)} ${px(br.left)} round ${rad}px)`},{clipPath:"inset(0px 0px 0px 0px round 0px)"}],{duration:D*.45,easing:MO.out,fill:"forwards"});
-  const end=()=>{sheet.style.visibility="";show();fx.animate([{opacity:1},{opacity:0}],{duration:MO.fast,easing:MO.out,fill:"forwards"}).finished.then(()=>fx.remove(),()=>fx.remove())};
-  a.finished.then(end,end);
-}
 function closeAgenda(instant){
   const ov=$("#agOv");if(!ov||ov.hidden)return;Back.closed("agenda");
   const done=()=>{ov.hidden=true;document.body.classList.remove("ag-open");renderAgenda()};
