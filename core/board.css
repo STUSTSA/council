@@ -485,7 +485,8 @@ a.lnk{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-r
 .te-pl{position:relative;display:inline-flex;align-items:center;height:36px;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:color-mix(in srgb,var(--acc2) 15%,var(--blk));color:var(--acc2);font-size:14px;line-height:1}
 button.te-pl.dsh{background:transparent;border:1.5px dashed var(--acc2);color:color-mix(in srgb,var(--acc2) 60%,transparent)}
 button.te-pl.plus{min-width:70px;justify-content:center;font-size:18px}
-.sg{min-height:0;padding:3px 4px;border:0;border-radius:7px;color:inherit;font-size:14px;line-height:1;touch-action:none;transition:background-color var(--mo-fast) var(--mo-out),color var(--mo-fast) var(--mo-out)}
+.sg{position:relative;min-height:0;padding:3px 4px;border:0;border-radius:7px;color:inherit;font-size:14px;line-height:1;touch-action:none;transition:background-color var(--mo-fast) var(--mo-out),color var(--mo-fast) var(--mo-out)}
+.sg::before{content:"";position:absolute;inset:-8px -3px}   /* 手指按的範圍上下補到整顆膠囊（36px）：按在數字上下一點點也算按到這一段（一起 touch-action:none），不會變成滑頁面 */
 .sg.on{background:var(--acc2);color:var(--acc2-ink)}
 .te-pk{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none}   /* tePick（live.js）：只為了叫出系統選擇器的隱形輸入欄，貼在被點的那一段下面 */
 .te-cx{position:absolute;top:-6px;right:-5px;display:grid;place-items:center;width:17px;height:17px;min-height:17px;padding:0;border:0;border-radius:50%;background:var(--late);color:var(--lite);box-shadow:0 0 0 2px var(--blk);opacity:0;transition:opacity var(--mo-fast) var(--mo-out)}
