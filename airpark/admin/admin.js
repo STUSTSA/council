@@ -4,7 +4,7 @@
    airpark.js 的 WvPdf 改了排版，要把那段再複製過來。網址加 ?emu=1 改連本機模擬器。 */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithPopup, signInWithRedirect, GoogleAuthProvider, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, connectFirestoreEmulator, collection, query, orderBy, getDocs } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, connectFirestoreEmulator, collection, query, orderBy, getDocs, doc, writeBatch } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const CONFIG = { apiKey: "AIzaSyBCgnzKIUjC_hHkLwCyiSI0KUMPQif24rA", authDomain: "stustsa-council-dev.firebaseapp.com", projectId: "stustsa-council-dev", appId: "1:252023581385:web:e248b3b1968c5796bc7b18" };
 const emu = new URLSearchParams(location.search).get("emu") === "1";
@@ -119,6 +119,7 @@ const STATE_TXT = { signed: "已完成", guardian: "家長已簽章", pending: "
 
 /* ===== 讀資料 ===== */
 let all = [], filter = "all";
+const sel = new Set();   /* 勾選要刪的文件 ID */
 async function load() {
   $("#reBtn").disabled = true; $("#reBtn").classList.add("spin");
   try {
@@ -135,17 +136,54 @@ function shown() {
   const q = $("#q").value.trim().toLowerCase();
   return all.filter(w => (filter === "all" || stateOf(w) === filter) && (!q || [w.name, w.phone, w.emgName, w.emgRel].some(x => String(x || "").toLowerCase().includes(q))));
 }
+const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
 function render() {
   const c = { signed: 0, guardian: 0, pending: 0, expired: 0 }; all.forEach(w => c[stateOf(w)]++);
-  const st = (k, t, n) => `<div class="stat ${k}"><span class="stat-l">${t}</span><span class="stat-n">${n}</span></div>`;
+  const st = (k, t, n) => `<button class="stat${filter === k ? " on" : ""}" data-f="${k}" role="tab" aria-selected="${filter === k}"><span class="stat-n">${n}</span><span class="stat-l"><i class="dot ${k}"></i>${t}</span></button>`;
   $("#stats").innerHTML = st("all", "全部", all.length) + st("signed", "已完成", c.signed) + st("guardian", "家長已簽章", c.guardian) + st("pending", "等家長簽", c.pending) + st("expired", "已逾期", c.expired);
+  for (const id of [...sel]) if (!all.some(w => w.id === id)) sel.delete(id);
   const list = shown();
-  $("#rows").innerHTML = list.map(w => { const st = stateOf(w); return `<tr>
+  $("#rows").innerHTML = list.map(w => { const st = stateOf(w), on = sel.has(w.id); return `<tr class="${on ? "sel" : ""}">
+    <td class="ck"><button class="chk" data-ck="${esc(w.id)}" role="checkbox" aria-checked="${on}" aria-label="選取 ${esc(w.name)}"></button></td>
     <td class="n">${esc(fmt(w.at))}</td><td class="nm">${esc(w.name)}${w.minor ? '<span class="minor">未成年</span>' : ""}</td><td class="n">${esc(w.phone)}</td><td class="n">${esc(String(w.birth || "").replace(/-/g, "/"))}</td>
     <td><span class="tag ${st}">${STATE_TXT[st]}</span></td><td>${esc(w.emgName)}（${esc(w.emgRel)}）</td><td>${w.photoConsent ? "同意" : "不同意"}</td>
-    <td class="end"><button class="btn sm" data-pdf="${esc(w.id)}">下載 PDF</button></td></tr>`; }).join("");
+    <td class="end"><button class="btn sm" data-pdf="${esc(w.id)}">PDF</button><button class="btn icon sm del" data-del="${esc(w.id)}" aria-label="刪除 ${esc(w.name)}" title="刪除">${TRASH}</button></td></tr>`; }).join("");
   $("#empty").hidden = list.length > 0;
+  const allOn = list.length > 0 && list.every(w => sel.has(w.id));
+  $("#ckAll").setAttribute("aria-checked", allOn ? "true" : list.some(w => sel.has(w.id)) ? "mixed" : "false");
+  $("#selbar").hidden = !sel.size; $("#selN").textContent = `已選 ${sel.size} 份`;
 }
+
+/* ===== 刪除：自製確認框 → 同一批刪切結書＋公開狀態（規則只准總管理員刪；成年那份沒有狀態文件，刪不存在的也沒關係） ===== */
+let dlgDone = null;
+function ask(ws) {
+  $("#dlgT").textContent = `刪除 ${ws.length} 份切結書？`;
+  const names = ws.slice(0, 6).map(w => w.name).join("、");
+  $("#dlgList").textContent = ws.length > 6 ? `${names}⋯等 ${ws.length} 份` : names;
+  $("#dlg").hidden = false; requestAnimationFrame(() => $("#dlg").classList.add("on")); $("#dlgNo").focus();
+  return new Promise(r => { dlgDone = r; });
+}
+function closeDlg(v) { const d = $("#dlg"); d.classList.remove("on"); setTimeout(() => { d.hidden = true; }, 200); if (dlgDone) { dlgDone(v); dlgDone = null; } }
+$("#dlgNo").addEventListener("click", () => closeDlg(false));
+$("#dlgYes").addEventListener("click", () => closeDlg(true));
+$("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") closeDlg(false); });
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("#dlg").hidden) closeDlg(false); });
+async function remove(ids) {
+  const ws = all.filter(w => ids.includes(w.id)); if (!ws.length) return;
+  if (!await ask(ws)) return;
+  try {
+    for (let i = 0; i < ws.length; i += 200) {   /* 一批最多 500 筆寫入，每份 2 筆 */
+      const b = writeBatch(db);
+      ws.slice(i, i + 200).forEach(w => { b.delete(doc(db, "airparkWaivers", w.id)); b.delete(doc(db, "airparkWaiverStatus", w.id)); });
+      await b.commit();
+    }
+    const gone = new Set(ws.map(w => w.id)); all = all.filter(w => !gone.has(w.id)); gone.forEach(id => sel.delete(id));
+    render(); toast(`已刪除 ${ws.length} 份`);
+  } catch (e) { toast(e && e.code === "permission-denied" ? "沒有刪除權限（規則還沒更新？）" : "刪除失敗，請再試一次"); }
+}
+$("#ckAll").addEventListener("click", () => { const list = shown(), on = !list.every(w => sel.has(w.id)); list.forEach(w => on ? sel.add(w.id) : sel.delete(w.id)); render(); });
+$("#selClear").addEventListener("click", () => { sel.clear(); render(); });
+$("#selDel").addEventListener("click", () => remove([...sel]));
 
 /* ===== 匯出 Excel（CSV，UTF-8 BOM 讓 Excel 直接認中文；手機、學號用 ="…" 保留開頭的 0） ===== */
 function csv() {
@@ -182,6 +220,8 @@ function zip(files) {
 /* ===== PDF ===== */
 const pdfOf = async w => { await loadForm(); return WvPdf.pdf(w); };
 $("#rows").addEventListener("click", async e => {
+  const ck = e.target.closest("[data-ck]"); if (ck) { const id = ck.dataset.ck; sel.has(id) ? sel.delete(id) : sel.add(id); render(); return; }
+  const dl = e.target.closest("[data-del]"); if (dl) return remove([dl.dataset.del]);
   const b = e.target.closest("[data-pdf]"); if (!b) return;
   const w = all.find(x => x.id === b.dataset.pdf); if (!w) return;
   b.disabled = true;
@@ -207,7 +247,7 @@ $("#zipBtn").addEventListener("click", async () => {
 $("#csvBtn").addEventListener("click", () => { const list = shown(); if (!list.length) return toast("沒有可以下載的切結書"); download(new Blob([csv()], { type: "text/csv;charset=utf-8" }), `氣DAMN樂園切結書總表_${ymd()}.csv`); });
 $("#reBtn").addEventListener("click", async () => { if (await load()) toast("已更新"); });
 $("#q").addEventListener("input", render);
-$("#seg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; filter = b.dataset.f; $$("#seg button").forEach(x => x.classList.toggle("on", x === b)); render(); });
+$("#stats").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; filter = b.dataset.f; render(); });
 
 /* ===== 登入 ===== */
 const gateMsg = t => $("#gateMsg").textContent = t || "";

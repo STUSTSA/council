@@ -57,12 +57,9 @@
 
 <!-- 已登入 -->
 <main class="list" id="main" hidden>
-  <div class="stats" id="stats"></div>
+  <div class="stats" id="stats" role="tablist" aria-label="依狀態篩選"></div>
   <div class="bar">
     <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="搜尋姓名、手機、緊急聯絡人" autocomplete="off"></label>
-    <div class="seg" id="seg">
-      <button data-f="all" class="on">全部</button><button data-f="signed">已完成</button><button data-f="guardian">家長已簽章</button><button data-f="pending">等家長簽</button><button data-f="expired">已逾期</button>
-    </div>
     <div class="acts">
       <button class="btn pri" id="csvBtn">下載 Excel</button>
       <button class="btn" id="zipBtn">全部 PDF</button>
@@ -71,12 +68,19 @@
   </div>
   <div class="card tblwrap">
     <table>
-      <thead><tr><th>送出時間</th><th>姓名</th><th>手機</th><th>出生日期</th><th>狀態</th><th>緊急聯絡人</th><th>肖像</th><th></th></tr></thead>
+      <thead><tr><th class="ck"><button class="chk" id="ckAll" role="checkbox" aria-checked="false" aria-label="全選"></button></th><th>送出時間</th><th>姓名</th><th>手機</th><th>出生日期</th><th>狀態</th><th>緊急聯絡人</th><th>肖像</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <p class="empty" id="empty" hidden>沒有符合的切結書</p>
   </div>
 </main>
+<!-- 勾選後出現：刪除選取的切結書 -->
+<div class="selbar" id="selbar" hidden><span id="selN"></span><button class="btn line sm" id="selClear">取消選取</button><button class="btn danger sm" id="selDel">刪除</button></div>
+<!-- 刪除確認（自製，不用瀏覽器的 confirm） -->
+<div class="dlg" id="dlg" hidden><div class="dlg-box" role="alertdialog" aria-modal="true" aria-labelledby="dlgT">
+  <h2 id="dlgT"></h2><p class="dlg-list" id="dlgList"></p><p class="dlg-warn">刪了就救不回來（PDF、Excel 也不會再有這幾份）。</p>
+  <div class="dlg-acts"><button class="btn" id="dlgNo">取消</button><button class="btn danger" id="dlgYes">刪除</button></div>
+</div></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="../waiver-name.js"></script>
 <script type="module" src="admin.js"></script>

@@ -1,6 +1,6 @@
 // 氣墊樂園切結書（airparkWaivers＋airparkWaiverStatus）：未登入只能新增合格的一筆；欄位、型別、長度、伺服器時間、ID 格式都鎖死。
 // 成年 status＝signed；未成年（生日晚於 2008-12-08）status＝pending，同一批要建公開狀態。拿到 ID 的人在 pending 且 7 天內讀得到那一份、
-// 能用法定代理人身分簽一次（同一批把兩份改成 signed，只能加代理人四欄），簽完就讀不到；全部只有總管理員讀得到；任何人都不能刪。
+// 能用法定代理人身分簽一次（同一批把兩份改成 signed，只能加代理人四欄），簽完就讀不到；全部只有總管理員讀得到；只有總管理員能刪。
 import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { env, google, anon, seed, seedRole, assertSucceeds, assertFails, NOW, TS } from './helpers.js';
@@ -134,15 +134,24 @@ describe('AP 氣墊樂園切結書：送出', () => {
     await assertSucceeds(send(anon(t), minor(), ID2));
     await assertFails(send(anon(t), minor({ name: '冒名' }), ID2));
   });
-  it('AP-19 成年那份任何人都不能改、不能刪（含總管理員）；狀態不能刪', async () => {
+  it('AP-19 成年那份任何人都不能改（含總管理員）；只有總管理員能刪，其他人不能刪切結書或狀態', async () => {
     await seed(t, db => db.doc(`airparkWaivers/${ID}`).set({ ...adult(), createdAt: TS.now() }));
     for (const db of [anon(t), google(t, 'ed'), google(t, 'boss')]) {
       await assertFails(W(db).update({ name: '改' }));
       await assertFails(W(db).update(guard()));
-      await assertFails(W(db).delete());
     }
+    for (const db of [anon(t), google(t, 'ed')]) await assertFails(W(db).delete());
     await assertSucceeds(send(anon(t), minor(), ID2));
-    for (const db of [anon(t), google(t, 'boss')]) { await assertFails(S(db, ID2).delete()); await assertFails(W(db, ID2).delete()); }
+    for (const db of [anon(t), google(t, 'ed')]) { await assertFails(S(db, ID2).delete()); await assertFails(W(db, ID2).delete()); }
+  });
+  it('AP-30 總管理員可以刪：成年單份、未成年同一批刪切結書＋狀態（狀態不存在也能刪）', async () => {
+    await seed(t, db => db.doc(`airparkWaivers/${ID}`).set({ ...adult(), createdAt: TS.now() }));
+    await assertSucceeds(send(anon(t), minor(), ID2));
+    const db = google(t, 'boss');
+    await assertSucceeds(W(db).delete());
+    const b = db.batch(); b.delete(W(db, ID2)); b.delete(S(db, ID2)); await assertSucceeds(b.commit());
+    const b2 = db.batch(); b2.delete(W(db, 'Xx3dEf6hIj9lMn2pQr5t')); b2.delete(S(db, 'Xx3dEf6hIj9lMn2pQr5t')); await assertSucceeds(b2.commit());
+    await assertFails(W(anon(t), ID2).get());
   });
   it('AP-29 系級／學號可以空白，但要是字串、最多 40 字', async () => {
     await assertSucceeds(put(anon(t), adult({ studentId: '' })));

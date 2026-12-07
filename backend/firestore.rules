@@ -1084,7 +1084,8 @@ service cloud.firestore {
     //   網站沒辦法確認簽的人真的是家長（跟紙本一樣），所以代理人要留關係／電話，可以抽查。
     // 成年人送出就是 signed，沒有狀態文件。系級／學號可以空白（2026-12-08 DievE：不用寫系級）。
     // 文件 ID 由前端隨機產生 20 碼英數；簽名是 PNG data URL，最長 200000 字。
-    // 測試：backend/tests/rules-airpark.test.js（AP-01～AP-29）。
+    // 只有總管理員能刪（管理頁刪測試資料，切結書和狀態同一批刪）。
+    // 測試：backend/tests/rules-airpark.test.js（AP-01～AP-30）。
     match /airparkWaivers/{wid} {
       function apStr(x, n)  { return x is string && x.size() >= 1 && x.size() <= n; }
       function apSig(x)     { return x is string && x.size() <= 200000 && x.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$'); }
@@ -1114,7 +1115,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(apGuard())
         && request.resource.data.status == 'signed' && apGuardOk(request.resource.data)
         && getAfter(apStatus()).data.status == 'signed';
-      allow delete: if false;
+      allow delete: if isSuper();   // 總管理員在管理頁刪測試資料（2026-12-08 DievE）
     }
     // 未成年那份的公開狀態：只有 status（pending｜signed）和時間，沒有個資。
     // 學生的入場憑證靠它即時知道家長簽好了沒；家長打開已經簽過的連結時，靠它顯示「已經簽好了」。
@@ -1127,7 +1128,7 @@ service cloud.firestore {
         && !exists(apW()) && existsAfter(apW()) && getAfter(apW()).data.minor == true;
       allow update: if resource.data.status == 'pending' && apKeys(request.resource.data) && request.resource.data.status == 'signed'
         && get(apW()).data.status == 'pending' && getAfter(apW()).data.status == 'signed';
-      allow delete: if false;
+      allow delete: if isSuper();   // 跟切結書一起刪
     }
 
     // ===================== 其他：預設拒絕 =====================
