@@ -1,6 +1,7 @@
 /* 氣墊樂園切結書：寫進 Firestore（開發專案 stustsa-council-dev）。集合 airparkWaivers＝切結書；airparkWaiverStatus＝未成年那份的公開狀態（只有 status、時間）。
    規則（backend/firestore.rules）：未登入只能新增、欄位鎖死；未成年送出後是 pending，拿到連結的法定代理人簽一次就變 signed，之後連結讀不到；
-   全部只有總管理員讀得到；不能刪。網址加 ?emu=1 改連本機模擬器（測試用）。
+   全部只有總管理員讀得到，只有總管理員能刪（管理頁）。未成年送出時可以先帶法定代理人的關係／電話（guardianRel），代理人簽名時可以改。
+   網址加 ?emu=1 改連本機模擬器（測試用）。
    對外掛 window.AirparkFS（掛好時發出 airparkfs 事件）：
      submit(data) → 文件 ID；open(id) → {state:"open",data}｜{state:"signed"}｜{state:"expired"}｜{state:"gone"}；
      sign(id, 代理人三欄)；watch(id, cb) → 取消監聽的函式（cb 收到 "pending"｜"signed"｜null） */
