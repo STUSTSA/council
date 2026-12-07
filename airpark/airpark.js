@@ -1,0 +1,247 @@
+/* 氣DAMN樂園：進場動畫 → 戳五下 → 切結書 → 主網站。一般 script；Firestore 寫入在 waiver-fs.js（module，掛 window.AirparkFS） */
+"use strict";
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const reduceMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+const MO={fast:160,base:280,slow:460,layout:560,out:"cubic-bezier(.2,.9,.25,1)",in:"cubic-bezier(.4,0,1,1)",spring:"cubic-bezier(.3,1.3,.5,1)"};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const anim=(el,kf,o)=>reduceMotion()?{finished:Promise.resolve()}:el.animate(kf,o);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
+const PASS_KEY="airpark-pass",SND_KEY="airpark-sound";
+const FIRST_DAY=new Date(2026,11,8);   /* 活動第一天：用來算是否未滿十八歲 */
+
+/* ===== 提示 ===== */
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),2600)}
+
+/* ===== 音效：全頁唯一的 AudioContext，使用者操作後才建立；一次操作只響一種 ===== */
+const Sfx=(()=>{
+  let ctx=null,out=null,nz=null,pend=null,gestAt=-1e9;const last={};
+  const on=()=>store.get(SND_KEY,true)!==false;
+  function init(){if(ctx&&ctx.state==="closed")ctx=null;if(ctx)return true;
+    try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;ctx=new AC();out=ctx.createGain();out.gain.value=1;
+      const cp=ctx.createDynamicsCompressor();cp.threshold.value=-14;cp.knee.value=12;cp.ratio.value=6;cp.attack.value=.003;cp.release.value=.15;out.connect(cp);cp.connect(ctx.destination);
+      const b=ctx.createBuffer(1,Math.round(ctx.sampleRate*.05),ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);nz=b;
+      const u=ctx.createBufferSource();u.buffer=ctx.createBuffer(1,1,ctx.sampleRate);u.connect(ctx.destination);u.start(0);return true}catch(_){ctx=null;return false}}
+  function tone(f0,f1,dur,vol,type="sine",at=0){const t=ctx.currentTime+.02+at,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(out);o.start(t);o.stop(t+dur+.03)}
+  function tick(vol,freq=2600,at=0){const t=ctx.currentTime+.02+at,n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();n.buffer=nz;f.type="bandpass";f.frequency.value=freq;f.Q.value=1.2;
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+.035);n.connect(f).connect(g).connect(out);n.start(t)}
+  const K={
+    tap(){tick(.16,2200);tone(880,700,.045,.08)},
+    enter(){tone(523,784,.1,.14);tone(1047,1568,.14,.08,"sine",.06);tick(.14,2000)},
+    back(){tone(784,494,.11,.13);tick(.1,1500)},
+    check(){tick(.2,3200);tone(1200,1700,.05,.09)},
+    ok(){tone(784,784,.08,.13);tone(1175,1175,.18,.11,"sine",.07)},
+    no(){tone(300,170,.13,.15,"triangle");tick(.12,900)},
+    /* 戳氣墊：短而軟的「啵」，第 n 下音高往上 */
+    pop(n=0){const f=330*Math.pow(1.12,n);tone(f,f*2.1,.09,.18,"sine");tick(.12,1400+n*200)},
+    fete(){[523,659,784,1047,1319].forEach((f,i)=>{tone(f,f,.22,.13,"triangle",i*.11);tone(f*2,f*2,.16,.05,"sine",i*.11+.03)});
+      [0,.04,.3,.42,.66,.8,1.02,1.2,1.45].forEach((t,i)=>tick(.1,3000+i*260,.55+t));[1047,1319,1568].forEach(f=>tone(f,f,.9,.07,"sine",.62));tone(2093,2093,.5,.04,"sine",1.1)},
+  };
+  function fire(k,a){if(!on()||document.hidden||!K[k])return;const t=performance.now();if(!ctx&&!(t-gestAt<1000&&init()))return;
+    if(t-(last[k]||-1e9)<40)return;last[k]=t;const go=()=>{try{K[k](a)}catch(_){}};if(ctx.state==="running")go();else ctx.resume().then(go,()=>{})}
+  function queue(k,pri,a){if(!K[k])return;if(!pend)setTimeout(()=>{const p=pend;pend=null;if(p)fire(p.k,p.a)},0);else if(pri<=pend.pri)return;pend={k,pri,a}}
+  const begin=()=>{gestAt=performance.now();if(on()&&ctx&&ctx.state!=="running")ctx.resume().catch(()=>{})};
+  addEventListener("pointerdown",begin,true);addEventListener("keydown",begin,true);addEventListener("pointerup",begin,true);
+  addEventListener("click",e=>{begin();const m=e.target.closest&&e.target.closest("[data-sfx]");const k=m?m.dataset.sfx:(e.target.closest&&e.target.closest("button,summary,.chip,.chk")?"tap":"");if(k)queue(k,1)},true);
+  return {play:(k,a)=>queue(k,k==="fete"?3:2,a),result:ok=>queue(ok?"ok":"no",2)};
+})();
+function syncSnd(){$("#sndBtn").classList.toggle("off",store.get(SND_KEY,true)===false)}
+$("#sndBtn").addEventListener("click",()=>{const on=store.get(SND_KEY,true)===false;store.set(SND_KEY,on);syncSnd();if(on)Sfx.play("check")});
+syncSnd();
+
+/* ===== 處理中防呆：350ms 後才顯示，12 秒後可先關掉 ===== */
+const Busy={n:0,el:null,t:0,t2:0};
+function busyKey(e){if(Busy.n&&!(Busy.el&&Busy.el.contains(e.target))){e.preventDefault();e.stopPropagation()}}
+function busyOff(){clearTimeout(Busy.t);clearTimeout(Busy.t2);removeEventListener("keydown",busyKey,true);if(Busy.el)Busy.el.classList.remove("on","show","long")}
+function busyOn(label){let el=Busy.el;
+  if(!el){el=Busy.el=document.createElement("div");el.className="busy";el.setAttribute("role","status");
+    el.innerHTML=`<div class="busy-pill"><i class="busy-spin" aria-hidden="true"></i><b class="busy-t"></b><button type="button" class="busy-x">先關掉</button></div>`;
+    el.querySelector(".busy-x").addEventListener("click",()=>{Busy.n=0;busyOff()});document.body.appendChild(el)}
+  const t=el.querySelector(".busy-t");t.textContent=label;if(Busy.n++)return;
+  el.classList.add("on");if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();addEventListener("keydown",busyKey,true);
+  Busy.t=setTimeout(()=>el.classList.add("show"),350);
+  Busy.t2=setTimeout(()=>{t.textContent="還在處理，網路可能比較慢…";el.classList.add("show","long")},12000)}
+async function busyRun(fn,label="處理中…"){busyOn(label);try{return await fn()}finally{if(Busy.n>0&&!--Busy.n)busyOff()}}
+
+/* ===== 區塊浮入：新頁看得到的區塊由下往上滑入；之後捲進畫面的再各自浮入 ===== */
+function enterPage(page){
+  const vh=innerHeight,dy=Math.min(vh*.14,120),blocks=$$(".fx",page);
+  if(reduceMotion())return;
+  const seen=new Set();
+  blocks.forEach(el=>{const r=el.getBoundingClientRect();if(r.top<vh&&r.bottom>0){seen.add(el);const d=200*Math.max(0,Math.min(1,r.top/vh));
+    el.animate([{opacity:0,transform:`translateY(${dy}px)`},{opacity:1,transform:"none"}],{duration:480,easing:MO.out,delay:d,fill:"backwards"})}});
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);
+    e.target.animate([{opacity:0,transform:"translateY(24px)"},{opacity:1,transform:"none"}],{duration:MO.slow,easing:MO.out})}),{rootMargin:"0px 0px -8% 0px"});
+  blocks.filter(el=>!seen.has(el)).forEach(el=>io.observe(el));
+}
+
+/* ===== 舞台：進場動畫 ===== */
+const stage=$("#stage"),mascot=$("#mascot"),mSvg=$("#mascot svg"),meter=$$("#meter i");
+let phase="intro",pokes=0,introAnims=[];
+function blink(){const lid=$(".lid",mSvg);anim(lid,[{transform:"scaleY(0)"},{transform:"scaleY(1)",offset:.5},{transform:"scaleY(0)"}],{duration:220,easing:"ease-in-out"})}
+function introFinish(){introAnims.forEach(a=>{try{a.finish()}catch(_){}});introAnims=[];}
+async function intro(){
+  const A=(el,kf,o)=>{if(reduceMotion())return null;const a=el.animate(kf,{fill:"backwards",...o});introAnims.push(a);return a};
+  const wash=document.createElement("div");wash.className="wash";stage.prepend(wash);
+  A(wash,[{opacity:1},{opacity:0}],{duration:700,easing:"linear",fill:"forwards"});
+  $$(".palm",stage).forEach((p,i)=>A(p,[{transform:`${i?"scaleX(-1) ":""}translateX(${i?"":"-"}40%) rotate(-12deg)`,opacity:0},{transform:i?"scaleX(-1)":"none",opacity:.85}],{duration:900,easing:MO.out,delay:250+i*120}));
+  $$(".cloud",stage).forEach((c,i)=>A(c,[{transform:"translateY(40%) scale(.6)",opacity:0},{transform:"translateY(-4%) scale(1.04)",opacity:1,offset:.7},{transform:"none",opacity:1}],{duration:900,easing:MO.out,delay:300+i*110}));
+  $$(".ch",stage).forEach((c,i)=>A(c,[{transform:"scale(0,0)",opacity:0},{transform:"scale(1.25,.7)",opacity:1,offset:.45},{transform:"scale(.88,1.18)",offset:.7},{transform:"scale(1.04,.96)",offset:.86},{transform:"none",opacity:1}],{duration:720,easing:"ease-out",delay:900+i*110}));
+  $$("#ttlSub span").forEach((s,i)=>A(s,[{transform:"translateY(110%)"},{transform:"none"}],{duration:520,easing:MO.out,delay:1800+i*90}));
+  const mIn=A(mSvg,[{transform:"translateY(140%) scale(.8,1.2)"},{transform:"translateY(-18%) scale(.92,1.1)",offset:.55},{transform:"translateY(0) scale(1.18,.82)",offset:.75},{transform:"scale(.96,1.04)",offset:.9},{transform:"none"}],{duration:900,easing:"ease-out",delay:2000});
+  try{await Promise.all(introAnims.map(a=>a.finished))}catch(_){}
+  wash.remove();
+  if(phase!=="intro")return;
+  blink();toPlay();
+}
+function toPlay(){if(phase!=="intro")return;phase="play";introFinish();$(".wash",stage)?.remove();
+  stage.classList.add("play");$$(".palm",stage).forEach(p=>p.classList.add("sway"));$$(".cloud",stage).forEach(c=>c.classList.add("drift"));
+  setTimeout(()=>{if(phase==="play"&&pokes===0)nudge()},2600)}
+function nudge(){anim(mSvg,[{transform:"none"},{transform:"scale(1.08,.92)"},{transform:"scale(.96,1.05)"},{transform:"none"}],{duration:520,easing:"ease-out"});blink()}
+stage.addEventListener("pointerdown",e=>{if(phase==="intro"&&!e.target.closest(".corner"))toPlay()});
+
+/* ===== 戳五下：點一下＝壓扁回彈；往下拉再放手＝彈起來 ===== */
+function puff(x,y){const p=document.createElement("span");p.className="puff";p.textContent="氣";const r=stage.getBoundingClientRect();
+  p.style.left=(x-r.left-17)+"px";p.style.top=(y-r.top-40)+"px";stage.appendChild(p);
+  const dx=(Math.random()*2-1)*90,rot=(Math.random()*2-1)*40;
+  anim(p,[{opacity:0,transform:"scale(.4)"},{opacity:1,transform:`translate(${dx*.3}px,-30px) scale(1.2)`,offset:.25},{opacity:0,transform:`translate(${dx}px,-150px) rotate(${rot}deg) scale(.9)`}],{duration:900,easing:MO.out}).finished.then(()=>p.remove())}
+function poke(x,y,kind="tap"){
+  if(phase!=="play"||pokes>=5)return;
+  meter[pokes].classList.add("on");pokes++;Sfx.play("pop",pokes-1);
+  const r=mascot.getBoundingClientRect();puff(x??r.left+r.width/2,y??r.top+r.height*.3);
+  if(kind==="tap")anim(mSvg,[{transform:"none"},{transform:"scale(1.22,.74)",offset:.25},{transform:"scale(.9,1.14)",offset:.55},{transform:"scale(1.04,.97)",offset:.8},{transform:"none"}],{duration:560,easing:"ease-out"});
+  else anim(mSvg,[{transform:mSvg.style.transform||"none"},{transform:"translateY(-46%) scale(.9,1.12)",offset:.4},{transform:"translateY(0) scale(1.16,.84)",offset:.7},{transform:"none"}],{duration:720,easing:"ease-out"});
+  mSvg.style.transform="";
+  if(pokes>=5)setTimeout(celebrate,420);
+}
+(function(){let d=null;
+  mascot.addEventListener("pointerdown",e=>{if(phase!=="play")return;e.preventDefault();d={y:e.clientY,x:e.clientX,id:e.pointerId,dy:0};try{mascot.setPointerCapture(e.pointerId)}catch(_){}});
+  mascot.addEventListener("pointermove",e=>{if(!d||e.pointerId!==d.id)return;d.dy=Math.max(0,Math.min(120,e.clientY-d.y));if(d.dy>6){const k=d.dy/120;mSvg.style.transform=`scale(${1+k*.35},${1-k*.4})`}});
+  const up=e=>{if(!d||e.pointerId!==d.id)return;const dd=d;d=null;if(e.type==="pointercancel"){mSvg.style.transform="";return}
+    poke(dd.x,dd.y,dd.dy>40?"pull":"tap")};
+  mascot.addEventListener("pointerup",up);mascot.addEventListener("pointercancel",up);
+  mascot.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();poke()}});
+})();
+async function celebrate(){
+  phase="done";Sfx.play("fete");
+  const W=innerWidth,H=innerHeight;
+  for(let i=0;i<14;i++){const a=(i/14)*Math.PI*2;setTimeout(()=>puff(W/2+Math.cos(a)*40,H*.55+Math.sin(a)*40),i*25)}
+  $$(".cloud",stage).forEach((c,i)=>anim(c,[{transform:"none"},{transform:`translate(${(i%2?1:-1)*30}%,-10%) scale(1.5)`,opacity:0}],{duration:900,easing:MO.in,delay:300,fill:"forwards"}));
+  anim(mSvg,[{transform:"none"},{transform:"scale(1.3,1.3)"},{transform:"translateY(-30%) scale(1.1)",opacity:0}],{duration:800,easing:MO.out,delay:200,fill:"forwards"});
+  anim($("#ttl"),[{transform:"translateX(-50%) translateY(-6vh) scale(.72)"},{transform:"translateX(-50%) translateY(-6vh) scale(.95)"}],{duration:600,easing:MO.spring,fill:"forwards"});
+  await wait(reduceMotion()?0:1100);
+  toWaiver();
+}
+
+/* ===== 換頁 ===== */
+async function leaveStage(){
+  if(stage.hidden)return;
+  $("#skipBtn").hidden=true;
+  await anim(stage,[{transform:"none",opacity:1},{transform:"translateY(-100%)",opacity:1}],{duration:620,easing:MO.in,fill:"forwards"}).finished.catch(()=>{});
+  stage.hidden=true;document.body.classList.remove("locked");
+}
+async function toWaiver(){phase="done";await leaveStage();$("#main").hidden=true;const w=$("#waiver");w.hidden=false;scrollTo(0,0);dateLine();enterPage(w)}
+$("#skipBtn").addEventListener("click",()=>toWaiver());
+
+/* ===== 切結書：日期、未成年、簽名板、驗證、送出 ===== */
+const form=$("#wvForm");
+function rocDate(d){return `中華民國 ${d.getFullYear()-1911} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日`}
+function dateLine(){$("#dateLine").textContent=rocDate(new Date())}
+
+class SigPad{
+  constructor(box){this.box=box;this.cv=$("canvas",box);this.ctx=this.cv.getContext("2d");this.strokes=0;this.size();
+    let last=null;const pos=e=>{const r=this.cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+    this.cv.addEventListener("pointerdown",e=>{e.preventDefault();this.cv.setPointerCapture(e.pointerId);last=pos(e);this.dot(last)});
+    this.cv.addEventListener("pointermove",e=>{if(!last)return;const p=pos(e);this.line(last,p);last=p});
+    const end=()=>{if(last){last=null;this.strokes++;this.box.closest(".fld").classList.remove("bad")}};
+    this.cv.addEventListener("pointerup",end);this.cv.addEventListener("pointercancel",end);
+    $(".redo",box).addEventListener("click",()=>this.clear());
+    addEventListener("resize",()=>{if(!this.strokes)this.size()});}
+  size(){const r=this.cv.getBoundingClientRect(),dpr=Math.max(1,devicePixelRatio||1);if(!r.width)return;this.cv.width=Math.round(r.width*dpr);this.cv.height=Math.round(r.height*dpr);
+    this.ctx.setTransform(dpr,0,0,dpr,0,0);this.ctx.lineCap="round";this.ctx.lineJoin="round";this.ctx.lineWidth=2.6;this.ctx.strokeStyle=this.ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--ink").trim()||"#3a1208"}
+  dot(p){this.ctx.beginPath();this.ctx.arc(p[0],p[1],1.3,0,Math.PI*2);this.ctx.fill()}
+  line(a,b){this.ctx.beginPath();this.ctx.moveTo(a[0],a[1]);this.ctx.lineTo(b[0],b[1]);this.ctx.stroke()}
+  clear(){this.strokes=0;this.size()}
+  empty(){return this.strokes===0}
+  /* 輸出 PNG：寬度縮到 600px 以內 */
+  png(){const w=this.cv.width,h=this.cv.height,k=Math.min(1,600/w),c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);
+    c.getContext("2d").drawImage(this.cv,0,0,c.width,c.height);return c.toDataURL("image/png")}
+}
+let padP=null,padG=null;
+function ensurePads(){if(!padP)padP=new SigPad($("#sigP"));}
+
+function birthInfo(){const y=+form.by.value,m=+form.bm.value,d=+form.bd.value;
+  if(!/^\d{4}$/.test(form.by.value)||!m||!d)return null;const dt=new Date(y,m-1,d);
+  if(dt.getFullYear()!==y||dt.getMonth()!==m-1||dt.getDate()!==d||y<1900||dt>new Date())return null;
+  const adultOn=new Date(y+18,m-1,d);return {iso:`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`,minor:adultOn>FIRST_DAY}}
+function setGuard(show){const g=$("#guard");if(show===!g.hidden)return;
+  if(show){g.hidden=false;if(!padG)padG=new SigPad($("#sigG"));const h=g.scrollHeight;anim(g,[{height:"0px",opacity:0},{height:h+"px",opacity:1}],{duration:MO.layout,easing:MO.out})}
+  else anim(g,[{height:g.scrollHeight+"px",opacity:1},{height:"0px",opacity:0}],{duration:380,easing:MO.out}).finished.then(()=>{g.hidden=true})}
+["by","bm","bd"].forEach(n=>form[n].addEventListener("input",()=>{form[n].value=form[n].value.replace(/\D/g,"");const b=birthInfo();setGuard(!!(b&&b.minor));
+  if(n==="by"&&form.by.value.length===4)form.bm.focus();if(n==="bm"&&form.bm.value.length===2)form.bd.focus()}));
+form.phone.addEventListener("input",()=>{form.phone.value=form.phone.value.replace(/\D/g,"")});
+form.addEventListener("change",e=>{if(e.target.name==="photo"){$$(".pcb").forEach(b=>b.textContent=b.dataset.pc===e.target.value?"■":"□");Sfx.play("check")}
+  if(e.target.name==="agree"){if(e.target.checked)$('[data-f="agreeErr"]').classList.remove("bad");Sfx.play("check")}});
+form.addEventListener("input",e=>{const f=e.target.closest(".fld");if(f)f.classList.remove("bad")});
+
+function validate(){
+  const bad=[],v=n=>form[n].value.trim(),mark=f=>bad.push($(`[data-f="${f}"]`,form));
+  $$(".fld.bad",form).forEach(f=>f.classList.remove("bad"));
+  const photo=form.querySelector('input[name="photo"]:checked');if(!photo)mark("photo");
+  for(const n of ["name","studentId","emgName","emgRel"])if(!v(n))mark(n);
+  if(!/^09\d{8}$/.test(v("phone")))mark("phone");
+  const b=birthInfo();if(!b)mark("birth");
+  if(b&&b.minor){if(!v("guardianName"))mark("guardianName");if(!v("guardianRel"))mark("guardianRel");if(!padG||padG.empty())mark("guardianSig")}
+  if(!form.agree.checked)mark("agreeErr");
+  if(padP.empty())mark("sig");
+  if(bad.length){bad.forEach(f=>f.classList.add("bad"));const top=bad.map(f=>f.getBoundingClientRect().top+scrollY).sort((a,b)=>a-b)[0];
+    scrollTo({top:Math.max(0,top-90),behavior:reduceMotion()?"auto":"smooth"});Sfx.play("no");return null}
+  const data={v:1,name:v("name"),studentId:v("studentId"),phone:v("phone"),birth:b.iso,emgName:v("emgName"),emgRel:v("emgRel"),
+    photoConsent:photo.value==="1",agree:true,minor:b.minor,sig:padP.png()};
+  if(b.minor)Object.assign(data,{guardianName:v("guardianName"),guardianRel:v("guardianRel"),guardianSig:padG.png()});
+  return data;
+}
+form.addEventListener("submit",async e=>{
+  e.preventDefault();ensurePads();const data=validate();if(!data)return;
+  try{
+    const id=await busyRun(async()=>{
+      for(let i=0;i<30&&!window.AirparkFS;i++)await wait(200);   /* module 還沒載完時稍等 */
+      if(!window.AirparkFS)throw Object.assign(new Error("load"),{code:"unavailable"});
+      return window.AirparkFS.submit(data);
+    },"送出中…");
+    store.set(PASS_KEY,{name:data.name,at:Date.now(),code:id.slice(0,6).toUpperCase()});
+    Sfx.result(true);toast("切結書已送出");
+    form.reset();padP.clear();if(padG)padG.clear();setGuard(false);$$(".pcb").forEach(b=>b.textContent="□");
+    await toMainFrom($("#waiver"));
+  }catch(err){
+    Sfx.result(false);
+    toast(err&&err.code==="permission-denied"?"送出失敗：系統還沒開放收件，請洽現場工作人員":"送出失敗，請確認網路後再送一次");
+  }
+});
+async function toMainFrom(page){
+  await anim(page,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
+  page.hidden=true;page.style.opacity="";const m=$("#main");m.hidden=false;renderPass();scrollTo(0,0);enterPage(m)}
+
+/* ===== 主網站：入場憑證、再簽一份、常見問題展開 ===== */
+function renderPass(){const p=store.get(PASS_KEY,null);$("#pass").hidden=!p;if(!p)return;
+  $("#passName").textContent=p.name;
+  const d=new Date(p.at);$("#passWhen").textContent=`簽署於 ${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  $("#passCode").innerHTML=String(p.code).split("").map(c=>`<b>${esc(c)}</b>`).join("")}
+$("#againBtn").addEventListener("click",async()=>{const m=$("#main");
+  await anim(m,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
+  m.hidden=true;m.style.opacity="";const w=$("#waiver");w.hidden=false;scrollTo(0,0);dateLine();ensurePads();enterPage(w)});
+$$(".faq details").forEach(d=>{const w=$(".dw",d);
+  $("summary",d).addEventListener("click",e=>{e.preventDefault();(d._a||{cancel(){}}).cancel();
+    if(reduceMotion()){d.open=!d.open;return}
+    if(!d.open){d.open=true;const h=w.scrollHeight;d._a=w.animate([{height:"0px",opacity:0},{height:h+"px",opacity:1}],{duration:MO.layout,easing:MO.out});Sfx.play("check")}
+    else{d._a=w.animate([{height:w.scrollHeight+"px",opacity:1},{height:"0px",opacity:0}],{duration:380,easing:MO.out});d._a.onfinish=()=>{d.open=false};Sfx.play("back")}})});
+
+/* ===== 開始：簽過的裝置直接看主網站 ===== */
+(function boot(){
+  if(store.get(PASS_KEY,null)){stage.hidden=true;$("#skipBtn").hidden=true;document.body.classList.remove("locked");$("#main").hidden=false;renderPass();enterPage($("#main"));return}
+  const start=()=>{ensurePadsLater();intro()};
+  if(document.fonts&&document.fonts.ready)Promise.race([document.fonts.ready,wait(1500)]).then(start);else start();
+})();
+function ensurePadsLater(){/* 簽名板要等切結書顯示後才量得到尺寸 */const w=$("#waiver");new MutationObserver((_,o)=>{if(!w.hidden){ensurePads();o.disconnect()}}).observe(w,{attributes:true,attributeFilter:["hidden"]})}

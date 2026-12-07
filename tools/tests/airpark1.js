@@ -1,0 +1,76 @@
+/* 氣墊樂園網站（airpark/）：手機走完整流程（進場 → 戳五下 → 切結書驗證 → 簽名送出 → 主網站憑證）、
+   電腦走未成年流程（出現法定代理人、兩個簽名）、簽過的裝置直接進主網站。
+   要 Firestore 模擬器：cd backend && npx firebase emulators:exec --only firestore --project demo-stustsa-board "node ../tools/tests/airpark1.js"
+   網站：repo 根目錄開 python3 -m http.server 8300。截圖存到 /tmp/airpark1-*.png（不 commit） */
+const {chromium}=require('playwright');const fs=require('fs'),path=require('path');const ROOT=path.join(__dirname,'..','..');
+const sdk=ctx=>ctx.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop()),'utf8')}));   /* SDK 從 backend/node_modules 供應，不連外 */
+const SITE=(process.env.SITE||'http://127.0.0.1:8300/')+'airpark/?emu=1';
+const EMU='http://'+(process.env.FIRESTORE_EMULATOR_HOST||'127.0.0.1:8080');
+let ok=0,bad=0;const T=(c,m)=>{if(c){ok++;console.log('  ok  '+m)}else{bad++;console.log('  FAIL '+m)}};
+async function sign(page,sel){const b=await page.locator(sel+' canvas').boundingBox();
+  await page.mouse.move(b.x+30,b.y+b.height*.6);await page.mouse.down();
+  for(let i=1;i<=12;i++)await page.mouse.move(b.x+30+i*18,b.y+b.height*.6+Math.sin(i)*25,{steps:2});await page.mouse.up()}
+async function fill(page,o){for(const [k,v] of Object.entries(o))await page.fill(`#wvForm [name="${k}"]`,v)}
+async function count(){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-board/databases/(default)/documents/airparkWaivers`,{headers:{Authorization:'Bearer owner'}});const j=await r.json();return (j.documents||[])}
+(async()=>{
+  await fetch(`${EMU}/emulator/v1/projects/demo-stustsa-board/databases/(default)/documents`,{method:'DELETE'});
+  const b=await chromium.launch();
+  /* ---- 手機 ---- */
+  const ctx=await b.newContext({viewport:{width:375,height:812},hasTouch:true,isMobile:true,deviceScaleFactor:2,serviceWorkers:'block'});
+  await sdk(ctx);const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+  await page.goto(SITE);await page.waitForTimeout(1300);await page.screenshot({path:'/tmp/airpark1-intro.png'});
+  await page.waitForSelector('#stage.play',{timeout:8000});await page.waitForTimeout(400);await page.screenshot({path:'/tmp/airpark1-play.png'});
+  T(await page.isVisible('#hint'),'進場動畫跑完進入戳五下');
+  for(let i=0;i<4;i++){await page.locator('#mascot').tap();await page.waitForTimeout(250)}
+  T(await page.locator('#meter i.on').count()===4,'戳四下亮四個氣');
+  await page.screenshot({path:'/tmp/airpark1-poke.png'});
+  const m=await page.locator('#mascot').boundingBox();   /* 第五下用往下拉放手 */
+  await page.mouse.move(m.x+m.width/2,m.y+m.height/2);await page.mouse.down();await page.mouse.move(m.x+m.width/2,m.y+m.height/2+90,{steps:6});await page.mouse.up();
+  await page.waitForSelector('#waiver:not([hidden])',{timeout:6000});await page.waitForTimeout(900);
+  T(await page.isHidden('#stage'),'灌滿後進切結書、舞台收掉');
+  await page.screenshot({path:'/tmp/airpark1-waiver.png'});
+  const txt=await page.textContent('#waiver');
+  T(txt.includes('本人確認無心臟疾病、高血壓、癲癇、氣喘')&&txt.includes('不因本切結書而免除')&&txt.includes('天圓地方周邊活動場域（紓壓體驗區）'),'切結書全文在頁面上');
+  await page.click('#wvForm button[type=submit]');await page.waitForTimeout(500);
+  T(await page.locator('#wvForm .fld.bad').count()>=8,'空白送出：各欄位標紅');
+  await fill(page,{name:'王小明',studentId:'資工三甲 4B0G0001',phone:'0912',by:'2004',bm:'5',bd:'6',emgName:'王大明',emgRel:'父親 0987654321'});
+  await page.click('.chip:has-text("不同意")');await page.click('#wvForm .chk');
+  T(await page.textContent('[data-pc="0"]')==='■','選不同意：條文裡的方框跟著打勾');
+  T(await page.isHidden('#guard'),'成年不出現法定代理人');
+  await page.click('#wvForm button[type=submit]');await page.waitForTimeout(400);
+  T(await page.locator('[data-f="phone"].bad').count()===1&&await page.locator('[data-f="sig"].bad').count()===1,'手機格式錯、沒簽名被擋下');
+  await page.fill('#wvForm [name=phone]','0912345678');
+  await page.locator('#sigP').scrollIntoViewIfNeeded();await sign(page,'#sigP');
+  await page.screenshot({path:'/tmp/airpark1-filled.png',fullPage:true});
+  await page.click('#wvForm button[type=submit]');
+  await page.waitForSelector('#main:not([hidden])',{timeout:10000});await page.waitForTimeout(900);
+  const code=await page.textContent('#passCode');T(/^[A-Z0-9]{6}$/.test(code),'送出後主網站顯示 6 碼確認碼：'+code);
+  T((await page.textContent('#passName'))==='王小明','憑證姓名');
+  await page.screenshot({path:'/tmp/airpark1-main.png',fullPage:true});
+  let docs=await count();T(docs.length===1,'Firestore 有一筆');
+  const f=docs[0]&&docs[0].fields||{};T(f.photoConsent&&f.photoConsent.booleanValue===false&&f.minor.booleanValue===false&&f.sig.stringValue.startsWith('data:image/png;base64,'),'欄位內容正確（不同意、成年、簽名 PNG）');
+  T(docs[0]&&docs[0].name.split('/').pop().slice(0,6).toUpperCase()===code,'確認碼＝文件 ID 前 6 碼');
+  await page.reload();await page.waitForTimeout(800);
+  T(await page.isHidden('#stage')&&await page.isVisible('#main'),'簽過的裝置重開直接進主網站');
+  await page.click('.faq summary >> nth=0');await page.waitForTimeout(700);T(await page.locator('.faq details[open]').count()===1,'常見問題可展開');
+  T(errs.length===0,'手機沒有錯誤訊息 '+errs.join(' | '));
+  /* ---- 電腦：未成年、略過動畫 ---- */
+  const c2=await b.newContext({viewport:{width:1366,height:800},serviceWorkers:'block'});await sdk(c2);const p2=await c2.newPage();const e2=[];p2.on('pageerror',e=>e2.push(e.message));
+  await p2.goto(SITE);await p2.waitForSelector('#stage.play',{timeout:8000});await p2.screenshot({path:'/tmp/airpark1-desk-play.png'});
+  await p2.click('#skipBtn');await p2.waitForSelector('#waiver:not([hidden])');await p2.waitForTimeout(800);
+  await p2.screenshot({path:'/tmp/airpark1-desk-waiver.png'});
+  await fill(p2,{name:'陳小華',studentId:'高一',phone:'0922333444',by:'2010',bm:'01',bd:'02',emgName:'陳媽媽',emgRel:'母親 0933444555'});
+  await p2.waitForTimeout(700);T(await p2.isVisible('#guard'),'未成年出現法定代理人');
+  await p2.click('.chip:has-text("同意") >> nth=0');await p2.click('#wvForm .chk');
+  await sign(p2,'#sigP');
+  await p2.click('#wvForm button[type=submit]');await p2.waitForTimeout(400);
+  T(await p2.locator('[data-f="guardianName"].bad').count()===1&&await p2.locator('[data-f="guardianSig"].bad').count()===1,'未成年沒填代理人被擋下');
+  await fill(p2,{guardianName:'陳媽媽',guardianRel:'母親 0933444555'});await p2.locator('#sigG').scrollIntoViewIfNeeded();await sign(p2,'#sigG');
+  await p2.screenshot({path:'/tmp/airpark1-desk-filled.png',fullPage:true});
+  await p2.click('#wvForm button[type=submit]');await p2.waitForSelector('#main:not([hidden])',{timeout:10000});await p2.waitForTimeout(900);
+  await p2.screenshot({path:'/tmp/airpark1-desk-main.png'});
+  docs=await count();const mn=docs.find(d=>d.fields.minor.booleanValue);
+  T(docs.length===2&&mn&&mn.fields.guardianSig.stringValue.startsWith('data:image/png'),'未成年那筆有代理人簽名');
+  T(e2.length===0,'電腦沒有錯誤訊息 '+e2.join(' | '));
+  await b.close();console.log(`airpark1：${ok} 項通過，${bad} 項失敗`);process.exit(bad?1:0);
+})().catch(e=>{console.error(e);process.exit(1)});
