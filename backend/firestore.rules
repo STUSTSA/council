@@ -1076,25 +1076,30 @@ service cloud.firestore {
 
     // ===================== 氣墊樂園切結書（airpark/，2026-12） =====================
     // 活動參加者在 airpark/ 網站填寫、簽名後送出。不用登入就能新增（訪客沒有帳號），但欄位、型別、長度全部鎖死；
-    // 全部只有總管理員讀得到（內含手機、生日、簽名等個資）；切結書是當下簽署的紀錄，任何人都不能刪，學生填的欄位送出後不能改。
+    // 全部只有總管理員讀得到（內含手機、生日、簽名等個資）；學生填的欄位送出後不能改。
     // 未滿十八歲（生日晚於 2008-12-08，以活動第一天 2026-12-08 計，跟網站同一個算法）：法定代理人多半不在現場，改成遠端簽——
     //   學生送出時 status＝pending，同一批建公開狀態 airparkWaiverStatus/{id}，把連結（帶 ID）傳給家長；
     //   pending 而且送出 7 天內，拿到 ID 的人讀得到這一份（不能 list；ID 是 20 碼亂數，猜不到），可以用法定代理人身分簽一次：
     //   同一批把這份從 pending 改成 signed（只能加上代理人四欄）、狀態也改成 signed。簽完（或過了 7 天）連結就讀不到了。
     //   網站沒辦法確認簽的人真的是家長（跟紙本一樣），所以代理人要留關係／電話，可以抽查。
-    // 成年人送出就是 signed，沒有狀態文件。系級／學號可以空白（2026-12-08 DievE：不用寫系級）。
+    //   法定代理人的關係／電話（guardianRel）可以由學生送出時先填（2026-12-08 DievE），代理人簽名時可以照用或改掉；
+    //   學生沒填（舊網頁）就由代理人簽名時補上。代理人姓名、簽名、時間一律只能在簽名時加。
+    // 成年人送出就是 signed，沒有狀態文件，也不能帶任何代理人欄位。系級／學號可以空白或不送（2026-12-08 DievE：不用寫系級）。
     // 文件 ID 由前端隨機產生 20 碼英數；簽名是 PNG data URL，最長 200000 字。
     // 只有總管理員能刪（管理頁刪測試資料，切結書和狀態同一批刪）。
-    // 測試：backend/tests/rules-airpark.test.js（AP-01～AP-30）。
+    // 測試：backend/tests/rules-airpark.test.js（AP-01～AP-33）。
     match /airparkWaivers/{wid} {
       function apStr(x, n)  { return x is string && x.size() >= 1 && x.size() <= n; }
       function apSig(x)     { return x is string && x.size() <= 200000 && x.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$'); }
-      function apBase()     { return ['v', 'name', 'studentId', 'phone', 'birth', 'emgName', 'emgRel', 'photoConsent', 'agree', 'minor', 'sig', 'status', 'createdAt']; }
+      function apBase()     { return ['v', 'name', 'phone', 'birth', 'emgName', 'emgRel', 'photoConsent', 'agree', 'minor', 'sig', 'status', 'createdAt']; }
+      // 送出時可以有、也可以沒有的欄位：系級／學號；未成年多一個法定代理人的關係／電話
+      function apOpt(w)     { return w.minor == true ? ['studentId', 'guardianRel'] : ['studentId']; }
       function apGuard()    { return ['guardianName', 'guardianRel', 'guardianSig', 'guardianAt']; }
       function apStatus()   { return doc('airparkWaiverStatus', wid); }
       function apShape(w) {
-        return w.keys().hasOnly(apBase()) && w.keys().hasAll(apBase()) && w.v == 2
-          && apStr(w.name, 40) && w.studentId is string && w.studentId.size() <= 40
+        return w.keys().hasOnly(apBase().concat(apOpt(w))) && w.keys().hasAll(apBase()) && w.v == 2
+          && apStr(w.name, 40) && (!('studentId' in w) || (w.studentId is string && w.studentId.size() <= 40))
+          && (!('guardianRel' in w) || apStr(w.guardianRel, 60))
           && w.phone is string && w.phone.matches('^09[0-9]{8}$')
           && w.birth is string && w.birth.matches('^(19|20)[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
           && apStr(w.emgName, 40) && apStr(w.emgRel, 60)

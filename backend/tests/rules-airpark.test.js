@@ -1,9 +1,10 @@
 // 氣墊樂園切結書（airparkWaivers＋airparkWaiverStatus）：未登入只能新增合格的一筆；欄位、型別、長度、伺服器時間、ID 格式都鎖死。
 // 成年 status＝signed；未成年（生日晚於 2008-12-08）status＝pending，同一批要建公開狀態。拿到 ID 的人在 pending 且 7 天內讀得到那一份、
 // 能用法定代理人身分簽一次（同一批把兩份改成 signed，只能加代理人四欄），簽完就讀不到；全部只有總管理員讀得到；只有總管理員能刪。
+// 2026-12-08 起：系級／學號可以不送；未成年送出時可以先填法定代理人的關係／電話（guardianRel），代理人簽名時可以照用或改掉。
 import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { env, google, anon, seed, seedRole, assertSucceeds, assertFails, NOW, TS } from './helpers.js';
+import { env, google, anon, seed, seedRole, assertSucceeds, assertFails, NOW, TS, FV } from './helpers.js';
 
 const SIG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const ID = 'Ab3dEf6hIj9lMn2pQr5t';
@@ -50,9 +51,9 @@ describe('AP 氣墊樂園切結書：送出', () => {
     await assertSucceeds(send(anon(t), minor(), ID2));
   });
   it('AP-02 已登入的一般帳號也可以新增', async () => { await assertSucceeds(put(google(t, 'ed'), adult())); });
-  it('AP-03 缺任一必填欄位被拒', async () => {
-    for (const k of Object.keys(adult())) await assertFails(put(anon(t), drop(adult(), k)));
-    for (const k of Object.keys(minor())) await assertFails(send(anon(t), drop(minor(), k)));
+  it('AP-03 缺任一必填欄位被拒（系級／學號 2026-12-08 起不是必填，見 AP-31）', async () => {
+    for (const k of Object.keys(adult()).filter(k => k !== 'studentId')) await assertFails(put(anon(t), drop(adult(), k)));
+    for (const k of Object.keys(minor()).filter(k => k !== 'studentId')) await assertFails(send(anon(t), drop(minor(), k)));
   });
   it('AP-04 多出欄位被拒（含送出時就帶法定代理人欄位）', async () => {
     await assertFails(put(anon(t), adult({ admin: true })));
@@ -159,6 +160,27 @@ describe('AP 氣墊樂園切結書：送出', () => {
     await assertFails(put(anon(t), adult({ studentId: 'x'.repeat(41) }), 'Yy3dEf6hIj9lMn2pQr5t'));
     await assertFails(put(anon(t), adult({ studentId: null }), 'Yy3dEf6hIj9lMn2pQr5t'));
   });
+  it('AP-31 系級／學號可以不送（成年、未成年都可以；舊網頁送空字串照樣可以，見 AP-29）', async () => {
+    await assertSucceeds(put(anon(t), drop(adult(), 'studentId')));
+    await assertSucceeds(send(anon(t), drop(minor(), 'studentId'), ID2));
+    assert.equal('studentId' in (await assertSucceeds(W(google(t, 'boss')).get())).data(), false);
+  });
+  it('AP-32 未成年送出時可以先填法定代理人的關係／電話；成年不能帶；空字串、太長、不是字串被拒；姓名、簽名、時間還是不能先帶', async () => {
+    await assertSucceeds(send(anon(t), minor({ guardianRel: '母親 0933444555' })));
+    assert.equal((await assertSucceeds(W(google(t, 'boss')).get())).data().guardianRel, '母親 0933444555');
+    await assertSucceeds(send(anon(t), drop(minor({ guardianRel: 'x'.repeat(60) }), 'studentId'), ID2));
+    const id = n => 'Q' + String(n).padStart(2, '0') + 'dEf6hIj9lMn2pQr5t';
+    await assertFails(put(anon(t), adult({ guardianRel: '父親 0987654321' }), id(1)));
+    await assertFails(send(anon(t), minor({ guardianRel: '' }), id(2)));
+    await assertFails(send(anon(t), minor({ guardianRel: 'x'.repeat(61) }), id(3)));
+    await assertFails(send(anon(t), minor({ guardianRel: 912345678 }), id(4)));
+    await assertFails(send(anon(t), minor({ guardianRel: '母親', guardianName: '陳媽媽' }), id(5)));
+    await assertFails(send(anon(t), minor({ guardianRel: '母親', guardianSig: SIG }), id(6)));
+    await assertFails(send(anon(t), minor({ guardianRel: '母親', guardianAt: NOW() }), id(7)));
+    await assertFails(send(anon(t), minor({ guardianRel: '母親', status: 'signed' }), id(8)));
+    // 成年卻謊報未成年來夾帶 guardianRel：minor 要跟生日一致，照樣被拒
+    await assertFails(send(anon(t), adult({ minor: true, status: 'pending', guardianRel: '母親' }), id(9)));
+  });
   it('AP-20 不能藉這兩個集合寫到別的集合', async () => {
     await assertFails(W(anon(t)).collection('x').doc('y').set({ a: 1 }));
     await assertFails(S(anon(t)).collection('x').doc('y').set({ a: 1 }));
@@ -237,5 +259,24 @@ describe('AP 氣墊樂園切結書：法定代理人遠端簽', () => {
     await assertFails(gsign(anon(t), null, ID2, { status: 'signed', at: NOW() }));
     const db = anon(t), b = db.batch(); b.update(W(db), guard()); b.update(S(db, ID2), { status: 'signed', at: NOW() });
     await assertFails(b.commit());
+  });
+  it('AP-33 學生先填了關係／電話：代理人簽名時可以照用（不送）或改掉；不能刪掉；不簽名只改關係／電話不行', async () => {
+    const pre = minor({ guardianRel: '母親 0933444555' });
+    await assertSucceeds(send(anon(t), pre));
+    await assertFails(W(anon(t)).update({ guardianRel: '阿姨 0900000000' }));
+    await assertFails(gsign(anon(t), drop(guard(), 'guardianName')));
+    await assertFails(gsign(anon(t), { ...drop(guard(), 'guardianRel'), guardianRel: FV.delete() }));
+    await assertSucceeds(gsign(anon(t), drop(guard(), 'guardianRel')));
+    const kept = (await assertSucceeds(W(google(t, 'boss')).get())).data();
+    assert.equal(kept.guardianRel, '母親 0933444555');
+    assert.equal(kept.status, 'signed');
+    await assertSucceeds(send(anon(t), pre, ID2));
+    await assertSucceeds(gsign(anon(t), guard({ guardianRel: '父親 0966777888' }), ID2));
+    assert.equal((await assertSucceeds(W(google(t, 'boss'), ID2).get())).data().guardianRel, '父親 0966777888');
+    // 學生沒填（舊網頁）：代理人簽名時一定要補上
+    const id3 = 'Pp3dEf6hIj9lMn2pQr5t';
+    await assertSucceeds(send(anon(t), minor(), id3));
+    await assertFails(gsign(anon(t), drop(guard(), 'guardianRel'), id3));
+    await assertSucceeds(gsign(anon(t), guard(), id3));
   });
 });

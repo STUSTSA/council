@@ -196,12 +196,12 @@ function birthInfo(){const y=+form.by.value,m=+form.bm.value,d=+form.bd.value;
   if(!/^\d{4}$/.test(form.by.value)||!m||!d)return null;const dt=new Date(y,m-1,d);
   if(dt.getFullYear()!==y||dt.getMonth()!==m-1||dt.getDate()!==d||y<1900||dt>new Date())return null;
   const adultOn=new Date(y+18,m-1,d);return {iso:`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`,minor:adultOn>FIRST_DAY}}
-/* 紙上「法定代理人」那一列：成年人保持斜線；未滿十八歲標出來，但學生這邊不能填（送出後把連結傳給家長）；
-   家長打開連結時（live）才能簽名、填姓名和關係／電話 */
-const flashGuard=()=>anim($("#guard"),[{backgroundColor:"#fff6d6"},{backgroundColor:"transparent"}],{duration:900,easing:"ease-out"});
+/* 紙上「法定代理人」那一列：成年人保持斜線；未滿十八歲標出來，學生先填代理人的關係／電話（2026-12-08），簽名和姓名送出後把連結傳給家長；
+   家長打開連結時（live）才能簽名、填姓名，關係／電話照學生填的、可以改 */
+const flashGuard=()=>[$("#guard"),$('[data-f="guardianRel"]',form)].forEach(el=>anim(el,[{backgroundColor:"#fff6d6"},{backgroundColor:"transparent"}],{duration:900,easing:"ease-out"}));
 function setGuard(on,live=false){const g=$("#guard");if(on===g.classList.contains("on")&&!live)return;g.classList.toggle("on",on);
   const slot=$('.sigslot[data-sig="G"]',form);slot.disabled=!live;$(".ph",slot).textContent=live?"點這裡簽名":on?"送出後分享給監護人":"未滿十八歲才需要";
-  form.guardianName.disabled=form.guardianRel.disabled=!live;
+  form.guardianName.disabled=!live;form.guardianRel.disabled=!on;if(!on)$('[data-f="guardianRel"]',form).classList.remove("bad");
   if(on&&!live)flashGuard()}
 ["by","bm","bd"].forEach(n=>form[n].addEventListener("input",()=>{form[n].value=form[n].value.replace(/\D/g,"");const b=birthInfo();setGuard(!!(b&&b.minor));
   if(n==="by"&&form.by.value.length===4)form.bm.focus();if(n==="bm"&&form.bm.value.length===2)form.bd.focus()}));
@@ -222,10 +222,11 @@ function validate(){
   if(!/^09\d{8}$/.test(v("phone")))mark("phone");
   const b=birthInfo();if(!b)mark("birth");
   for(const n of ["emgName","emgRel"])if(!v(n))mark(n);
+  if(b&&b.minor&&!v("guardianRel"))mark("guardianRel");   /* 未成年：學生先填法定代理人的關係／電話 */
   if(showBad(bad))return null;
-  return {v:2,name:v("name"),studentId:"",   /* 系級／學號那一列拿掉了（2026-12-08）；開發專案上的規則還要這個欄位，先送空字串，下次發布規則再拿掉 */
+  return {v:2,name:v("name"),   /* 系級／學號那一列拿掉了（2026-12-08），規則也改成可以不送 */
     phone:v("phone"),birth:b.iso,emgName:v("emgName"),emgRel:v("emgRel"),
-    photoConsent:photo.value==="1",agree:true,minor:b.minor,sig:sigs.P};
+    photoConsent:photo.value==="1",agree:true,minor:b.minor,sig:sigs.P,...(b.minor?{guardianRel:v("guardianRel")}:{})};
 }
 /* 家長頁：只檢查法定代理人三欄 */
 function validateGuard(){
@@ -295,7 +296,8 @@ const WvPdf=(()=>{
     pen();const [by,bm,bd]=d.birth.split("-").map(Number);
     cell(d.name,s4,ys[0],R-s4,ys[2]-ys[0],14);cell(d.phone,s2,ys[2],s3-s2,hs[2],12);
     cell(`${by} 年 ${bm} 月 ${bd} 日`,s4,ys[2],R-s4,hs[2],12);cell(d.emgName,s2,ys[3],s3-s2,hs[3],12);cell(d.emgRel,s4,ys[3],R-s4,hs[3],12);
-    if(d.guardianSig){cell(d.guardianRel,s4,ys[4],R-s4,hs[4],12);F(8.5);ink();g.fillText("姓名",s2+5,ys[5]-6);pen();F(11);g.fillText(d.guardianName,s2+28,ys[5]-6)}
+    if(d.guardianRel)cell(d.guardianRel,s4,ys[4],R-s4,hs[4],12);   /* 未成年學生先填的也印（家長還沒簽時下載的 PDF） */
+    if(d.guardianSig){F(8.5);ink();g.fillText("姓名",s2+5,ys[5]-6);pen();F(11);g.fillText(d.guardianName,s2+28,ys[5]-6)}
     const fit=(im,x,yy,w,h)=>{if(!im)return;const k=Math.min(w/im.width,h/im.height);g.drawImage(im,x+(w-im.width*k)/2,yy+(h-im.height*k)/2,im.width*k,im.height*k)};
     fit(await loadImg(d.sig),s2+4,ys[0]+3,s3-s2-8,ys[2]-ys[0]-6);if(d.guardianSig)fit(await loadImg(d.guardianSig),s2+4,ys[4]+2,s3-s2-8,hs[4]-16);
     ink();F(12);spaced(g,rocDate(new Date(d.at||Date.now())).replace(/ /g,""),PT/2,ys[5]+34,6);
@@ -423,7 +425,7 @@ function gNote(k){const [tag,msg]=G_NOTE[k]||G_NOTE.gone;$("#waiver").hidden=tru
   anim(n,[{opacity:0,transform:"translateY(16px)"},{opacity:1,transform:"none"}],{duration:MO.slow,easing:MO.out})}
 $("#gRetry").addEventListener("click",()=>location.reload());
 function gFill(d){
-  ["name","phone","emgName","emgRel"].forEach(n=>{form[n].value=d[n]??""});
+  ["name","phone","emgName","emgRel","guardianRel"].forEach(n=>{form[n].value=d[n]??""});   /* 關係／電話：學生先填的（舊的那份沒有就空白），家長可以改 */
   const [y,m,dd]=String(d.birth||"").split("-");form.by.value=y||"";form.bm.value=m||"";form.bd.value=dd||"";
   const r=form.querySelector(`input[name="photo"][value="${d.photoConsent?"1":"0"}"]`);if(r)r.checked=true;form.agree.checked=true;
   const slot=$('.sigslot[data-sig="P"]',form);slot.disabled=true;
