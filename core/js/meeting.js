@@ -557,10 +557,11 @@ function agFocus(rb){const r=$("#agRight");if(r&&rb&&r.dataset.focus!==rb)r.data
 /* 「會議資料」那一頁的入口（2026-12-07 DievE 從四版挑 A；看了深色展示框說太浮誇——一張紙就好、排版接近參考圖的名片那塊、配色不要激進；
    再看說排版方向對了但線太複雜，要再更簡單一點——不畫線，部門膠囊、小字、紙上的欄位都拿掉）：
    一塊沒有框線的圓角色塊（.ag-peek，頁面底色）。左邊只有四樣：大字會議名稱、日期時間地點、「n／N 個部門交了報告」、「打開會議資料」；
-   右邊一張封面（.ag-pk-cv：只有會議名稱「會議資料」和左下標誌），輕微傾角、柔和陰影，紙比框高、被框切掉一部分。
-   整塊可點，滑過時封面浮起；點了 openAgenda 從封面翻轉打開。哪些部門沒交在編輯頁左欄（紅點） */
+   右邊一張大封面（.ag-pk-cv：只有會議名稱「會議資料」和左下標誌），輕微傾角、柔和陰影，往上疊過框的上緣（DievE：大一點、蓋過上面那層），電腦版下緣被框切掉。
+   日期、時間、地點各包一小段，放不下時整段換行。
+   整塊可點，滑過時封面浮起；點了 openAgenda 把封面放大蓋滿畫面打開（agZoom）。哪些部門沒交在編輯頁左欄（紅點） */
 function agPeekHTML(){
-  const d=AG.doc,L=agList(d),n=L.filter(i=>!agEmpty(i)).length,t=esc(d.title||"行政會議"),when=[agRoc(d.date),d.time,d.place].filter(Boolean).map(esc).join("　");
+  const d=AG.doc,L=agList(d),n=L.filter(i=>!agEmpty(i)).length,t=esc(d.title||"行政會議"),when=[agRoc(d.date),d.time,d.place].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("");
   return `<span class="ag-pk-st"><span class="ag-pk-p ag-pk-cv"><span class="ag-pk-in"><span class="ag-pk-t">${t}<small>會議資料</small></span><span class="ag-pk-logo">${suLogoColor("南臺科大學生會")}</span></span></span></span>
     <span class="ag-pk-i"><b class="ag-pk-h">${t}</b><span class="ag-pk-d num">${when}</span>
       <span class="ag-pk-s"><b class="num">${n}</b>／${L.length} 個部門交了報告</span>
@@ -739,7 +740,27 @@ function openAgenda(mode){
   const from=pageUnder(ov),show=()=>{ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();renderAgenda();PageFx.swap(from,ov)};
   const sheet=AG.mode==="agenda"&&$("#agPeek .ag-pk-cv");
   if(!sheet||reduceMotion()||!sheet.getClientRects().length)return show();
-  agFlip(sheet,()=>{ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();renderAgenda()});   /* 翻完背面已經蓋滿畫面：直接接上會議資料頁（不再播一般換頁，底下那頁才不會在淡出時透出來） */
+  agZoom(sheet,()=>{ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();renderAgenda()});   /* 放大完紙已經蓋滿畫面（顏色也換成頁面底色）：直接接上會議資料頁（不再播一般換頁，底下那頁才不會在淡出時透出來） */
+}
+/* 打開（2026-12-07 DievE：翻轉不夠自然，不用硬轉，照那個長方形的比例放大、蓋過畫面變全螢幕就好）：入口那張封面複製一份蓋在原位，
+   一邊轉正、移到畫面中間，一邊**等比例**放大到蓋滿整個畫面（寬高取大的倍數，不壓扁、不拉長、不翻面）；
+   放大途中紙上的字先淡掉、紙的白在前半段（紙還小的時候）換成頁面底色，蓋滿時直接接上會議資料頁，放大層再很快淡掉移除。
+   一開始照入口裁切封面的那一塊（.ag-pk-st）裁切，放大途中打開成整個畫面；那一塊不裁切（手機）就不裁。減少動態時直接換頁。 */
+function agZoom(sheet,show){
+  const b=sheet.getBoundingClientRect(),w=sheet.offsetWidth,h=sheet.offsetHeight,W=innerWidth,H=innerHeight;   /* 封面帶傾角：大小用排版尺寸，中心用畫面上的外框中心 */
+  const m=new DOMMatrix(getComputedStyle(sheet).transform),ang=Math.atan2(m.b,m.a)*180/Math.PI,k=Math.max(W/w,H/h)*1.04;   /* 等比例蓋滿：多 4%，邊緣不露縫 */
+  const fx=document.createElement("div");fx.className="ag-zoom";fx.setAttribute("aria-hidden","true");
+  fx.innerHTML=`<span class="ag-pk-p">${sheet.innerHTML}</span>`;document.body.append(fx);
+  const p=fx.firstChild,D=MO.layout,E="cubic-bezier(.6,0,.2,1)";p.style.width=w+"px";p.style.height=h+"px";
+  sheet.style.visibility="hidden";
+  const a=p.animate([{transform:`translate(${b.left+b.width/2-W/2}px,${b.top+b.height/2-H/2}px) rotate(${ang}deg)`},{transform:`translate(0px,0px) rotate(0deg) scale(${k})`}],{duration:D,easing:E,fill:"forwards"});
+  const bg=getComputedStyle(document.body).backgroundColor;p.animate([{backgroundColor:getComputedStyle(sheet).backgroundColor,offset:.08,easing:"ease-in-out"},{backgroundColor:bg,offset:.5},{backgroundColor:bg}],{duration:D,fill:"forwards"});   /* 紙還小的時候就換成頁面底色（前半段）：深色模式不會整個畫面白一下，也不會放到很大才變灰 */
+  const tx=p.querySelector(".ag-pk-in");if(tx)tx.animate([{opacity:1},{opacity:0}],{duration:D*.3,easing:MO.out,fill:"forwards"});   /* 字不跟著放大：先淡掉 */
+  const c=sheet.parentElement,cs=getComputedStyle(c);
+  if(cs.overflow!=="visible"){const r=c.getBoundingClientRect(),px=v=>Math.max(0,Math.round(v))+"px",rad=["borderTopLeftRadius","borderTopRightRadius","borderBottomRightRadius","borderBottomLeftRadius"].map(x=>(parseFloat(cs[x])||0)+"px").join(" ");
+    fx.animate([{clipPath:`inset(${px(r.top)} ${px(W-r.right)} ${px(H-r.bottom)} ${px(r.left)} round ${rad})`},{clipPath:"inset(0px 0px 0px 0px round 0px)"}],{duration:D*.45,easing:MO.out,fill:"forwards"})}   /* 起點跟入口一樣被框的下緣切掉 */
+  const end=()=>{sheet.style.visibility="";show();fx.animate([{opacity:1},{opacity:0}],{duration:MO.fast,easing:MO.out,fill:"forwards"}).finished.then(()=>fx.remove(),()=>fx.remove())};
+  a.finished.then(end,end);
 }
 /* 翻轉打開（DievE 2026-12-07）：入口那張小文件複製一份蓋在原位，一邊放大到整個畫面、一邊繞直軸翻 180°；
    背面是頁面底色，翻完放大到全螢幕時直接接上會議資料頁，翻轉層再很快淡掉移除。
