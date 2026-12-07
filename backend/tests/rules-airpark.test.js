@@ -144,6 +144,12 @@ describe('AP 氣墊樂園切結書：送出', () => {
     await assertSucceeds(send(anon(t), minor(), ID2));
     for (const db of [anon(t), google(t, 'boss')]) { await assertFails(S(db, ID2).delete()); await assertFails(W(db, ID2).delete()); }
   });
+  it('AP-29 系級／學號可以空白，但要是字串、最多 40 字', async () => {
+    await assertSucceeds(put(anon(t), adult({ studentId: '' })));
+    await assertSucceeds(send(anon(t), minor({ studentId: '' }), ID2));
+    await assertFails(put(anon(t), adult({ studentId: 'x'.repeat(41) }), 'Yy3dEf6hIj9lMn2pQr5t'));
+    await assertFails(put(anon(t), adult({ studentId: null }), 'Yy3dEf6hIj9lMn2pQr5t'));
+  });
   it('AP-20 不能藉這兩個集合寫到別的集合', async () => {
     await assertFails(W(anon(t)).collection('x').doc('y').set({ a: 1 }));
     await assertFails(S(anon(t)).collection('x').doc('y').set({ a: 1 }));

@@ -47,7 +47,7 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   const txt=await page.textContent('#waiver');
   T(txt.includes('本人確認無心臟疾病、高血壓、癲癇、氣喘')&&txt.includes('不因本切結書而免除')&&txt.includes('天圓地方周邊活動場域（紓壓體驗區）'),'切結書全文在頁面上');
   await page.click('button[type=submit][form=wvForm]');await page.waitForTimeout(500);
-  T(await page.locator('#wvForm .fld.bad').count()>=8,'空白送出：各欄位標紅');
+  T(await page.locator('#wvForm .fld.bad').count()>=8&&await page.locator('[data-f="studentId"].bad').count()===0,'空白送出：各欄位標紅（系級／學號不用填，不標）');
   T(await page.evaluate(()=>getComputedStyle(document.querySelector('.paper')).fontFamily.includes('Noto Serif TC')),'切結書是一張紙（明體）');
   await fill(page,{name:'王小明',studentId:'資工三甲 4B0G0001',phone:'0912',by:'2004',bm:'5',bd:'6',emgName:'王大明',emgRel:'父親 0987654321'});
   await page.click('.p-photo .pbox:has-text("不同意")');await page.click('.p-agree .pbox');
@@ -141,7 +141,7 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   {const st=await p2.evaluate(()=>({flow:!document.getElementById('flow').hidden,top:document.querySelector('.paper').getBoundingClientRect().top,name:document.querySelector('#wvForm [name=name]').value}));
    T(st.flow&&st.top>0&&st.top<120&&st.name==='','幫另一個人簽：直接回到空白的切結書')}
   /* 家長就在旁邊：同一支手機簽 */
-  await fill(p2,{name:'林小安',studentId:'五專二',phone:'0955666777',by:'2011',bm:'03',bd:'04',emgName:'林爸爸',emgRel:'父親 0966777888'});
+  await fill(p2,{name:'林小安',phone:'0955666777',by:'2011',bm:'03',bd:'04',emgName:'林爸爸',emgRel:'父親 0966777888'});   /* 系級／學號留白也能送 */
   await p2.click('.p-photo .pbox >> nth=1');await p2.click('.p-agree .pbox');await sign(p2,'P');
   await p2.click('button[type=submit][form=wvForm]');await p2.waitForSelector('#main:not([hidden])',{timeout:10000});await p2.waitForTimeout(700);
   await p2.click('#hereBtn');await p2.waitForFunction(()=>document.body.classList.contains('gmode')&&document.querySelector('#wvForm [name=name]').value==='林小安',null,{timeout:10000});await p2.waitForTimeout(500);
@@ -150,6 +150,8 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   T(true,'家長當場簽：同一支手機打開家長頁、簽完出現「看入場憑證」');
   await p2.click('#gBackBtn');await p2.waitForSelector('#main:not([hidden])',{timeout:10000});await p2.waitForTimeout(600);
   T(!p2.url().includes('#')&&(await p2.textContent('#passName'))==='林小安'&&(await p2.textContent('#passTag'))==='家長已簽'&&await p2.isVisible('#passCode'),'回到入場憑證：已經是「家長已簽」＋確認碼');
+  {const lid=await p2.evaluate(()=>JSON.parse(localStorage.getItem('airpark-pass')).code);const ld=(await count()).find(d=>d.name.split('/').pop().slice(0,6).toUpperCase()===lid);
+   T(ld&&ld.fields.studentId.stringValue===''&&ld.fields.status.stringValue==='signed','系級／學號留白送得出去（存成空字串）')}
   T(e2.length===0,'電腦沒有錯誤訊息 '+e2.join(' | '));
   await b.close();console.log(`airpark1：${ok} 項通過，${bad} 項失敗`);process.exit(bad?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});
