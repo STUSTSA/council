@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>掃描簽切結書｜氣DAMN樂園</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e8352b">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 中文只抓這頁用到的字（text=），現場網路慢也很快 -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&text=/0123456789%3AG%E2%80%93%E5%85%A5%E5%87%BA%E5%88%87%E5%89%8D%E5%A0%B4%E5%AE%8C%E6%8E%83%E6%8F%8F%E6%97%A5%E6%9B%B8%E6%A0%B9%E6%A3%9F%E6%AF%8F%E7%9A%AE%E7%A4%BA%E7%A5%A8%E7%B0%BD%E7%B5%90%E8%8D%89&display=swap" rel="stylesheet">
+<!-- 現場用的 QR 畫面：放在平板或螢幕上給排隊的人掃，也可以直接印 A4（列印時整張滿版、背景照印）。
+     QR code 是寫死的 SVG，網址 https://stustsa.github.io/council/airpark/（2026-12-08 在本機用 segno 產生，容錯 Q，四格留白；不連任何外部服務）。
+     網址改了要重新產生：python3 -c "import segno;print(segno.make('網址',error='q').svg_inline(dark='#2a0a03',border=4,omitsize=True))"
+     改了頁面上的中文，上面字型網址的 text= 也要補上新的字。
+     標準字、雲、椰子樹都是主網站同一批素材（../assets/）。
+     排法：白字都放在上半部的紅色上，下半部的雲上只放白底的 QR 和紅色斜貼標，所以任何比例都看得清楚。 -->
+<style>
+@font-face{font-family:"LINE Seed TW";src:url(../assets/fonts/lineseed-tw-bd.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"LINE Seed TW";src:url(../assets/fonts/lineseed-tw-rg.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Rubik";src:url(../assets/fonts/rubik-var.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{--sh:100vh;--qr:#2a0a03;--tr:#e60012;--sa-top:env(safe-area-inset-top,0px);--sa-bottom:env(safe-area-inset-bottom,0px)}
+@supports (height:100svh){:root{--sh:100svh}}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{overflow:hidden;background:url(../assets/bg-wide.webp) center/100% 100% no-repeat,#f07a3a;color:#fff;font-family:"Noto Sans TC",system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+img{display:block;max-width:none;-webkit-user-drag:none}
+/* 背景：兩棵椰子樹貼左右上角往外搖、底下四朵雲慢慢漂（跟主網站同一批圖） */
+.deco{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.palm{position:absolute;top:-6%;width:min(46vw,52vh);animation:sway 7s ease-in-out infinite alternate}
+.palm.l{left:-14%;transform-origin:0 0}
+.palm.r{right:-14%;transform-origin:100% 0;animation-delay:-3s;--r:3deg}
+@keyframes sway{to{rotate:var(--r,-3deg)}}
+.cloud{position:absolute;width:var(--w);left:var(--x);bottom:calc(var(--b) - var(--drop,0px));opacity:var(--a,1);animation:float var(--t,12s) ease-in-out var(--d,0s) infinite alternate}
+@keyframes float{to{translate:var(--dx,2vw) -1vh}}
+/* 內容：直的畫面由上到下＝標準字、大標、日期地點、QR；橫的畫面左邊標準字＋字（跟 QR 上緣切齊）、右邊 QR，雲往下移一點讓左下的字不壓到雲 */
+.wrap{--lw:min(68vw,32vh);--qw:min(72vw,43vh);--tf:min(4.6vw,2.6vh);position:relative;height:var(--sh);display:grid;place-content:center;justify-items:center;gap:clamp(12px,2.4vh,30px);padding:calc(var(--sa-top) + 3vh) 6vw calc(var(--sa-bottom) + 3vh);text-align:center}
+.side{display:contents}
+.logo{position:relative;width:var(--lw);aspect-ratio:1069.2/564.72}
+.logo img{position:absolute;inset:0;width:100%;height:100%}
+.logo .glow{left:-.9376%;top:-3.134%;width:102.044%;height:auto;inset:auto}
+.ttl-sub{position:absolute;left:23.372%;top:49.587%;font-family:"LINE Seed TW",sans-serif;font-size:calc(var(--lw)*.014964);font-weight:700;line-height:1.4751;color:#fff;white-space:nowrap;text-align:left}
+.ttl-sub span{display:block}
+.ttl-sub span+span{font-weight:400}
+.say{display:grid;justify-items:inherit;gap:clamp(4px,.8vh,10px)}
+.say h1{margin:0;padding-left:.12em;font-size:min(11vw,6.2vh);font-weight:900;letter-spacing:.12em;line-height:1.15;text-shadow:0 .5vh 1.4vh rgba(140,16,6,.35)}
+.say p{margin:0;font-size:min(4.4vw,2.5vh);font-weight:700;letter-spacing:.08em;line-height:1.5;text-wrap:balance}
+.say p>span{white-space:nowrap}
+.num{font-family:"Rubik",sans-serif;font-weight:500;letter-spacing:.02em}
+/* QR：白底（掃描需要的留白）＋底下一行網址，紅色斜貼標壓在下緣 */
+.card{position:relative;width:var(--qw);text-align:center;margin-bottom:var(--tf);padding:calc(var(--qw)*.04) calc(var(--qw)*.04) calc(var(--qw)*.04 + var(--tf));border-radius:calc(var(--qw)*.075);background:#fff;box-shadow:0 2.4vh 4vh -1.6vh rgba(110,18,4,.45)}
+.qr-svg{display:block;width:100%;height:auto}
+.url{margin:-.2em 0 0;font-family:"Rubik",sans-serif;font-size:calc(var(--qw)*.042);font-weight:400;letter-spacing:.03em;line-height:1.4;color:var(--qr);opacity:.62}
+.tag{position:absolute;left:50%;bottom:0;margin:0;padding:.32em .9em .26em calc(.9em + .14em);background:var(--tr);font-size:var(--tf);font-weight:700;letter-spacing:.14em;line-height:1.4;white-space:nowrap;transform:translate(-50%,50%) rotate(-3deg);box-shadow:0 1.2vh 2vh -1.2vh rgba(150,20,10,.7)}
+@media (min-aspect-ratio:1/1){
+  .deco{--drop:4vmax}
+  .wrap{--lw:min(42vw,60vh);--qw:min(40vw,70vh);--tf:min(2.2vw,3.4vh);grid-template-columns:auto auto;align-items:start;column-gap:7vw;text-align:left}
+  .side{display:grid;gap:3.6vh;justify-items:start}
+  .say h1{padding-left:0;font-size:min(5.6vw,8.6vh)}
+  .say p{font-size:min(2.2vw,3.3vh)}
+  .palm{width:min(30vw,62vh)}
+}
+@media (prefers-reduced-motion:reduce){.palm,.cloud{animation:none}}
+/* 列印：A4 直式滿版，背景照印 */
+@page{size:A4 portrait;margin:0}
+@media print{
+  :root{--sh:297mm}
+  html,body{width:210mm;height:297mm}
+  .wrap{--lw:138mm;--qw:122mm;--tf:7.4mm;width:210mm;height:297mm;grid-template-columns:auto;grid-template-rows:none;text-align:center;justify-items:center;padding:14mm 14mm 16mm;gap:7mm}
+  .side{display:contents}
+  .card{box-shadow:none}
+  .say h1{padding-left:.12em;font-size:19mm}
+  .say p{font-size:6.8mm}
+  .palm{width:105mm;animation:none}
+  .cloud{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="deco" aria-hidden="true">
+  <img class="palm l" src="../assets/layer-1.webp" alt="">
+  <img class="palm r" src="../assets/layer-0.webp" alt="">
+  <img class="cloud" style="--w:70vmax;--x:-22vmax;--b:-9vmax;--a:.85;--t:13s;--dx:-2vw" src="../assets/cloud-c.webp" alt="">
+  <img class="cloud" style="--w:66vmax;--x:38vmax;--b:-11vmax;--a:.85;--t:15s;--d:-5s" src="../assets/cloud-a.webp" alt="">
+  <img class="cloud" style="--w:60vmax;--x:-6vmax;--b:-15vmax;--t:11s;--d:-3s" src="../assets/cloud-b.webp" alt="">
+  <img class="cloud" style="--w:64vmax;--x:50vmax;--b:-16vmax;--t:12s;--d:-8s;--dx:-2vw" src="../assets/layer-5.webp" alt="">
+</div>
+<main class="wrap">
+  <div class="side">
+  <div class="logo" role="img" aria-label="氣DAMN樂園">
+    <img class="glow" src="../assets/logo-glow.webp" alt="">
+    <img src="../assets/logo-qi.svg" alt=""><img src="../assets/logo-damn.svg" alt=""><img src="../assets/logo-arr1.svg" alt=""><img src="../assets/logo-arr2.svg" alt=""><img src="../assets/logo-le.svg" alt=""><img src="../assets/logo-yuan.svg" alt="">
+    <div class="ttl-sub"><span>DAMN! INFLATABLE PARK</span><span>JUMP IN. BOUNCE OUT</span></div>
+  </div>
+  <div class="say">
+    <h1>掃描簽切結書</h1>
+    <p><span><span class="num">12/8–12/10</span>　每日 <span class="num">11:00–21:00</span></span>　<span>G棟前草皮</span></p>
+  </div>
+  </div>
+  <div class="card">
+    <svg class="qr-svg" role="img" aria-label="切結書網址的 QR code" viewBox="0 0 41 41"><path shape-rendering="crispEdges" class="qrline" stroke="#2a0a03" d="M4 4.5h7m1 0h1m1 0h3m5 0h6m2 0h7m-33 1h1m5 0h1m3 0h1m3 0h1m1 0h1m1 0h1m1 0h1m3 0h1m1 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m2 0h2m1 0h1m3 0h1m3 0h2m4 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m2 0h1m2 0h2m4 0h1m3 0h1m3 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h3m1 0h1m1 0h1m1 0h1m3 0h4m2 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m1 0h2m1 0h2m3 0h4m6 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-23 1h1m1 0h2m1 0h2m1 0h5m1 0h1m-24 1h7m3 0h3m2 0h5m1 0h2m3 0h2m3 0h1m-33 1h1m2 0h2m2 0h1m2 0h3m1 0h8m1 0h1m2 0h2m1 0h2m1 0h1m-33 1h1m4 0h3m2 0h2m1 0h2m1 0h2m3 0h1m6 0h1m1 0h1m-29 1h3m4 0h2m1 0h1m4 0h2m2 0h1m1 0h4m1 0h5m-33 1h2m1 0h2m1 0h1m3 0h1m2 0h1m2 0h1m2 0h1m2 0h1m1 0h2m1 0h3m1 0h2m-31 1h1m1 0h1m3 0h3m1 0h1m1 0h1m2 0h2m2 0h1m1 0h1m2 0h1m2 0h1m1 0h2m-33 1h3m1 0h1m1 0h6m1 0h4m4 0h1m3 0h5m1 0h1m-32 1h1m3 0h2m2 0h1m1 0h3m1 0h2m1 0h1m3 0h2m1 0h3m1 0h3m-27 1h3m3 0h2m2 0h5m6 0h1m1 0h2m3 0h1m-32 1h2m4 0h1m1 0h1m1 0h2m2 0h2m2 0h3m1 0h1m1 0h3m1 0h2m1 0h1m-32 1h1m1 0h2m1 0h1m2 0h1m3 0h2m1 0h2m3 0h1m4 0h3m1 0h2m-32 1h2m3 0h1m1 0h1m1 0h3m2 0h2m1 0h2m1 0h3m2 0h1m1 0h5m-32 1h2m1 0h1m1 0h2m1 0h2m1 0h1m1 0h6m3 0h1m1 0h2m1 0h3m2 0h1m-33 1h1m6 0h1m2 0h2m3 0h2m5 0h2m2 0h1m3 0h1m1 0h1m-33 1h1m4 0h4m1 0h2m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m6 0h1m1 0h1m-32 1h1m2 0h1m3 0h1m5 0h5m1 0h3m1 0h1m1 0h2m2 0h2m1 0h1m-33 1h1m1 0h2m1 0h4m2 0h1m1 0h2m2 0h1m1 0h2m1 0h7m3 0h1m-25 1h2m1 0h1m2 0h8m1 0h2m3 0h1m1 0h1m1 0h1m-33 1h7m1 0h1m5 0h5m1 0h1m2 0h2m1 0h1m1 0h1m1 0h2m-32 1h1m5 0h1m1 0h2m2 0h2m4 0h1m2 0h1m1 0h2m3 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m1 0h3m2 0h1m1 0h3m2 0h1m1 0h6m1 0h2m-33 1h1m1 0h3m1 0h1m1 0h1m2 0h4m4 0h1m1 0h1m2 0h2m2 0h2m2 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m2 0h3m1 0h2m3 0h1m1 0h6m1 0h1m-30 1h1m5 0h1m1 0h1m4 0h2m2 0h3m1 0h2m2 0h2m1 0h3m-31 1h7m2 0h2m4 0h1m1 0h3m2 0h1m1 0h1m2 0h1m1 0h1m1 0h1"/></svg>
+    <p class="url">stustsa.github.io/council/airpark</p>
+    <p class="tag">簽完出示票根入場</p>
+  </div>
+</main>
+<script>
+/* 放在平板上展示：螢幕不要自己變暗（支援的瀏覽器才有），點一下畫面進全螢幕 */
+(function(){
+  var lock=null;
+  function keep(){if(!("wakeLock" in navigator)||document.visibilityState!=="visible"||lock)return;
+    navigator.wakeLock.request("screen").then(function(l){lock=l;l.addEventListener("release",function(){lock=null})}).catch(function(){})}
+  document.addEventListener("visibilitychange",keep);
+  document.addEventListener("click",function(){keep();var d=document.documentElement;
+    if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().catch(function(){})});
+  keep();
+})();
+</script>
+</body>
+</html>
