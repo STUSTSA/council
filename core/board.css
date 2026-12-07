@@ -349,7 +349,8 @@ button.add-row:hover{color:var(--ink);transform:none;box-shadow:none}
 .lc-title{flex:0 1 auto;min-width:0;font-size:19px;font-weight:700;line-height:1.35;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:8px}
 b.lc-title[data-kpgo]{cursor:text}
 b.lc-title[data-kpgo]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-input.lc-title{flex:1;width:auto;margin:0 -8px;padding:2px 8px;border:0;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+input.lc-title{flex:1;width:auto;margin:0 -8px;padding:2px 8px;border:0;background:transparent}   /* 卡片標題編輯中不加框（2026-12-07 DievE）；空的時候提示字「請輸入文字」半透明 */
+input.lc-title::placeholder{color:inherit;opacity:.5}
 input.lc-title:focus{outline:none}
 .lc-cnt{flex:none;min-width:32px;height:22px;min-height:22px;padding:0 9px;border:0;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--ink);font-size:11.5px;line-height:1}
 .lc-back{flex:none;display:grid;place-items:center;width:42px;height:42px;min-height:42px;margin-left:-8px;padding:0;border:0;border-radius:50%}
@@ -472,7 +473,8 @@ a.lnk{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-r
 .lc-pop button{min-height:40px;padding:0 16px;border:0;border-radius:var(--r-md);text-align:left;font-size:14px;transition:background-color var(--mo-fast) var(--mo-out),transform .24s var(--mo-spring)}
 .lc-pop button[aria-selected="true"]{background:var(--blk2);font-weight:700}
 /* --- 人、時間、地點頁（卡片內容換成那一頁）：人＝負責人勾選膠囊；時間＝每個時間行一組（日期、時：分、結束、可加結束日期；選到的那一段實心）；
-   地點＝地點欄＋「地」標籤快速選項 --- */
+   地點＝地點欄＋「地」標籤快速選項。
+   時間膠囊（.te-pl、.sg、.te-cx、虛線 .dsh）也給 dialog.js 的 tsHTML 用：進度期間、完成日期、秘書處會議卡與完成紀錄的時間標記、對話框的日期（2026-12-07 起同一套，.ts-f 一組＝隱藏欄＋膠囊） --- */
 .pg-ppl{display:grid;align-content:start;gap:12px;min-height:150px}
 .pg-ppl h4{margin:0;font-size:14px;font-weight:700;letter-spacing:.1em}
 .lc .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -493,6 +495,9 @@ button.te-pl.plus{min-width:70px;justify-content:center;font-size:18px}
 .te-cx .ico{width:10px;height:10px;stroke-width:2.4}
 .te-pl:hover .te-cx,.te-pl:focus-within .te-cx{opacity:1}
 @media (pointer:coarse){.te-cx{opacity:1}}
+.ts-f{display:inline-flex}
+.ts-f.bad .te-pl{box-shadow:0 0 0 1.5px var(--red)}   /* 存回時日期不合（結束早於開始、沒填完成日期）：events.js 的 fldApply */
+.ts-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}   /* 對話框裡的日期欄（dialog.js 的 fieldHTML） */
 .te-plc{width:min(20em,100%);height:36px;padding:0 16px;border:1.5px dashed var(--acc2);border-radius:999px;background:transparent}
 .te-plc:focus{outline:none;border-style:solid}
 .te-chip{height:36px;min-height:36px;padding:0 16px;border:0;border-radius:999px;background:var(--blk2);color:var(--muted);font-size:13.5px}
@@ -609,7 +614,17 @@ body:not(.authed) .ev-edrow,body.edit .ev-edrow{display:none}
 .evf-v .tags{gap:4px}
 .evf.open{position:relative;z-index:3;grid-template-columns:minmax(0,1fr);gap:8px;margin:6px 0;padding:10px 12px 12px;border:1px solid transparent;border-radius:var(--r-md);background:var(--bg);animation:fadeSlide .28s var(--ease) both}   /* z-index：打開的欄位疊在下面幾列上，下拉清單才不會被後面的欄位文字穿過去（母議題選單看不清楚的原因） */
 .evf-ed{display:grid;gap:8px;min-width:0}
+/* 欄位的輸入框（2026-12-07，DievE：舊的方框很醜，改成跟時間頁同一種膠囊）：有字＝淡強調色實心膠囊、空的＝虛線膠囊、打字中＝實線；多行說明是圓角框。
+   名稱欄（.evf-tt）不加框：粗體大字，空的時候提示字「請輸入文字」半透明 */
 .evf-ed input,.evf-ed textarea{width:100%}
+.evf-ed input:not([type]):not(.evf-tt),.evf-ed textarea{min-height:36px;padding:0 16px;border:1.5px solid transparent;border-radius:999px;background:color-mix(in srgb,var(--acc2) 12%,var(--blk));color:var(--ink);transition:border-color var(--mo-fast) var(--mo-out),background-color var(--mo-fast) var(--mo-out)}
+.evf-ed textarea{padding:8px 16px;border-radius:var(--r-md)}
+.evf-ed input:not([type]):not(.evf-tt):placeholder-shown,.evf-ed textarea:placeholder-shown{border:1.5px dashed var(--acc2);background:transparent}
+.evf-ed input:not([type]):not(.evf-tt):focus,.evf-ed textarea:focus{outline:none;border-style:solid;border-color:var(--acc2)}
+.evf-ed input.evf-tt{padding:2px 0;border:0;border-radius:0;background:transparent;font-size:16px;font-weight:700}
+.evf-ed input.evf-tt:focus{outline:none}
+.evf-ed input.evf-tt::placeholder{color:inherit;opacity:.5}
+.evf-ed input.evf-tt.bad{box-shadow:inset 0 -1.5px 0 var(--red)}
 .evf-ed input.bad,.evf-ed textarea.bad{border-color:var(--red)}
 .evf-ed .fld,.evf-ed fieldset.multi{margin:0}
 .evf-hint{font-size:11.5px}
@@ -906,7 +921,8 @@ a.doc-pill:active{scale:.96}
    可以改的時候名稱本身可以點（b[data-iname-go]），點了原地換成輸入框；輸入框往左右各撐 8px，字的位置不動 */
 b.card-title[data-iname-go]{cursor:text;border-radius:8px}
 b.card-title[data-iname-go]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-input.card-title{width:auto;margin:-2px -8px;padding:2px 8px;border:0;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+input.card-title{width:auto;margin:-2px -8px;padding:2px 8px;border:0;background:transparent}   /* 同即時回報卡標題：不加框、空的時候「請輸入文字」半透明 */
+input.card-title::placeholder{color:inherit;opacity:.5}
 input.card-title:focus{outline:none}
 input.card-title.bad{box-shadow:inset 0 0 0 1.5px var(--red)}
 .hpct{line-height:1;font-family:"DM Sans",sans-serif;font-weight:300;font-size:30px;letter-spacing:-.01em;color:var(--tone-ink,var(--ink));white-space:nowrap}
