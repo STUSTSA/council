@@ -35,9 +35,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
    JS 只把捲動進度寫進 --p（0＝在舞台、1＝紙蓋到頂）；每一層（.lyr）照自己的 --fx 橫移、--fy 上下、--fs 放大、--fr 轉角（以原稿寬為單位）散開淡掉，
    背景同時蒙一層雲色，紙比較清楚。整段捲動是瀏覽器原本的捲動，沒有攔截。
    .poster＝原稿整張的比例（1190.55×1683.78），裡面每一層的位置都是原稿上的百分比；寬或高先碰到螢幕邊就停、置中。
-   背景（bg-wide＝原稿背景、左右接最邊緣那一欄）鋪滿整個舞台；.scene（雲、椰子樹、吉祥物）四邊淡進背景，看不出原稿的邊 */
+   背景（bg-wide＝原稿背景、左右接最邊緣那一欄）疊兩層：上層跟原稿對齊（寬＝原稿三倍），下層同一張拉到整個舞台寬，
+   畫面比原稿三倍還寬（電腦寬螢幕）時兩側露出的是下層的最邊緣那一欄，顏色接得起來，不會有白邊；.scene（雲、椰子樹、吉祥物）四邊淡進背景，看不出原稿的邊 */
 .flow{position:relative;background:#fdf4f5}
-.stage{--sh:100vh;--p:0;--pw:min(100vw,var(--sh)*.7071,760px);--ph:calc(var(--pw)*1.41429);--pt:max(0px,(var(--sh) - var(--ph))/2);position:sticky;top:0;z-index:0;height:var(--sh);overflow:hidden;background:#fdf4f5 url(assets/bg-wide.webp) center/calc(var(--pw)*3) max(var(--sh),var(--ph)) no-repeat;touch-action:pan-y}
+.stage{--sh:100vh;--p:0;--pw:min(100vw,var(--sh)*.7071,760px);--ph:calc(var(--pw)*1.41429);--pt:max(0px,(var(--sh) - var(--ph))/2);position:sticky;top:0;z-index:0;height:var(--sh);overflow:hidden;background:url(assets/bg-wide.webp) center/calc(var(--pw)*3) max(var(--sh),var(--ph)) no-repeat,url(assets/bg-wide.webp) center/100% max(var(--sh),var(--ph)) no-repeat,#fdf4f5;touch-action:pan-y}
 @supports (height:100svh){.stage{--sh:100svh}}
 .stage::after{content:"";position:absolute;inset:0;z-index:5;background:var(--cloud);opacity:calc(var(--p)*.6);pointer-events:none}
 .stage .wash{position:absolute;inset:0;z-index:6;background:var(--cloud)}
@@ -202,10 +203,11 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .sd-actions .btn-badge{min-height:46px;padding:0 26px}
 
 /* ===== 主網站 ===== */
-.hero{position:relative;border-radius:24px;overflow:hidden;background:var(--sky2)}
+/* 海報卡：整張卡（框＋海報）一起慢慢上下飄。海報不能在框裡自己飄，不然框底會露出底色。
+   用 translate，不跟進場動畫的 transform 打架；底色只在海報還沒載入時看得到 */
+.hero{position:relative;border-radius:24px;overflow:hidden;background:var(--blk2);animation:bob 4.5s ease-in-out infinite}
 .hero img{display:block;width:100%;height:auto}
-.hero .float{animation:bob 4.5s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-6px)}}
+@keyframes bob{50%{translate:0 -6px}}
 .main-grid{display:grid;gap:14px;margin-top:14px}
 @media (min-width:900px){
   .main-top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:start}
