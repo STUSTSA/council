@@ -160,6 +160,12 @@
 - `attendanceRecords/{sessionId}_{memberId}`：`sessionId`、`memberId`、`status`（`present`｜`leave`｜`absent`｜`none`；沒有文件或 `none`＝還沒點。`none` 是 2026-12-06 加的「退回還沒點」，因為規則不讓秘書處刪文件；讀的時候一律當成沒有紀錄）、`sessionAt`（Q29 用）、`updatedAt/By`。決定性 ID，快速連點只會覆寫同一份。
 規則目前只擋「誰能讀寫」，不檢查欄位形狀與紀錄 ID（待辦，另開規則 PR）。
 
+## 5a. 氣墊樂園切結書（2026-12，`airpark/`）
+
+`airparkWaivers/{id}`：活動參加者線上簽的切結書。ID 由前端隨機產生 20 碼英數（`^[A-Za-z0-9]{20}$`），確認碼＝前 6 碼大寫。
+欄位：`v`（固定 1）、`name`（1～40）、`studentId`（系級／學號 1～40）、`phone`（`^09[0-9]{8}$`）、`birth`（`YYYY-MM-DD`）、`emgName`（1～40）、`emgRel`（關係／電話 1～60）、`photoConsent`（bool）、`agree`（必須 true）、`minor`（bool）、`sig`（PNG data URL，≤200000 字）、`createdAt`（＝`request.time`）；`minor` 為 true 時另有 `guardianName`、`guardianRel`、`guardianSig`，否則不能有。
+權限：未登入就能 `create`（欄位、型別、長度全部檢查）；`get`／`list` 只有總管理員；`update`／`delete` 一律拒絕。測試 `backend/tests/rules-airpark.test.js`（AP-01～AP-20）。網站目前寫進開發專案 `stustsa-council-dev`（`airpark/waiver-fs.js`），規則跟其他集合在同一份 `firestore.rules`。
+
 ## 6. 遷移管理
 
 `migrations/{batchId}`：L4。`status`（`running`｜`done`｜`failed`｜`rollingBack`｜`rolledBack`，01B R1）、`sourceCommit`、`fileHashes`、`counts`、`startedBy`、`startedAt`、`finishedAt`、`report`（摘要）。正在跑的批次讓總管理員可以寫入帶舊時間的文件，見 [migration.md](migration.md) 第 3 節。
