@@ -35,20 +35,41 @@
 <div class="flow" id="flow">
 <section class="stage" id="stage" aria-label="氣DAMN樂園">
   <div class="poster" id="poster">
-    <div class="scene">
-      <div class="lyr" style="left:52.571%;top:73.131%;width:25.929%;--fy:.1"><img class="pk mascot" id="mascot" src="assets/mascot.webp" alt="戳氣墊吉祥物" role="button" tabindex="0"></div>
-      <div class="lyr" style="left:50.071%;top:0;width:49.929%;--o:100% 100%;--fx:.14;--fy:-.12;--fr:12"><img class="pk palm r" src="assets/layer-0.webp" alt=""></div>
-      <div class="lyr" style="left:0;top:0;width:43.714%;--o:0 100%;--fx:-.14;--fy:-.12;--fr:-12"><img class="pk palm l" src="assets/layer-1.webp" alt=""></div>
-      <div class="lyr" style="left:0;top:16.667%;width:50.357%;--fx:-.22;--fy:-.2;--fs:.3"><img class="pk cloud" style="--co:0 100%;--dx:-2.4cqw;--dy:-.9cqw;--t:9s;--d:-1s" src="assets/layer-2.webp" alt=""></div>
-      <div class="lyr" style="left:35.786%;top:20.101%;width:64.214%;--fx:.22;--fy:-.2;--fs:.3"><img class="pk cloud" style="--co:100% 100%;--dx:2.8cqw;--dy:-1cqw;--t:11s;--d:-4s" src="assets/layer-3.webp" alt=""></div>
-      <div class="lyr" style="left:12.357%;top:58.434%;width:87.643%;--fx:.08;--fy:-.08;--fs:.25"><img class="pk cloud" style="--co:100% 100%;--dx:2cqw;--dy:-.7cqw;--t:12s;--d:-7s" src="assets/layer-4.webp" alt=""></div>
-      <div class="lyr" style="left:.071%;top:66.616%;width:49.143%;--fx:-.2;--fy:-.05;--fs:.25"><img class="pk cloud" style="--co:0 100%;--dx:-2.2cqw;--dy:-.8cqw;--t:8s;--d:-2s" src="assets/layer-5.webp" alt=""></div>
-      <div class="lyr" style="left:0;top:46.01%;width:45%;--fx:-.24;--fy:-.12;--fs:.3"><img class="pk cloud" style="--co:0 100%;--dx:-2.6cqw;--dy:-1.1cqw;--t:10s;--d:-6s" src="assets/layer-6.webp" alt=""></div>
-      <div class="lyr" style="left:52.071%;top:74.293%;width:47.929%;--fx:.2;--fy:-.03;--fs:.25"><img class="pk cloud" style="--co:100% 100%;--dx:2.4cqw;--dy:-.9cqw;--t:9.5s;--d:-3s" src="assets/layer-7.webp" alt=""></div>
+    <!-- 遠、中兩排雲只在寬螢幕出現；近排手機也有。都是原稿的雲複製出來：被原稿邊切到的那一側補齊（cloud-a、cloud-b 沿切口鏡射接回去，cloud-c 淡掉），
+         遠的小、淡、漂得慢，近的大、實、漂得快，每朵都能戳。位置：手機用 --x、--y、--w（原稿的百分比），寬螢幕用 --lp、--lc、--ly、--lw（見 CSS） -->
+    <div class="sky far">
+      <div class="lyr" style="--lp:1%;--ly:29%;--lw:46;--a:0.55;--fx:-0.3;--fy:-0.12;--fs:0.2"><img class="pk cloud" style="--dx:calc(-1.6*var(--u));--dy:calc(-0.6*var(--u));--t:15s;--d:-3s" src="assets/cloud-c.webp" alt="" loading="lazy"></div>
+      <div class="lyr" style="--lp:19%;--ly:37%;--lw:58;--a:0.5;--fx:-0.24;--fy:-0.12;--fs:0.2"><img class="pk cloud" style="--dx:calc(1.8*var(--u));--dy:calc(-0.7*var(--u));--t:17s;--d:-9s" src="assets/cloud-b.webp" alt="" loading="lazy"></div>
+      <div class="lyr" style="--lp:64%;--ly:31%;--lw:52;--a:0.55;--fx:0.24;--fy:-0.12;--fs:0.2"><img class="pk cloud" style="--dx:calc(-1.8*var(--u));--dy:calc(-0.6*var(--u));--t:16s;--d:-6s" src="assets/cloud-a.webp" alt="" loading="lazy"></div>
+      <div class="lyr" style="--lp:85%;--ly:40%;--lw:44;--a:0.5;--fx:0.3;--fy:-0.12;--fs:0.2"><img class="pk cloud" style="--dx:calc(1.6*var(--u));--dy:calc(-0.7*var(--u));--t:14s;--d:-11s" src="assets/layer-5.webp" alt="" loading="lazy"></div>
     </div>
+    <div class="sky mid">
+      <div class="lyr" style="--lp:-5%;--ly:49%;--lw:62;--a:0.8;--fx:-0.34;--fy:-0.1;--fs:0.25"><img class="pk cloud" style="--dx:calc(-2*var(--u));--dy:calc(-0.8*var(--u));--t:12s;--d:-2s" src="assets/layer-5.webp" alt="" loading="lazy"></div>
+      <div class="lyr" style="--lp:13%;--ly:56%;--lw:72;--a:0.75;--fx:-0.26;--fy:-0.1;--fs:0.25"><img class="pk cloud" style="--dx:calc(2.2*var(--u));--dy:calc(-0.8*var(--u));--t:13s;--d:-7s" src="assets/cloud-a.webp" alt="" loading="lazy"></div>
+      <div class="lyr" style="--lp:58%;--ly:53%;--lw:74;--a:0.75;--fx:0.26;--fy:-0.1;--fs:0.25"><img class="pk cloud" style="--dx:calc(-2.2*var(--u));--dy:calc(-0.9*var(--u));--t:12.5s;--d:-4s" src="assets/cloud-b.webp" alt="" loading="lazy"></div>
+      <div class="lyr" style="--lp:81%;--ly:48%;--lw:66;--a:0.8;--fx:0.34;--fy:-0.1;--fs:0.25"><img class="pk cloud" style="--dx:calc(2*var(--u));--dy:calc(-0.8*var(--u));--t:11.5s;--d:-9s" src="assets/cloud-c.webp" alt="" loading="lazy"></div>
+    </div>
+    <div class="scene">
+      <div class="lyr" style="--x:50.071%;--y:0%;--w:49.929%;--lp:100%;--lc:-46;--ly:-9%;--lw:50;--o:100% 100%;--fx:.14;--fy:-.12;--fr:12"><img class="pk palm r" src="assets/layer-0.webp" alt=""></div>
+      <div class="lyr" style="--x:0%;--y:0%;--w:43.714%;--lp:0%;--lc:-4;--ly:-7%;--lw:58;--o:0 100%;--fx:-.14;--fy:-.12;--fr:-12"><img class="pk palm l" src="assets/layer-1.webp" alt=""></div>
+      <div class="lyr pc" style="--x:0%;--y:16.667%;--w:50.357%;--fx:-.22;--fy:-.2;--fs:.3"><img class="pk cloud" style="--co:0 100%;--dx:calc(-2.4*var(--pw)/100);--dy:calc(-.9*var(--pw)/100);--t:9s;--d:-1s" src="assets/layer-2.webp" alt=""></div>
+      <div class="lyr pc" style="--x:35.786%;--y:20.101%;--w:64.214%;--fx:.22;--fy:-.2;--fs:.3"><img class="pk cloud" style="--co:100% 100%;--dx:calc(2.8*var(--pw)/100);--dy:calc(-1*var(--pw)/100);--t:11s;--d:-4s" src="assets/layer-3.webp" alt=""></div>
+      <div class="lyr pc" style="--x:12.357%;--y:58.434%;--w:87.643%;--fx:.08;--fy:-.08;--fs:.25"><img class="pk cloud" style="--co:100% 100%;--dx:calc(2*var(--pw)/100);--dy:calc(-.7*var(--pw)/100);--t:12s;--d:-7s" src="assets/layer-4.webp" alt=""></div>
+      <div class="lyr pc" style="--x:.071%;--y:66.616%;--w:49.143%;--fx:-.2;--fy:-.05;--fs:.25"><img class="pk cloud" style="--co:0 100%;--dx:calc(-2.2*var(--pw)/100);--dy:calc(-.8*var(--pw)/100);--t:8s;--d:-2s" src="assets/layer-5.webp" alt=""></div>
+      <div class="lyr pc" style="--x:0%;--y:46.01%;--w:45%;--fx:-.24;--fy:-.12;--fs:.3"><img class="pk cloud" style="--co:0 100%;--dx:calc(-2.6*var(--pw)/100);--dy:calc(-1.1*var(--pw)/100);--t:10s;--d:-6s" src="assets/layer-6.webp" alt=""></div>
+      <div class="lyr pc" style="--x:52.071%;--y:74.293%;--w:47.929%;--fx:.2;--fy:-.03;--fs:.25"><img class="pk cloud" style="--co:100% 100%;--dx:calc(2.4*var(--pw)/100);--dy:calc(-.9*var(--pw)/100);--t:9.5s;--d:-3s" src="assets/layer-7.webp" alt=""></div>
+    </div>
+    <div class="sky near">
+      <div class="lyr" style="--x:-32%;--y:88%;--w:72%;--lp:-11%;--ly:75%;--lw:102;--fx:-0.3;--fy:-0.04;--fs:0.25"><img class="pk cloud" style="--dx:calc(-2.4*var(--u));--dy:calc(-1*var(--u));--t:10s;--d:-1s" src="assets/cloud-b.webp" alt="" loading="lazy"></div>
+      <div class="lyr" style="--x:8%;--y:95%;--w:70%;--lp:17%;--ly:82%;--lw:92;--fx:-0.18;--fy:-0.04;--fs:0.25"><img class="pk cloud" style="--dx:calc(2.4*var(--u));--dy:calc(-1*var(--u));--t:11s;--d:-5s" src="assets/cloud-a.webp" alt="" loading="lazy"></div>
+      <div class="lyr" style="--x:52%;--y:90%;--w:74%;--lp:39%;--ly:86%;--lw:98;--fx:0.08;--fy:-0.04;--fs:0.25"><img class="pk cloud" style="--dx:calc(-2*var(--u));--dy:calc(-0.9*var(--u));--t:9.5s;--d:-8s" src="assets/cloud-b.webp" alt="" loading="lazy"></div>
+      <div class="lyr lo" style="--lp:61%;--ly:79%;--lw:94;--fx:0.2;--fy:-0.04;--fs:0.25"><img class="pk cloud" style="--dx:calc(2.2*var(--u));--dy:calc(-0.9*var(--u));--t:10.5s;--d:-3s" src="assets/cloud-a.webp" alt="" loading="lazy"></div>
+      <div class="lyr lo" style="--lp:83%;--ly:73%;--lw:104;--fx:0.3;--fy:-0.04;--fs:0.25"><img class="pk cloud" style="--dx:calc(-2.4*var(--u));--dy:calc(-1*var(--u));--t:11.5s;--d:-6s" src="assets/cloud-b.webp" alt="" loading="lazy"></div>
+    </div>
+    <div class="lyr mlyr" style="--fy:.1"><img class="pk mascot" id="mascot" src="assets/mascot.webp" alt="戳氣墊吉祥物" role="button" tabindex="0"></div>
     <div class="lyr brand" style="--o:52% 40%;--fy:-.14;--fs:-.12">
-      <img class="glow" id="glow" style="left:6.643%;top:25.556%;width:91.643%" src="assets/logo-glow.webp" alt="">
       <div class="logo" id="logo" role="img" aria-label="氣DAMN樂園">
+        <img class="glow" id="glow" src="assets/logo-glow.webp" alt="">
         <img class="pk lp" style="--o:13% 52%" src="assets/logo-qi.svg" alt="">
         <img class="pk lp" style="--o:52% 48%" src="assets/logo-damn.svg" alt="">
         <img class="pk lp" style="--o:84% 44%" src="assets/logo-arr1.svg" alt="">
@@ -95,8 +116,6 @@
       <div class="c v a-sv fld" data-f="sig"><button type="button" class="sigslot" data-sig="P"><span class="ph">點這裡簽名</span><img alt="立切結書人簽名"></button><span class="err">請簽名</span></div>
       <label class="c l a-nl" for="f-name">姓　　名<small>（正楷）</small></label>
       <div class="c v a-nv fld" data-f="name"><input id="f-name" name="name" maxlength="40" autocomplete="name"><span class="err">請填寫</span></div>
-      <label class="c l a-il" for="f-sid">系級／學號</label>
-      <div class="c v a-iv fld" data-f="studentId"><input id="f-sid" name="studentId" maxlength="40"></div>
       <label class="c l a-pl" for="f-phone">手機號碼</label>
       <div class="c v a-pv fld" data-f="phone"><input id="f-phone" name="phone" inputmode="numeric" maxlength="10" autocomplete="tel"><span class="err">09 開頭 10 碼</span></div>
       <div class="c l a-bl">出生日期</div>
@@ -183,6 +202,7 @@
 </main>
 
 <div class="toast" id="toast" role="status"></div>
+<script src="waiver-name.js"></script>
 <script src="airpark.js"></script>
 <script type="module" src="waiver-fs.js"></script>
 </body>
