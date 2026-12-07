@@ -13,7 +13,7 @@ body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:15px/
 body.locked{overflow:hidden}
 [hidden]{display:none}
 /* 有自己 display 的元件，hidden 要寫在同一個權重上才蓋得過 */
-button[hidden],.guard[hidden],.pass[hidden]{display:none}
+button[hidden],.pass[hidden]{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 button{font:inherit;cursor:pointer;border:1px solid var(--hair);background:var(--blk);color:var(--ink);min-height:40px;border-radius:999px;padding:7.35px 18px 6.65px;display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.2;white-space:nowrap;-webkit-user-select:none;user-select:none;transition:transform .22s var(--mo-out),opacity .2s,background-color .2s,color .2s}
 button.primary{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:500}
@@ -30,14 +30,16 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .skip{min-height:44px;padding:0 18px;border:0;background:color-mix(in srgb,var(--blk) 85%,transparent);color:var(--pri);font-size:14px;letter-spacing:.06em;box-shadow:0 6px 16px -6px rgba(120,30,10,.35)}
 
 /* ===== 舞台：進場動畫＋戳五下（海報視覺，唯一有漸層的地方） =====
-   .poster＝原稿整張的比例（1190.55×1683.78），裡面每一層的位置都是原稿上的百分比；
-   手機寬度填滿、電腦高度留出提示的空間。原稿外面的地方：左右接原稿背景最邊緣那一欄的顏色（bg-wide）、下面接原稿最底的顏色 */
-.stage{--pw:min(100vw,(100vh - 150px)*.7071,700px);--ph:calc(var(--pw)*1.41429);position:fixed;inset:0;z-index:40;overflow:hidden;background:#fdf4f5 url(assets/bg-wide.webp) center top/calc(var(--pw)*3) var(--ph) no-repeat;touch-action:none}
+   .poster＝原稿整張的比例（1190.55×1683.78），裡面每一層的位置都是原稿上的百分比。
+   整個舞台只有原稿這一張：寬度或高度先碰到螢幕邊就停（手機寬度填滿、上下置中；電腦高度填滿）。
+   背景（bg-wide＝原稿背景、左右接最邊緣那一欄）鋪滿整個舞台，手機上下拉長到螢幕高；
+   .scene（雲、椰子樹、吉祥物）四邊淡進背景，看不出原稿的邊；標準字和提示不淡 */
+.stage{--pw:min(100vw,100vh*.7071,760px);--ph:calc(var(--pw)*1.41429);--pt:max(0px,(100vh - var(--ph))/2);position:fixed;inset:0;z-index:40;overflow:hidden;background:#fdf4f5 url(assets/bg-wide.webp) center/calc(var(--pw)*3) max(100vh,var(--ph)) no-repeat;touch-action:none}
 .stage .wash{position:absolute;inset:0;z-index:5;background:var(--cloud)}
-.poster{position:absolute;left:50%;top:0;width:var(--pw);height:var(--ph);transform:translateX(-50%);container-type:inline-size}
-.pbg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-/* 螢幕比原稿寬（電腦）：原稿左右兩邊淡進背景，雲和椰子樹才不會被切一刀 */
-@media (min-aspect-ratio:3/4){.poster{-webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 97.5%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 97.5%,transparent)}}
+.poster{position:absolute;left:50%;top:var(--pt);width:var(--pw);height:var(--ph);transform:translateX(-50%);container-type:inline-size}
+.scene{position:absolute;inset:0;-webkit-mask-image:linear-gradient(transparent,#000 5%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 5%,#000 86%,transparent)}
+/* 螢幕比原稿寬（電腦）：左右也淡進去 */
+@media (min-aspect-ratio:3/4){.scene{-webkit-mask-image:linear-gradient(transparent,#000 5%,#000 86%,transparent),linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 5%,#000 86%,transparent),linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect}}
 .pk{position:absolute;height:auto;max-width:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none;pointer-events:none;will-change:transform}
 .stage.play{cursor:pointer}
 .palm.l{transform-origin:0 100%}
@@ -63,11 +65,13 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .ttl-sub span{display:block}
 .ttl-sub span+span{font-weight:400}
 
-.hint{position:absolute;left:50%;top:calc(var(--ph) + 12px);z-index:4;width:max-content;max-width:calc(100% - 32px);padding:12px 20px 14px;border-radius:24px;background:var(--pri);color:var(--pri-ink);text-align:center;font-size:15px;font-weight:500;letter-spacing:.1em;opacity:0;transform:translate(-50%,10px);transition:opacity var(--mo-base) var(--mo-out),transform var(--mo-slow) var(--mo-spring);pointer-events:none}
-.stage.play .hint{opacity:1;transform:translate(-50%,0)}
-.meter{display:flex;justify-content:center;gap:8px;margin-top:10px}
-.meter i{font-style:normal;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,var(--pri-ink) 22%,transparent);color:var(--pri-ink);font-size:16px;font-weight:700;letter-spacing:0;transition:background-color var(--mo-base),color var(--mo-base),transform var(--mo-slow) var(--mo-spring)}
-.meter i.on{background:var(--pri-ink);color:var(--pri);transform:scale(1.12)}
+/* 提示：放在原稿「免費入場／G棟前草皮」那一格，用同樣的樣子：紅色斜膠囊＋白字紅邊的粗字 */
+.hint{position:absolute;left:6.26%;top:58.6%;z-index:4;font-size:1cqw;opacity:0;transform:translateY(2em);transition:opacity var(--mo-base) var(--mo-out),transform var(--mo-slow) var(--mo-spring);pointer-events:none}
+.stage.play .hint{opacity:1;transform:none}
+.hint .badge{display:inline-block;padding:.55em 1.3em .65em;border-radius:999px;background:#e83928;color:#fff;font-size:3.6em;font-weight:700;letter-spacing:.08em;line-height:1.2;transform:rotate(-4deg);transform-origin:0 100%;box-shadow:0 .25em .8em -.3em rgba(150,20,10,.45)}
+.meter{display:flex;gap:.6em;margin:1.2em 0 0 .4em}
+.meter i{font-style:normal;font-size:8.6em;font-weight:900;line-height:1;color:rgba(255,255,255,.5);-webkit-text-stroke:.09em #e60012;paint-order:stroke fill;transition:color var(--mo-base),transform var(--mo-slow) var(--mo-spring)}
+.meter i.on{color:#fff;transform:translateY(-.08em) scale(1.12)}
 .puff{position:absolute;z-index:3;color:var(--cloud);font-weight:900;font-size:34px;pointer-events:none;text-shadow:0 0 10px rgba(255,246,236,.9)}
 
 /* ===== 頁面共用（切結書、主網站） ===== */
@@ -78,52 +82,102 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .stack{display:grid;gap:14px}
 .fx{will-change:transform}
 
-/* ===== 切結書 ===== */
-.wv-head{text-align:center;padding:26px 20px}
-.wv-head .org{font-size:13px;color:var(--muted);letter-spacing:.2em}
-.wv-head h1{margin:4px 0 0;font-size:clamp(22px,4.6vw,30px);font-weight:700;letter-spacing:.08em;color:var(--pri)}
-.wv-info{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:14px}
-.wv-info dt{color:var(--muted);white-space:nowrap}
-.wv-info dd{margin:0}
-.wv-lead{margin:0;font-size:15px}
-.art{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:start}
-.art b.n{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--blk2);color:var(--pri);font-weight:700;font-size:15px;padding-top:1px}
-.art h3{margin:4px 0 2px;font-size:15.5px;font-weight:700;letter-spacing:.04em}
-.art p,.art ol{margin:0;grid-column:2;font-size:14.5px;line-height:1.75}
-.art ol{list-style:none;padding:0;display:grid;gap:4px;margin:6px 0}
-.pcb{color:var(--pri);font-weight:700;margin:0 2px}
-.wv-end{text-align:right;font-size:14px;color:var(--muted);line-height:1.9}
-
-.form{display:grid;gap:16px}
-.grid2{display:grid;gap:14px}
-@media (min-width:720px){.grid2{grid-template-columns:1fr 1fr}}
-.fld{display:grid;gap:6px;font-size:12.5px;color:var(--muted);min-width:0}
-.fld input{font:inherit;font-size:16px;color:var(--ink);background:var(--blk2);border:1.5px solid transparent;padding:10px 14px;width:100%;border-radius:var(--r-sm);transition:border-color .2s}
-.fld input:focus{outline:2px solid var(--ink);outline-offset:1px}
-.fld.bad input,.fld.bad .sigpad,.fld.bad .chips,.fld.bad .chk{border-color:var(--late)}
-.err{display:none;color:var(--late);font-size:12.5px}
+/* ===== 切結書：一張紙（照原本 PDF 的排版），直接在紙上填 =====
+   紙是白的、明體、黑框表格；填進去的字是藍黑色（像原子筆）。紙放在海報的暖色背景上 */
+.wv{max-width:none;min-height:100dvh;padding:calc(64px + var(--sa-top)) max(12px,var(--sa-right)) calc(36px + var(--sa-bottom)) max(12px,var(--sa-left));background:#fdf4f5 url(assets/bg-wide.webp) center top/300% 100vh no-repeat fixed}
+.paper{--line:#222;--pen:#1d2f6f;position:relative;max-width:794px;margin:0 auto;padding:56px 60px 48px;background:#fffefb;color:#1a1a1a;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;font-size:15px;line-height:1.85;box-shadow:0 1px 2px rgba(80,20,10,.12),0 18px 40px -18px rgba(120,30,10,.45);border-radius:2px}
+.p-org{text-align:center;font-size:16px;letter-spacing:.3em}
+.p-title{margin:2px 0 22px;text-align:center;font-size:28px;font-weight:700;letter-spacing:.38em;text-indent:.38em;line-height:1.4}
+.p-info,.p-sign{display:grid;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.p-info .c,.p-sign .c{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 12px;min-width:0}
+.p-info{grid-template-columns:7.5em 1fr 7em 1fr;font-size:14px}
+.p-info .l,.p-sign .l{text-align:center;letter-spacing:.06em;white-space:nowrap}
+.p-info .w3{grid-column:span 3}
+.p-lead{margin:16px 0 4px;text-indent:2em}
+.p-arts{list-style:none;margin:0;padding:0}
+.p-arts>li{position:relative;padding-left:2.6em;margin:2px 0}
+.p-arts>li::before{content:attr(data-n);position:absolute;left:0}
+.p-arts b{font-weight:400}
+.p-sub{display:block;padding-left:1em}
+.p-cont{display:block}
+.p-end{margin:12px 0 10px;line-height:2}
+.p-end .to{padding-left:2em;font-size:16px;letter-spacing:.1em}
+/* 紙上的方框（肖像同意、我已閱讀）：原本的 □，勾了畫一個 ✓ */
+.pbox{position:relative;display:inline-flex;align-items:center;gap:2px;margin:0 .1em 0 .3em;cursor:pointer;white-space:nowrap}
+.pbox input{position:absolute;opacity:0;pointer-events:none}
+.pbox i{position:relative;display:inline-block;width:1em;height:1em;border:1px solid var(--line);background:#fff;vertical-align:-.12em}
+.pbox i::after{content:"";position:absolute;left:.24em;top:-.12em;width:.36em;height:.72em;border:solid var(--pen);border-width:0 .16em .16em 0;transform:rotate(40deg) scale(0);transform-origin:60% 80%;transition:transform .28s var(--mo-spring)}
+.pbox input:checked+i::after{transform:rotate(40deg) scale(1)}
+.pbox input:focus-visible+i{outline:2px solid var(--pen);outline-offset:2px}
+.p-agree{display:flex;align-items:flex-start;gap:4px;margin:0 0 14px;cursor:pointer}
+.p-agree .pbox{margin:0;padding-top:.3em}
+/* 下方簽名表：桌面照原本四欄，手機改兩欄（標籤｜內容） */
+.p-sign{grid-template-columns:7.5em 1fr 7em 1fr;grid-template-areas:"sl sv nl nv" "sl sv il iv" "pl pv bl bv" "el ev rl rv" "gl gv ql qv"}
+.a-sl{grid-area:sl}.a-sv{grid-area:sv}.a-nl{grid-area:nl}.a-nv{grid-area:nv}.a-il{grid-area:il}.a-iv{grid-area:iv}
+.a-pl{grid-area:pl}.a-pv{grid-area:pv}.a-bl{grid-area:bl}.a-bv{grid-area:bv}.a-el{grid-area:el}.a-ev{grid-area:ev}
+.a-rl{grid-area:rl}.a-rv{grid-area:rv}.a-gl{grid-area:gl}.a-gv{grid-area:gv}.a-ql{grid-area:ql}.a-qv{grid-area:qv}
+.p-sign .l{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.5;font-size:14px}
+.p-sign .l small{font-size:11px;letter-spacing:.04em}
+.p-sign .v{position:relative;display:flex;align-items:center;gap:6px;padding:4px 10px}
+.p-sign input{flex:1;min-width:0;width:100%;border:0;background:transparent;font:inherit;font-size:17px;color:var(--pen);padding:6px 2px;border-radius:2px;transition:background-color .2s}
+.p-sign input:focus{outline:0;background:#fff6d6}
+.p-sign input:disabled{background:transparent}
+.ymd{display:flex;align-items:center;gap:2px;width:100%}
+.ymd input{flex:1 1 2em;text-align:center}
+.ymd input[name="by"]{flex-basis:3.4em}
+.ymd i{font-style:normal;flex:none}
+.sigslot{all:unset;box-sizing:border-box;position:relative;display:grid;place-items:center;width:100%;min-height:64px;cursor:pointer;border-radius:2px;transition:background-color .2s}
+.sigslot .ph{font-size:13px;color:#9a9a9a;letter-spacing:.08em}
+.sigslot img{display:none;max-width:100%;max-height:72px}
+.sigslot.done .ph{display:none}
+.sigslot.done img{display:block}
+.sigslot:not(:disabled):hover,.sigslot:focus-visible{background:#fff6d6}
+.sigslot:disabled{cursor:default}
+.guardcell{flex-direction:column;align-items:stretch;gap:0}
+.guardcell .gname{display:flex;align-items:center;gap:4px;font-size:13px;border-top:1px dashed #bbb}
+.guardcell:not(.on){background:repeating-linear-gradient(-45deg,transparent 0 6px,rgba(0,0,0,.025) 6px 7px)}
+.guardcell:not(.on) .gname{display:none}
+.p-date{margin-top:22px;text-align:center;font-size:16px;letter-spacing:.32em}
+/* 錯誤：格子框紅虛線＋右上小字 */
+.err{display:none;position:absolute;right:6px;top:2px;color:var(--late);font-family:"Noto Sans TC",sans-serif;font-size:11.5px;line-height:1.4;pointer-events:none}
 .fld.bad .err{display:block;animation:shake .32s var(--mo-out)}
+.p-sign .fld.bad,.guardcell .fld.bad{outline:2px dashed var(--late);outline-offset:-3px}
+.p-photo,.p-agree{position:relative}
+.p-photo .err,.p-agree .err{position:static;display:none;margin-left:.4em}
+.p-photo.bad .err{display:inline}.p-agree.bad .err{display:inline}
+.p-photo.bad .pbox i,.p-agree.bad .pbox i{border-color:var(--late);box-shadow:0 0 0 2px rgba(192,38,28,.25)}
 @keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-.ymd{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}
-.chips{display:flex;gap:8px;border:1.5px solid transparent;border-radius:999px;padding:2px;width:max-content}
-.chip{position:relative;display:inline-flex;cursor:pointer}
-.chip input{position:absolute;opacity:0;pointer-events:none}
-.chip span{display:inline-flex;align-items:center;min-height:40px;padding:4.5px 22px 3.5px;background:var(--blk2);color:var(--ink);border-radius:999px;font-size:15px;transition:background-color .2s,color .2s,transform .28s var(--mo-spring)}
-.chip input:checked+span{background:var(--pri);color:var(--pri-ink);transform:scale(1.04)}
-.chip input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
-.chk{display:flex;align-items:flex-start;gap:12px;font-size:15px;color:var(--ink);cursor:pointer;border:1.5px solid transparent;border-radius:var(--r-sm);padding:10px 12px;background:var(--blk2);-webkit-user-select:none;user-select:none}
-.chk input{-webkit-appearance:none;appearance:none;flex:none;display:grid;place-content:center;width:22px;height:22px;margin:1px 0 0;border:1.5px solid var(--muted);border-radius:6px;background:var(--blk);cursor:pointer;transition:background-color .2s,border-color .2s}
-.chk input::after{content:"";width:11px;height:6px;border:2px solid var(--pri-ink);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg) scale(0);transition:transform .28s cubic-bezier(.3,1.6,.5,1)}
-.chk input:checked{background:var(--pri);border-color:var(--pri)}
-.chk input:checked::after{transform:translateY(-1px) rotate(-45deg) scale(1)}
-.sigpad{position:relative;height:180px;border-radius:var(--r-md);background:var(--blk2);border:1.5px dashed var(--muted);touch-action:none;overflow:hidden}
+/* 紙下面的按鈕：跟海報同一套（紅色膠囊、白底紅字） */
+.wv-actions{display:flex;justify-content:center;gap:12px;max-width:794px;margin:22px auto 0;flex-wrap:wrap}
+.btn-badge{min-height:52px;padding:0 34px;border:0;background:#e83928;color:#fff;font-size:16px;font-weight:700;letter-spacing:.12em;box-shadow:0 8px 18px -8px rgba(150,20,10,.55)}
+.btn-ghost{min-height:52px;padding:0 28px;border:1.5px solid #e83928;background:#fffefb;color:#e83928;font-size:16px;font-weight:700;letter-spacing:.12em}
+@media (max-width:640px){
+  .paper{padding:30px 16px 28px;font-size:14px;line-height:1.8}
+  .p-title{font-size:20px;letter-spacing:.16em;text-indent:.16em;margin-bottom:16px}
+  .p-org{font-size:14px}
+  .p-info{grid-template-columns:5.4em 1fr;font-size:13px}
+  .p-info .w3{grid-column:auto}
+  .p-info .c{padding:5px 8px}
+  .p-info .l,.p-sign .l{letter-spacing:0;padding-left:4px;padding-right:4px}
+  .p-sign{grid-template-columns:6.4em 1fr;grid-template-areas:"sl sv" "nl nv" "il iv" "pl pv" "bl bv" "el ev" "rl rv" "gl gv" "ql qv"}
+  .p-sign .l{font-size:12.5px}
+  .p-sign .l small{font-size:10px}
+  .wv-actions{flex-direction:column-reverse}
+  .wv-actions button{width:100%}
+}
+/* 簽名視窗 */
+.signdlg{width:min(560px,calc(100vw - 24px));padding:18px;border:0;border-radius:var(--r-lg);background:#fffefb;color:#1a1a1a;box-shadow:0 24px 60px -20px rgba(80,20,10,.5)}
+.signdlg[open]{animation:dlgIn .4s var(--mo-spring)}
+.signdlg::backdrop{background:rgba(60,15,5,.35)}
+@keyframes dlgIn{from{opacity:0;transform:translateY(16px) scale(.94)}}
+.sd-head{font-family:"Noto Serif TC",serif;font-size:17px;margin-bottom:10px;letter-spacing:.1em}
+.sigpad{position:relative;height:min(260px,42vh);border-radius:var(--r-md);background:#fff;border:1.5px dashed #b9a69c;touch-action:none;overflow:hidden}
 .sigpad canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
-.sigpad .base{position:absolute;left:18px;right:18px;bottom:40px;height:1px;background:var(--hair);pointer-events:none}
+.sigpad .base{position:absolute;left:18px;right:18px;bottom:46px;height:1px;background:#d9c9bf;pointer-events:none}
 .sigpad .redo{position:absolute;right:8px;top:8px;min-height:32px;padding:3px 14px 2px;font-size:13px}
-.guard{display:grid;gap:14px;overflow:hidden}
-.date-line{font-size:14px;color:var(--muted);text-align:right}
-.actions{display:flex;justify-content:flex-end}
-.actions .primary{min-height:52px;padding:0 34px;font-size:16px;letter-spacing:.1em}
+.sigpad.bad{border-color:var(--late);animation:shake .32s var(--mo-out)}
+.sd-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+.sd-actions .btn-badge{min-height:46px;padding:0 26px}
 
 /* ===== 主網站 ===== */
 .hero{position:relative;border-radius:24px;overflow:hidden;background:var(--sky2)}
@@ -147,7 +201,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .pass .when{margin:2px 0 0;font-size:13px;opacity:.85}
 .pass .code{display:flex;gap:6px;margin-top:14px}
 .pass .code b{display:grid;place-items:center;width:42px;height:52px;border-radius:var(--r-sm);background:var(--pri-ink);color:var(--pri);font-family:"DM Sans",sans-serif;font-size:26px;font-weight:600}
-.pass .again{margin-top:16px}
+.pass-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .rules{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin-top:14px}
 .rule{display:grid;gap:8px;align-content:start;padding:16px;border-radius:var(--r-md);background:var(--blk2);font-size:14px;line-height:1.6}
 .rule .ico{width:28px;height:28px;color:var(--pri);stroke-width:1.6}

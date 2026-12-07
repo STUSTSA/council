@@ -15,7 +15,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,200..700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,200..700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="airpark.css">
 </head>
 <body class="locked">
@@ -31,7 +31,7 @@
 <!-- 舞台：進場動畫＋戳五下。畫面照原稿（氣墊樂園.svg）排：每一層都是從原稿單獨輸出的圖，標準字是原稿的向量，位置用原稿上的百分比 -->
 <section class="stage" id="stage" aria-label="氣DAMN樂園">
   <div class="poster" id="poster">
-    <img class="pbg" src="assets/bg.webp" alt="">
+    <div class="scene">
     <img class="pk mascot" id="mascot" style="left:52.571%;top:73.131%;width:25.929%" src="assets/mascot.webp" alt="戳氣墊吉祥物" role="button" tabindex="0">
     <img class="pk palm r" style="left:50.071%;top:0;width:49.929%" src="assets/layer-0.webp" alt="">
     <img class="pk palm l" style="left:0;top:0;width:43.714%" src="assets/layer-1.webp" alt="">
@@ -41,6 +41,7 @@
     <img class="pk cloud" style="left:.071%;top:66.616%;width:49.143%" src="assets/layer-5.webp" alt="">
     <img class="pk cloud" style="left:0;top:46.01%;width:45%" src="assets/layer-6.webp" alt="">
     <img class="pk cloud" style="left:52.071%;top:74.293%;width:47.929%" src="assets/layer-7.webp" alt="">
+    </div>
     <img class="glow" id="glow" style="left:6.643%;top:25.556%;width:91.643%" src="assets/logo-glow.webp" alt="">
     <div class="logo" id="logo" role="img" aria-label="氣DAMN樂園">
       <img class="pk lp" style="--o:13% 52%" src="assets/logo-qi.svg" alt="">
@@ -51,72 +52,77 @@
       <img class="pk lp" style="--o:88% 98%" src="assets/logo-yuan.svg" alt="">
       <div class="ttl-sub" id="ttlSub"><span>DAMN! INFLATABLE PARK</span><span>JUMP IN. BOUNCE OUT</span></div>
     </div>
-  </div>
-  <div class="hint" id="hint">
-    <div>畫面上的東西都能戳，戳五下把氣灌滿</div>
-    <div class="meter" id="meter" aria-live="polite"><i>氣</i><i>氣</i><i>氣</i><i>氣</i><i>氣</i></div>
+    <div class="hint" id="hint">
+      <b class="badge">什麼都能戳，戳五下灌滿氣</b>
+      <div class="meter" id="meter" aria-live="polite"><i>氣</i><i>氣</i><i>氣</i><i>氣</i><i>氣</i></div>
+    </div>
   </div>
 </section>
 
-<!-- 切結書 -->
-<main class="page" id="waiver" hidden>
-  <div class="stack">
-    <header class="blk wv-head fx">
-      <div class="org">南臺科技大學學生會</div>
-      <h1>氣墊樂園活動參加者切結書</h1>
-    </header>
-    <section class="blk fx">
-      <dl class="wv-info">
-        <dt>活動名稱</dt><dd>校園紓壓體驗活動－氣墊城堡</dd>
-        <dt>主辦單位</dt><dd>南臺科技大學學生會</dd>
-        <dt>活動日期</dt><dd>中華民國115年12月8日至12月10日，每日11時00分至21時00分</dd>
-        <dt>活動地點</dt><dd>天圓地方周邊活動場域（紓壓體驗區）</dd>
-      </dl>
-    </section>
-    <section class="blk fx stack">
-      <p class="wv-lead">立切結書人（以下簡稱本人）自願參加上述活動，已詳細閱讀並充分了解下列各條內容，同意確實遵守：</p>
-      <div class="art"><b class="n">一</b><h3>身體狀況聲明</h3><p>本人確認無心臟疾病、高血壓、癲癇、氣喘、骨折或傷口未癒、脊椎或關節疾患、懷孕、近三個月內曾接受手術，或其他經醫師告知不宜從事跳躍、碰撞等劇烈活動之情形。如有隱瞞或未如實告知，因此所生之傷害由本人自行負責。</p></div>
-      <div class="art"><b class="n">二</b><h3>遵守場地規則</h3><p>本人同意遵守下列規則，並聽從工作人員指示：</p>
-        <ol><li>（一）入場前脫鞋，並取下眼鏡、手機、鑰匙、飾品、皮帶等尖銳或堅硬物品。</li><li>（二）不得翻滾、空翻、推擠、衝撞他人，或攀爬設施邊牆。</li><li>（三）遵守現場公告之同時使用人數及身高、體重限制；不得攜帶飲食入場。</li><li>（四）飲酒後或身體不適時不得入場。</li></ol>
-        <p>工作人員發現違規行為時，得予勸導或請本人離場；遇強風、降雨或設施異常時，設施將立即暫停開放。本人均同意配合，不得異議。</p></div>
-      <div class="art"><b class="n">三</b><h3>風險認知</h3><p>本人了解充氣設施活動本身具有碰撞、跌倒、扭傷、擦傷等固有風險，經審慎考量後自願參加。</p></div>
-      <div class="art"><b class="n">四</b><h3>責任分擔</h3><p>因本人違反前開規則、隱瞞身體狀況或其他可歸責於本人之事由，致本人受傷者，由本人自行負責；致他人受傷或財物受損者，由本人依法負賠償責任。主辦單位依法應負之設施安全及現場管理責任，不因本切結書而免除。</p></div>
-      <div class="art"><b class="n">五</b><h3>緊急處置</h3><p>本人於活動中如發生傷病，同意工作人員施予必要之緊急處置、協助送醫並通知緊急聯絡人。醫療費用除依法律規定應由他人負擔者外，由本人自行負擔。</p></div>
-      <div class="art"><b class="n">六</b><h3>個人資料與肖像</h3><p>本表所蒐集之個人資料，僅供本次活動管理及緊急聯絡使用，不作其他用途。主辦單位於活動中拍攝含本人影像之照片或影片，用於學生會非營利之活動紀錄及宣傳，本人<b class="pcb" data-pc="1">□</b>同意 <b class="pcb" data-pc="0">□</b>不同意。</p></div>
-      <div class="wv-end">此致<br>南臺科技大學學生會</div>
-    </section>
+<!-- 切結書：照原本那張紙（氣墊樂園活動參加者切結書.pdf）的排版，直接在紙上填 -->
+<main class="page wv" id="waiver" hidden>
+  <form class="paper fx" id="wvForm" novalidate>
+    <div class="p-org">南臺科技大學學生會</div>
+    <h1 class="p-title">氣墊樂園活動參加者切結書</h1>
+    <div class="p-info">
+      <div class="c l">活動名稱</div><div class="c v">校園紓壓體驗活動－氣墊城堡</div><div class="c l">主辦單位</div><div class="c v">南臺科技大學學生會</div>
+      <div class="c l">活動日期</div><div class="c v w3">中華民國115年12月8日至12月10日，每日11時00分至21時00分</div>
+      <div class="c l">活動地點</div><div class="c v w3">天圓地方周邊活動場域（紓壓體驗區）</div>
+    </div>
+    <p class="p-lead">立切結書人（以下簡稱本人）自願參加上述活動，已詳細閱讀並充分了解下列各條內容，同意確實遵守：</p>
+    <ol class="p-arts">
+      <li data-n="一、"><b>身體狀況聲明：</b>本人確認無心臟疾病、高血壓、癲癇、氣喘、骨折或傷口未癒、脊椎或關節疾患、懷孕、近三個月內曾接受手術，或其他經醫師告知不宜從事跳躍、碰撞等劇烈活動之情形。如有隱瞞或未如實告知，因此所生之傷害由本人自行負責。</li>
+      <li data-n="二、"><b>遵守場地規則：</b>本人同意遵守下列規則，並聽從工作人員指示：
+        <span class="p-sub">（一）入場前脫鞋，並取下眼鏡、手機、鑰匙、飾品、皮帶等尖銳或堅硬物品。</span>
+        <span class="p-sub">（二）不得翻滾、空翻、推擠、衝撞他人，或攀爬設施邊牆。</span>
+        <span class="p-sub">（三）遵守現場公告之同時使用人數及身高、體重限制；不得攜帶飲食入場。</span>
+        <span class="p-sub">（四）飲酒後或身體不適時不得入場。</span>
+        <span class="p-cont">工作人員發現違規行為時，得予勸導或請本人離場；遇強風、降雨或設施異常時，設施將立即暫停開放。本人均同意配合，不得異議。</span></li>
+      <li data-n="三、"><b>風險認知：</b>本人了解充氣設施活動本身具有碰撞、跌倒、扭傷、擦傷等固有風險，經審慎考量後自願參加。</li>
+      <li data-n="四、"><b>責任分擔：</b>因本人違反前開規則、隱瞞身體狀況或其他可歸責於本人之事由，致本人受傷者，由本人自行負責；致他人受傷或財物受損者，由本人依法負賠償責任。主辦單位依法應負之設施安全及現場管理責任，不因本切結書而免除。</li>
+      <li data-n="五、"><b>緊急處置：</b>本人於活動中如發生傷病，同意工作人員施予必要之緊急處置、協助送醫並通知緊急聯絡人。醫療費用除依法律規定應由他人負擔者外，由本人自行負擔。</li>
+      <li data-n="六、"><b>個人資料與肖像：</b>本表所蒐集之個人資料，僅供本次活動管理及緊急聯絡使用，不作其他用途。主辦單位於活動中拍攝含本人影像之照片或影片，用於學生會非營利之活動紀錄及宣傳，<span class="fld p-photo" data-f="photo">本人<label class="pbox"><input type="radio" name="photo" value="1"><i></i>同意</label><label class="pbox"><input type="radio" name="photo" value="0"><i></i>不同意</label>。<span class="err">請勾同意或不同意</span></span></li>
+    </ol>
+    <div class="p-end"><div>此　致</div><div class="to">南臺科技大學學生會</div></div>
+    <label class="fld p-agree" data-f="agree"><span class="pbox"><input type="checkbox" name="agree"><i></i></span><span>本人已詳細閱讀並充分了解上述各條內容，同意確實遵守。</span><span class="err">請勾選</span></label>
 
-    <form class="blk fx form" id="wvForm" novalidate>
-      <h2 class="sec-h" data-en="SIGN">立切結書人</h2>
-      <div class="fld" data-f="photo"><span>肖像同意</span>
-        <div class="chips" role="radiogroup" aria-label="肖像同意"><label class="chip"><input type="radio" name="photo" value="1"><span>同意</span></label><label class="chip"><input type="radio" name="photo" value="0"><span>不同意</span></label></div>
-        <span class="err">請選擇同意或不同意</span></div>
-      <div class="grid2">
-        <label class="fld" data-f="name"><span>姓名（正楷）</span><input name="name" maxlength="40" autocomplete="name"><span class="err">請填寫姓名</span></label>
-        <label class="fld" data-f="studentId"><span>系級／學號</span><input name="studentId" maxlength="40"><span class="err">請填寫系級／學號</span></label>
-        <label class="fld" data-f="phone"><span>手機號碼</span><input name="phone" inputmode="numeric" maxlength="10" autocomplete="tel"><span class="err">請填寫 09 開頭的 10 碼手機號碼</span></label>
-        <div class="fld" data-f="birth"><span>出生日期（西元）</span>
-          <div class="ymd"><input name="by" inputmode="numeric" maxlength="4" aria-label="出生年"><input name="bm" inputmode="numeric" maxlength="2" aria-label="出生月"><input name="bd" inputmode="numeric" maxlength="2" aria-label="出生日"></div>
-          <span class="err">請填寫正確的出生年月日</span></div>
-        <label class="fld" data-f="emgName"><span>緊急聯絡人</span><input name="emgName" maxlength="40"><span class="err">請填寫緊急聯絡人</span></label>
-        <label class="fld" data-f="emgRel"><span>關係／電話</span><input name="emgRel" maxlength="60"><span class="err">請填寫關係與電話</span></label>
+    <div class="p-sign">
+      <div class="c l a-sl">立切結書人<br>簽　　名</div>
+      <div class="c v a-sv fld" data-f="sig"><button type="button" class="sigslot" data-sig="P"><span class="ph">點這裡簽名</span><img alt="立切結書人簽名"></button><span class="err">請簽名</span></div>
+      <label class="c l a-nl" for="f-name">姓　　名<small>（正楷）</small></label>
+      <div class="c v a-nv fld" data-f="name"><input id="f-name" name="name" maxlength="40" autocomplete="name"><span class="err">請填寫</span></div>
+      <label class="c l a-il" for="f-sid">系級／學號</label>
+      <div class="c v a-iv fld" data-f="studentId"><input id="f-sid" name="studentId" maxlength="40"><span class="err">請填寫</span></div>
+      <label class="c l a-pl" for="f-phone">手機號碼</label>
+      <div class="c v a-pv fld" data-f="phone"><input id="f-phone" name="phone" inputmode="numeric" maxlength="10" autocomplete="tel"><span class="err">09 開頭 10 碼</span></div>
+      <div class="c l a-bl">出生日期</div>
+      <div class="c v a-bv fld" data-f="birth"><span class="ymd"><input name="by" inputmode="numeric" maxlength="4" aria-label="出生年（西元）"><i>年</i><input name="bm" inputmode="numeric" maxlength="2" aria-label="出生月"><i>月</i><input name="bd" inputmode="numeric" maxlength="2" aria-label="出生日"><i>日</i></span><span class="err">請填西元年月日</span></div>
+      <label class="c l a-el" for="f-emg">緊急聯絡人</label>
+      <div class="c v a-ev fld" data-f="emgName"><input id="f-emg" name="emgName" maxlength="40"><span class="err">請填寫</span></div>
+      <label class="c l a-rl" for="f-emgrel">關係／電話</label>
+      <div class="c v a-rv fld" data-f="emgRel"><input id="f-emgrel" name="emgRel" maxlength="60"><span class="err">請填寫</span></div>
+      <div class="c l a-gl">法定代理人<br>簽　　名<small>（未滿十八歲者）</small></div>
+      <div class="c v a-gv guardcell" id="guard">
+        <div class="fld" data-f="guardianSig"><button type="button" class="sigslot" data-sig="G" disabled><span class="ph">未滿十八歲才需要</span><img alt="法定代理人簽名"></button><span class="err">請法定代理人簽名</span></div>
+        <div class="fld gname" data-f="guardianName"><label for="f-gname">姓名</label><input id="f-gname" name="guardianName" maxlength="40" disabled><span class="err">請填寫</span></div>
       </div>
-      <div class="guard" id="guard" hidden>
-        <h2 class="sec-h" data-en="GUARDIAN">法定代理人（未滿十八歲者）</h2>
-        <div class="grid2">
-          <label class="fld" data-f="guardianName"><span>法定代理人姓名</span><input name="guardianName" maxlength="40"><span class="err">請填寫法定代理人姓名</span></label>
-          <label class="fld" data-f="guardianRel"><span>關係／電話</span><input name="guardianRel" maxlength="60"><span class="err">請填寫關係與電話</span></label>
-        </div>
-        <div class="fld" data-f="guardianSig"><span>法定代理人簽名</span><div class="sigpad" id="sigG"><div class="base"></div><canvas></canvas><button type="button" class="redo" data-sfx="back">重簽</button></div><span class="err">請法定代理人簽名</span></div>
-      </div>
-      <label class="chk fld" data-f="agree"><input type="checkbox" name="agree"><span>本人已詳細閱讀並充分了解上述各條內容，同意確實遵守</span></label>
-      <div class="fld" data-f="agreeErr"><span class="err">請勾選同意</span></div>
-      <div class="fld" data-f="sig"><span>立切結書人簽名</span><div class="sigpad" id="sigP"><div class="base"></div><canvas></canvas><button type="button" class="redo" data-sfx="back">重簽</button></div><span class="err">請簽名</span></div>
-      <div class="date-line" id="dateLine"></div>
-      <div class="actions"><button type="submit" class="primary" data-sfx="">送出切結書</button></div>
-    </form>
+      <label class="c l a-ql" for="f-grel">關係／電話</label>
+      <div class="c v a-qv fld" data-f="guardianRel"><input id="f-grel" name="guardianRel" maxlength="60" disabled><span class="err">請填寫</span></div>
+    </div>
+    <div class="p-date" id="dateLine"></div>
+  </form>
+  <div class="wv-actions fx">
+    <button type="button" class="btn-ghost" id="pdfBtn" data-sfx="">下載 PDF</button>
+    <button type="submit" form="wvForm" class="btn-badge" data-sfx="">送出切結書</button>
   </div>
 </main>
+
+<!-- 簽名：在紙上點簽名欄打開，簽完放回欄位裡 -->
+<dialog class="signdlg" id="signDlg">
+  <div class="sd-head"><b id="sdTitle">立切結書人簽名</b></div>
+  <div class="sigpad" id="sigPad"><div class="base"></div><canvas></canvas><button type="button" class="redo" data-sfx="back">重簽</button></div>
+  <div class="sd-actions"><button type="button" id="sdCancel" data-sfx="back">取消</button><button type="button" class="btn-badge" id="sdOk" data-sfx="">簽好了</button></div>
+</dialog>
 
 <!-- 主網站 -->
 <main class="page" id="main" hidden>
@@ -138,7 +144,7 @@
         <p class="who" id="passName"></p>
         <p class="when" id="passWhen"></p>
         <div class="code" id="passCode" aria-label="確認碼"></div>
-        <button class="ghost again" id="againBtn" data-sfx="enter">幫另一個人簽</button>
+        <div class="pass-acts"><button class="ghost again" id="passPdf" data-sfx="" hidden>下載我的切結書</button><button class="ghost again" id="againBtn" data-sfx="enter">幫另一個人簽</button></div>
       </section>
       <section class="blk fx">
         <h2 class="sec-h" data-en="RULES">場地規則</h2>

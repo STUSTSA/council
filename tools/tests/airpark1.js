@@ -7,9 +7,11 @@ const sdk=ctx=>ctx.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({c
 const SITE=(process.env.SITE||'http://127.0.0.1:8300/')+'airpark/?emu=1';
 const EMU='http://'+(process.env.FIRESTORE_EMULATOR_HOST||'127.0.0.1:8080');
 let ok=0,bad=0;const T=(c,m)=>{if(c){ok++;console.log('  ok  '+m)}else{bad++;console.log('  FAIL '+m)}};
-async function sign(page,sel){const b=await page.locator(sel+' canvas').boundingBox();
+async function sign(page,k){await page.click(`.sigslot[data-sig="${k}"]`);await page.waitForSelector('#signDlg[open]');await page.waitForTimeout(450);
+  const b=await page.locator('#sigPad canvas').boundingBox();
   await page.mouse.move(b.x+30,b.y+b.height*.6);await page.mouse.down();
-  for(let i=1;i<=12;i++)await page.mouse.move(b.x+30+i*18,b.y+b.height*.6+Math.sin(i)*25,{steps:2});await page.mouse.up()}
+  for(let i=1;i<=12;i++)await page.mouse.move(b.x+30+i*18,b.y+b.height*.6+Math.sin(i)*25,{steps:2});await page.mouse.up();
+  await page.click('#sdOk');await page.waitForSelector('#signDlg[open]',{state:'detached'});await page.waitForTimeout(200)}
 async function fill(page,o){for(const [k,v] of Object.entries(o))await page.fill(`#wvForm [name="${k}"]`,v)}
 async function count(){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-board/databases/(default)/documents/airparkWaivers`,{headers:{Authorization:'Bearer owner'}});const j=await r.json();return (j.documents||[])}
 (async()=>{
@@ -36,21 +38,27 @@ async function count(){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-boar
   await page.screenshot({path:'/tmp/airpark1-waiver.png'});
   const txt=await page.textContent('#waiver');
   T(txt.includes('本人確認無心臟疾病、高血壓、癲癇、氣喘')&&txt.includes('不因本切結書而免除')&&txt.includes('天圓地方周邊活動場域（紓壓體驗區）'),'切結書全文在頁面上');
-  await page.click('#wvForm button[type=submit]');await page.waitForTimeout(500);
+  await page.click('button[type=submit][form=wvForm]');await page.waitForTimeout(500);
   T(await page.locator('#wvForm .fld.bad').count()>=8,'空白送出：各欄位標紅');
+  T(await page.evaluate(()=>getComputedStyle(document.querySelector('.paper')).fontFamily.includes('Noto Serif TC')),'切結書是一張紙（明體）');
   await fill(page,{name:'王小明',studentId:'資工三甲 4B0G0001',phone:'0912',by:'2004',bm:'5',bd:'6',emgName:'王大明',emgRel:'父親 0987654321'});
-  await page.click('.chip:has-text("不同意")');await page.click('#wvForm .chk');
-  T(await page.textContent('[data-pc="0"]')==='■','選不同意：條文裡的方框跟著打勾');
-  T(await page.isHidden('#guard'),'成年不出現法定代理人');
-  await page.click('#wvForm button[type=submit]');await page.waitForTimeout(400);
+  await page.click('.p-photo .pbox:has-text("不同意")');await page.click('.p-agree .pbox');
+  T(await page.isChecked('input[name=photo][value="0"]'),'點條文裡的「□不同意」就勾起來');
+  T(!(await page.getAttribute('#guard','class')).includes('on')&&await page.isDisabled('[name=guardianName]'),'成年：法定代理人那列不能填');
+  await page.click('button[type=submit][form=wvForm]');await page.waitForTimeout(400);
   T(await page.locator('[data-f="phone"].bad').count()===1&&await page.locator('[data-f="sig"].bad').count()===1,'手機格式錯、沒簽名被擋下');
   await page.fill('#wvForm [name=phone]','0912345678');
-  await page.locator('#sigP').scrollIntoViewIfNeeded();await sign(page,'#sigP');
+  await sign(page,'P');
+  T(await page.isVisible('.sigslot[data-sig="P"].done img'),'簽名放回紙上的簽名欄');
   await page.screenshot({path:'/tmp/airpark1-filled.png',fullPage:true});
-  await page.click('#wvForm button[type=submit]');
+  const [dl]=await Promise.all([page.waitForEvent('download',{timeout:15000}),page.click('#pdfBtn')]);const pf=await dl.path();const pb=fs.readFileSync(pf);
+  fs.copyFileSync(pf,'/tmp/airpark1-waiver.pdf');
+  T(pb.slice(0,5).toString()==='%PDF-'&&pb.length>60000&&/^airpark-waiver-\d{8}-\d{4}\.pdf$/.test(dl.suggestedFilename()),'下載 PDF（'+Math.round(pb.length/1024)+' KB，'+dl.suggestedFilename()+'）');
+  await page.click('button[type=submit][form=wvForm]');
   await page.waitForSelector('#main:not([hidden])',{timeout:10000});await page.waitForTimeout(900);
   const code=await page.textContent('#passCode');T(/^[A-Z0-9]{6}$/.test(code),'送出後主網站顯示 6 碼確認碼：'+code);
   T((await page.textContent('#passName'))==='王小明','憑證姓名');
+  T(await page.isVisible('#passPdf'),'送出後憑證上可以再下載切結書');
   await page.screenshot({path:'/tmp/airpark1-main.png',fullPage:true});
   let docs=await count();T(docs.length===1,'Firestore 有一筆');
   const f=docs[0]&&docs[0].fields||{};T(f.photoConsent&&f.photoConsent.booleanValue===false&&f.minor.booleanValue===false&&f.sig.stringValue.startsWith('data:image/png;base64,'),'欄位內容正確（不同意、成年、簽名 PNG）');
@@ -65,14 +73,14 @@ async function count(){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-boar
   await p2.click('#skipBtn');await p2.waitForSelector('#waiver:not([hidden])');await p2.waitForTimeout(800);
   await p2.screenshot({path:'/tmp/airpark1-desk-waiver.png'});
   await fill(p2,{name:'陳小華',studentId:'高一',phone:'0922333444',by:'2010',bm:'01',bd:'02',emgName:'陳媽媽',emgRel:'母親 0933444555'});
-  await p2.waitForTimeout(700);T(await p2.isVisible('#guard'),'未成年出現法定代理人');
-  await p2.click('.chip:has-text("同意") >> nth=0');await p2.click('#wvForm .chk');
-  await sign(p2,'#sigP');
-  await p2.click('#wvForm button[type=submit]');await p2.waitForTimeout(400);
+  await p2.waitForTimeout(700);T((await p2.getAttribute('#guard','class')).includes('on')&&!(await p2.isDisabled('[name=guardianName]')),'未成年：法定代理人那列打開');
+  await p2.click('.p-photo .pbox >> nth=0');await p2.click('.p-agree .pbox');
+  await sign(p2,'P');
+  await p2.click('button[type=submit][form=wvForm]');await p2.waitForTimeout(400);
   T(await p2.locator('[data-f="guardianName"].bad').count()===1&&await p2.locator('[data-f="guardianSig"].bad').count()===1,'未成年沒填代理人被擋下');
-  await fill(p2,{guardianName:'陳媽媽',guardianRel:'母親 0933444555'});await p2.locator('#sigG').scrollIntoViewIfNeeded();await sign(p2,'#sigG');
+  await fill(p2,{guardianName:'陳媽媽',guardianRel:'母親 0933444555'});await sign(p2,'G');
   await p2.screenshot({path:'/tmp/airpark1-desk-filled.png',fullPage:true});
-  await p2.click('#wvForm button[type=submit]');await p2.waitForSelector('#main:not([hidden])',{timeout:10000});await p2.waitForTimeout(900);
+  await p2.click('button[type=submit][form=wvForm]');await p2.waitForSelector('#main:not([hidden])',{timeout:10000});await p2.waitForTimeout(900);
   await p2.screenshot({path:'/tmp/airpark1-desk-main.png'});
   docs=await count();const mn=docs.find(d=>d.fields.minor.booleanValue);
   T(docs.length===2&&mn&&mn.fields.guardianSig.stringValue.startsWith('data:image/png'),'未成年那筆有代理人簽名');

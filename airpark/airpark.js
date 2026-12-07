@@ -44,7 +44,7 @@ const Sfx=(()=>{
   function queue(k,pri,a){if(!K[k])return;if(!pend)setTimeout(()=>{const p=pend;pend=null;if(p)fire(p.k,p.a)},0);else if(pri<=pend.pri)return;pend={k,pri,a}}
   const begin=()=>{gestAt=performance.now();if(on()&&ctx&&ctx.state!=="running")ctx.resume().catch(()=>{})};
   addEventListener("pointerdown",begin,true);addEventListener("keydown",begin,true);addEventListener("pointerup",begin,true);
-  addEventListener("click",e=>{begin();const m=e.target.closest&&e.target.closest("[data-sfx]");const k=m?m.dataset.sfx:(e.target.closest&&e.target.closest("button,summary,.chip,.chk")?"tap":"");if(k)queue(k,1)},true);
+  addEventListener("click",e=>{begin();const m=e.target.closest&&e.target.closest("[data-sfx]");const k=m?m.dataset.sfx:(e.target.closest&&e.target.closest("button,summary,.pbox")?"tap":"");if(k)queue(k,1)},true);
   return {play:(k,a)=>queue(k,k==="fete"?3:2,a),result:ok=>queue(ok?"ok":"no",2)};
 })();
 function syncSnd(){$("#sndBtn").classList.toggle("off",store.get(SND_KEY,true)===false)}
@@ -156,75 +156,179 @@ async function leaveStage(){
 async function toWaiver(){phase="done";await leaveStage();$("#main").hidden=true;const w=$("#waiver");w.hidden=false;scrollTo(0,0);dateLine();enterPage(w)}
 $("#skipBtn").addEventListener("click",()=>toWaiver());
 
-/* ===== 切結書：日期、未成年、簽名板、驗證、送出 ===== */
+/* ===== 切結書：日期、未成年、簽名、驗證、下載 PDF、送出 ===== */
 const form=$("#wvForm");
 function rocDate(d){return `中華民國 ${d.getFullYear()-1911} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日`}
 function dateLine(){$("#dateLine").textContent=rocDate(new Date())}
 
+/* 簽名板（簽名視窗裡那一塊）。筆跡用藍黑色，像原子筆 */
+const PEN="#1d2f6f";
 class SigPad{
-  constructor(box){this.box=box;this.cv=$("canvas",box);this.ctx=this.cv.getContext("2d");this.strokes=0;this.size();
+  constructor(box){this.box=box;this.cv=$("canvas",box);this.ctx=this.cv.getContext("2d");this.strokes=0;
     let last=null;const pos=e=>{const r=this.cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
     this.cv.addEventListener("pointerdown",e=>{e.preventDefault();this.cv.setPointerCapture(e.pointerId);last=pos(e);this.dot(last)});
     this.cv.addEventListener("pointermove",e=>{if(!last)return;const p=pos(e);this.line(last,p);last=p});
-    const end=()=>{if(last){last=null;this.strokes++;this.box.closest(".fld").classList.remove("bad")}};
+    const end=()=>{if(last){last=null;this.strokes++;this.box.classList.remove("bad")}};
     this.cv.addEventListener("pointerup",end);this.cv.addEventListener("pointercancel",end);
-    $(".redo",box).addEventListener("click",()=>this.clear());
-    addEventListener("resize",()=>{if(!this.strokes)this.size()});}
+    $(".redo",box).addEventListener("click",()=>this.clear());}
   size(){const r=this.cv.getBoundingClientRect(),dpr=Math.max(1,devicePixelRatio||1);if(!r.width)return;this.cv.width=Math.round(r.width*dpr);this.cv.height=Math.round(r.height*dpr);
-    this.ctx.setTransform(dpr,0,0,dpr,0,0);this.ctx.lineCap="round";this.ctx.lineJoin="round";this.ctx.lineWidth=2.6;this.ctx.strokeStyle=this.ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--ink").trim()||"#3a1208"}
+    this.ctx.setTransform(dpr,0,0,dpr,0,0);this.ctx.lineCap="round";this.ctx.lineJoin="round";this.ctx.lineWidth=2.6;this.ctx.strokeStyle=this.ctx.fillStyle=PEN}
   dot(p){this.ctx.beginPath();this.ctx.arc(p[0],p[1],1.3,0,Math.PI*2);this.ctx.fill()}
   line(a,b){this.ctx.beginPath();this.ctx.moveTo(a[0],a[1]);this.ctx.lineTo(b[0],b[1]);this.ctx.stroke()}
   clear(){this.strokes=0;this.size()}
   empty(){return this.strokes===0}
-  /* 輸出 PNG：寬度縮到 600px 以內 */
-  png(){const w=this.cv.width,h=this.cv.height,k=Math.min(1,600/w),c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);
-    c.getContext("2d").drawImage(this.cv,0,0,c.width,c.height);return c.toDataURL("image/png")}
+  /* 輸出 PNG：裁掉空白，寬度縮到 600px 以內 */
+  png(){const {width:w,height:h}=this.cv,d=this.ctx.getImageData(0,0,w,h).data;let x0=w,y0=h,x1=0,y1=0;
+    for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2)if(d[(y*w+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+    const pad=12;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w,x1+pad);y1=Math.min(h,y1+pad);
+    const cw=x1-x0,ch=y1-y0,k=Math.min(1,600/cw),c=document.createElement("canvas");c.width=Math.max(1,Math.round(cw*k));c.height=Math.max(1,Math.round(ch*k));
+    c.getContext("2d").drawImage(this.cv,x0,y0,cw,ch,0,0,c.width,c.height);return c.toDataURL("image/png")}
 }
-let padP=null,padG=null;
-function ensurePads(){if(!padP)padP=new SigPad($("#sigP"));}
+const sigs={P:null,G:null};
+const dlg=$("#signDlg"),pad=new SigPad($("#sigPad"));let sigFor="P";
+function openSign(k){sigFor=k;$("#sdTitle").textContent=k==="P"?"立切結書人簽名":"法定代理人簽名";dlg.showModal();pad.clear();Sfx.play("open")}
+function closeSign(){const done=()=>dlg.close();if(reduceMotion()){done();return}
+  dlg.animate([{opacity:1,transform:"none"},{opacity:0,transform:"translateY(8px) scale(.97)"}],{duration:MO.fast,easing:MO.in}).finished.then(done,done)}
+$$(".sigslot",form).forEach(b=>b.addEventListener("click",()=>openSign(b.dataset.sig)));
+$("#sdCancel").addEventListener("click",closeSign);
+dlg.addEventListener("cancel",e=>{e.preventDefault();closeSign()});
+$("#sdOk").addEventListener("click",()=>{
+  if(pad.empty()){$("#sigPad").classList.add("bad");Sfx.play("no");return}
+  const url=pad.png();sigs[sigFor]=url;const slot=$(`.sigslot[data-sig="${sigFor}"]`,form);$("img",slot).src=url;slot.classList.add("done");
+  slot.closest(".fld").classList.remove("bad");Sfx.play("ok");closeSign()});
 
 function birthInfo(){const y=+form.by.value,m=+form.bm.value,d=+form.bd.value;
   if(!/^\d{4}$/.test(form.by.value)||!m||!d)return null;const dt=new Date(y,m-1,d);
   if(dt.getFullYear()!==y||dt.getMonth()!==m-1||dt.getDate()!==d||y<1900||dt>new Date())return null;
   const adultOn=new Date(y+18,m-1,d);return {iso:`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`,minor:adultOn>FIRST_DAY}}
-function setGuard(show){const g=$("#guard");if(show===!g.hidden)return;
-  if(show){g.hidden=false;if(!padG)padG=new SigPad($("#sigG"));const h=g.scrollHeight;anim(g,[{height:"0px",opacity:0},{height:h+"px",opacity:1}],{duration:MO.layout,easing:MO.out})}
-  else anim(g,[{height:g.scrollHeight+"px",opacity:1},{height:"0px",opacity:0}],{duration:380,easing:MO.out}).finished.then(()=>{g.hidden=true})}
+/* 未滿十八歲：紙上「法定代理人」那一列才打開（成年人那列保持斜線、不能填） */
+function setGuard(on){const g=$("#guard");if(on===g.classList.contains("on"))return;g.classList.toggle("on",on);
+  const slot=$('.sigslot[data-sig="G"]',form);slot.disabled=!on;$(".ph",slot).textContent=on?"點這裡簽名":"未滿十八歲才需要";
+  form.guardianName.disabled=form.guardianRel.disabled=!on;
+  if(on)anim(g,[{backgroundColor:"#fff6d6"},{backgroundColor:"transparent"}],{duration:900,easing:"ease-out"});
+  else{sigs.G=null;slot.classList.remove("done");form.guardianName.value=form.guardianRel.value="";$$(".fld",g).concat($('[data-f="guardianRel"]',form)).forEach(f=>f.classList.remove("bad"))}}
 ["by","bm","bd"].forEach(n=>form[n].addEventListener("input",()=>{form[n].value=form[n].value.replace(/\D/g,"");const b=birthInfo();setGuard(!!(b&&b.minor));
   if(n==="by"&&form.by.value.length===4)form.bm.focus();if(n==="bm"&&form.bm.value.length===2)form.bd.focus()}));
 form.phone.addEventListener("input",()=>{form.phone.value=form.phone.value.replace(/\D/g,"")});
-form.addEventListener("change",e=>{if(e.target.name==="photo"){$$(".pcb").forEach(b=>b.textContent=b.dataset.pc===e.target.value?"■":"□");Sfx.play("check")}
-  if(e.target.name==="agree"){if(e.target.checked)$('[data-f="agreeErr"]').classList.remove("bad");Sfx.play("check")}});
+form.addEventListener("change",e=>{if(e.target.name==="photo"||e.target.name==="agree"){e.target.closest(".fld").classList.remove("bad");Sfx.play("check")}});
 form.addEventListener("input",e=>{const f=e.target.closest(".fld");if(f)f.classList.remove("bad")});
 
 function validate(){
   const bad=[],v=n=>form[n].value.trim(),mark=f=>bad.push($(`[data-f="${f}"]`,form));
   $$(".fld.bad",form).forEach(f=>f.classList.remove("bad"));
   const photo=form.querySelector('input[name="photo"]:checked');if(!photo)mark("photo");
-  for(const n of ["name","studentId","emgName","emgRel"])if(!v(n))mark(n);
+  if(!form.agree.checked)mark("agree");
+  if(!sigs.P)mark("sig");
+  for(const n of ["name","studentId"])if(!v(n))mark(n);
   if(!/^09\d{8}$/.test(v("phone")))mark("phone");
   const b=birthInfo();if(!b)mark("birth");
-  if(b&&b.minor){if(!v("guardianName"))mark("guardianName");if(!v("guardianRel"))mark("guardianRel");if(!padG||padG.empty())mark("guardianSig")}
-  if(!form.agree.checked)mark("agreeErr");
-  if(padP.empty())mark("sig");
+  for(const n of ["emgName","emgRel"])if(!v(n))mark(n);
+  if(b&&b.minor){if(!sigs.G)mark("guardianSig");if(!v("guardianName"))mark("guardianName");if(!v("guardianRel"))mark("guardianRel")}
   if(bad.length){bad.forEach(f=>f.classList.add("bad"));const top=bad.map(f=>f.getBoundingClientRect().top+scrollY).sort((a,b)=>a-b)[0];
     scrollTo({top:Math.max(0,top-90),behavior:reduceMotion()?"auto":"smooth"});Sfx.play("no");return null}
   const data={v:1,name:v("name"),studentId:v("studentId"),phone:v("phone"),birth:b.iso,emgName:v("emgName"),emgRel:v("emgRel"),
-    photoConsent:photo.value==="1",agree:true,minor:b.minor,sig:padP.png()};
-  if(b.minor)Object.assign(data,{guardianName:v("guardianName"),guardianRel:v("guardianRel"),guardianSig:padG.png()});
+    photoConsent:photo.value==="1",agree:true,minor:b.minor,sig:sigs.P};
+  if(b.minor)Object.assign(data,{guardianName:v("guardianName"),guardianRel:v("guardianRel"),guardianSig:sigs.G});
   return data;
 }
+
+/* ===== 下載 PDF：照紙上的排版畫成一張 A4（150dpi），包成 PDF 檔 ===== */
+const WvPdf=(()=>{
+  const PT=595.28,PH=841.89,S=1240/PT,M=50,R=PT-M,SERIF='"Noto Serif TC","Songti TC","PMingLiU",serif';
+  const NOBR="，。、；：）」』！？…％";
+  function wrap(g,text,w){const out=[];let line="";for(const ch of text){const t=line+ch;
+      if(g.measureText(t).width>w&&line){if(NOBR.includes(ch)){out.push(t);line="";continue}out.push(line);line=ch}else line=t}
+    if(line)out.push(line);return out}
+  function spaced(g,text,cx,y,sp){const ws=[...text].map(c=>g.measureText(c).width),tw=ws.reduce((a,b)=>a+b,0)+sp*(ws.length-1);let x=cx-tw/2;
+    [...text].forEach((c,i)=>{g.fillText(c,x,y);x+=ws[i]+sp})}
+  const loadImg=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+  async function canvas(d){
+    const all=form.textContent+Object.values(d).join("");
+    try{await Promise.all([document.fonts.load(`400 16px "Noto Serif TC"`,all),document.fonts.load(`700 16px "Noto Serif TC"`,all)])}catch(_){}
+    const c=document.createElement("canvas");c.width=1240;c.height=1754;const g=c.getContext("2d");
+    g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.scale(S,S);g.fillStyle="#1a1a1a";g.strokeStyle="#222";g.lineWidth=.6;g.textBaseline="alphabetic";
+    const F=(sz,w=400)=>g.font=`${w} ${sz}px ${SERIF}`;
+    const box=(x,y,w,h)=>g.strokeRect(x,y,w,h);
+    const cell=(t,x,y,w,h,sz=10.5,center=false)=>{F(sz);const lines=String(t).split("\n");const lh=sz*1.35,ty=y+h/2-(lines.length-1)*lh/2+sz*.36;
+      lines.forEach((ln,i)=>{const tw=g.measureText(ln).width;g.fillText(ln,center?x+(w-tw)/2:x+6,ty+i*lh)})};
+    const pen=()=>g.fillStyle="#1d2f6f",ink=()=>g.fillStyle="#1a1a1a";
+    /* 標題 */
+    F(12);spaced(g,"南臺科技大學學生會",PT/2,52,3.5);F(20,700);spaced(g,"氣墊樂園活動參加者切結書",PT/2,84,8);
+    /* 活動資訊表 */
+    let y=100;const c1=M,c2=M+70,c3=M+290,c4=M+345,rh=21;
+    box(c1,y,R-c1,rh*3);g.beginPath();[y+rh,y+rh*2].forEach(yy=>{g.moveTo(c1,yy);g.lineTo(R,yy)});[c2].forEach(x=>{g.moveTo(x,y);g.lineTo(x,y+rh*3)});g.moveTo(c3,y);g.lineTo(c3,y+rh);g.moveTo(c4,y);g.lineTo(c4,y+rh);g.stroke();
+    cell("活動名稱",c1,y,c2-c1,rh,10,true);cell("校園紓壓體驗活動－氣墊城堡",c2,y,c3-c2,rh,10);cell("主辦單位",c3,y,c4-c3,rh,10,true);cell("南臺科技大學學生會",c4,y,R-c4,rh,10);
+    cell("活動日期",c1,y+rh,c2-c1,rh,10,true);cell("中華民國115年12月8日至12月10日，每日11時00分至21時00分",c2,y+rh,R-c2,rh,10);
+    cell("活動地點",c1,y+rh*2,c2-c1,rh,10,true);cell("天圓地方周邊活動場域（紓壓體驗區）",c2,y+rh*2,R-c2,rh,10);
+    y+=rh*3+20;
+    /* 本文：字太多時自動縮小，整份放進一頁 */
+    const lead=$(".p-lead",form).textContent.trim();
+    const arts=$$(".p-arts>li",form).map(li=>{const parts=[];let main="";
+      li.childNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains("p-sub"))parts.push({t:n.textContent.trim(),ind:1});
+        else if(n.nodeType===1&&n.classList.contains("p-cont"))parts.push({t:n.textContent.trim(),ind:0});
+        else if(n.nodeType===1&&n.classList.contains("p-photo"))main+="本人"+(d.photoConsent?"☑同意 □不同意":"□同意 ☑不同意")+"。";
+        else main+=n.textContent});
+      return {n:li.dataset.n,main:main.replace(/\s+/g,""),parts}});
+    let sz=10.5;
+    const measure=s=>{F(s);const lh=s*1.72;let h=wrap(g,"　　"+lead,R-M).length*lh;
+      arts.forEach(a=>{h+=wrap(g,a.main,R-M-26).length*lh;a.parts.forEach(p=>h+=wrap(g,p.t,R-M-26-(p.ind?12:0)).length*lh)});return h};
+    while(sz>8.5&&measure(sz)>340)sz-=.25;
+    F(sz);const lh=sz*1.72;
+    wrap(g,"　　"+lead,R-M).forEach(l=>{y+=lh;g.fillText(l,M,y)});
+    arts.forEach(a=>{wrap(g,a.main,R-M-26).forEach((l,i)=>{y+=lh;if(!i)g.fillText(a.n,M,y);g.fillText(l,M+26,y)});
+      a.parts.forEach(p=>wrap(g,p.t,R-M-26-(p.ind?12:0)).forEach(l=>{y+=lh;g.fillText(l,M+26+(p.ind?12:0),y)}))});
+    y+=lh*1.3;g.fillText("此　致",M,y);y+=lh*1.2;F(12);g.fillText("南臺科技大學學生會",M+24,y);
+    F(sz);y+=lh*1.3;g.fillText("☑ 本人已詳細閱讀並充分了解上述各條內容，同意確實遵守。",M,y);
+    /* 簽名表 */
+    y+=12;const s1=M,s2=M+80,s3=M+300,s4=M+372,hs=[30,26,26,26,52],tot=hs.reduce((a,b)=>a+b,0),ys=[y];hs.forEach(h=>ys.push(ys[ys.length-1]+h));
+    box(s1,y,R-s1,tot);g.beginPath();
+    [[s1,ys[2]],[s1,ys[3]],[s1,ys[4]]].forEach(([x,yy])=>{g.moveTo(x,yy);g.lineTo(R,yy)});g.moveTo(s3,ys[1]);g.lineTo(R,ys[1]);
+    [s2,s3,s4].forEach(x=>{g.moveTo(x,y);g.lineTo(x,y+tot)});g.stroke();
+    cell("立切結書人\n簽　　名",s1,ys[0],s2-s1,ys[2]-ys[0],10,true);cell("姓名（正楷）",s3,ys[0],s4-s3,hs[0],9.5,true);cell("系級／學號",s3,ys[1],s4-s3,hs[1],10,true);
+    cell("手機號碼",s1,ys[2],s2-s1,hs[2],10,true);cell("出生日期",s3,ys[2],s4-s3,hs[2],10,true);
+    cell("緊急聯絡人",s1,ys[3],s2-s1,hs[3],10,true);cell("關係／電話",s3,ys[3],s4-s3,hs[3],10,true);
+    cell("法定代理人\n簽　　名\n（未滿十八歲者）",s1,ys[4],s2-s1,hs[4],9,true);cell("關係／電話",s3,ys[4],s4-s3,hs[4],10,true);
+    pen();const [by,bm,bd]=d.birth.split("-").map(Number);
+    cell(d.name,s4,ys[0],R-s4,hs[0],13);cell(d.studentId,s4,ys[1],R-s4,hs[1],12);cell(d.phone,s2,ys[2],s3-s2,hs[2],12);
+    cell(`${by} 年 ${bm} 月 ${bd} 日`,s4,ys[2],R-s4,hs[2],12);cell(d.emgName,s2,ys[3],s3-s2,hs[3],12);cell(d.emgRel,s4,ys[3],R-s4,hs[3],12);
+    if(d.minor){cell(d.guardianRel,s4,ys[4],R-s4,hs[4],12);F(8.5);ink();g.fillText("姓名",s2+5,ys[5]-6);pen();F(11);g.fillText(d.guardianName,s2+28,ys[5]-6)}
+    const fit=(im,x,yy,w,h)=>{if(!im)return;const k=Math.min(w/im.width,h/im.height);g.drawImage(im,x+(w-im.width*k)/2,yy+(h-im.height*k)/2,im.width*k,im.height*k)};
+    fit(await loadImg(d.sig),s2+4,ys[0]+3,s3-s2-8,ys[2]-ys[0]-6);if(d.minor)fit(await loadImg(d.guardianSig),s2+4,ys[4]+2,s3-s2-8,hs[4]-16);
+    ink();F(12);spaced(g,rocDate(new Date(d.at||Date.now())).replace(/ /g,""),PT/2,ys[5]+34,6);
+    return c}
+  /* 最小的 PDF：一頁、一張 JPEG 鋪滿 A4 */
+  async function pdf(d){const c=await canvas(d);
+    const jpg=new Uint8Array(await (await new Promise(r=>c.toBlob(r,"image/jpeg",.9))).arrayBuffer());
+    const enc=s=>new TextEncoder().encode(s),parts=[],offs=[];let len=0;const push=b=>{parts.push(b);len+=b.length};
+    push(enc("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n"));
+    const obj=(n,body,stream)=>{offs[n]=len;push(enc(`${n} 0 obj\n${body}\n`));if(stream){push(enc("stream\n"));push(stream);push(enc("\nendstream\n"))}push(enc("endobj\n"))};
+    const content=enc(`q ${PT} 0 0 ${PH} 0 0 cm /Im0 Do Q`);
+    obj(1,"<</Type/Catalog/Pages 2 0 R>>");obj(2,"<</Type/Pages/Kids[3 0 R]/Count 1>>");
+    obj(3,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${PT} ${PH}]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>`);
+    obj(4,`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>`,jpg);
+    obj(5,`<</Length ${content.length}>>`,content);
+    const xref=len;push(enc(`xref\n0 6\n0000000000 65535 f \n${[1,2,3,4,5].map(n=>String(offs[n]).padStart(10,"0")+" 00000 n \n").join("")}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`));
+    return new Blob(parts,{type:"application/pdf"})}
+  function save(blob,name){const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;const t=new Date(),z=n=>String(n).padStart(2,"0");a.download=`airpark-waiver-${t.getFullYear()}${z(t.getMonth()+1)}${z(t.getDate())}-${z(t.getHours())}${z(t.getMinutes())}.pdf`   /* 檔名只用英數：有些瀏覽器遇到中文檔名會變成沒有副檔名的 download */;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+  return {pdf,save,canvas};
+})();
+let lastPdf=null;   /* 送出後主網站的「下載我的切結書」用（只留在這次開著的頁面，不存到裝置） */
+$("#pdfBtn").addEventListener("click",async()=>{const data=validate();if(!data)return;
+  try{const blob=await busyRun(()=>WvPdf.pdf(data),"產生 PDF…");WvPdf.save(blob,data.name);Sfx.play("ok")}catch(_){Sfx.result(false);toast("PDF 產生失敗，請再試一次")}});
+
 form.addEventListener("submit",async e=>{
-  e.preventDefault();ensurePads();const data=validate();if(!data)return;
+  e.preventDefault();const data=validate();if(!data)return;
   try{
     const id=await busyRun(async()=>{
       for(let i=0;i<30&&!window.AirparkFS;i++)await wait(200);   /* module 還沒載完時稍等 */
       if(!window.AirparkFS)throw Object.assign(new Error("load"),{code:"unavailable"});
-      return window.AirparkFS.submit(data);
+      const id=await window.AirparkFS.submit(data);
+      try{lastPdf={blob:await WvPdf.pdf({...data,at:Date.now()}),name:data.name}}catch(_){lastPdf=null}
+      return id;
     },"送出中…");
     store.set(PASS_KEY,{name:data.name,at:Date.now(),code:id.slice(0,6).toUpperCase()});
     Sfx.result(true);toast("切結書已送出");
-    form.reset();padP.clear();if(padG)padG.clear();setGuard(false);$$(".pcb").forEach(b=>b.textContent="□");
+    form.reset();sigs.P=sigs.G=null;$$(".sigslot",form).forEach(s=>s.classList.remove("done"));setGuard(false);
     await toMainFrom($("#waiver"));
   }catch(err){
     Sfx.result(false);
@@ -239,10 +343,12 @@ async function toMainFrom(page){
 function renderPass(){const p=store.get(PASS_KEY,null);$("#pass").hidden=!p;if(!p)return;
   $("#passName").textContent=p.name;
   const d=new Date(p.at);$("#passWhen").textContent=`簽署於 ${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  $("#passPdf").hidden=!lastPdf;
   $("#passCode").innerHTML=String(p.code).split("").map(c=>`<b>${esc(c)}</b>`).join("")}
+$("#passPdf").addEventListener("click",()=>{if(lastPdf){WvPdf.save(lastPdf.blob,lastPdf.name);Sfx.play("ok")}});
 $("#againBtn").addEventListener("click",async()=>{const m=$("#main");
   await anim(m,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
-  m.hidden=true;m.style.opacity="";const w=$("#waiver");w.hidden=false;scrollTo(0,0);dateLine();ensurePads();enterPage(w)});
+  m.hidden=true;m.style.opacity="";const w=$("#waiver");w.hidden=false;scrollTo(0,0);dateLine();enterPage(w)});
 $$(".faq details").forEach(d=>{const w=$(".dw",d);
   $("summary",d).addEventListener("click",e=>{e.preventDefault();(d._a||{cancel(){}}).cancel();
     if(reduceMotion()){d.open=!d.open;return}
@@ -252,7 +358,6 @@ $$(".faq details").forEach(d=>{const w=$(".dw",d);
 /* ===== 開始：簽過的裝置直接看主網站 ===== */
 (function boot(){
   if(store.get(PASS_KEY,null)){stage.hidden=true;$("#skipBtn").hidden=true;document.body.classList.remove("locked");$("#main").hidden=false;renderPass();enterPage($("#main"));return}
-  const start=()=>{ensurePadsLater();intro()};
+  const start=()=>intro();
   if(document.fonts&&document.fonts.ready)Promise.race([document.fonts.ready,wait(1500)]).then(start);else start();
 })();
-function ensurePadsLater(){/* 簽名板要等切結書顯示後才量得到尺寸 */const w=$("#waiver");new MutationObserver((_,o)=>{if(!w.hidden){ensurePads();o.disconnect()}}).observe(w,{attributes:true,attributeFilter:["hidden"]})}
