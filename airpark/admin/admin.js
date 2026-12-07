@@ -81,7 +81,8 @@ const WvPdf=(()=>{
     pen();const [by,bm,bd]=d.birth.split("-").map(Number);
     cell(d.name,s4,ys[0],R-s4,ys[2]-ys[0],14);cell(d.phone,s2,ys[2],s3-s2,hs[2],12);
     cell(`${by} 年 ${bm} 月 ${bd} 日`,s4,ys[2],R-s4,hs[2],12);cell(d.emgName,s2,ys[3],s3-s2,hs[3],12);cell(d.emgRel,s4,ys[3],R-s4,hs[3],12);
-    if(d.guardianSig){cell(d.guardianRel,s4,ys[4],R-s4,hs[4],12);F(8.5);ink();g.fillText("姓名",s2+5,ys[5]-6);pen();F(11);g.fillText(d.guardianName,s2+28,ys[5]-6)}
+    if(d.guardianRel)cell(d.guardianRel,s4,ys[4],R-s4,hs[4],12);   /* 未成年學生先填的也印（家長還沒簽時下載的 PDF） */
+    if(d.guardianSig){F(8.5);ink();g.fillText("姓名",s2+5,ys[5]-6);pen();F(11);g.fillText(d.guardianName,s2+28,ys[5]-6)}
     const fit=(im,x,yy,w,h)=>{if(!im)return;const k=Math.min(w/im.width,h/im.height);g.drawImage(im,x+(w-im.width*k)/2,yy+(h-im.height*k)/2,im.width*k,im.height*k)};
     fit(await loadImg(d.sig),s2+4,ys[0]+3,s3-s2-8,ys[2]-ys[0]-6);if(d.guardianSig)fit(await loadImg(d.guardianSig),s2+4,ys[4]+2,s3-s2-8,hs[4]-16);
     ink();F(12);spaced(g,rocDate(new Date(d.at||Date.now())).replace(/ /g,""),PT/2,ys[5]+34,6);
