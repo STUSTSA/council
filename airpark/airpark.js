@@ -220,7 +220,7 @@ function validate(){
   const photo=form.querySelector('input[name="photo"]:checked');if(!photo)mark("photo");
   if(!form.agree.checked)mark("agree");
   if(!sigs.P)mark("sig");
-  for(const n of ["name","studentId"])if(!v(n))mark(n);
+  if(!v("name"))mark("name");   /* 系級／學號可以空白（不是學生的人也會來） */
   if(!/^09\d{8}$/.test(v("phone")))mark("phone");
   const b=birthInfo();if(!b)mark("birth");
   for(const n of ["emgName","emgRel"])if(!v(n))mark(n);

@@ -163,7 +163,7 @@
 ## 5a. 氣墊樂園切結書（2026-12，`airpark/`）
 
 `airparkWaivers/{id}`：活動參加者線上簽的切結書。ID 由前端隨機產生 20 碼英數（`^[A-Za-z0-9]{20}$`），確認碼＝前 6 碼大寫。
-欄位：`v`（固定 2）、`name`（1～40）、`studentId`（系級／學號 1～40）、`phone`（`^09[0-9]{8}$`）、`birth`（`YYYY-MM-DD`）、`emgName`（1～40）、`emgRel`（關係／電話 1～60）、`photoConsent`（bool）、`agree`（必須 true）、`minor`（bool，必須＝生日晚於 `2008-12-08`，也就是活動第一天 2026-12-08 還沒滿十八歲）、`sig`（PNG data URL，≤200000 字）、`status`（成年送出就是 `signed`；未成年送出是 `pending`）、`createdAt`（＝`request.time`）。
+欄位：`v`（固定 2）、`name`（1～40）、`studentId`（系級／學號 0～40，可以空白，2026-12-08 起）、`phone`（`^09[0-9]{8}$`）、`birth`（`YYYY-MM-DD`）、`emgName`（1～40）、`emgRel`（關係／電話 1～60）、`photoConsent`（bool）、`agree`（必須 true）、`minor`（bool，必須＝生日晚於 `2008-12-08`，也就是活動第一天 2026-12-08 還沒滿十八歲）、`sig`（PNG data URL，≤200000 字）、`status`（成年送出就是 `signed`；未成年送出是 `pending`）、`createdAt`（＝`request.time`）。
 未成年的法定代理人簽名後多四欄：`guardianName`（1～40）、`guardianRel`（關係／電話 1～60）、`guardianSig`（PNG data URL）、`guardianAt`（＝`request.time`），`status` 改成 `signed`。舊的 `v:1`（2026-12-07 第一版，代理人在學生的手機上一起簽）不再收；開發專案裡如果已經有，總管理員照樣讀得到。
 `airparkWaiverStatus/{id}`（同一個 ID，只有未成年那份有）：`status`（`pending`｜`signed`）、`at`（＝`request.time`）。沒有個資：學生的入場憑證用 onSnapshot 即時看家長簽好了沒；家長打開已經簽過的連結時，靠它顯示「已經簽好了」。
 權限（家長沒有帳號，所以連結裡的 20 碼 ID 就是鑰匙）：
