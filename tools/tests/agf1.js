@@ -13,16 +13,16 @@ const p=await mk(w,h,'light',touch);
 await p.context().route(/127\.0\.0\.1:8300\/data-.*\.json/,r=>r.fulfill({status:404,body:''}));
 await p.evaluate(([o,r])=>{localStorage.setItem('workboard:ghtoken','T');localStorage.setItem('workboard:board-secretariat',JSON.stringify({id:'board-secretariat',issues:[],events:[],members:[],weeks:[],savedAt:'2000-01-01 00:00',labels:[{id:'l1',kind:'地',name:'學生活動中心 S203'},{id:'l2',kind:'地',name:'圖書館會議室'}],sync:{owner:o,repo:r,branch:'main',path:'data-secretariat.json'}}))},API.split('/repos/')[1].split('/').slice(0,2).map(decodeURIComponent));await p.reload();await p.waitForTimeout(3500);await login(p);await p.waitForTimeout(800);
 await p.evaluate(()=>setSection('agenda',{instant:true}));await p.waitForTimeout(1500);
-/* 入口（2026-12-07 第四版：沒有框線的頁面底色色塊裡一張帶傾角的封面＋這次會議資訊）：封面是 A4 比例、有傾角、被框切掉一部分（電腦下緣、手機右緣）；
-   框、膠囊都不畫線，沒有進度條，封面上沒填的欄位不畫；有部門膠囊、「打開會議資料」 */
+/* 入口（2026-12-07 第四版：沒有框線的頁面底色色塊裡一張帶傾角的封面＋這次會議資訊，再更簡單一點）：封面是 A4 比例、有傾角、被框切掉一部分（電腦下緣、手機右緣）；
+   框不畫線；左邊只有會議名稱、日期地點、n／N 個部門交了報告、「打開會議資料」（沒有部門膠囊、進度條、小字）；封面只有名稱與標誌（沒有欄位） */
 const pk=await p.evaluate(()=>{const s=document.querySelector('#agPeek .ag-pk-cv'),box=document.querySelector('#agPeek'),r=s.getBoundingClientRect(),br=box.getBoundingClientRect(),m=new DOMMatrix(getComputedStyle(s).transform);
   return {ratio:s.offsetHeight/s.offsetWidth,ang:Math.round(Math.atan2(m.b,m.a)*180/Math.PI),cut:getComputedStyle(box).overflow==='hidden'&&(r.bottom>br.bottom||r.right>br.right),fill:getComputedStyle(box).backgroundColor===getComputedStyle(document.body).backgroundColor,sheets:box.querySelectorAll('.ag-pk-p').length,
-    lines:[box,...box.querySelectorAll('.ag-pk-c')].filter(x=>{const cs=getComputedStyle(x);return parseFloat(cs.borderTopWidth)>0||cs.boxShadow!=='none'}).length+box.querySelectorAll('.ag-pk-bar,.ag-pk-f i').length,
-    fields:[...s.querySelectorAll('.ag-pk-f')].map(x=>x.textContent).join('|'),
-    old:!!document.querySelector('.ag-open-t'),logo:!!s.querySelector('.ag-pk-logo svg'),chips:box.querySelectorAll('.ag-pk-c').length,miss:box.querySelectorAll('.ag-pk-c.miss').length,go:/打開會議資料/.test(box.textContent)}});
+    line:(cs=>parseFloat(cs.borderTopWidth)>0||cs.boxShadow!=='none')(getComputedStyle(box)),
+    left:[...box.querySelector('.ag-pk-i').children].map(x=>x.textContent.replace(/\s+/g,' ').trim()),paper:s.textContent.replace(/\s+/g,' ').trim(),
+    old:!!document.querySelector('.ag-open-t'),logo:!!s.querySelector('.ag-pk-logo svg')}});
 A(Math.abs(pk.ratio-297/210)<.02&&pk.ang<0&&pk.cut&&pk.fill&&pk.sheets===1&&!pk.old&&pk.logo,tag+'：入口是頁面底色色塊裡一張帶傾角的封面、A4 比例、被框切掉一部分 '+JSON.stringify({r:pk.ratio.toFixed(3),ang:pk.ang}));
-A(pk.lines===0&&/^會議日期／時間/.test(pk.fields)&&!/會議地點|會議主席/.test(pk.fields),tag+'：框、膠囊沒有框線，沒有進度條；封面只畫填了的欄位 '+JSON.stringify({l:pk.lines,f:pk.fields}));
-A(pk.chips===8&&pk.miss===7&&pk.go,tag+'：右邊有部門膠囊（沒交的另外標）與「打開會議資料」 '+JSON.stringify({c:pk.chips,m:pk.miss}));
+A(!pk.line&&pk.left.length===4&&/行政會議/.test(pk.left[0])&&/^115 年/.test(pk.left[1])&&/^1／8 個部門交了報告$/.test(pk.left[2])&&/^打開會議資料/.test(pk.left[3]),tag+'：框不畫線；左邊只有名稱、日期、交件數、打開鈕 '+JSON.stringify(pk.left));
+A(/^行政會議 ?會議資料$/.test(pk.paper),tag+'：封面只有會議名稱與「會議資料」（沒有欄位） '+JSON.stringify(pk.paper));
 await p.evaluate(()=>document.querySelector('#agPeek').scrollIntoView({block:'center'}));await p.waitForTimeout(300);
 await p.screenshot({path:`${OUT}/agf1_${w}_entry.png`});
 /* 點開：翻轉層出現、中途有 3D 旋轉，結束後是會議資料頁、翻轉層移除 */

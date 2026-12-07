@@ -555,19 +555,16 @@ function agPick(dept,id){
 /* 右邊兩塊：點哪一塊哪一塊放大 */
 function agFocus(rb){const r=$("#agRight");if(r&&rb&&r.dataset.focus!==rb)r.dataset.focus=rb}
 /* 「會議資料」那一頁的入口（2026-12-07 DievE 從四版挑 A；看了深色展示框說太浮誇——一張紙就好、排版接近參考圖的名片那塊、配色不要激進；
-   再看說排版方向對了但線太複雜——框線、進度條、膠囊外框、紙上的灰條都拿掉）：
-   一塊沒有框線的圓角色塊（.ag-peek，頁面底色）。左邊這次會議：大字會議名稱、日期時間地點、「n／N 個部門交了報告・草稿／已存」、
-   每個部門一顆小膠囊（交了＝實心，沒交＝淡底＋紅點）、「打開會議資料」；右邊一張封面（.ag-pk-cv：會議名稱，填了才印民國日期時間、地點、主席），
-   輕微傾角、柔和陰影，紙比框高、下緣被框切掉。整塊可點，滑過時封面浮起；點了 openAgenda 從封面翻轉打開 */
+   再看說排版方向對了但線太複雜，要再更簡單一點——不畫線，部門膠囊、小字、紙上的欄位都拿掉）：
+   一塊沒有框線的圓角色塊（.ag-peek，頁面底色）。左邊只有四樣：大字會議名稱、日期時間地點、「n／N 個部門交了報告」、「打開會議資料」；
+   右邊一張封面（.ag-pk-cv：只有會議名稱「會議資料」和左下標誌），輕微傾角、柔和陰影，紙比框高、被框切掉一部分。
+   整塊可點，滑過時封面浮起；點了 openAgenda 從封面翻轉打開。哪些部門沒交在編輯頁左欄（紅點） */
 function agPeekHTML(){
-  const d=AG.doc,L=agList(d),n=L.filter(i=>!agEmpty(i)).length,N=L.length,t=esc(d.title||"行政會議"),when=[agRoc(d.date),d.time,d.place].filter(Boolean).map(esc).join("　");
-  const f=(l,v)=>v?`<span class="ag-pk-f"><em>${l}</em><span>${esc(v)}</span></span>`:"";   /* 沒填的欄位不畫（不留灰條） */
-  return `<span class="ag-pk-st"><span class="ag-pk-p ag-pk-cv"><span class="ag-pk-in"><span class="ag-pk-org">- 南臺科技大學學生會 -</span><span class="ag-pk-t">${t}<small>會議資料</small></span>
-    <span class="ag-pk-fs">${f("會議日期／時間",[agRoc(d.date),d.time].filter(Boolean).join(" "))}${f("會議地點",d.place)}${f("會議主席",d.chair)}</span><span class="ag-pk-logo">${suLogoColor("南臺科大學生會")}</span></span></span></span>
-    <span class="ag-pk-i"><span class="ag-pk-hd"><span class="ag-pk-k">這次會議</span><b class="ag-pk-h">${t}</b><span class="ag-pk-d num">${when}</span></span>
-      <span class="ag-pk-ft"><span class="ag-pk-s"><b class="num">${n}</b>／${N} 個部門交了報告・${agSaved()?`已存 ${esc((d.at||"").slice(5,16))}`:"草稿"}</span>
-      <span class="ag-pk-cs">${L.map(i=>`<span class="ag-pk-c${agEmpty(i)?" miss":""}">${esc(i.deptName)}</span>`).join("")}</span>
-      <span class="ag-pk-go">打開會議資料<span aria-hidden="true">→</span></span></span></span>`;
+  const d=AG.doc,L=agList(d),n=L.filter(i=>!agEmpty(i)).length,t=esc(d.title||"行政會議"),when=[agRoc(d.date),d.time,d.place].filter(Boolean).map(esc).join("　");
+  return `<span class="ag-pk-st"><span class="ag-pk-p ag-pk-cv"><span class="ag-pk-in"><span class="ag-pk-t">${t}<small>會議資料</small></span><span class="ag-pk-logo">${suLogoColor("南臺科大學生會")}</span></span></span></span>
+    <span class="ag-pk-i"><b class="ag-pk-h">${t}</b><span class="ag-pk-d num">${when}</span>
+      <span class="ag-pk-s"><b class="num">${n}</b>／${L.length} 個部門交了報告</span>
+      <span class="ag-pk-go">打開會議資料<span aria-hidden="true">→</span></span></span>`;
 }
 function renderAgenda(){
   const e=$("#agEntry");if(!e||!$("#agOv"))return;e.hidden=!CFG.meeting;if(!CFG.meeting)return;
