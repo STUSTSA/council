@@ -21,6 +21,7 @@ function fieldHTML(x){
   if(x.type==="textarea")return `<label>${esc(x.label)}<textarea name="${x.name}" rows="${x.rows||16}" placeholder="${esc(x.ph||"")}">${esc(x.value||"")}</textarea></label>`;
   if(x.type==="select")return `<div class="fld"><span class="fld-l">${esc(x.label)}</span>${cselHTML(x)}</div>`;
   if(x.type==="color")return `<label>${esc(x.label)}<span class="swatches">${(x.palette||COLORS).map(c=>`<button type="button" style="background:${c}" data-sw="${c}" aria-pressed="${c===x.value}" aria-label="顏色 ${c}"></button>`).join("")}<input type="color" name="${x.name}" value="${esc(x.value)}" style="width:46px;height:32px;padding:2px" aria-label="自訂顏色"></span></label>`;
+  if(x.type==="date")return `<div class="fld"><span class="fld-l${x.hint?" fld-t":""}">${x.hint?`${esc(x.label)}<b class="fld-hint" data-hint="${x.name}">${esc(x.hint(x.value??"")||"")}</b>`:esc(x.label)}</span><span class="ts-row">${tsHTML({kind:"date",attr:`name="${esc(x.name)}"`,value:x.value,label:x.label,clear:x.clear})}</span></div>`;   /* 日期＝時間膠囊（不用原生日期框） */
   const t=x.type==="url"||x.type==="time"?"text":(x.type||"text");
   /* hint(值)＝標題右邊跟著欄位的值變的短字（例如日期是第幾週；ask 綁 input／change 更新，文字用 textContent 寫入） */
   return `<label>${x.hint?`<span class="fld-t">${esc(x.label)}<b class="fld-hint" data-hint="${x.name}">${esc(x.hint(x.value??"")||"")}</b></span>`:esc(x.label)}<input name="${x.name}" type="${t}" value="${esc(x.value??"")}" ${x.ph?`placeholder="${esc(x.ph)}"`:""} ${x.type==="url"?'inputmode="url"':x.type==="time"?'inputmode="numeric" autocomplete="off"':""} ${t==="number"?'min="0" max="100"':""}></label>`;
@@ -119,6 +120,64 @@ function evTimeParts({label,sd,st,ed,et}){
   if(end&&(end.slice(0,10)<start.slice(0,10)||(hs&&he&&end<start)))return {msg:"結束要晚於開始"};
   return {start,end:!end||end===start||(e2===sd&&!he)?"":end};
 }
+
+/* ---------- 時間膠囊（2026-12-07，DievE：進度、秘書處、對話框的選時間跟即時回報卡的時間頁同一套） ----------
+   日期一顆膠囊（「12/10 週四」，不是今年加年份）、時刻一顆（時：分兩段）；沒有值＝虛線「--/--」「--:--」，點了先填一個預設值（日期＝今天或前一個日期欄的隔天、時刻＝現在取到 5 分鐘或前一個時刻＋1 小時）。
+   點一段＝叫出系統的月曆或錶盤（tsPickNative，跟時間頁共用）；滑鼠滾輪、手指按住上下滑＝一格一格調（日期 1 天、時 1 小時、分 5 分鐘），調的時候畫面不動（wheel／touch 在 live.js 的「時間膠囊的滾輪與上下滑」段，跟時間頁同一份）。
+   值存在膠囊旁邊的隱藏欄（attr＝它的 name 或 data-e），表單照舊讀 .value；改了會對隱藏欄發 change（對話框的 hint 跟著更新）。
+   tsHTML({kind:"date"|"time",attr:'data-e="start"',value,label,clear（可以清掉）}) */
+const TE_WD="日一二三四五六";
+const teDay=d=>d?`${+d.slice(5,7)}/${+d.slice(8,10)} 週${TE_WD[pd(d).getDay()]}`:"";
+const tsDay=d=>(d.slice(0,4)!==today().slice(0,4)?d.slice(0,4)+"/":"")+teDay(d);
+function tsPills(kind,v,label,clear){
+  const x=clear?`<button type="button" class="te-cx" data-tsclr aria-label="清除${esc(label)}">${ico("close","solo")}</button>`:"";
+  const sg=(k,t,l)=>`<button type="button" class="sg num" data-sg="${k}" data-own-gesture aria-label="${esc(l)}">${esc(t)}</button>`;
+  if(!v)return `<button type="button" class="te-pl dsh num" data-tsset aria-label="${esc(label)}">${kind==="date"?"--/--":"--:--"}</button>`;
+  return kind==="date"?`<span class="te-pl">${sg("d",tsDay(v),label)}${x}</span>`
+    :`<span class="te-pl">${sg("h",v.slice(0,2),label+"（時）")}:${sg("m",v.slice(3,5),label+"（分）")}${x}</span>`;
+}
+const tsHTML=x=>`<span class="ts-f" data-tsk="${x.kind}" data-tsl="${esc(x.label)}"${x.clear?" data-tsc":""}><input type="hidden" ${x.attr} value="${esc(x.value||"")}"><span class="ts-v">${tsPills(x.kind,x.value||"",x.label,x.clear)}</span></span>`;
+const tsInp=f=>f.querySelector("input[type=hidden]");
+const tsOff=f=>(f.closest(".evf-ed,form")||f).querySelectorAll(".ts-f .sg.on").forEach(x=>x.classList.remove("on"));   /* 同一個表單裡一次只選一段 */
+/* 寫回隱藏欄、只換這一組的膠囊（不重畫整張卡片）；k＝剛調的那一段（重畫後保持選取） */
+function tsSet(f,v,k){const i=tsInp(f);f.classList.remove("bad");if(i.value===v)return;i.value=v;
+  f.querySelector(".ts-v").innerHTML=tsPills(f.dataset.tsk,v,f.dataset.tsl,f.hasAttribute("data-tsc"));
+  i.dispatchEvent(new Event("change",{bubbles:true}));
+  const sg=k&&f.querySelector(`.sg[data-sg="${k}"]`);if(sg){tsOff(f);sg.classList.add("on");sg.focus({preventScroll:true})}}
+/* 同一組欄位裡前一個同種類、有值的欄（結束日的預設＝開始日，結束時刻＝開始時刻＋1 小時） */
+const tsPrev=f=>{const all=[...(f.closest(".evf-when,form,.evf-ed")||document).querySelectorAll(`.ts-f[data-tsk="${f.dataset.tsk}"]`)];return all.slice(0,all.indexOf(f)).reverse().map(tsInp).find(i=>i.value)};
+function tsDefault(f){const p=tsPrev(f);
+  if(f.dataset.tsk==="date")return p?addDays(p.value,1):today();
+  if(p)return pad(Math.min(23,+p.value.slice(0,2)+1))+":"+p.value.slice(3,5);
+  const d=new Date(),m=Math.round(d.getMinutes()/5)*5;return pad((d.getHours()+(m===60?1:0))%24)+":"+pad(m%60)}
+/* 一格：日期 ±1 天、時 ±1（0～23 循環）、分 ±5（取到 5 分鐘、0～55 循環） */
+function tsTick(f,k,dir){const v=tsInp(f).value;if(!v)return;
+  if(k==="d")tsSet(f,addDays(v,dir),k);
+  else{let [h,m]=v.split(":").map(Number);if(k==="h")h=(h+dir+24)%24;else m=(Math.round(m/5)*5+5*dir+60)%60;tsSet(f,pad(h)+":"+pad(m),k)}
+  if(typeof Sfx!=="undefined")Sfx.play("roll");
+  const el=f.querySelector(".sg.on");if(el&&!reduceMotion())el.animate([{transform:`translateY(${dir>0?8:-8}px)`,opacity:.2},{transform:"none",opacity:1}],{duration:MO.fast,easing:MO.out})}
+/* 叫出系統的月曆（date）或錶盤（time）：在 sg 下面放一個看不見的原生欄位、showPicker；選好呼叫 done(值)。不支援 showPicker 的瀏覽器回傳 false（照舊用滾輪、方向鍵） */
+function tsPickNative(sg,type,cur,done){
+  if(typeof HTMLInputElement.prototype.showPicker!=="function")return false;
+  document.querySelectorAll(".te-pk").forEach(x=>x.remove());
+  const inp=document.createElement("input"),r=sg.getBoundingClientRect();
+  inp.type=type;inp.className="te-pk";inp.tabIndex=-1;inp.setAttribute("aria-hidden","true");inp.value=cur||"";inp.style.left=r.left+"px";inp.style.top=r.bottom+"px";
+  const gone=()=>{clearTimeout(inp._t);inp.remove()};inp._t=setTimeout(gone,120000);
+  inp.addEventListener("cancel",gone);
+  inp.addEventListener("change",()=>{const v=inp.value;gone();if(v)done(v)});
+  (sg.closest("dialog[open]")||document.body).append(inp);   /* 開著的對話框是最上層：放在裡面選擇器才叫得出來 */
+  try{inp.showPicker()}catch(_){gone();return false}
+  return true;
+}
+document.addEventListener("click",e=>{const t=e.target;if(!t.closest)return;const f=t.closest(".ts-f");if(!f)return;
+  if(t.closest("[data-tsclr]")){e.preventDefault();tsSet(f,"");return}
+  if(t.closest("[data-tsset]")){e.preventDefault();tsSet(f,tsDefault(f),f.dataset.tsk==="date"?"d":"h");return}
+  const sg=t.closest(".sg[data-sg]");if(!sg)return;e.preventDefault();
+  tsOff(f);sg.classList.add("on");sg.focus({preventScroll:true});
+  if(typeof lvDragAt!=="undefined"&&performance.now()-lvDragAt<500)return;   /* 剛用手指上下滑過：放開那一下不算點 */
+  tsPickNative(sg,f.dataset.tsk,tsInp(f).value,v=>tsSet(f,v,sg.dataset.sg))});
+/* 鍵盤：選到一段時上下鍵調整 */
+document.addEventListener("keydown",e=>{const sg=e.target.closest&&e.target.closest(".ts-f .sg[data-sg]");if(!sg||(e.key!=="ArrowUp"&&e.key!=="ArrowDown"))return;e.preventDefault();e.stopPropagation();tsTick(sg.closest(".ts-f"),sg.dataset.sg,e.key==="ArrowUp"?1:-1)},true);
 
 /* ---------- 自製下拉選單：外觀在每個瀏覽器都一樣 ---------- */
 /* x＝{name,value,options:[[值,文字]],cls（外框多帶的 class）,label（沒有欄位標題時給按鈕的 aria-label）}；選了會在隱藏的 input 觸發 change */

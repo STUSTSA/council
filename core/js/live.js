@@ -78,8 +78,6 @@ function lcLinesHTML(ev,ed,ro){
 function lcStaffHTML(ev){const so=staffOptsFor(ev),on=new Set(ev.staff||[]);
   return `<div class="pg-ppl"><h4>負責人</h4><div class="chips">${so.map(([v,t])=>`<label class="chip"><input type="checkbox" name="kpStaff" value="${esc(v)}"${on.has(v)?" checked":""}><span>${esc(t)}</span></label>`).join("")}</div></div>`}
 /* 時間頁、地點頁：每個時間行一組。時間：日期、時刻（時：分）、結束時刻、可加結束日期；點一段再用滾輪、方向鍵、數字（觸控上下滑）調整 */
-const TE_WD="日一二三四五六";
-const teDay=d=>d?`${+d.slice(5,7)}/${+d.slice(8,10)} 週${TE_WD[pd(d).getDay()]}`:"";
 const teSplit=t=>{const s=t.start||today(),e=t.end||"",ed=e.slice(0,10);return {d:s.slice(0,10),h:s.slice(11,16),ed:ed&&ed!==s.slice(0,10)?ed:"",eh:e.slice(11,16)}};
 function teJoin(t,o){t.start=o.d+(o.h?"T"+o.h:"");const e2=o.ed||(o.eh?o.d:"");t.end=e2?e2+(o.eh?"T"+o.eh:""):""}
 const lvTimes=ev=>{const tm=new Map((ev.times||[]).map(t=>[t.id,t]));return [...(ev.blocks||[]).filter(b=>b.timeId&&tm.get(b.timeId)).map(b=>[tm.get(b.timeId),b]),...evFreeTimes(ev).map(t=>[t,null])]};
@@ -115,7 +113,7 @@ function lcPopHTML(ev){const opts=[["","不連結"],...state.issues.map(i=>[i.id
    編輯中被撤權（存檔會失敗）時照樣畫成編輯中：草稿留在畫面上，失敗訊息在卡片上 */
 function lcLiveHTML(ev,o){
   const done=o.k==="done",ro=done||!canEdit()&&!cardEd("e",ev.id),ed=!ro&&cardEd("e",ev.id),st=done?"done":evStatus(ev),par=parentOf(ev),view=ed&&lvPane||"main";
-  const title=ed?`<input class="lc-title" data-kptitle value="${esc(ev.name)}" maxlength="500" aria-label="名稱">`:`<b class="lc-title"${ro?"":` data-kpgo="title" tabindex="0" role="button"`}>${esc(done?evName(ev):ev.name)}</b>`;   /* 完成紀錄：跟膠囊一樣帶段次（evName） */
+  const title=ed?`<input class="lc-title" data-kptitle value="${esc(ev.name)}" placeholder="請輸入文字" maxlength="500" aria-label="名稱">`:`<b class="lc-title"${ro?"":` data-kpgo="title" tabindex="0" role="button"`}>${esc(done?evName(ev):ev.name)}</b>`;   /* 完成紀錄：跟膠囊一樣帶段次（evName） */
   const fav=favBtnHTML(done?"done":"live",ev.id),rep=fav+(done?"":ro?(reportOn(ev)?'<span class="lc-rp">報告</span>':""):`<button type="button" class="lc-rep" data-evrep aria-pressed="${reportOn(ev)}">報告</button>`)+(!done&&!ro&&!ed?`<button type="button" class="lc-act del" data-lcdel>刪除</button>`:"");   /* 刪除：看得見的按鈕（不只靠拖到角落）；編輯中收起，免得跟「點外面存檔」搶。「完成」鈕 2026-11-25 拿掉（DievE：會被當成「寫完按完成」），完成只有把膠囊拖到右上角，新手引導與使用說明教這個 */
   const meta=`<span class="ev-st">${done?"完成":EV_ST[st]}</span>${staffNames(ev.staff).map(n=>`<span class="lc-tag">${esc(n)}</span>`).join("")}${done?lcWhen(ev.doneAt):lcWhen(ev.touchedAt)}${(ro||done)&&par?`<span class="lc-par">${esc(par.title)}</span>`:""}${labelChipsHTML(ev.labels)}`;
   const body=o.body!=null?o.body:view==="staff"?lcStaffHTML(ev):view==="time"?lcTimeHTML(ev):view==="place"?lcPlaceHTML(ev):lcLinesHTML(ev,ed,ro);
@@ -361,22 +359,15 @@ function lvSegTick(dir,set){
 }
 /* 時間頁：點日期、時、分（不是拖曳）＝跳出系統的月曆或時間選擇器（原生 input date／time 的 showPicker，安卓是月曆與錶盤）；選好套用到那一段。拖曳、滾輪、方向鍵、打數字照舊 */
 function tePick(sg){
-  if(performance.now()-lvDragAt<500||typeof HTMLInputElement.prototype.showPicker!=="function")return;
+  if(performance.now()-lvDragAt<500)return;
   const ev=kpEv(),t=ev&&ev.times.find(x=>x.id===sg.dataset.tid);if(!t)return;
   const k=sg.dataset.sg,isD=k==="d"||k==="ed",end=!isD&&k[0]==="e",o=teSplit(t),cur=isD?(k==="ed"?o.ed:o.d):(end?o.eh:o.h);
-  document.querySelectorAll(".te-pk").forEach(x=>x.remove());
-  const inp=document.createElement("input"),r=sg.getBoundingClientRect();
-  inp.type=isD?"date":"time";inp.className="te-pk";inp.tabIndex=-1;inp.setAttribute("aria-hidden","true");inp.value=cur||"";inp.style.left=r.left+"px";inp.style.top=r.bottom+"px";
-  const gone=()=>{clearTimeout(inp._t);inp.remove()};inp._t=setTimeout(gone,120000);
-  inp.addEventListener("cancel",gone);
-  inp.addEventListener("change",()=>{const v=inp.value;gone();if(!v)return;const e2=kpEv(),t2=e2&&e2.times.find(x=>x.id===sg.dataset.tid);if(!t2)return;const q=teSplit(t2);
+  tsPickNative(sg,isD?"date":"time",cur,v=>{const e2=kpEv(),t2=e2&&e2.times.find(x=>x.id===sg.dataset.tid);if(!t2)return;const q=teSplit(t2);   /* 系統選擇器：dialog.js 的 tsPickNative（時間膠囊共用） */
     if(k==="d"){q.d=v;if(q.ed&&q.ed<=v)q.ed=""}
     else if(k==="ed"){if(v<=q.d){kpSay("bad","結束日期要晚於開始日期");return}q.ed=v}
     else if(end){if(!q.ed&&v<=q.h){kpSay("bad","結束時間要晚於開始時間");return}q.eh=v}
     else{q.h=v;if(!q.ed&&q.eh&&q.eh<=v)q.eh=""}
     teJoin(t2,q);kpSync(e2);render();Sfx.play("roll")});
-  document.body.append(inp);
-  try{inp.showPicker()}catch(_){gone()}
 }
 /* 編輯中卡片裡的點擊（回傳 true＝處理掉了） */
 function lvEdClick(t,ev){
@@ -393,7 +384,7 @@ function lvEdClick(t,ev){
   const sg=t.closest("[data-sg]");if(sg){lvSeg={tid:sg.dataset.tid,k:sg.dataset.sg,buf:""};document.querySelectorAll(".lc-ed .sg.on").forEach(x=>x.classList.remove("on"));sg.classList.add("on");sg.focus({preventScroll:true});tePick(sg);return true}
   const set=t.closest("[data-teset]");if(set){const tt=ev.times.find(x=>x.id===set.dataset.tid);if(!tt)return true;const o=teSplit(tt),k=set.dataset.teset,d=new Date();
     if(k==="s"){const m=Math.round(d.getMinutes()/5)*5;o.h=`${pad((d.getHours()+(m===60?1:0))%24)}:${pad(m%60)}`;lvSeg={tid:tt.id,k:"h",buf:""}}
-    else if(k==="e"){const h=Math.min(23,+(o.h||"00").slice(0,2)+1);o.eh=pad(h)+":"+(o.h||"00:00").slice(3);if(!o.ed&&o.eh<=o.h)o.eh="";lvSeg={tid:tt.id,k:"eh",buf:""}}
+    else if(k==="e"){const h=Math.min(23,+(o.h||"00").slice(0,2)+1);o.eh=pad(h)+":"+(o.h||"00:00").slice(3);if(!o.ed&&o.eh<=o.h)o.eh=o.h<"23:55"?"23:55":"";lvSeg={tid:tt.id,k:"eh",buf:""}}   /* 開始在 23 點多：同一天加一小時會超過，先給 23:55（不然按了沒反應） */
     else{o.ed=addDays(o.d,1);lvSeg={tid:tt.id,k:"ed",buf:""}}
     teJoin(tt,o);kpSync(ev);render();document.querySelector(".lc-ed .sg.on")?.focus({preventScroll:true});return true}
   const clr=t.closest("[data-teclr]");if(clr){const tt=ev.times.find(x=>x.id===clr.dataset.tid);if(!tt)return true;const o=teSplit(tt),k=clr.dataset.teclr;
@@ -468,20 +459,27 @@ document.addEventListener("change",e=>{
   if(a.name==="kpStaff")ev.staff=[...box.querySelectorAll('input[name="kpStaff"]:checked')].map(x=>x.value);
 });
 /* 時間頁：滾輪調整（指標在某一段上就選它） */
-document.addEventListener("wheel",e=>{const sg=kp&&e.target.closest&&e.target.closest(".lc-ed .sg");if(!sg||!e.deltaY)return;e.preventDefault();
-  if(!lvSeg||lvSeg.tid!==sg.dataset.tid||lvSeg.k!==sg.dataset.sg){lvSeg={tid:sg.dataset.tid,k:sg.dataset.sg,buf:""}}
-  const now=performance.now();if(now-(lvSeg.w||0)<70)return;lvSeg.w=now;lvSegTick(e.deltaY<0?1:-1)},{passive:false});
-/* 時間頁：觸控時按住一段上下滑（每 18px 一格）。整個畫面不能跟著動（2026-12-07 DievE 回報）：
+/* 時間頁與時間膠囊（dialog.js 的 tsHTML：進度、完成紀錄、秘書處會議卡、對話框的日期時刻）的滾輪與上下滑：同一份。
+   sgAt＝事件落在哪一段：卡片時間頁（.lc-ed，原位編輯中）或時間膠囊（.ts-f）；sgStep＝調一格 */
+const sgAt=t=>{const sg=t&&t.closest&&t.closest(".sg[data-sg]");if(!sg)return null;
+  const f=sg.closest(".ts-f");if(f)return {sg,f,k:sg.dataset.sg};
+  return kp&&sg.closest(".lc-ed")?{sg,tid:sg.dataset.tid,k:sg.dataset.sg}:null};
+function sgStep(a,dir){if(a.f){tsTick(a.f,a.k,dir);return}
+  if(!lvSeg||lvSeg.tid!==a.tid||lvSeg.k!==a.k)lvSeg={tid:a.tid,k:a.k,buf:""};lvSegTick(dir)}
+let sgWheel=0;
+document.addEventListener("wheel",e=>{const a=e.deltaY&&sgAt(e.target);if(!a)return;e.preventDefault();
+  const now=performance.now();if(now-sgWheel<70)return;sgWheel=now;sgStep(a,e.deltaY<0?1:-1)},{passive:false});
+/* 觸控時按住一段上下滑（每 18px 一格）。整個畫面不能跟著動（2026-12-07 DievE 回報）：
    除了 .sg 的 touch-action:none，手指按下去的那個節點上再聽 touchmove 並 preventDefault——每調一格就重畫，按下的那顆按鈕會被換掉，
-   之後的 touchmove 只送給那個已經不在頁面上的節點（不會冒泡到 document），所以聽在它身上（同 lvDrag 的做法），放開就拿掉 */
+   之後的 touchmove 只送給那個已經不在頁面上的節點（不會冒泡到 document），所以聽在它身上（同 lvDrag 的做法），放開就拿掉。
+   按下時就記好是哪一組、哪一段（a），按鈕被換掉之後照樣調 */
 (()=>{let d=null;
   const tm=e=>{if(e.cancelable)e.preventDefault()};
   const stop=()=>{if(d&&d.tg){d.tg.removeEventListener("touchmove",tm);d.tg.removeEventListener("touchend",stop);d.tg.removeEventListener("touchcancel",stop)}d=null};
-  document.addEventListener("touchstart",e=>{const sg=e.touches.length===1&&kp&&e.target.closest&&e.target.closest(".lc-ed .sg");if(!sg)return;stop();const tg=e.target;
-    d={sg,tg,y:e.touches[0].clientY,n:0};tg.addEventListener("touchmove",tm,{passive:false});tg.addEventListener("touchend",stop);tg.addEventListener("touchcancel",stop)},{passive:true});
+  document.addEventListener("touchstart",e=>{const a=e.touches.length===1&&sgAt(e.target);if(!a)return;stop();const tg=e.target;
+    d={a,tg,y:e.touches[0].clientY,n:0};tg.addEventListener("touchmove",tm,{passive:false});tg.addEventListener("touchend",stop);tg.addEventListener("touchcancel",stop)},{passive:true});
   addEventListener("pointermove",e=>{if(!d||e.pointerType!=="touch")return;const n=Math.trunc((d.y-e.clientY)/18);if(n===d.n)return;
-    if(!lvSeg||lvSeg.tid!==d.sg.dataset.tid||lvSeg.k!==d.sg.dataset.sg)lvSeg={tid:d.sg.dataset.tid,k:d.sg.dataset.sg,buf:""};
-    const step=n>d.n?1:-1;d.n=n;d.moved=true;lvDragAt=performance.now();lvSegTick(step)});
+    const step=n>d.n?1:-1;d.n=n;d.moved=true;lvDragAt=performance.now();sgStep(d.a,step)});
 })();
 /* 整理這張卡片（存檔前）：去掉前後空白、名稱網址都空的超連結不留、時間行的文字寫進時間標記的名稱。
    一律以 blocks 為準：trim 之後先用 blocks 重新攤平 desc，再 evBlocksFix（03 審查 P0-1） */

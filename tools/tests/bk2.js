@@ -96,7 +96,7 @@ const XSS='<img src=x onerror="window.__xss=1">';
 
   /* ---------- 3. 開放時段 ---------- */
   const addWin=async(p,date,st,et)=>{await p.click('#bkPanel [data-bk=wadd]');await p.waitForSelector('#dlgForm [name=date]');
-    await p.fill('#dlgForm [name=date]',date);await p.fill('#dlgForm [name=st]',st);await p.fill('#dlgForm [name=et]',et);await p.click('#dlgForm [data-act=ok]');await p.waitForTimeout(500)};
+    await p.evaluate(v=>tsSet(document.querySelector('#dlgForm [name=date]').closest('.ts-f'),v),date);await p.fill('#dlgForm [name=st]',st);await p.fill('#dlgForm [name=et]',et);await p.click('#dlgForm [data-act=ok]');await p.waitForTimeout(500)};
   await addWin(pa,day,'14:10','16:00');
   ok(await pa.evaluate(()=>!$('#dlgForm .dlg-err').hidden&&/整點或半點/.test($('#dlgForm .dlg-err').textContent)),'14:10 開始：對話框提示要整點或半點');
   await pa.fill('#dlgForm [name=st]','16:00');await pa.fill('#dlgForm [name=et]','15:00');await pa.click('#dlgForm [data-act=ok]');await pa.waitForTimeout(300);

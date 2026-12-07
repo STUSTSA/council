@@ -349,7 +349,8 @@ button.add-row:hover{color:var(--ink);transform:none;box-shadow:none}
 .lc-title{flex:0 1 auto;min-width:0;font-size:19px;font-weight:700;line-height:1.35;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:8px}
 b.lc-title[data-kpgo]{cursor:text}
 b.lc-title[data-kpgo]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-input.lc-title{flex:1;width:auto;margin:0 -8px;padding:2px 8px;border:0;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+input.lc-title{flex:1;width:auto;margin:0 -8px;padding:2px 8px;border:0;background:transparent}   /* 卡片標題編輯中不加框（2026-12-07 DievE）；空的時候提示字「請輸入文字」半透明 */
+input.lc-title::placeholder{color:inherit;opacity:.5}
 input.lc-title:focus{outline:none}
 .lc-cnt{flex:none;min-width:32px;height:22px;min-height:22px;padding:0 9px;border:0;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--ink);font-size:11.5px;line-height:1}
 .lc-back{flex:none;display:grid;place-items:center;width:42px;height:42px;min-height:42px;margin-left:-8px;padding:0;border:0;border-radius:50%}
@@ -472,7 +473,8 @@ a.lnk{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-r
 .lc-pop button{min-height:40px;padding:0 16px;border:0;border-radius:var(--r-md);text-align:left;font-size:14px;transition:background-color var(--mo-fast) var(--mo-out),transform .24s var(--mo-spring)}
 .lc-pop button[aria-selected="true"]{background:var(--blk2);font-weight:700}
 /* --- 人、時間、地點頁（卡片內容換成那一頁）：人＝負責人勾選膠囊；時間＝每個時間行一組（日期、時：分、結束、可加結束日期；選到的那一段實心）；
-   地點＝地點欄＋「地」標籤快速選項 --- */
+   地點＝地點欄＋「地」標籤快速選項。
+   時間膠囊（.te-pl、.sg、.te-cx、虛線 .dsh）也給 dialog.js 的 tsHTML 用：進度期間、完成日期、秘書處會議卡與完成紀錄的時間標記、對話框的日期（2026-12-07 起同一套，.ts-f 一組＝隱藏欄＋膠囊） --- */
 .pg-ppl{display:grid;align-content:start;gap:12px;min-height:150px}
 .pg-ppl h4{margin:0;font-size:14px;font-weight:700;letter-spacing:.1em}
 .lc .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -493,6 +495,9 @@ button.te-pl.plus{min-width:70px;justify-content:center;font-size:18px}
 .te-cx .ico{width:10px;height:10px;stroke-width:2.4}
 .te-pl:hover .te-cx,.te-pl:focus-within .te-cx{opacity:1}
 @media (pointer:coarse){.te-cx{opacity:1}}
+.ts-f{display:inline-flex}
+.ts-f.bad .te-pl{box-shadow:0 0 0 1.5px var(--red)}   /* 存回時日期不合（結束早於開始、沒填完成日期）：events.js 的 fldApply */
+.ts-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}   /* 對話框裡的日期欄（dialog.js 的 fieldHTML） */
 .te-plc{width:min(20em,100%);height:36px;padding:0 16px;border:1.5px dashed var(--acc2);border-radius:999px;background:transparent}
 .te-plc:focus{outline:none;border-style:solid}
 .te-chip{height:36px;min-height:36px;padding:0 16px;border:0;border-radius:999px;background:var(--blk2);color:var(--muted);font-size:13.5px}
@@ -609,7 +614,17 @@ body:not(.authed) .ev-edrow,body.edit .ev-edrow{display:none}
 .evf-v .tags{gap:4px}
 .evf.open{position:relative;z-index:3;grid-template-columns:minmax(0,1fr);gap:8px;margin:6px 0;padding:10px 12px 12px;border:1px solid transparent;border-radius:var(--r-md);background:var(--bg);animation:fadeSlide .28s var(--ease) both}   /* z-index：打開的欄位疊在下面幾列上，下拉清單才不會被後面的欄位文字穿過去（母議題選單看不清楚的原因） */
 .evf-ed{display:grid;gap:8px;min-width:0}
+/* 欄位的輸入框（2026-12-07，DievE：舊的方框很醜，改成跟時間頁同一種膠囊）：有字＝淡強調色實心膠囊、空的＝虛線膠囊、打字中＝實線；多行說明是圓角框。
+   名稱欄（.evf-tt）不加框：粗體大字，空的時候提示字「請輸入文字」半透明 */
 .evf-ed input,.evf-ed textarea{width:100%}
+.evf-ed input:not([type]):not(.evf-tt),.evf-ed textarea{min-height:36px;padding:0 16px;border:1.5px solid transparent;border-radius:999px;background:color-mix(in srgb,var(--acc2) 12%,var(--blk));color:var(--ink);transition:border-color var(--mo-fast) var(--mo-out),background-color var(--mo-fast) var(--mo-out)}
+.evf-ed textarea{padding:8px 16px;border-radius:var(--r-md)}
+.evf-ed input:not([type]):not(.evf-tt):placeholder-shown,.evf-ed textarea:placeholder-shown{border:1.5px dashed var(--acc2);background:transparent}
+.evf-ed input:not([type]):not(.evf-tt):focus,.evf-ed textarea:focus{outline:none;border-style:solid;border-color:var(--acc2)}
+.evf-ed input.evf-tt{padding:2px 0;border:0;border-radius:0;background:transparent;font-size:16px;font-weight:700}
+.evf-ed input.evf-tt:focus{outline:none}
+.evf-ed input.evf-tt::placeholder{color:inherit;opacity:.5}
+.evf-ed input.evf-tt.bad{box-shadow:inset 0 -1.5px 0 var(--red)}
 .evf-ed input.bad,.evf-ed textarea.bad{border-color:var(--red)}
 .evf-ed .fld,.evf-ed fieldset.multi{margin:0}
 .evf-hint{font-size:11.5px}
@@ -769,10 +784,11 @@ a.doc-pill:active{scale:.96}
 .bk-foot{margin-top:12px}
 
 /* ===== 點名（秘書處會議分頁的 #attPanel，attendance.js；07。2026-12-06 重排） =====
-   標題列只有一顆「管理」。點名頁：一行人數（.at-line）→ 一個部門一段、每人一顆按鈕（.at-grid／.at-m）→「其餘 N 人都出席」「匯出 PDF」（.at-go）。
-   長按一個人跳出的三格（.at-pk，掛在 body、fixed）：出席｜請假｜缺席，手指滑到的那一格＝.hi。
+   標題列只有一顆「管理」。點名頁：上面一塊（.at-top：大數字出席／應到、請假缺席、一條進度條 .at-prog、還沒點任何人時一行提示）→ 一個部門一段（.at-g）、每人一顆按鈕（.at-grid／.at-m）→「其餘 N 人都出席」「匯出 PDF」（.at-foot／.at-go）。
+   人的按鈕（第二版，DievE：很醜）：姓名＋職稱，右邊的小字只有點過才出現（出席、請假、缺席），沒點＝什麼都不寫；長按中（.hold）慢慢縮一點。
+   長按跳出的膠囊（.at-pk，掛在 body、fixed）：出席｜請假｜缺席，底塊（.at-pk-th）跟著手指走，.snap＝吸到某一格（有彈性過渡），經過的那一格字反白（.hi）；.out＝淡出。
    管理頁、之前的點名：一列一件事（.at-menu／.at-row）。名冊頁：上面一列按鈕（.at-bar）＋每人一顆按鈕。統計頁（.at-rows／.at-r）：一人一列＝姓名職稱、出席請假缺席次數、出席率。
-   狀態材質照 DESIGN-next 第三節：出席＝實心、請假＝外框、缺席＝斜紋、還沒點＝平面。手機兩欄、桌面自動多欄，按鈕高 52px 方便單手連點；顏色全用變數，深色不另寫。 */
+   狀態材質照 DESIGN-next 第三節：出席＝實心、請假＝外框、缺席＝淡紅底紅字（紅色只用在缺席這種「有問題」的狀態）、還沒點＝平面。手機兩欄、桌面自動多欄，按鈕高 52px 方便單手連點；顏色全用變數，深色不另寫。 */
 .at-panel[hidden]{display:none}
 .at-st{margin:0 0 12px;font-size:12.5px;line-height:1.6}
 .at-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
@@ -783,25 +799,40 @@ a.doc-pill:active{scale:.96}
 .at-row[aria-selected=true] small{color:inherit;opacity:.75}
 .at-menu{display:grid;gap:6px}
 .at-back{margin-bottom:10px}
-.at-line{display:flex;align-items:baseline;gap:14px;margin:2px 2px 6px;font-size:12.5px;color:var(--muted)}
-.at-line span:first-child{margin-right:auto}
-.at-line b{margin-right:4px;font-size:28px;font-weight:300;line-height:1;color:var(--ink)}
-.at-line i{font-style:normal;color:var(--ink)}
-.at-go{width:100%;min-height:48px;margin-top:16px;border-radius:999px;font-size:14.5px}
-.at-go+.at-go{margin-top:8px}
-.at-pk{position:fixed;z-index:60;display:flex;gap:4px;padding:6px;border-radius:999px;background:var(--pop);box-shadow:0 10px 30px var(--stack-sh);animation:at-pk var(--mo-fast) var(--mo-out)}
-.at-pk button{min-width:76px;min-height:48px;padding:0 14px;border-radius:999px;border-color:transparent;font-size:15px;transition:background-color var(--mo-fast) var(--mo-out),color var(--mo-fast) var(--mo-out),transform var(--mo-fast) var(--mo-out)}
-.at-pk button[aria-checked=true]{box-shadow:inset 0 0 0 1.5px var(--ink)}
-.at-pk button.hi{background:var(--ink);color:var(--blk);transform:scale(1.06)}
-@keyframes at-pk{from{opacity:0;transform:translateY(8px) scale(.9)}}
-.at-h{display:flex;align-items:baseline;gap:8px;margin:16px 0 8px;font-size:13.5px;font-weight:600;letter-spacing:.06em}
+.at-top{display:grid;grid-template-columns:1fr auto;align-items:end;gap:10px 12px;margin:2px 0 4px}
+.at-big{display:flex;align-items:baseline;gap:6px;margin:0;font-size:13px;color:var(--muted)}
+.at-big b{font-size:40px;font-weight:300;line-height:.9;color:var(--ink)}
+.at-meta{margin:0 0 3px;font-size:12.5px;color:var(--muted)}
+.at-meta i{font-style:normal;color:var(--ink)}
+.at-prog{grid-column:1/-1;display:flex;gap:3px;height:6px}
+.at-prog i{flex-basis:0;min-width:0;border-radius:3px;background:var(--ink);transition:flex-grow var(--mo-slow) var(--mo-out)}
+.at-prog i.lv{background:none;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.at-prog i.ab{background:var(--late)}
+.at-prog i.no{background:var(--blk2)}
+.at-prog i[style*="flex-grow: 0"]{margin-left:-3px}   /* 數量 0 的那一段不佔間隔 */
+.at-hint{grid-column:1/-1;margin:0;font-size:12px;color:var(--muted)}
+.at-foot{display:grid;gap:8px;margin-top:18px}
+.at-foot:empty{display:none}
+.at-go{width:100%;min-height:50px;border-radius:999px;font-size:15px}
+.at-pk{--seg:84px;position:fixed;z-index:60;display:grid;grid-template-columns:repeat(3,var(--seg));padding:6px;border-radius:999px;background:var(--pop);box-shadow:0 0 0 1px var(--hair),0 14px 36px var(--stack-sh);touch-action:none;animation:at-pk-in .24s var(--mo-spring)}
+.at-pk.out{opacity:0;transform:scale(.92);transition:opacity .18s var(--mo-out),transform .18s var(--mo-out)}
+.at-pk-th{position:absolute;top:6px;left:0;width:var(--seg);height:calc(100% - 12px);border-radius:999px;background:var(--ink);opacity:0;transition:opacity var(--mo-fast) var(--mo-out)}
+.at-pk-th.snap{transition:opacity var(--mo-fast) var(--mo-out),transform .26s var(--mo-spring)}
+.at-pk button{position:relative;min-height:50px;padding:0;border:0;border-radius:999px;background:none;font-size:15.5px;letter-spacing:.08em;transition:color .14s var(--mo-out)}
+.at-pk button:hover{transform:none;background:none}
+.at-pk button.hi{color:var(--blk)}
+@keyframes at-pk-in{from{opacity:0;transform:scale(.8)}}
+@media (prefers-reduced-motion:reduce){.at-pk,.at-pk-th.snap,.at-prog i{animation:none;transition:none}}
+.at-h{display:flex;align-items:baseline;gap:8px;margin:20px 0 8px;font-size:13.5px;font-weight:600;letter-spacing:.06em}
 .at-h .num{font-size:12px;font-weight:400;color:var(--muted)}
-.at-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.at-m{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:6px 14px;border-radius:var(--r-sm);border-color:transparent;background:var(--blk2);text-align:left;transition:background-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out),box-shadow var(--mo-base) var(--mo-out),transform .22s var(--ease)}
+.at-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+.at-m{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;padding:8px 14px 8px 16px;border-radius:var(--r-md);border-color:transparent;background:var(--blk2);text-align:left;transition:background-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out),box-shadow var(--mo-base) var(--mo-out),transform .22s var(--ease)}
 .at-m:active{transform:scale(.97)}
-.at-m .nm{display:flex;flex-direction:column;min-width:0;font-size:14.5px;line-height:1.3;overflow-wrap:anywhere}
-.at-m small{font-size:11.5px;color:var(--muted);letter-spacing:.06em}
-.at-m i{flex:none;font-style:normal;font-size:12px;letter-spacing:.06em;color:var(--muted)}
+.at-m.hold{transform:scale(.94);transition:transform .32s cubic-bezier(.3,0,.6,1)}
+.at-m .nm{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:15px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.at-m small{font-size:11.5px;font-weight:400;color:var(--muted);letter-spacing:.06em}
+.at-m i{flex:none;font-style:normal;font-size:12px;letter-spacing:.08em;color:var(--muted)}
+.at-m i:empty{display:none}
 .at-m.off{opacity:.5}
 .at-rows{display:grid;gap:6px}
 .at-r{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 14px;border-radius:var(--r-sm);background:var(--blk2)}
@@ -813,7 +844,9 @@ a.doc-pill:active{scale:.96}
 .at-m.on{background:var(--ink);color:var(--blk)}
 .at-m.on small,.at-m.on i{color:inherit;opacity:.75}
 .at-m.lv{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink)}
-.at-m.ab{background:repeating-linear-gradient(-45deg,var(--blk2) 0 7px,transparent 7px 14px);box-shadow:inset 0 0 0 1px var(--hair)}
+.at-m.lv i{color:var(--ink)}
+.at-m.ab{background:color-mix(in srgb,var(--late) 12%,var(--blk2))}
+.at-m.ab i{color:var(--late)}
 
 /* ===== 時間甘特圖 ===== */
 /* 進度頁標題列（shell.js 的 .pg-head；DESIGN-next 第八節、模擬頁 TIMELINE；ui-09）：英文小標＋「進度」，右邊全部／上學期／下學期（液態分段切換，樣式在「液態分段切換」段）、
@@ -906,7 +939,8 @@ a.doc-pill:active{scale:.96}
    可以改的時候名稱本身可以點（b[data-iname-go]），點了原地換成輸入框；輸入框往左右各撐 8px，字的位置不動 */
 b.card-title[data-iname-go]{cursor:text;border-radius:8px}
 b.card-title[data-iname-go]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-input.card-title{width:auto;margin:-2px -8px;padding:2px 8px;border:0;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+input.card-title{width:auto;margin:-2px -8px;padding:2px 8px;border:0;background:transparent}   /* 同即時回報卡標題：不加框、空的時候「請輸入文字」半透明 */
+input.card-title::placeholder{color:inherit;opacity:.5}
 input.card-title:focus{outline:none}
 input.card-title.bad{box-shadow:inset 0 0 0 1.5px var(--red)}
 .hpct{line-height:1;font-family:"DM Sans",sans-serif;font-weight:300;font-size:30px;letter-spacing:-.01em;color:var(--tone-ink,var(--ink));white-space:nowrap}
@@ -1982,7 +2016,7 @@ span.gd-srow{opacity:.45}
 .gd-agp{overflow:auto;margin:0 4px 4px;padding:18px 18px;font-size:12px}
 .gd-agh{margin-top:6px;font-size:13.5px;font-weight:700}
 .gd-agp .gd-late{font-style:normal;font-weight:700}
-/* 秘書處點名：一行人數、兩欄名字鈕（出席實心、請假外框、缺席斜紋、還沒點平面，同真的點名卡）、長按跳出的三格 */
+/* 秘書處點名：一行人數、兩欄名字鈕（出席實心、請假外框、缺席淡紅底紅字、還沒點平面，同真的點名卡）、長按跳出的三格 */
 .gd-atn{display:flex;align-items:baseline;gap:4px;margin:0;font-size:13px}
 .gd-atn .num{font-size:26px;font-weight:300;line-height:1}
 .gd-atn small{margin-left:auto;color:var(--muted);font-size:12px}
@@ -1993,7 +2027,7 @@ span.gd-srow{opacity:.45}
 .gd-at>span{grid-row:1/3;grid-column:2;font-size:11.5px;opacity:.75}
 .gd-at[data-v=present]{background:var(--ink);color:var(--bg)}
 .gd-at[data-v=leave]{background:none;box-shadow:inset 0 0 0 1.5px var(--ink)}
-.gd-at[data-v=absent]{background:repeating-linear-gradient(135deg,var(--blk2) 0 7px,var(--blk) 7px 14px);box-shadow:inset 0 0 0 1.5px var(--hair)}
+.gd-at[data-v=absent]{background:color-mix(in srgb,var(--late) 12%,var(--blk2));color:var(--late)}
 .gd-atm{position:absolute;left:50%;bottom:calc(100% + 6px);z-index:5;display:none;translate:-50% 0;padding:4px;border-radius:999px;background:var(--pop);box-shadow:var(--pop-sh);font-style:normal}
 .gd-at.gd-drag .gd-atm{display:flex;animation:gdPop var(--mo-base) var(--mo-spring) both}
 .gd-atm em{display:grid;place-items:center;width:64px;height:36px;border-radius:999px;color:var(--ink);font-size:13px;font-style:normal;transition:background var(--mo-fast),color var(--mo-fast)}
