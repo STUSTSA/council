@@ -43,10 +43,12 @@ await p.click('#cardDetail [data-ifpen="dates"]');await R();
 ok(await p.evaluate(id=>state.issues.find(i=>i.id===id).note,iid)==='新的進度說明',tag+' 點別欄時先存回');
 ok(await p.$eval('#cardDetail .evf.open',e=>e.dataset.iffk)==='dates',tag+' 期間欄打開');
 /* 期間：結束早於開始擋下 */
-await p.fill('#cardDetail .evf.open [data-e="start"]','2026-11-20');await p.fill('#cardDetail .evf.open [data-e="end"]','2026-11-10');
+/* 日期是時間膠囊（dialog.js 的 tsHTML，值在隱藏欄）：用 tsSet 填，跟點選擇器選好一樣 */
+const tsFill=(sel,v)=>p.evaluate(([sel,v])=>tsSet(document.querySelector(sel).closest('.ts-f'),v),[sel,v]);
+await tsFill('#cardDetail .evf.open [data-e="start"]','2026-11-20');await tsFill('#cardDetail .evf.open [data-e="end"]','2026-11-10');
 await p.click('#cardDetail .evf.open [data-iffx="ok"]');await R();
 ok(!!(await p.$('#cardDetail .evf.open[data-iffk="dates"]')),tag+' 結束早於開始：停在原欄');
-await p.fill('#cardDetail .evf.open [data-e="end"]','2026-12-10');await p.click('#cardDetail .evf.open [data-iffx="ok"]');await R();
+await tsFill('#cardDetail .evf.open [data-e="end"]','2026-12-10');await p.click('#cardDetail .evf.open [data-iffx="ok"]');await R();
 it=await p.evaluate(id=>state.issues.find(i=>i.id===id),iid);
 ok(it.start==='2026-11-20'&&it.end==='2026-12-10',tag+' 期間存回');
 /* 超連結：新增、刪除 */
@@ -73,7 +75,7 @@ const openDone=async id=>{if(await p.evaluate(()=>!!dnOpen)){await p.keyboard.pr
 const scope=async id=>'.lc:not(.lc-ghost)';
 const edit=async id=>{const sc=await scope(id);await p.click(`${sc} .card-edit-btn`);await p.waitForTimeout(700);return scope(id)};
 await openDone(eid);let S=await edit(eid);
-await p.click(`${S} [data-ifpen="done"]`);await R();await p.fill(`${S} .evf.open [data-e="done"]`,'2026-11-01');await p.click(`${S} .evf.open [data-iffx="ok"]`);await R();
+await p.click(`${S} [data-ifpen="done"]`);await R();await tsFill(`${S} .evf.open [data-e="done"]`,'2026-11-01');await p.click(`${S} .evf.open [data-iffx="ok"]`);await R();
 ok(await p.evaluate(id=>state.events.find(e=>e.id===id).doneAt,eid)==='2026-11-01',tag+' 完成紀錄：即時回報完成日期');
 S=await scope(eid);
 await p.click(`${S} [data-ifpen="issue"]`);await R();
