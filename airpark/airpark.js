@@ -86,9 +86,9 @@ async function intro(){
   const A=(el,kf,o)=>{if(reduceMotion())return null;const a=el.animate(kf,{fill:"backwards",...o});introAnims.push(a);return a};
   const wash=document.createElement("div");wash.className="wash";stage.prepend(wash);
   A(wash,[{opacity:1},{opacity:0}],{duration:700,easing:"linear",fill:"forwards"});
-  $$(".palm",stage).forEach((p,i)=>A(p,[{transform:`${i?"scaleX(-1) ":""}translateX(${i?"":"-"}40%) rotate(-12deg)`,opacity:0},{transform:i?"scaleX(-1)":"none",opacity:.85}],{duration:900,easing:MO.out,delay:250+i*120}));
+  $$(".palm",stage).forEach((p,i)=>A(p,[{transform:`translateX(${i?"":"-"}40%) rotate(${i?12:-12}deg)`,opacity:0},{transform:"none",opacity:.9}],{duration:900,easing:MO.out,delay:250+i*120}));
   $$(".cloud",stage).forEach((c,i)=>A(c,[{transform:"translateY(40%) scale(.6)",opacity:0},{transform:"translateY(-4%) scale(1.04)",opacity:1,offset:.7},{transform:"none",opacity:1}],{duration:900,easing:MO.out,delay:300+i*110}));
-  $$(".ch",stage).forEach((c,i)=>A(c,[{transform:"scale(0,0)",opacity:0},{transform:"scale(1.25,.7)",opacity:1,offset:.45},{transform:"scale(.88,1.18)",offset:.7},{transform:"scale(1.04,.96)",offset:.86},{transform:"none",opacity:1}],{duration:720,easing:"ease-out",delay:900+i*110}));
+  $$(".lp",stage).forEach((c,i)=>A(c,[{transform:"scale(0,0)",opacity:0},{transform:"scale(1.25,.7)",opacity:1,offset:.45},{transform:"scale(.88,1.18)",offset:.7},{transform:"scale(1.04,.96)",offset:.86},{transform:"none",opacity:1}],{duration:760,easing:"ease-out",delay:850+i*130}));
   $$("#ttlSub span").forEach((s,i)=>A(s,[{transform:"translateY(110%)"},{transform:"none"}],{duration:520,easing:MO.out,delay:1800+i*90}));
   const mIn=A(mSvg,[{transform:"translateY(140%) scale(.8,1.2)"},{transform:"translateY(-18%) scale(.92,1.1)",offset:.55},{transform:"translateY(0) scale(1.18,.82)",offset:.75},{transform:"scale(.96,1.04)",offset:.9},{transform:"none"}],{duration:900,easing:"ease-out",delay:2000});
   try{await Promise.all(introAnims.map(a=>a.finished))}catch(_){}
@@ -130,7 +130,7 @@ async function celebrate(){
   for(let i=0;i<14;i++){const a=(i/14)*Math.PI*2;setTimeout(()=>puff(W/2+Math.cos(a)*40,H*.55+Math.sin(a)*40),i*25)}
   $$(".cloud",stage).forEach((c,i)=>anim(c,[{transform:"none"},{transform:`translate(${(i%2?1:-1)*30}%,-10%) scale(1.5)`,opacity:0}],{duration:900,easing:MO.in,delay:300,fill:"forwards"}));
   anim(mSvg,[{transform:"none"},{transform:"scale(1.3,1.3)"},{transform:"translateY(-30%) scale(1.1)",opacity:0}],{duration:800,easing:MO.out,delay:200,fill:"forwards"});
-  anim($("#ttl"),[{transform:"translateX(-50%) translateY(-6vh) scale(.72)"},{transform:"translateX(-50%) translateY(-6vh) scale(.95)"}],{duration:600,easing:MO.spring,fill:"forwards"});
+  anim($("#ttl"),[{transform:"translateX(-50%) scale(.78)"},{transform:"translateX(-50%) scale(1)"}],{duration:600,easing:MO.spring,fill:"forwards"});
   await wait(reduceMotion()?0:1100);
   toWaiver();
 }
