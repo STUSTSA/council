@@ -307,12 +307,10 @@ async function agPull(){
   if(n)agChanged();renderAgenda();
   toast((n?`已放進 ${n} 個部門的週報`:"沒有新的週報要放")+(miss.length?`；還沒交：${miss.join("、")}`:"；每個部門都交了"));
 }
-/* 存成 PDF：用瀏覽器列印另存（跟工作報告同一種做法；列印樣式在 board.css「行政會議資料」段），檔名＝行政會議資料_日期 */
-function agPrint(){
-  const t=document.title,back=()=>{document.title=t;removeEventListener("afterprint",back)};
-  document.title=`行政會議資料_${AG.doc.date.replaceAll("-","")}`;addEventListener("afterprint",back);
-  try{window.print()}catch(_){dispatchEvent(new Event("afterprint"));toast("這個環境不能列印：請用瀏覽器打開網站再匯出")}
-}
+/* 存成 PDF：用 util.js 的 printDoc（瀏覽器列印另存；App 走系統列印），列印樣式在 board.css「行政會議資料」段。
+   檔名照秘書處正式檔的命名（DievE 2026-12-07 給的範例）：【第八次行政會議｜會議資料】 南臺科大學生會 STUSTSA；會議名稱就是封面上的標題（沒改過＝行政會議） */
+const agFileName=d=>`【${String(d.title||"行政會議").replace(/[\\/:*?"<>|]/g," ").trim()||"行政會議"}｜會議資料】 南臺科大學生會 STUSTSA`;
+function agPrint(){printDoc(agFileName(AG.doc))}
 const agProjects=()=>[];   /* 活動專案：活動部專案卡片（另一個工作）做好後，回傳 [{id,name,text}]；現在沒有資料 */
 /* 上次決議追蹤：議程最前面列「日期更早、而且有寫決議的最近一份議程」的各部門決議（沒有決議的部門不列）；存的時候把那份存成 a.prev 快照 */
 function agPrev(date){
@@ -346,8 +344,8 @@ const agList=a=>agPresOn(a)?a.items:a.items.filter(i=>i.dept!==AG_PRES);
 function agDocText(a){
   const L=[agText(a.date,[],agPrev(a.date),a.title,agWhen(a))],mn=[];
   const list=agList(a);
-  list.forEach(it=>{   /* 各部門工作報告：週報文字，再接要報告的卡片（編號、名稱、說明） */
-    const tx=String(it.text||"").trim(),rows=agEvs(it.dept).map((e,i)=>{const c=agCardView(it,e),meta=[c.par?"母議題："+c.par:"",c.times,c.staff?"專員："+c.staff:"",c.labels?"標籤："+c.labels:"",c.links?"連結："+c.links.replace(/\n/g,"、"):""].filter(Boolean);return `${i+1}. ${c.name}（${c.st}）`+[c.desc,...meta].filter(x=>String(x).trim()).map(x=>"\n   "+String(x).trim().replace(/\n/g,"\n   ")).join("")});
+  list.forEach(it=>{   /* 各部門工作報告：週報文字，再接要報告的卡片（編號、名稱、說明）；會議資料有週報文字時不另接卡片（週報已列，跟紙上一樣不重複） */
+    const tx=String(it.text||"").trim(),rows=(tx&&AG.mode!=="minutes"?[]:agEvs(it.dept)).map((e,i)=>{const c=agCardView(it,e),meta=[c.par?"母議題："+c.par:"",c.times,c.staff?"專員："+c.staff:"",c.labels?"標籤："+c.labels:"",c.links?"連結："+c.links.replace(/\n/g,"、"):""].filter(Boolean);return `${i+1}. ${c.name}（${c.st}）`+[c.desc,...meta].filter(x=>String(x).trim()).map(x=>"\n   "+String(x).trim().replace(/\n/g,"\n   ")).join("")});
     if(!tx&&!rows.length)return;L.push((tx.includes(it.deptName)?"":it.deptName+"\n")+[tx,...rows].filter(Boolean).join("\n"))});
   {const h=[a.chair?`會議主席：${a.chair}`:"",a.attend?`出席人員：${a.attend}`:""].filter(Boolean);if(h.length)L.splice(1,0,h.join("\n"))}
   list.forEach(it=>{
@@ -397,10 +395,11 @@ function agSecHTML(it,n){
   const evs=agEvs(it.dept),extra=(it.extra||[]).filter(y=>y.title);
   const empty=agEmpty(it),ag=AG.mode!=="minutes",wk=ag&&String(it.text||"").trim()?`<div class="md-wk">${agWkHTML(it)}</div>`:"",late=ag&&!empty&&agLate(it);   /* 沒有報告事項可以呈現：整段紅色警示；要補內容在右邊「文字備註」手動輸入 */
   /* 文件上只放大標題（部門、報告事項的編號與名稱、臨時項目名稱）；說明、結論、記錄這些細部內容都在右邊區塊編輯，複製文字時才一起帶出 */
-  const cards=evs.map((e,i)=>{const c=agCardView(it,e);
+  /* 會議資料有週報文字時不再另列要報告的卡片：週報的「（一）週例行政工作回報」就是這些卡片的標題，再列一次會重複（2026-12-07 DievE 回報權益部重複）；沒有週報文字時照舊列卡片 */
+  const cards=(wk?[]:evs).map((e,i)=>{const c=agCardView(it,e);
     return `<div class="md-item${AG.card===e.id&&it.dept===AG.sel?" is-sel":""}" data-agc="${esc(e.id)}"><p class="md-it"><span class="num">${i+1}.</span> <b>${esc(c.name)}</b><span class="md-ist">${esc(c.st)}</span></p></div>`}).join("");
   return `<section class="md-sec${it.dept===AG.sel?" is-sel":""}${empty?" is-alert":""}" data-md="${esc(it.dept)}"><h5 class="md-h">${agCn(n)}、 ${esc(it.deptName)}</h5>${empty?`<p class="md-alert">${esc(it.deptName)}還沒有報告事項可以呈現<span class="md-hint">：請在右邊「文字備註」手動輸入</span>。</p>`:""}${late?`<p class="md-alert">本週週報還沒交。</p>`:""}${wk}
-    ${cards}${extra.map((y,j)=>`<div class="md-item"><p class="md-it"><span class="num">${evs.length+j+1}.</span> <b>${esc(y.title)}</b><span class="md-ist">臨時項目</span></p></div>`).join("")}</section>`;
+    ${cards}${extra.map((y,j)=>`<div class="md-item"><p class="md-it"><span class="num">${(wk?0:evs.length)+j+1}.</span> <b>${esc(y.title)}</b><span class="md-ist">臨時項目</span></p></div>`).join("")}</section>`;
 }
 const agEd=(k,v,ph,cls="")=>`<span class="md-e${cls?" "+cls:""}" data-ed="${k}" tabindex="0">${v?esc(v):agPh(ph)}</span>`;
 function agDocHTML(){

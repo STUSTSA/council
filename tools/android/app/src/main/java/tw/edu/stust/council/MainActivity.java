@@ -9,6 +9,12 @@ import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.ParcelFileDescriptor;
+import android.print.PageRange;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -235,9 +241,43 @@ public class MainActivity extends Activity {
                 + "');else if(k>0)setTimeout(function(){t(k-1)},500)})(20)", null);
     }
 
+    /**
+     * 存成 PDF：WebView 不支援網頁的 window.print()，網頁（core/js/util.js 的 printDoc）改叫 CouncilApp.print(檔名)。
+     * 這裡開系統的列印畫面（印表機選「另存為 PDF」就下載成檔案），內容就是目前的網頁、照網頁的列印樣式（@media print、@page）排。
+     * 列印畫面關掉時（印了或取消）送 afterprint 回網頁，讓網頁把畫面排回來。
+     */
+    private void printPage(String name) {
+        String job = name == null ? "" : name.replaceAll("[\\r\\n]+", " ").trim();
+        if (job.isEmpty()) job = "Working";
+        if (job.length() > 120) job = job.substring(0, 120);
+        PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
+        if (pm == null || web == null) return;
+        final PrintDocumentAdapter a = web.createPrintDocumentAdapter(job);
+        PrintDocumentAdapter wrap = new PrintDocumentAdapter() {
+            @Override
+            public void onStart() { a.onStart(); }
+
+            @Override
+            public void onLayout(PrintAttributes o, PrintAttributes n, CancellationSignal c, LayoutResultCallback cb, Bundle extras) { a.onLayout(o, n, c, cb, extras); }
+
+            @Override
+            public void onWrite(PageRange[] pages, ParcelFileDescriptor fd, CancellationSignal c, WriteResultCallback cb) { a.onWrite(pages, fd, c, cb); }
+
+            @Override
+            public void onFinish() {
+                a.onFinish();
+                if (web != null) web.evaluateJavascript("dispatchEvent(new Event('afterprint'))", null);
+            }
+        };
+        pm.print(job, wrap, new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+    }
+
     private class Bridge {
         @JavascriptInterface
         public void login() { runOnUiThread(() -> { if (onOurSite()) startLogin(); }); }
+
+        @JavascriptInterface
+        public void print(String name) { runOnUiThread(() -> { if (onOurSite()) printPage(name); }); }
 
         @JavascriptInterface
         public void themeColor(String c) {

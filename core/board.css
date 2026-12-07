@@ -1268,8 +1268,10 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 
 /* ===== 提示訊息 =====
    一律在最上層（util.js 的 toast 用 popover，蓋過底部分頁列、全螢幕卡片、設定、對話框）；不支援 popover 時靠 z-index。
-   位置在底部分頁列上面：--bar-in＝手機分頁列佔的高度（桌面是左側欄＝0）、--kb＝螢幕鍵盤高度。inset／margin／border／overflow 是蓋掉瀏覽器給 popover 的預設 */
-.toast{position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--sa-bottom) + var(--kb,0px)) 50%;margin:0;border:0;overflow:visible;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:8px 14px;font-size:13.5px;opacity:0;pointer-events:none;z-index:98;border-radius:999px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
+   位置在底部分頁列上面：--bar-in＝手機分頁列佔的高度（桌面是左側欄＝0）、--kb＝螢幕鍵盤高度。inset／margin／border／overflow 是蓋掉瀏覽器給 popover 的預設。
+   寬度＝字的寬度（width:max-content；不寫的話 left:50% 會讓它最寬只有半個畫面，長句擠成好幾行的大團，2026-12-07），最寬畫面減 32px；
+   圓角 20px：一行時就是膠囊，長句換行時是圓角方塊、字不會被圓角切到 */
+.toast{position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--sa-bottom) + var(--kb,0px)) 50%;margin:0;border:0;overflow:visible;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--ink);color:var(--bg);padding:8px 14px;font-size:13.5px;line-height:1.5;text-align:center;opacity:0;pointer-events:none;z-index:98;border-radius:20px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* ===== 處理中（防呆；util.js 的 busyRun） =====
@@ -2829,7 +2831,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-chips .wk-d[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .ag-chips .wk-d{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ag-chips .wk-d.is-alert{background:var(--prog-lo);border-color:var(--prog-lo);color:#fff}   /* 沒交報告的部門：整顆膠囊亮紅色 */
-.ag-chips .wk-d.is-alert[aria-pressed="true"]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.ag-chips .wk-d.is-alert[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px var(--bg)}   /* 選到的紅膠囊：外框環畫在膠囊裡面（畫在外面會被手機收合區的 overflow 切掉左右兩邊，2026-12-07） */
 .ag-chips .wk-d.is-drag{position:relative;z-index:3;pointer-events:none;transition:none;box-shadow:0 8px 22px color-mix(in srgb,#000 38%,transparent)}   /* 長按浮起、拖曳換報告順序 */
 .ag-pres{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--hair)}   /* 會長室要報告：部門膠囊下面一列小開關（.sw，樣式在「秘書處會議編輯的授權」段），預設關 */
 .ag-pres-t{font-size:12.5px;line-height:1.35;color:var(--muted)}
@@ -2881,7 +2883,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .md-wl.is-li{padding-left:calc(126.5 * var(--pt));text-indent:calc(-18 * var(--pt))}   /* 1. 2. 3.：編號凸出、換行對齊文字 */
 .md-wl.is-li2{padding-left:calc(144 * var(--pt));text-indent:calc(-18 * var(--pt))}   /* (1) (2)：再一層 */
 .md-wl.is-tx{padding-left:calc(126.5 * var(--pt))}
-#agOv .anim-ctl{flex-wrap:wrap;justify-content:flex-end}   /* 頁首按鈕多（一鍵生成、存成 PDF、複製文字、儲存、關閉）：手機放不下就換行 */
+#agOv .anim-ctl{flex-wrap:wrap;justify-content:flex-end}   /* 頁首按鈕多（一鍵生成、存成 PDF、複製文字、儲存、關閉）：放不下就換行；手機見下面 640px 那段 */
 @media (max-width:999px){
   .ag-wrap{grid-template-columns:minmax(0,1fr);gap:10px;height:auto}
   .ag-left{order:1}.ag-center{order:2;overflow:visible;padding:0}.ag-right{order:3}
@@ -2894,6 +2896,13 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
   .ag-rb{flex:none;overflow:visible;cursor:auto}
   .ag-rbi{flex:none;overflow:visible}
   .ag-right[data-focus]>.ag-rb .ag-rbi{opacity:1;pointer-events:auto}
+  .ag-wrap{gap:16px}
+  .ag-sheet{box-shadow:0 3px 14px rgba(0,0,0,.12)/* 例外：陰影黑 */}   /* 單欄時紙張正上方就是部門列：陰影淡、短，不在兩塊之間卡一條灰帶（2026-12-07） */
+  .ag-scroll{padding-top:10px;-webkit-mask-image:linear-gradient(transparent,#000 10px);mask-image:linear-gradient(transparent,#000 10px)}   /* 捲上去的字在分隔線下面淡出，不是被一刀切掉 */
+}
+@media (max-width:640px){
+  #agOv .anim-ctl{flex:1 1 100%;flex-wrap:nowrap;gap:6px}   /* 手機：頁首按鈕自己一整列、平分寬度，不換行也不超出右邊（不同手機字型寬度不同，2026-12-07） */
+  #agOv .anim-ctl>button{flex:1 1 0;min-width:0;padding-inline:2px}
 }
 .md-sec{position:relative;margin:0 0 calc(1 * var(--pt))}
 .md-sec::before{content:"";position:absolute;left:calc(-10 * var(--pt));top:0;bottom:0;width:3px;border-radius:2px;background:var(--ink);opacity:0;transition:opacity var(--mo-base) var(--mo-out)}   /* 右邊工具現在對著哪一段 */
