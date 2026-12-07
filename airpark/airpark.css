@@ -23,8 +23,6 @@ body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:15px/
 button[hidden],.pass[hidden],.gnote[hidden]{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 button{font:inherit;cursor:pointer;border:1px solid var(--hair);background:var(--blk);color:var(--ink);min-height:40px;border-radius:999px;padding:7.35px 18px 6.65px;display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.2;white-space:nowrap;-webkit-user-select:none;user-select:none;transition:transform .22s var(--mo-out),opacity .2s,background-color .2s,color .2s}
-button.primary{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:500}
-button.ghost{background:transparent;border-color:color-mix(in srgb,var(--pri-ink) 60%,transparent);color:var(--pri-ink)}
 @media (hover:hover){button:hover{transform:scale(1.05)}}
 button:active{transform:scale(.96)}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -112,10 +110,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 
 /* ===== 頁面共用（切結書、票根頁） ===== */
 .page{max-width:1100px;margin:0 auto;padding:calc(72px + var(--sa-top)) max(16px,var(--sa-right)) calc(40px + var(--sa-bottom)) max(16px,var(--sa-left))}
-.sec-h{margin:0;font-size:clamp(20px,2.2vw,24px);font-weight:700;letter-spacing:.08em;line-height:1.25}
-.sec-h[data-en]::before{content:attr(data-en);display:block;font-family:"DM Sans",sans-serif;font-size:10.5px;font-weight:400;letter-spacing:.22em;line-height:1.5;color:var(--muted)}
-.blk{padding:20px;border-radius:var(--r-lg);background:var(--blk)}
-.stack{display:grid;gap:14px}
 .fx{will-change:transform}
 /* 英文小標（原稿副標的 LINE Seed TW，字距拉開）、數字（Rubik） */
 .en{font-family:"LINE Seed TW","DM Sans",sans-serif;font-weight:700;letter-spacing:.2em}
