@@ -2794,10 +2794,11 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 
 /* ===== 行政會議資料（meeting.js 的 renderAgenda；2026-11-23 第四版：白紙文件預覽＋左右工具，跟工作報告預覽同一個感覺） =====
    「會議」分頁只有「會議資料」「點名」兩個區塊（2026-12-06 起沒有「會議記錄」入口）：會議資料是入口卡（.ag-entry／.ag-peek，一張白紙縮圖），點了打開自己一頁（#agOv，外殼樣式跟工作報告預覽 .rpt-ov 同一條規則），頁裡有文件預覽與左右工具、下面是會議報告事項與各部門週報（.ag-more）。
-   頁首列：「複製文字」「存到雲端」「儲存」「關閉」。三欄（.ag-wrap）：左 .ag-left（切換會議、加入部門報告）、中 .ag-paper（白紙，配色變數跟工作報告的白紙同一組，見「工作報告」段）、右 .ag-right（目前選到那一段的工具）；
-   編輯頁排版照 DievE 畫的：最左窄欄（.ag-left：會議與部門膠囊）、中間白紙（.ag-center／.ag-paper）、右邊上下兩塊（.ag-right 裡的 .ag-rb：文字備註、卡片編輯）；三欄各自捲動，高度跟視窗。
+   頁首列：「複製文字」「存到雲端」「儲存」「關閉」。三欄（.ag-wrap）：左 .ag-left（切換會議、加入部門報告）、中 .ag-right（目前選到那一段的編輯）、右 .ag-paper（白紙，配色變數跟工作報告的白紙同一組，見「工作報告」段）；
+   編輯頁排版照 DievE 畫的：最左窄欄（.ag-left：會議與部門膠囊）、中間編輯（.ag-right 裡的 .ag-rb：文字備註、卡片編輯）、最右白紙預覽（.ag-center／.ag-paper）；三欄各自捲動，高度跟視窗。
+   （2026-12-08 DievE：文件應該在最右方預覽、編輯移到中間——shell.js 裡 .ag-right 排在 .ag-center 前面，格線照順序放；class 名稱沿用舊的位置名，沒改，免得動到程式與測試。）
    右邊兩塊平常 1:5，點哪一塊哪一塊放大（#agRight 的 data-focus，flex-grow 過渡）。要改的地方（.md-e）平常看起來就是文字，滑過淡底色提示、點了就地變輸入框（.md-in），點別處／Enter／Esc 收回。
-   手機（1000px 以下）：單欄，左欄收成一列可展開的標題（.ag-tg，grid-template-rows 0fr↔1fr 展開），白紙在中間、右邊兩塊在白紙下面，不放大縮小。 */
+   手機（1000px 以下）：單欄，左欄收成一列可展開的標題（.ag-tg，grid-template-rows 0fr↔1fr 展開），白紙在中間、編輯在白紙下面（用 order 排，跟 shell.js 的順序無關），不放大縮小。 */
 #agDrive[hidden]{display:none}   /* 還沒設定雲端硬碟時藏起來（.icon 的 display 會蓋過 hidden 屬性） */
 .ag-entry .panel-head{margin-bottom:10px}
 #agOv[data-mode="agenda"] .ag-cardbox,#agOv[data-mode="minutes"] :is(#agPull,#agPdf){display:none}   /* 會議資料（合併議程）只有一塊右欄；會議記錄才有卡片編輯 */
@@ -2852,7 +2853,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
    版面：上 64pt、下 56pt、左右 42pt（跟 @page agenda 一樣）；頁首（機密文件章、單位｜會議名稱 會議資料、民國日期）與頁尾（頁碼、左下學生會標誌）
    螢幕上畫在每張紙裡（.ag-hd、.ag-ft），列印時改用紙張邊界（meeting.js 的 agPageCss 產生 @page 邊界框，每一頁都有），封面只有左下大標誌。 */
 .ag-paper{max-width:210mm;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;container-type:inline-size;--pt:max(calc(100cqw / 595.32),.8px);color:var(--ink);--blk2:#f1f1f4;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
-.ag-sheet{position:relative;box-sizing:border-box;min-height:calc(841.92 * var(--pt));padding:calc(26 * var(--pt)) calc(42 * var(--pt)) calc(56 * var(--pt));font-size:calc(11 * var(--pt));line-height:1.65;border-radius:4px;background:var(--blk);box-shadow:0 10px 40px rgba(0,0,0,.25)/* 例外：陰影黑，同工作報告白紙 */}
+.ag-sheet{position:relative;box-sizing:border-box;min-height:calc(841.92 * var(--pt));padding:calc(26 * var(--pt)) calc(42 * var(--pt)) calc(56 * var(--pt));font-size:calc(11 * var(--pt));line-height:1.65;border-radius:4px;background:var(--blk);box-shadow:0 3px 14px rgba(0,0,0,.12)/* 例外：陰影黑 */}   /* 陰影淡、短（2026-12-08）：整個落在白紙那一欄的內距（上 10px、左右 16px）裡，欄的邊緣才不會把陰影切出一個灰框；單欄時紙張正上方就是部門列，也不會在兩塊之間卡一條灰帶 */
 .ag-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 calc(22 * var(--pt));line-height:1.4}
 .ag-stamp{flex:none;padding:0 calc(4 * var(--pt));border:calc(.75 * var(--pt)) solid var(--prog-lo);border-radius:calc(2 * var(--pt));color:var(--prog-lo);font-size:calc(8.5 * var(--pt));font-weight:500;letter-spacing:.08em;line-height:calc(14 * var(--pt))}
 .ag-hdt{display:grid;justify-items:end;text-align:right;gap:0;font-size:calc(9 * var(--pt));color:var(--muted)}
@@ -2929,7 +2930,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-pres-t{font-size:13px;line-height:1.35;white-space:nowrap;color:var(--muted);transition:color var(--mo-fast) var(--mo-out)}
 .ag-pres.on .ag-pres-t{color:var(--ink)}
 .ag-n{margin-left:6px}
-.ag-right{display:flex;flex-direction:column;gap:12px;min-height:0}
+.ag-right{display:flex;flex-direction:column;gap:12px;min-height:0;padding-top:10px}   /* 上緣跟右邊白紙對齊（白紙那欄上面留 10px 給陰影） */
 .ag-rb{display:flex;flex-direction:column;min-height:56px;flex:1 1 0;overflow:hidden;border-radius:16px;padding:10px 14px;box-shadow:inset 0 0 0 1px var(--hair);cursor:pointer;transition:flex-grow var(--mo-slow) var(--mo-out),box-shadow var(--mo-base) var(--mo-out)}
 .ag-right[data-focus="note"]>.ag-note,.ag-right[data-focus="card"]>.ag-cardbox{flex-grow:5;cursor:auto;box-shadow:inset 0 0 0 1.5px var(--ink)}
 .ag-rh{display:flex;align-items:baseline;gap:8px;flex:none;margin:0 0 8px;font-size:14px;font-weight:700}
@@ -3011,7 +3012,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 #agOv .anim-ctl{flex-wrap:wrap;justify-content:flex-end}   /* 頁首按鈕多（一鍵生成、存成 PDF、複製文字、儲存、關閉）：放不下就換行；手機見下面 640px 那段 */
 @media (max-width:999px){
   .ag-wrap{grid-template-columns:minmax(0,1fr);gap:10px;height:auto}
-  .ag-left{order:1}.ag-center{order:2;overflow:visible;padding:0}.ag-right{order:3}
+  .ag-left{order:1}.ag-center{order:2;overflow:visible;padding:0}.ag-right{order:3;padding-top:0}
   .ag-tools{overflow:visible;padding:10px 12px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--hair);-webkit-mask-image:none;mask-image:none}
   .ag-dp,.ag-pres{min-height:40px}   /* 手指點的高度 */
   .ag-tx{min-height:260px}
