@@ -1076,30 +1076,57 @@ service cloud.firestore {
 
     // ===================== 氣墊樂園切結書（airpark/，2026-12） =====================
     // 活動參加者在 airpark/ 網站填寫、簽名後送出。不用登入就能新增（訪客沒有帳號），但欄位、型別、長度全部鎖死；
-    // 只有總管理員讀得到（內含手機、生日、簽名等個資）；送出後任何人都不能改、不能刪（切結書是當下簽署的紀錄）。
-    // 文件 ID 由前端隨機產生 20 碼英數；簽名是 PNG data URL，最長 200000 字（文件上限 1MiB，兩個簽名加其他欄位仍遠低於上限）。
-    // 測試：backend/tests/rules-airpark.test.js（AP-01～AP-20）。
+    // 全部只有總管理員讀得到（內含手機、生日、簽名等個資）；切結書是當下簽署的紀錄，任何人都不能刪，學生填的欄位送出後不能改。
+    // 未滿十八歲（生日晚於 2008-12-08，以活動第一天 2026-12-08 計，跟網站同一個算法）：法定代理人多半不在現場，改成遠端簽——
+    //   學生送出時 status＝pending，同一批建公開狀態 airparkWaiverStatus/{id}，把連結（帶 ID）傳給家長；
+    //   pending 而且送出 7 天內，拿到 ID 的人讀得到這一份（不能 list；ID 是 20 碼亂數，猜不到），可以用法定代理人身分簽一次：
+    //   同一批把這份從 pending 改成 signed（只能加上代理人四欄）、狀態也改成 signed。簽完（或過了 7 天）連結就讀不到了。
+    //   網站沒辦法確認簽的人真的是家長（跟紙本一樣），所以代理人要留關係／電話，可以抽查。
+    // 成年人送出就是 signed，沒有狀態文件。文件 ID 由前端隨機產生 20 碼英數；簽名是 PNG data URL，最長 200000 字。
+    // 測試：backend/tests/rules-airpark.test.js（AP-01～AP-28）。
     match /airparkWaivers/{wid} {
       function apStr(x, n)  { return x is string && x.size() >= 1 && x.size() <= n; }
       function apSig(x)     { return x is string && x.size() <= 200000 && x.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$'); }
-      function apBase()     { return ['v', 'name', 'studentId', 'phone', 'birth', 'emgName', 'emgRel', 'photoConsent', 'agree', 'minor', 'sig', 'createdAt']; }
-      function apGuard()    { return ['guardianName', 'guardianRel', 'guardianSig']; }
+      function apBase()     { return ['v', 'name', 'studentId', 'phone', 'birth', 'emgName', 'emgRel', 'photoConsent', 'agree', 'minor', 'sig', 'status', 'createdAt']; }
+      function apGuard()    { return ['guardianName', 'guardianRel', 'guardianSig', 'guardianAt']; }
+      function apStatus()   { return doc('airparkWaiverStatus', wid); }
       function apShape(w) {
-        return w.v == 1
+        return w.keys().hasOnly(apBase()) && w.keys().hasAll(apBase()) && w.v == 2
           && apStr(w.name, 40) && apStr(w.studentId, 40)
           && w.phone is string && w.phone.matches('^09[0-9]{8}$')
           && w.birth is string && w.birth.matches('^(19|20)[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
           && apStr(w.emgName, 40) && apStr(w.emgRel, 60)
-          && w.photoConsent is bool && w.agree == true && w.minor is bool
-          && apSig(w.sig) && w.createdAt == request.time
-          && (w.minor
-              ? (w.keys().hasOnly(apBase().concat(apGuard())) && w.keys().hasAll(apBase().concat(apGuard()))
-                 && apStr(w.guardianName, 40) && apStr(w.guardianRel, 60) && apSig(w.guardianSig))
-              : (w.keys().hasOnly(apBase()) && w.keys().hasAll(apBase())));
+          && w.photoConsent is bool && w.agree == true
+          && w.minor is bool && w.minor == (w.birth > '2008-12-08')
+          && w.status == (w.minor ? 'pending' : 'signed')
+          && apSig(w.sig) && w.createdAt == request.time;
       }
-      allow create: if wid.matches('^[A-Za-z0-9]{20}$') && apShape(request.resource.data);
-      allow get, list: if isSuper();
-      allow update, delete: if false;
+      // 還在等法定代理人：pending，而且送出 7 天內
+      function apOpen()     { return resource.data.get('status', '') == 'pending' && request.time < resource.data.createdAt + duration.value(7, 'd'); }
+      function apGuardOk(w) { return apStr(w.guardianName, 40) && apStr(w.guardianRel, 60) && apSig(w.guardianSig) && w.guardianAt == request.time; }
+      allow create: if wid.matches('^[A-Za-z0-9]{20}$') && apShape(request.resource.data)
+        && (!request.resource.data.minor || (existsAfter(apStatus()) && getAfter(apStatus()).data.status == 'pending'));
+      allow get: if isSuper() || apOpen();
+      allow list: if isSuper();
+      allow update: if apOpen() && resource.data.minor == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(apGuard().concat(['status']))
+        && request.resource.data.keys().hasAll(apGuard())
+        && request.resource.data.status == 'signed' && apGuardOk(request.resource.data)
+        && getAfter(apStatus()).data.status == 'signed';
+      allow delete: if false;
+    }
+    // 未成年那份的公開狀態：只有 status（pending｜signed）和時間，沒有個資。
+    // 學生的入場憑證靠它即時知道家長簽好了沒；家長打開已經簽過的連結時，靠它顯示「已經簽好了」。
+    match /airparkWaiverStatus/{wid} {
+      function apW()        { return doc('airparkWaivers', wid); }
+      function apKeys(s)    { return s.keys().hasOnly(['status', 'at']) && s.keys().hasAll(['status', 'at']) && s.at == request.time; }
+      allow get: if true;
+      allow list: if false;
+      allow create: if wid.matches('^[A-Za-z0-9]{20}$') && apKeys(request.resource.data) && request.resource.data.status == 'pending'
+        && !exists(apW()) && existsAfter(apW()) && getAfter(apW()).data.minor == true;
+      allow update: if resource.data.status == 'pending' && apKeys(request.resource.data) && request.resource.data.status == 'signed'
+        && get(apW()).data.status == 'pending' && getAfter(apW()).data.status == 'signed';
+      allow delete: if false;
     }
 
     // ===================== 其他：預設拒絕 =====================

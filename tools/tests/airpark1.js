@@ -1,5 +1,6 @@
 /* 氣墊樂園網站（airpark/）：手機走完整流程（進場 → 什麼都能戳 → 點「往下滑」轉場 → 切結書驗證 → 簽名送出 → 主網站憑證）、
-   電腦用滾輪往下滑（舞台散開、紙蓋上來）走未成年流程（出現法定代理人、兩個簽名）、簽過的裝置直接進主網站。
+   電腦用滾輪往下滑（舞台散開、紙蓋上來）走未成年流程：送出後憑證「等家長簽名」、傳連結；家長用另一支手機打開 #g= 連結看內容、簽名，
+   學生的憑證即時換成確認碼；簽過的連結打不開；「家長當場簽」在同一支手機簽完回憑證。簽過的裝置直接進主網站。
    要 Firestore 模擬器：cd backend && npx firebase emulators:exec --only firestore --project demo-stustsa-board "node ../tools/tests/airpark1.js"
    網站：repo 根目錄開 python3 -m http.server 8300。截圖存到 /tmp/airpark1-*.png（不 commit） */
 const {chromium}=require('playwright');const fs=require('fs'),path=require('path');const ROOT=path.join(__dirname,'..','..');
@@ -13,7 +14,8 @@ async function sign(page,k){await page.click(`.sigslot[data-sig="${k}"]`);await 
   for(let i=1;i<=12;i++)await page.mouse.move(b.x+30+i*18,b.y+b.height*.6+Math.sin(i)*25,{steps:2});await page.mouse.up();
   await page.click('#sdOk');await page.waitForSelector('#signDlg[open]',{state:'detached'});await page.waitForTimeout(200)}
 async function fill(page,o){for(const [k,v] of Object.entries(o))await page.fill(`#wvForm [name="${k}"]`,v)}
-async function count(){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-board/databases/(default)/documents/airparkWaivers`,{headers:{Authorization:'Bearer owner'}});const j=await r.json();return (j.documents||[])}
+async function count(col='airparkWaivers'){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-board/databases/(default)/documents/${col}`,{headers:{Authorization:'Bearer owner'}});const j=await r.json();return (j.documents||[])}
+const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
 (async()=>{
   await fetch(`${EMU}/emulator/v1/projects/demo-stustsa-board/databases/(default)/documents`,{method:'DELETE'});
   const b=await chromium.launch();
@@ -67,7 +69,7 @@ async function count(){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-boar
   T(await page.isVisible('#passPdf'),'送出後憑證上可以再下載切結書');
   await page.screenshot({path:'/tmp/airpark1-main.png',fullPage:true});
   let docs=await count();T(docs.length===1,'Firestore 有一筆');
-  const f=docs[0]&&docs[0].fields||{};T(f.photoConsent&&f.photoConsent.booleanValue===false&&f.minor.booleanValue===false&&f.sig.stringValue.startsWith('data:image/png;base64,'),'欄位內容正確（不同意、成年、簽名 PNG）');
+  const f=docs[0]&&docs[0].fields||{};T(f.photoConsent&&f.photoConsent.booleanValue===false&&f.minor.booleanValue===false&&f.sig.stringValue.startsWith('data:image/png;base64,')&&f.status.stringValue==='signed'&&f.v.integerValue==='2','欄位內容正確（不同意、成年、簽名 PNG、送出就是 signed）');
   T(docs[0]&&docs[0].name.split('/').pop().slice(0,6).toUpperCase()===code,'確認碼＝文件 ID 前 6 碼');
   T(await page.isHidden('#flow'),'送出後舞台和切結書收起來');
   await page.reload();await page.waitForTimeout(800);
@@ -85,20 +87,69 @@ async function count(){const r=await fetch(`${EMU}/v1/projects/demo-stustsa-boar
   T(await p2.evaluate(()=>document.getElementById('stage').classList.contains('away')),'滑過舞台高度：紙蓋到頂，舞台只剩背景');
   await p2.screenshot({path:'/tmp/airpark1-desk-waiver.png'});
   await fill(p2,{name:'陳小華',studentId:'高一',phone:'0922333444',by:'2010',bm:'01',bd:'02',emgName:'陳媽媽',emgRel:'母親 0933444555'});
-  await p2.waitForTimeout(700);T((await p2.getAttribute('#guard','class')).includes('on')&&!(await p2.isDisabled('[name=guardianName]')),'未成年：法定代理人那列打開');
+  await p2.waitForTimeout(700);
+  T((await p2.getAttribute('#guard','class')).includes('on')&&await p2.isDisabled('.sigslot[data-sig="G"]')&&await p2.isDisabled('[name=guardianName]')
+    &&(await p2.textContent('.sigslot[data-sig="G"] .ph'))==='送出後傳給家長簽','未成年：法定代理人那列標出來「送出後傳給家長簽」，學生這邊不能填');
   await p2.click('.p-photo .pbox >> nth=0');await p2.click('.p-agree .pbox');
   await sign(p2,'P');
-  await p2.click('button[type=submit][form=wvForm]');await p2.waitForTimeout(400);
-  T(await p2.locator('[data-f="guardianName"].bad').count()===1&&await p2.locator('[data-f="guardianSig"].bad').count()===1,'未成年沒填代理人被擋下');
-  await fill(p2,{guardianName:'陳媽媽',guardianRel:'母親 0933444555'});await sign(p2,'G');
   await p2.screenshot({path:'/tmp/airpark1-desk-filled.png',fullPage:true});
   await p2.click('button[type=submit][form=wvForm]');await p2.waitForSelector('#main:not([hidden])',{timeout:10000});await p2.waitForTimeout(900);
-  await p2.screenshot({path:'/tmp/airpark1-desk-main.png'});
-  docs=await count();const mn=docs.find(d=>d.fields.minor.booleanValue);
-  T(docs.length===2&&mn&&mn.fields.guardianSig.stringValue.startsWith('data:image/png'),'未成年那筆有代理人簽名');
+  await p2.screenshot({path:'/tmp/airpark1-desk-wait.png'});
+  const gid=await p2.evaluate(()=>JSON.parse(localStorage.getItem('airpark-pass')).id);
+  T(/^[A-Za-z0-9]{20}$/.test(gid||'')&&await p2.evaluate(()=>document.getElementById('pass').classList.contains('wait'))&&(await p2.textContent('#passTag'))==='等家長簽名'
+    &&await p2.isHidden('#passCode')&&await p2.isVisible('#shareBtn')&&await p2.isVisible('#hereBtn'),'未成年送出：憑證「等家長簽名」、還沒有確認碼、有「傳給家長簽」「家長當場簽」');
+  docs=await count();let mf=byId(docs,gid),sf=byId(await count('airparkWaiverStatus'),gid);
+  T(docs.length===2&&mf.status&&mf.status.stringValue==='pending'&&!mf.guardianSig&&sf.status&&sf.status.stringValue==='pending','Firestore：未成年那份 pending、沒有代理人欄位，公開狀態 pending');
+  /* 傳給家長：有分享功能時叫出分享（帶 #g= 連結）；沒有時複製連結 */
+  await p2.evaluate(()=>{navigator.share=d=>{window.__shared=d;return Promise.resolve()}});await p2.click('#shareBtn');
+  const shared=await p2.evaluate(()=>window.__shared);
+  T(shared&&shared.url.endsWith('#g='+gid)&&shared.text.includes('陳小華'),'「傳給家長簽」叫出分享，帶家長簽名頁的連結');
+  await c2.grantPermissions(['clipboard-read','clipboard-write']);await p2.evaluate(()=>{navigator.share=undefined});await p2.click('#shareBtn');await p2.waitForTimeout(300);
+  T((await p2.evaluate(()=>navigator.clipboard.readText())).endsWith('#g='+gid)&&(await p2.textContent('#toast')).includes('連結已複製'),'沒有分享功能：改成複製連結');
+  /* ---- 家長的手機：打開連結 ---- */
+  const c3=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2,serviceWorkers:'block'});await sdk(c3);
+  const p3=await c3.newPage();const e3=[];p3.on('pageerror',e=>e3.push(e.message));p3.on('console',m=>{if(m.type()==='error')e3.push(m.text())});
+  await p3.goto(SITE+'#g='+gid);await p3.waitForFunction(()=>document.querySelector('#wvForm [name=name]').value!=='',null,{timeout:10000});await p3.waitForTimeout(700);
+  await p3.screenshot({path:'/tmp/airpark1-guardian.png'});
+  {const st=await p3.evaluate(()=>({stage:getComputedStyle(document.getElementById('stage')).display,tag:document.getElementById('gTag').textContent,tagOn:document.querySelector('.g-head').getBoundingClientRect().height>0,
+     name:document.querySelector('#wvForm [name=name]').value,ro:document.querySelector('#wvForm [name=name]').readOnly,birth:['by','bm','bd'].map(n=>document.querySelector(`#wvForm [name=${n}]`).value).join('-'),
+     photo:document.querySelector('input[name=photo][value="1"]').checked,sigP:document.querySelector('.sigslot[data-sig="P"]').classList.contains('done'),send:document.getElementById('sendBtn').textContent,pdf:document.getElementById('pdfBtn').hidden}));
+   T(st.stage==='none'&&st.tagOn&&st.tag==='請法定代理人簽名','家長頁：不跑舞台，紙上面貼「請法定代理人簽名」');
+   T(st.name==='陳小華'&&st.ro&&st.birth==='2010-01-02'&&st.photo&&st.sigP,'家長頁：學生填的內容和簽名都在紙上、唯讀');
+   T(st.send==='送出簽名'&&st.pdf&&!(await p3.isDisabled('.sigslot[data-sig="G"]'))&&!(await p3.isDisabled('[name=guardianName]')),'家長頁：只開法定代理人那一列，按鈕是「送出簽名」')}
+  await p3.click('#sendBtn');await p3.waitForTimeout(400);
+  T(await p3.locator('[data-f="guardianSig"].bad').count()===1&&await p3.locator('[data-f="guardianName"].bad').count()===1&&await p3.locator('[data-f="guardianRel"].bad').count()===1,'家長沒簽名、沒填姓名關係被擋下');
+  await sign(p3,'G');await fill(p3,{guardianName:'陳媽媽',guardianRel:'母親 0933444555'});
+  await p3.screenshot({path:'/tmp/airpark1-guardian-filled.png',fullPage:true});
+  await p3.click('#sendBtn');await p3.waitForFunction(()=>document.getElementById('gTag').textContent==='簽好了，謝謝您',null,{timeout:10000});await p3.waitForTimeout(600);
+  T(await p3.isHidden('#sendBtn')&&await p3.isVisible('#pdfBtn')&&await p3.isHidden('#gBackBtn'),'家長送出：顯示「簽好了」、可以下載 PDF（不是學生的手機，沒有「看入場憑證」）');
+  await p3.screenshot({path:'/tmp/airpark1-guardian-done.png'});
+  {const [dl]=await Promise.all([p3.waitForEvent('download',{timeout:15000}),p3.click('#pdfBtn')]);const pb=fs.readFileSync(await dl.path());fs.copyFileSync(await dl.path(),'/tmp/airpark1-guardian.pdf');
+   T(pb.slice(0,5).toString()==='%PDF-'&&pb.length>60000,'家長下載整份 PDF（兩個簽名，'+Math.round(pb.length/1024)+' KB）')}
+  mf=byId(await count(),gid);sf=byId(await count('airparkWaiverStatus'),gid);
+  T(mf.status.stringValue==='signed'&&mf.guardianName.stringValue==='陳媽媽'&&mf.guardianSig.stringValue.startsWith('data:image/png')&&mf.guardianAt&&sf.status.stringValue==='signed','Firestore：那一份變 signed、有代理人三欄，公開狀態 signed');
+  await p2.waitForFunction(()=>!document.getElementById('pass').classList.contains('wait'),null,{timeout:10000});await p2.waitForTimeout(800);
+  T((await p2.textContent('#passTag'))==='家長已簽'&&/^[A-Z0-9]{6}$/.test(await p2.textContent('#passCode'))&&await p2.isVisible('#passCode')&&await p2.isHidden('#shareBtn'),'學生的憑證即時換成「家長已簽」＋確認碼');
+  await p2.screenshot({path:'/tmp/airpark1-desk-signed.png'});
+  await p3.reload();await p3.waitForSelector('#gNote:not([hidden])',{timeout:10000});
+  T((await p3.textContent('#gNoteTag'))==='已經簽好了'&&await p3.isHidden('#waiver'),'簽過的連結再打開：只顯示「已經簽好了」，看不到內容');
+  await p3.screenshot({path:'/tmp/airpark1-guardian-closed.png'});
+  const p4=await c3.newPage();await p4.goto(SITE+'#g=short');await p4.waitForSelector('#gNote:not([hidden])',{timeout:10000});
+  T((await p4.textContent('#gNoteTag'))==='連結打不開','連結不完整：「連結打不開」');
+  T(e3.length===0,'家長手機沒有錯誤訊息 '+e3.join(' | '));
   await p2.click('#againBtn');await p2.waitForTimeout(900);
   {const st=await p2.evaluate(()=>({flow:!document.getElementById('flow').hidden,top:document.querySelector('.paper').getBoundingClientRect().top,name:document.querySelector('#wvForm [name=name]').value}));
    T(st.flow&&st.top>0&&st.top<120&&st.name==='','幫另一個人簽：直接回到空白的切結書')}
+  /* 家長就在旁邊：同一支手機簽 */
+  await fill(p2,{name:'林小安',studentId:'五專二',phone:'0955666777',by:'2011',bm:'03',bd:'04',emgName:'林爸爸',emgRel:'父親 0966777888'});
+  await p2.click('.p-photo .pbox >> nth=1');await p2.click('.p-agree .pbox');await sign(p2,'P');
+  await p2.click('button[type=submit][form=wvForm]');await p2.waitForSelector('#main:not([hidden])',{timeout:10000});await p2.waitForTimeout(700);
+  await p2.click('#hereBtn');await p2.waitForFunction(()=>document.body.classList.contains('gmode')&&document.querySelector('#wvForm [name=name]').value==='林小安',null,{timeout:10000});await p2.waitForTimeout(500);
+  await sign(p2,'G');await fill(p2,{guardianName:'林爸爸',guardianRel:'父親 0966777888'});
+  await p2.click('#sendBtn');await p2.waitForSelector('#gBackBtn:not([hidden])',{timeout:10000});
+  T(true,'家長當場簽：同一支手機打開家長頁、簽完出現「看入場憑證」');
+  await p2.click('#gBackBtn');await p2.waitForSelector('#main:not([hidden])',{timeout:10000});await p2.waitForTimeout(600);
+  T(!p2.url().includes('#')&&(await p2.textContent('#passName'))==='林小安'&&(await p2.textContent('#passTag'))==='家長已簽'&&await p2.isVisible('#passCode'),'回到入場憑證：已經是「家長已簽」＋確認碼');
   T(e2.length===0,'電腦沒有錯誤訊息 '+e2.join(' | '));
   await b.close();console.log(`airpark1：${ok} 項通過，${bad} 項失敗`);process.exit(bad?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});

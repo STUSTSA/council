@@ -64,6 +64,7 @@
 
 <!-- 切結書：照原本那張紙（氣墊樂園活動參加者切結書.pdf）的排版，直接在紙上填 -->
 <main class="page wv" id="waiver">
+  <div class="g-head"><span class="gtag" id="gTag">請法定代理人簽名</span></div>
   <form class="paper" id="wvForm" novalidate>
     <div class="p-org">南臺科技大學學生會</div>
     <h1 class="p-title">氣墊樂園活動參加者切結書</h1>
@@ -116,9 +117,16 @@
   </form>
   <div class="wv-actions">
     <button type="button" class="btn-ghost" id="pdfBtn" data-sfx="">下載 PDF</button>
-    <button type="submit" form="wvForm" class="btn-badge" data-sfx="">送出切結書</button>
+    <button type="submit" form="wvForm" class="btn-badge" id="sendBtn" data-sfx="">送出切結書</button>
+    <button type="button" class="btn-badge" id="gBackBtn" data-sfx="back" hidden>看入場憑證</button>
   </div>
 </main>
+<!-- 家長頁打不開時（已經簽好、過期、連結不完整、連不上）：只有一張斜貼標和一句話 -->
+<section class="gnote" id="gNote" hidden>
+  <span class="gtag" id="gNoteTag"></span>
+  <p id="gNoteMsg"></p>
+  <button type="button" class="btn-ghost" id="gRetry" data-sfx="" hidden>再試一次</button>
+</section>
 </div>
 
 <!-- 簽名：在紙上點簽名欄打開，簽完放回欄位裡 -->
@@ -147,7 +155,9 @@
         <h2 class="sec-h" data-en="ENTRY PASS">入場憑證</h2>
         <p class="who" id="passName"></p>
         <p class="when" id="passWhen"></p>
+        <span class="ptag" id="passTag"></span>
         <div class="code" id="passCode" aria-label="確認碼"></div>
+        <div class="pass-acts pg"><button class="ghost again pg-share" id="shareBtn" data-sfx="">傳給家長簽</button><button class="ghost again" id="hereBtn" data-sfx="enter">家長當場簽</button></div>
         <div class="pass-acts"><button class="ghost again" id="passPdf" data-sfx="" hidden>下載我的切結書</button><button class="ghost again" id="againBtn" data-sfx="enter">幫另一個人簽</button></div>
       </section>
       <section class="blk fx">
@@ -164,7 +174,7 @@
         <div class="faq">
           <details><summary>要帶什麼？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">穿方便活動的衣服就好。入場要脫鞋，眼鏡、手機、鑰匙、飾品、皮帶等請先取下。</div></div></details>
           <details><summary>下雨怎麼辦？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">遇強風、降雨或設施異常時，設施會立即暫停開放，天氣好轉再恢復。</div></div></details>
-          <details><summary>未滿十八歲可以玩嗎？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">可以，切結書要由法定代理人一起簽名。</div></div></details>
+          <details><summary>未滿十八歲可以玩嗎？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">可以。送出切結書後把連結傳給家長，家長在自己的手機看過內容、簽好名才算完成；家長在旁邊也可以直接在你的手機上簽。</div></div></details>
         </div>
       </section>
     </div>

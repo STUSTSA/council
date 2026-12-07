@@ -1,4 +1,6 @@
-/* 氣DAMN樂園：進場動畫（什麼都能戳）→ 往下滑轉場進切結書 → 主網站。一般 script；Firestore 寫入在 waiver-fs.js（module，掛 window.AirparkFS） */
+/* 氣DAMN樂園：進場動畫（什麼都能戳）→ 往下滑轉場進切結書 → 主網站。未滿十八歲：送出後把連結（#g=文件ID）傳給家長，
+   家長打開是「法定代理人簽名頁」（不跑舞台，直接是那張紙，只開代理人那一列），簽好才算完成。
+   一般 script；Firestore 讀寫在 waiver-fs.js（module，比這支晚執行，掛 window.AirparkFS） */
 "use strict";
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -9,7 +11,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const anim=(el,kf,o)=>reduceMotion()?{finished:Promise.resolve()}:el.animate(kf,o);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 const PASS_KEY="airpark-pass",SND_KEY="airpark-sound";
-const FIRST_DAY=new Date(2026,11,8);   /* 活動第一天：用來算是否未滿十八歲 */
+const FIRST_DAY=new Date(2026,11,8);   /* 活動第一天：用來算是否未滿十八歲（規則裡同一條線：生日晚於 2008-12-08） */
+const WAIT_MS=7*864e5;                 /* 家長簽名連結的效期（規則裡也是 7 天） */
+const GMODE=location.hash.startsWith("#g="),GID=(location.hash.match(/^#g=([A-Za-z0-9]{20})$/)||[])[1]||null;   /* 法定代理人簽名頁 */
 
 /* ===== 提示 ===== */
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),2600)}
@@ -63,6 +67,11 @@ function busyOn(label){let el=Busy.el;
   Busy.t=setTimeout(()=>el.classList.add("show"),350);
   Busy.t2=setTimeout(()=>{t.textContent="還在處理，網路可能比較慢…";el.classList.add("show","long")},12000)}
 async function busyRun(fn,label="處理中…"){busyOn(label);try{return await fn()}finally{if(Busy.n>0&&!--Busy.n)busyOff()}}
+
+/* ===== Firestore：waiver-fs.js 掛好 window.AirparkFS 會發 airparkfs 事件；6 秒還沒好當成連不上 ===== */
+function needFS(){if(window.AirparkFS)return Promise.resolve(window.AirparkFS);
+  return new Promise((res,rej)=>{const t=setTimeout(()=>rej(Object.assign(new Error("load"),{code:"unavailable"})),6000);
+    addEventListener("airparkfs",()=>{clearTimeout(t);res(window.AirparkFS)},{once:true})})}
 
 /* ===== 區塊浮入：新頁看得到的區塊由下往上滑入；之後捲進畫面的再各自浮入 ===== */
 function enterPage(page){
@@ -136,7 +145,7 @@ mascot.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.prevent
 
 /* ===== 往下滑轉場：捲動進度寫進 --p（0＝舞台、1＝紙蓋到頂），各層怎麼散開寫在 CSS ===== */
 let scrollRaf=0;
-function onScroll(){if(scrollRaf)return;scrollRaf=requestAnimationFrame(()=>{scrollRaf=0;if(flow.hidden)return;
+function onScroll(){if(scrollRaf||GMODE)return;scrollRaf=requestAnimationFrame(()=>{scrollRaf=0;if(flow.hidden)return;
   const p=Math.max(0,Math.min(1,scrollY/Math.max(1,stage.offsetHeight)));
   if(phase==="intro"&&p>0)toPlay();
   stage.style.setProperty("--p",p.toFixed(4));stage.classList.toggle("away",p>=1)})}
@@ -189,18 +198,22 @@ function birthInfo(){const y=+form.by.value,m=+form.bm.value,d=+form.bd.value;
   if(!/^\d{4}$/.test(form.by.value)||!m||!d)return null;const dt=new Date(y,m-1,d);
   if(dt.getFullYear()!==y||dt.getMonth()!==m-1||dt.getDate()!==d||y<1900||dt>new Date())return null;
   const adultOn=new Date(y+18,m-1,d);return {iso:`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`,minor:adultOn>FIRST_DAY}}
-/* 未滿十八歲：紙上「法定代理人」那一列才打開（成年人那列保持斜線、不能填） */
-function setGuard(on){const g=$("#guard");if(on===g.classList.contains("on"))return;g.classList.toggle("on",on);
-  const slot=$('.sigslot[data-sig="G"]',form);slot.disabled=!on;$(".ph",slot).textContent=on?"點這裡簽名":"未滿十八歲才需要";
-  form.guardianName.disabled=form.guardianRel.disabled=!on;
-  if(on)anim(g,[{backgroundColor:"#fff6d6"},{backgroundColor:"transparent"}],{duration:900,easing:"ease-out"});
-  else{sigs.G=null;slot.classList.remove("done");form.guardianName.value=form.guardianRel.value="";$$(".fld",g).concat($('[data-f="guardianRel"]',form)).forEach(f=>f.classList.remove("bad"))}}
+/* 紙上「法定代理人」那一列：成年人保持斜線；未滿十八歲標出來，但學生這邊不能填（送出後把連結傳給家長）；
+   家長打開連結時（live）才能簽名、填姓名和關係／電話 */
+const flashGuard=()=>anim($("#guard"),[{backgroundColor:"#fff6d6"},{backgroundColor:"transparent"}],{duration:900,easing:"ease-out"});
+function setGuard(on,live=false){const g=$("#guard");if(on===g.classList.contains("on")&&!live)return;g.classList.toggle("on",on);
+  const slot=$('.sigslot[data-sig="G"]',form);slot.disabled=!live;$(".ph",slot).textContent=live?"點這裡簽名":on?"送出後傳給家長簽":"未滿十八歲才需要";
+  form.guardianName.disabled=form.guardianRel.disabled=!live;
+  if(on&&!live)flashGuard()}
 ["by","bm","bd"].forEach(n=>form[n].addEventListener("input",()=>{form[n].value=form[n].value.replace(/\D/g,"");const b=birthInfo();setGuard(!!(b&&b.minor));
   if(n==="by"&&form.by.value.length===4)form.bm.focus();if(n==="bm"&&form.bm.value.length===2)form.bd.focus()}));
 form.phone.addEventListener("input",()=>{form.phone.value=form.phone.value.replace(/\D/g,"")});
 form.addEventListener("change",e=>{if(e.target.name==="photo"||e.target.name==="agree"){e.target.closest(".fld").classList.remove("bad");Sfx.play("check")}});
 form.addEventListener("input",e=>{const f=e.target.closest(".fld");if(f)f.classList.remove("bad")});
 
+/* 有錯的格子標紅、捲到最上面那一格 */
+function showBad(bad){if(!bad.length)return false;bad.forEach(f=>f.classList.add("bad"));const top=bad.map(f=>f.getBoundingClientRect().top+scrollY).sort((a,b)=>a-b)[0];
+  scrollTo({top:Math.max(0,top-90),behavior:reduceMotion()?"auto":"smooth"});Sfx.play("no");return true}
 function validate(){
   const bad=[],v=n=>form[n].value.trim(),mark=f=>bad.push($(`[data-f="${f}"]`,form));
   $$(".fld.bad",form).forEach(f=>f.classList.remove("bad"));
@@ -211,13 +224,17 @@ function validate(){
   if(!/^09\d{8}$/.test(v("phone")))mark("phone");
   const b=birthInfo();if(!b)mark("birth");
   for(const n of ["emgName","emgRel"])if(!v(n))mark(n);
-  if(b&&b.minor){if(!sigs.G)mark("guardianSig");if(!v("guardianName"))mark("guardianName");if(!v("guardianRel"))mark("guardianRel")}
-  if(bad.length){bad.forEach(f=>f.classList.add("bad"));const top=bad.map(f=>f.getBoundingClientRect().top+scrollY).sort((a,b)=>a-b)[0];
-    scrollTo({top:Math.max(0,top-90),behavior:reduceMotion()?"auto":"smooth"});Sfx.play("no");return null}
-  const data={v:1,name:v("name"),studentId:v("studentId"),phone:v("phone"),birth:b.iso,emgName:v("emgName"),emgRel:v("emgRel"),
+  if(showBad(bad))return null;
+  return {v:2,name:v("name"),studentId:v("studentId"),phone:v("phone"),birth:b.iso,emgName:v("emgName"),emgRel:v("emgRel"),
     photoConsent:photo.value==="1",agree:true,minor:b.minor,sig:sigs.P};
-  if(b.minor)Object.assign(data,{guardianName:v("guardianName"),guardianRel:v("guardianRel"),guardianSig:sigs.G});
-  return data;
+}
+/* 家長頁：只檢查法定代理人三欄 */
+function validateGuard(){
+  const bad=[],v=n=>form[n].value.trim(),mark=f=>bad.push($(`[data-f="${f}"]`,form));
+  $$(".fld.bad",form).forEach(f=>f.classList.remove("bad"));
+  if(!sigs.G)mark("guardianSig");if(!v("guardianName"))mark("guardianName");if(!v("guardianRel"))mark("guardianRel");
+  if(showBad(bad))return null;
+  return {guardianName:v("guardianName"),guardianRel:v("guardianRel"),guardianSig:sigs.G};
 }
 
 /* ===== 下載 PDF：照紙上的排版畫成一張 A4（150dpi），包成 PDF 檔 ===== */
@@ -279,9 +296,9 @@ const WvPdf=(()=>{
     pen();const [by,bm,bd]=d.birth.split("-").map(Number);
     cell(d.name,s4,ys[0],R-s4,hs[0],13);cell(d.studentId,s4,ys[1],R-s4,hs[1],12);cell(d.phone,s2,ys[2],s3-s2,hs[2],12);
     cell(`${by} 年 ${bm} 月 ${bd} 日`,s4,ys[2],R-s4,hs[2],12);cell(d.emgName,s2,ys[3],s3-s2,hs[3],12);cell(d.emgRel,s4,ys[3],R-s4,hs[3],12);
-    if(d.minor){cell(d.guardianRel,s4,ys[4],R-s4,hs[4],12);F(8.5);ink();g.fillText("姓名",s2+5,ys[5]-6);pen();F(11);g.fillText(d.guardianName,s2+28,ys[5]-6)}
+    if(d.guardianSig){cell(d.guardianRel,s4,ys[4],R-s4,hs[4],12);F(8.5);ink();g.fillText("姓名",s2+5,ys[5]-6);pen();F(11);g.fillText(d.guardianName,s2+28,ys[5]-6)}
     const fit=(im,x,yy,w,h)=>{if(!im)return;const k=Math.min(w/im.width,h/im.height);g.drawImage(im,x+(w-im.width*k)/2,yy+(h-im.height*k)/2,im.width*k,im.height*k)};
-    fit(await loadImg(d.sig),s2+4,ys[0]+3,s3-s2-8,ys[2]-ys[0]-6);if(d.minor)fit(await loadImg(d.guardianSig),s2+4,ys[4]+2,s3-s2-8,hs[4]-16);
+    fit(await loadImg(d.sig),s2+4,ys[0]+3,s3-s2-8,ys[2]-ys[0]-6);if(d.guardianSig)fit(await loadImg(d.guardianSig),s2+4,ys[4]+2,s3-s2-8,hs[4]-16);
     ink();F(12);spaced(g,rocDate(new Date(d.at||Date.now())).replace(/ /g,""),PT/2,ys[5]+34,6);
     return c}
   /* 最小的 PDF：一頁、一張 JPEG 鋪滿 A4 */
@@ -301,21 +318,21 @@ const WvPdf=(()=>{
   return {pdf,save,canvas};
 })();
 let lastPdf=null;   /* 送出後主網站的「下載我的切結書」用（只留在這次開著的頁面，不存到裝置） */
-$("#pdfBtn").addEventListener("click",async()=>{const data=validate();if(!data)return;
+$("#pdfBtn").addEventListener("click",async()=>{const data=GMODE?gData:validate();if(!data)return;
   try{const blob=await busyRun(()=>WvPdf.pdf(data),"產生 PDF…");WvPdf.save(blob,data.name);Sfx.play("ok")}catch(_){Sfx.result(false);toast("PDF 產生失敗，請再試一次")}});
 
 form.addEventListener("submit",async e=>{
-  e.preventDefault();const data=validate();if(!data)return;
+  e.preventDefault();if(GMODE){gSubmit();return}
+  const data=validate();if(!data)return;
   try{
     const id=await busyRun(async()=>{
-      for(let i=0;i<30&&!window.AirparkFS;i++)await wait(200);   /* module 還沒載完時稍等 */
-      if(!window.AirparkFS)throw Object.assign(new Error("load"),{code:"unavailable"});
-      const id=await window.AirparkFS.submit(data);
+      const id=await (await needFS()).submit(data);
       try{lastPdf={blob:await WvPdf.pdf({...data,at:Date.now()}),name:data.name}}catch(_){lastPdf=null}
       return id;
     },"送出中…");
-    store.set(PASS_KEY,{name:data.name,at:Date.now(),code:id.slice(0,6).toUpperCase()});
-    Sfx.result(true);toast("切結書已送出");
+    stopWatch();   /* 換成這一份：之前那份（如果在等家長）不再看 */
+    store.set(PASS_KEY,{name:data.name,at:Date.now(),code:id.slice(0,6).toUpperCase(),...(data.minor?{id,wait:true}:{})});   /* 未成年多記 ID：傳連結、看家長簽好了沒 */
+    Sfx.result(true);toast(data.minor?"已送出，請傳給家長簽名":"切結書已送出");
     form.reset();sigs.P=sigs.G=null;$$(".sigslot",form).forEach(s=>s.classList.remove("done"));setGuard(false);
     await toMain();
   }catch(err){
@@ -328,13 +345,38 @@ async function toMain(){
   await anim(flow,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
   flow.hidden=true;flow.style.opacity="";const m=$("#main");m.hidden=false;renderPass();scrollTo(0,0);enterPage(m)}
 
-/* ===== 主網站：入場憑證、再簽一份、常見問題展開 ===== */
-function renderPass(){const p=store.get(PASS_KEY,null);$("#pass").hidden=!p;if(!p)return;
+/* ===== 主網站：入場憑證、再簽一份、常見問題展開 =====
+   未成年：家長還沒簽時不給確認碼，貼「等家長簽名」＋「傳給家長簽」「家長當場簽」；即時監聽公開狀態，家長一簽好就換成確認碼 */
+function renderPass(){const p=store.get(PASS_KEY,null),el=$("#pass");el.hidden=!p;if(!p)return;
   $("#passName").textContent=p.name;
   const d=new Date(p.at);$("#passWhen").textContent=`簽署於 ${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  const waiting=!!(p.id&&p.wait),old=waiting&&Date.now()-p.at>WAIT_MS;
+  el.classList.toggle("minor",!!p.id);el.classList.toggle("wait",waiting);el.classList.toggle("old",old);
+  $("#passTag").textContent=!p.id?"":waiting?(old?"連結已過期，請重新填一份":"等家長簽名"):"家長已簽";
   $("#passPdf").hidden=!lastPdf;
-  $("#passCode").innerHTML=String(p.code).split("").map(c=>`<b>${esc(c)}</b>`).join("")}
+  $("#passCode").innerHTML=String(p.code).split("").map(c=>`<b>${esc(c)}</b>`).join("");
+  if(waiting&&!old)watchPass(p.id)}
+let passWatch=null;   /* 等家長簽時的 Firestore 即時監聽：簽好或換成別份就取消 */
+function stopWatch(){if(typeof passWatch==="function")passWatch();passWatch=null}
+function watchPass(id){if(passWatch)return;passWatch="wait";
+  needFS().then(fs=>{if(passWatch!=="wait")return;passWatch=fs.watch(id,st=>{if(st==="signed")passSigned(id)})}).catch(()=>{passWatch=null})}
+function passSigned(id){stopWatch();const p=store.get(PASS_KEY,null);if(!p||p.id!==id||!p.wait)return;
+  store.set(PASS_KEY,{...p,wait:false});renderPass();
+  anim($("#passTag"),[{opacity:0,transform:"rotate(-3deg) scale(1.4)"},{opacity:1,transform:"rotate(-3deg)"}],{duration:MO.slow,easing:MO.spring});
+  $$("#passCode b").forEach((b,i)=>anim(b,[{opacity:0,transform:"translateY(14px)"},{opacity:1,transform:"none"}],{duration:MO.slow,easing:MO.out,delay:i*50}));
+  Sfx.result(true);toast("家長簽好了，可以入場")}
 $("#passPdf").addEventListener("click",()=>{if(lastPdf){WvPdf.save(lastPdf.blob,lastPdf.name);Sfx.play("ok")}});
+/* 傳給家長：手機叫出分享（可以選 LINE）；沒有分享功能的瀏覽器改成複製連結 */
+const gLink=id=>{const u=new URL(location.href);u.hash="g="+id;return u.href};
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(_){}
+  const a=document.createElement("textarea");a.value=t;a.setAttribute("readonly","");a.style.cssText="position:fixed;opacity:0";document.body.appendChild(a);a.select();
+  let ok=false;try{ok=document.execCommand("copy")}catch(_){}a.remove();return ok}
+$("#shareBtn").addEventListener("click",async()=>{const p=store.get(PASS_KEY,null);if(!p||!p.id)return;
+  const url=gLink(p.id),text=`${p.name} 的氣DAMN樂園切結書，請法定代理人看過內容後簽名：`;
+  if(navigator.share){try{await navigator.share({title:"氣DAMN樂園切結書",text,url});return}catch(e){if(e&&e.name==="AbortError")return}}
+  if(await copyText(text+url)){Sfx.play("ok");toast("連結已複製，貼到 LINE 傳給家長")}else{Sfx.play("no");toast("沒辦法複製，請改用手機開這一頁")}});
+/* 家長就在旁邊：直接在這支手機打開法定代理人簽名頁 */
+$("#hereBtn").addEventListener("click",()=>{const p=store.get(PASS_KEY,null);if(p&&p.id)location.hash="g="+p.id});
 /* 幫另一個人簽：回到那條，直接停在切結書（舞台在後面當背景） */
 $("#againBtn").addEventListener("click",async()=>{const m=$("#main");
   await anim(m,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
@@ -346,8 +388,52 @@ $$(".faq details").forEach(d=>{const w=$(".dw",d);
     if(!d.open){d.open=true;const h=w.scrollHeight;d._a=w.animate([{height:"0px",opacity:0},{height:h+"px",opacity:1}],{duration:MO.layout,easing:MO.out});Sfx.play("check")}
     else{d._a=w.animate([{height:w.scrollHeight+"px",opacity:1},{height:"0px",opacity:0}],{duration:380,easing:MO.out});d._a.onfinish=()=>{d.open=false};Sfx.play("back")}})});
 
-/* ===== 開始：簽過的裝置直接看主網站 ===== */
+/* ===== 法定代理人簽名頁（#g=文件ID）：不跑舞台，直接是那張紙；學生填的部分唯讀，只開代理人那一列 ===== */
+let gData=null;   /* 學生那份＋（簽好後）代理人三欄：下載 PDF 用。簽完連結就讀不到了，所以留在這次開著的頁面 */
+const G_NOTE={
+  signed:["已經簽好了","法定代理人已經簽名，連結已經關閉。"],
+  expired:["連結已過期","送出超過七天，連結已經失效。請孩子重新填一份再傳給您。"],
+  gone:["連結打不開","連結不完整，或系統還沒開放收件。請孩子重新傳一次。"],
+  error:["連不上","請確認網路後再試一次。"]};
+function gNote(k){const [tag,msg]=G_NOTE[k]||G_NOTE.gone;$("#waiver").hidden=true;const n=$("#gNote");n.hidden=false;
+  $("#gNoteTag").textContent=tag;$("#gNoteMsg").textContent=msg;$("#gRetry").hidden=k!=="error";
+  anim(n,[{opacity:0,transform:"translateY(16px)"},{opacity:1,transform:"none"}],{duration:MO.slow,easing:MO.out})}
+$("#gRetry").addEventListener("click",()=>location.reload());
+function gFill(d){
+  ["name","studentId","phone","emgName","emgRel"].forEach(n=>{form[n].value=d[n]??""});
+  const [y,m,dd]=String(d.birth||"").split("-");form.by.value=y||"";form.bm.value=m||"";form.bd.value=dd||"";
+  const r=form.querySelector(`input[name="photo"][value="${d.photoConsent?"1":"0"}"]`);if(r)r.checked=true;form.agree.checked=true;
+  const slot=$('.sigslot[data-sig="P"]',form);slot.disabled=true;
+  if(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.sig||"")){$("img",slot).src=d.sig;slot.classList.add("done")}
+  $$("input",form).forEach(i=>{if(i.name.startsWith("guardian"))return;if(i.type==="radio"||i.type==="checkbox")i.disabled=true;else{i.readOnly=true;i.tabIndex=-1}});
+  form.classList.add("ro");$("#dateLine").textContent=rocDate(new Date(d.at));setGuard(true,true)}
+async function gBoot(){
+  document.body.classList.add("gmode");$("#sendBtn").textContent="送出簽名";$("#pdfBtn").hidden=true;
+  if("scrollRestoration" in history)history.scrollRestoration="manual";scrollTo(0,0);
+  if(!GID){gNote("gone");return}
+  let r;try{r=await busyRun(async()=>(await needFS()).open(GID),"讀取中…")}catch(_){gNote("error");return}
+  if(r.state!=="open"){gNote(r.state);return}
+  gData=r.data;gFill(gData);
+  anim($(".paper"),[{opacity:0,transform:"translateY(40px)"},{opacity:1,transform:"none"}],{duration:480,easing:MO.out});
+  /* 代理人那一列在紙的最下面：捲到看得見時亮一下 */
+  const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();flashGuard()}},{threshold:.6});io.observe($("#guard"))}
+async function gSubmit(){
+  const g=validateGuard();if(!g)return;
+  try{await busyRun(async()=>(await needFS()).sign(GID,g),"送出中…")}
+  catch(err){Sfx.result(false);toast(err&&err.code==="permission-denied"?"送不出去：這份已經簽過，或連結已經失效":"送出失敗，請確認網路後再送一次");return}
+  gData={...gData,...g};
+  const p=store.get(PASS_KEY,null),same=!!(p&&p.id===GID);if(same&&p.wait)store.set(PASS_KEY,{...p,wait:false});   /* 在學生自己的手機上簽：憑證直接換成簽好了 */
+  $('.sigslot[data-sig="G"]',form).disabled=true;form.guardianName.readOnly=form.guardianRel.readOnly=true;
+  $("#gTag").textContent="簽好了，謝謝您";anim($("#gTag"),[{transform:"rotate(-3deg) scale(1.3)"},{transform:"rotate(-3deg)"}],{duration:MO.slow,easing:MO.spring});
+  $("#sendBtn").hidden=true;$("#pdfBtn").hidden=false;$("#gBackBtn").hidden=!same;   /* 留在原處：送出鈕的位置換成下載 PDF（同一支手機再加「看入場憑證」） */
+  $$(".wv-actions button:not([hidden])").forEach((b,i)=>anim(b,[{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:MO.slow,easing:MO.out,delay:i*60}));
+  Sfx.result(true);toast("簽好了，謝謝您")}
+$("#gBackBtn").addEventListener("click",()=>{history.replaceState(null,"",location.pathname+location.search);location.reload()});
+
+/* ===== 開始：家長頁另走一條；簽過的裝置直接看主網站 ===== */
 (function boot(){
+  addEventListener("hashchange",()=>location.reload());   /* 「家長當場簽」換網址後、從家長頁按上一頁：重新開始，照網址決定是哪一頁 */
+  if(GMODE){gBoot();return}
   if(store.get(PASS_KEY,null)){flow.hidden=true;$("#main").hidden=false;renderPass();enterPage($("#main"));return}
   if("scrollRestoration" in history)history.scrollRestoration="manual";scrollTo(0,0);dateLine();
   const start=()=>intro();
