@@ -36,9 +36,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
    背景同時蒙一層雲色，紙比較清楚。整段捲動是瀏覽器原本的捲動，沒有攔截。
    .poster＝原稿整張的比例（1190.55×1683.78），裡面每一層的位置都是原稿上的百分比；寬或高先碰到螢幕邊就停、置中。
    背景（bg-wide＝原稿背景、左右接最邊緣那一欄）疊兩層：上層跟原稿對齊（寬＝原稿三倍），下層同一張拉到整個舞台寬，
-   畫面比原稿三倍還寬（電腦寬螢幕）時兩側露出的是下層的最邊緣那一欄，顏色接得起來，不會有白邊；.scene（雲、椰子樹、吉祥物）四邊淡進背景，看不出原稿的邊 */
+   畫面比原稿三倍還寬（電腦寬螢幕）時兩側露出的是下層的最邊緣那一欄，顏色接得起來，不會有白邊；.scene（雲、椰子樹）四邊淡進背景，看不出原稿的邊。
+   舞台上的字和圖都是視覺，不能反白選取、不能拖、手機長按不跳選單 */
 .flow{position:relative;background:#fdf4f5}
-.stage{--sh:100vh;--u:calc(var(--sh)/100);--p:0;--pw:min(100vw,var(--sh)*.7071,760px);--ph:calc(var(--pw)*1.41429);--pt:max(0px,(var(--sh) - var(--ph))/2);position:sticky;top:0;z-index:0;height:var(--sh);overflow:hidden;background:url(assets/bg-wide.webp) center/calc(var(--pw)*3) max(var(--sh),var(--ph)) no-repeat,url(assets/bg-wide.webp) center/100% max(var(--sh),var(--ph)) no-repeat,#fdf4f5;touch-action:pan-y}
+.stage{--sh:100vh;--u:calc(var(--sh)/100);--p:0;--pw:min(100vw,var(--sh)*.7071,760px);--ph:calc(var(--pw)*1.41429);--pt:max(0px,(var(--sh) - var(--ph))/2);position:sticky;top:0;z-index:0;height:var(--sh);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:url(assets/bg-wide.webp) center/calc(var(--pw)*3) max(var(--sh),var(--ph)) no-repeat,url(assets/bg-wide.webp) center/100% max(var(--sh),var(--ph)) no-repeat,#fdf4f5;touch-action:pan-y}
 @supports (height:100svh){.stage{--sh:100svh}}
 .stage::after{content:"";position:absolute;inset:0;z-index:5;background:var(--cloud);opacity:calc(var(--p)*.6);pointer-events:none}
 .stage .wash{position:absolute;inset:0;z-index:6;background:var(--cloud)}
@@ -50,7 +51,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .lyr.brand{inset:0;opacity:calc(1 - clamp(0,(var(--p) - .08)/.5,1))}
 .lyr>.pk{position:relative;display:block;width:100%}
 /* 紙蓋到頂之後舞台只剩背景：上面的東西藏起來、動畫暫停，捲回來再出現 */
-.stage.away .scene,.stage.away .sky,.stage.away .mlyr,.stage.away .brand,.stage.away .cue{visibility:hidden}
+.stage.away .scene,.stage.away .sky,.stage.away .brand,.stage.away .cue{visibility:hidden}
 .stage.away *{animation-play-state:paused}
 .pk{position:absolute;height:auto;max-width:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none;pointer-events:none}
 .stage.play{cursor:pointer}
@@ -65,11 +66,6 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .cloud{transform-origin:var(--co,50% 100%)}
 .cloud.drift{animation:float var(--t,10s) ease-in-out var(--d,0s) infinite}
 @keyframes float{50%{translate:var(--dx,calc(var(--pw)*.02)) var(--dy,calc(var(--pw)*-.01));scale:1.035}}
-/* 吉祥物在所有雲的前面（不被雲蓋成一塊一塊），寬螢幕放大移到標準字右下方，不擋「往下滑」 */
-.mlyr{--x:52.571%;--y:73.131%;--w:25.929%;--lc:25;--ly:64%;--lw:26}
-.mascot{transform-origin:50% 100%}
-.mascot:focus{outline:none}
-.mascot:focus-visible{outline:2px dashed var(--cloud);outline-offset:8px;border-radius:24px}
 
 /* 標準字：原稿的向量白字（左 7.485%、上 26.607%、寬 89.807%），拆成六塊 svg，進場時各自充氣彈出 */
 .logo{position:absolute;left:7.485%;top:26.607%;width:89.807%;aspect-ratio:1069.2/564.72}
@@ -106,7 +102,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .cue span{padding-left:.24em}   /* 字距會加在每個字的後面，左邊補一樣多，整行才在正中間 */
 .cue svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:cue 1.6s ease-in-out infinite}
 @keyframes cue{50%{transform:translateY(5px)}}
-.puff{position:absolute;z-index:4;color:var(--cloud);font-weight:900;font-size:34px;pointer-events:none;text-shadow:0 0 10px rgba(255,246,236,.9)}
+/* 戳到的東西冒出「DAMN」：標準字裡的 DAMN（向量）裁出來，白字紅邊，跟標準字同一套；以點下去的地方為中心 */
+.puff{position:absolute;z-index:4;width:clamp(78px,9*var(--u),128px);height:auto;translate:-50% -70%;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(190,20,10,.4))}
 
 /* ===== 頁面共用（切結書、主網站） ===== */
 .page{max-width:1100px;margin:0 auto;padding:calc(72px + var(--sa-top)) max(16px,var(--sa-right)) calc(40px + var(--sa-bottom)) max(16px,var(--sa-left))}

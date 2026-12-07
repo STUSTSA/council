@@ -86,7 +86,7 @@ function enterPage(page){
 }
 
 /* ===== 舞台：進場動畫 ===== */
-const stage=$("#stage"),mascot=$("#mascot"),flow=$("#flow"),waiver=$("#waiver");
+const stage=$("#stage"),flow=$("#flow"),waiver=$("#waiver");
 let phase="intro",pokes=0,introAnims=[];
 function introFinish(){introAnims.forEach(a=>{try{a.finish()}catch(_){}});introAnims=[]}
 async function intro(){
@@ -100,7 +100,6 @@ async function intro(){
   $$(".lp",stage).forEach((c,i)=>A(c,[{transform:"scale(0,0)",opacity:0},{transform:"scale(1.25,.7)",opacity:1,offset:.45},{transform:"scale(.88,1.18)",offset:.7},{transform:"scale(1.04,.96)",offset:.86},{transform:"none",opacity:1}],{duration:760,easing:"ease-out",delay:850+i*130}));
   A($("#glow"),[{opacity:0},{opacity:1}],{duration:MO.slow,easing:"linear",delay:1500});
   $$("#ttlSub span").forEach((s,i)=>A(s,[{transform:"translateY(110%)"},{transform:"none"}],{duration:520,easing:MO.out,delay:1800+i*90}));
-  A(mascot,[{transform:"translateY(140%) scale(.8,1.2)"},{transform:"translateY(-18%) scale(.92,1.1)",offset:.55},{transform:"translateY(0) scale(1.18,.82)",offset:.75},{transform:"scale(.96,1.04)",offset:.9},{transform:"none"}],{duration:900,easing:"ease-out",delay:2000});
   try{await Promise.all(introAnims.map(a=>a.finished))}catch(_){}
   wash.remove();
   toPlay();
@@ -108,11 +107,10 @@ async function intro(){
 /* 進場跑完（或中途被點、被捲）：雲開始漂、椰子樹開始搖，往下滑提示浮上來 */
 function toPlay(){if(phase!=="intro")return;phase="play";introFinish();$(".wash",stage)?.remove();
   stage.classList.add("play");$$(".palm",stage).forEach(p=>p.classList.add("sway"));$$(".cloud",stage).forEach(c=>c.classList.add("drift"));
-  $$("#cue>*").forEach((el,i)=>anim(el,[{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:MO.slow,easing:MO.out,delay:i*60}));   /* 動裡面的字和箭頭：外框的淡出跟著捲動，已經往下滑時不會閃出來 */
-  setTimeout(()=>{if(pokes===0&&!stage.classList.contains("away"))squash(mascot,.4)},2600)}
+  $$("#cue>*").forEach((el,i)=>anim(el,[{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:MO.slow,easing:MO.out,delay:i*60}))}   /* 動裡面的字和箭頭：外框的淡出跟著捲動，已經往下滑時不會閃出來 */
 function squash(el,k=1){return anim(el,[{transform:"none"},{transform:`scale(${1+.22*k},${1-.26*k})`,offset:.25},{transform:`scale(${1-.1*k},${1+.14*k})`,offset:.55},{transform:`scale(${1+.04*k},${1-.03*k})`,offset:.8},{transform:"none"}],{duration:560,easing:"ease-out"})}
 
-/* ===== 什麼都能戳：畫面上每一樣東西（標準字每一塊、雲、椰子樹、吉祥物）都能戳，被戳的壓扁回彈、冒出「氣」=====
+/* ===== 什麼都能戳：畫面上每一樣東西（標準字每一塊、雲、椰子樹）都能戳，被戳的壓扁回彈、冒出「DAMN」=====
    圖片是長方形但內容不規則：先把每張圖縮小取透明度，點下去時從最上層往下找「那一點不透明」的圖。
    用 click（點一下）而不是按下：手指往上滑是在捲動，不算戳 */
 const pks=$$(".pk",stage),alphaMap=new Map();
@@ -120,7 +118,7 @@ function readAlpha(img){try{const w=Math.max(1,Math.round(img.naturalWidth/6)),h
   const cv=document.createElement("canvas");cv.width=w;cv.height=h;const g=cv.getContext("2d",{willReadFrequently:true});g.drawImage(img,0,0,w,h);
   alphaMap.set(img,{w,h,d:g.getImageData(0,0,w,h).data})}catch(_){alphaMap.set(img,null)}}
 pks.forEach(img=>{if(img.complete&&img.naturalWidth)readAlpha(img);else img.addEventListener("load",()=>readAlpha(img),{once:true})});
-function hitAt(x,y){let best=null,ba=40;                         /* 半透明的雲疊在吉祥物上時，點到的是比較實的那一層 */
+function hitAt(x,y){let best=null,ba=40;                         /* 半透明的雲疊在別的東西上時，點到的是比較實的那一層 */
   for(let i=pks.length-1;i>=0;i--){const img=pks[i],r=img.getBoundingClientRect();
     if(x<r.left||x>r.right||y<r.top||y>r.bottom)continue;
     const m=alphaMap.get(img);if(!m)return best||img;               /* 讀不到透明度就以外框為準 */
@@ -128,9 +126,9 @@ function hitAt(x,y){let best=null,ba=40;                         /* 半透明的
     if(a>=200)return img;
     if(a>ba){best=img;ba=a}}
   return best}
-function puff(x,y){const p=document.createElement("span");p.className="puff";p.textContent="氣";const r=stage.getBoundingClientRect();
-  p.style.left=(x-r.left-17)+"px";p.style.top=(y-r.top-40)+"px";stage.appendChild(p);
-  const dx=(Math.random()*2-1)*90,rot=(Math.random()*2-1)*40;
+function puff(x,y){const p=document.createElement("img");p.className="puff";p.src="assets/puff-damn.svg";p.alt="";p.draggable=false;const r=stage.getBoundingClientRect();
+  p.style.left=(x-r.left)+"px";p.style.top=(y-r.top)+"px";stage.appendChild(p);
+  const dx=(Math.random()*2-1)*90,rot=(Math.random()*2-1)*28;
   anim(p,[{opacity:0,transform:"scale(.4)"},{opacity:1,transform:`translate(${dx*.3}px,-30px) scale(1.2)`,offset:.25},{opacity:0,transform:`translate(${dx}px,-150px) rotate(${rot}deg) scale(.9)`}],{duration:900,easing:MO.out}).finished.then(()=>p.remove())}
 function poke(el,x,y){
   if(phase!=="play")return;
@@ -142,7 +140,6 @@ stage.addEventListener("click",e=>{
   if(e.target.closest(".cue"))return;
   if(phase==="intro"){toPlay();return}
   const el=hitAt(e.clientX,e.clientY);if(el)poke(el,e.clientX,e.clientY)});
-mascot.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();poke(mascot)}});
 
 /* ===== 往下滑轉場：捲動進度寫進 --p（0＝舞台、1＝紙蓋到頂），各層怎麼散開寫在 CSS ===== */
 let scrollRaf=0;
