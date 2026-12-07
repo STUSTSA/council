@@ -26,7 +26,7 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   await page.waitForSelector('#stage.play',{timeout:8000});await page.waitForTimeout(400);await page.screenshot({path:'/tmp/airpark1-play.png'});
   T(await page.isVisible('#cue')&&!(await page.$('#hint')),'進場動畫跑完：舞台下方出現「往下滑」，沒有戳五下');
   T(await page.evaluate(()=>document.fonts.check('700 16px "LINE Seed TW"')&&getComputedStyle(document.querySelector('.ttl-sub')).fontFamily.startsWith('"LINE Seed TW"')),'副標用 LINE Seed TW');
-  T(await page.evaluate(()=>[...document.querySelectorAll('.cloud')].every(c=>c.getAnimations().some(a=>a.animationName==='float'))),'每朵雲都在漂');
+  T(await page.evaluate(()=>{const v=[...document.querySelectorAll('.cloud')].filter(c=>c.offsetParent);return v.length>=9&&v.every(c=>c.getAnimations().some(a=>a.animationName==='float'))}),'看得到的雲都在漂（手機：原稿的雲＋底下補的三朵）');
   {const c=await page.evaluate(()=>{const b=document.querySelector('#cue span').getBoundingClientRect(),v=document.querySelector('#cue svg').getBoundingClientRect();return [b.left+b.width/2,v.left+v.width/2,innerWidth/2]});
    T(Math.abs(c[0]-c[2])<1.5&&Math.abs(c[1]-c[2])<1.5,'「往下滑」字和箭頭都在正中間（'+c.map(n=>n.toFixed(1)).join('／')+'）')}
   /* 畫面上每一樣都能戳：吉祥物的頭、標準字「氣」、右邊椰子樹的葉子、左上的雲，各一下 */
@@ -35,7 +35,7 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   T((await hitName('#mascot',.35,.2)||'').includes('mascot'),'點吉祥物的頭會打到吉祥物');
   T((await hitName('.lp',.12,.25)||'').includes('logo-qi'),'點「氣」會打到標準字那一塊');
   T(await hitName('.logo',.5,.62)!=='assets/logo-damn.webp','點字中間的空隙不會打到 DAMN');
-  await tapRel('#mascot',.35,.2);await tapRel('.lp',.12,.25);await tapRel('.palm.r',.6,.3);await tapRel('.cloud',.3,.5);
+  await tapRel('#mascot',.35,.2);await tapRel('.lp',.12,.25);await tapRel('.palm.r',.6,.3);await tapRel('.scene .cloud',.3,.5);
   T(await page.locator('.puff').count()>=1&&await page.evaluate(()=>pokes)===4,'戳到的東西會冒「氣」（戳了 4 下）');
   await tapRel('.lp',.86,.72);await tapRel('#mascot',.5,.5);
   T(await page.evaluate(()=>scrollY)===0,'戳幾下都不會自己換頁');
@@ -47,9 +47,9 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   const txt=await page.textContent('#waiver');
   T(txt.includes('本人確認無心臟疾病、高血壓、癲癇、氣喘')&&txt.includes('不因本切結書而免除')&&txt.includes('天圓地方周邊活動場域（紓壓體驗區）'),'切結書全文在頁面上');
   await page.click('button[type=submit][form=wvForm]');await page.waitForTimeout(500);
-  T(await page.locator('#wvForm .fld.bad').count()>=8&&await page.locator('[data-f="studentId"].bad').count()===0,'空白送出：各欄位標紅（系級／學號不用填，不標）');
+  T(await page.locator('#wvForm .fld.bad').count()>=8&&await page.locator('[data-f="studentId"]').count()===0,'空白送出：各欄位標紅；系級／學號那一列已經拿掉');
   T(await page.evaluate(()=>getComputedStyle(document.querySelector('.paper')).fontFamily.includes('Noto Serif TC')),'切結書是一張紙（明體）');
-  await fill(page,{name:'王小明',studentId:'資工三甲 4B0G0001',phone:'0912',by:'2004',bm:'5',bd:'6',emgName:'王大明',emgRel:'父親 0987654321'});
+  await fill(page,{name:'王小明',phone:'0912',by:'2004',bm:'5',bd:'6',emgName:'王大明',emgRel:'父親 0987654321'});
   await page.click('.p-photo .pbox:has-text("不同意")');await page.click('.p-agree .pbox');
   T(await page.isChecked('input[name=photo][value="0"]'),'點條文裡的「□不同意」就勾起來');
   T(!(await page.getAttribute('#guard','class')).includes('on')&&await page.isDisabled('[name=guardianName]'),'成年：法定代理人那列不能填');
@@ -61,7 +61,7 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   await page.screenshot({path:'/tmp/airpark1-filled.png',fullPage:true});
   const [dl]=await Promise.all([page.waitForEvent('download',{timeout:15000}),page.click('#pdfBtn')]);const pf=await dl.path();const pb=fs.readFileSync(pf);
   fs.copyFileSync(pf,'/tmp/airpark1-waiver.pdf');
-  T(pb.slice(0,5).toString()==='%PDF-'&&pb.length>60000&&/^airpark-waiver-\d{8}-\d{4}\.pdf$/.test(dl.suggestedFilename()),'下載 PDF（'+Math.round(pb.length/1024)+' KB，'+dl.suggestedFilename()+'）');
+  T(pb.slice(0,5).toString()==='%PDF-'&&pb.length>60000&&/^氣DAMN樂園切結書_王小明_\d{8}\.pdf$/.test(dl.suggestedFilename()),'下載 PDF（'+Math.round(pb.length/1024)+' KB，'+dl.suggestedFilename()+'）');
   await page.click('button[type=submit][form=wvForm]');
   await page.waitForSelector('#main:not([hidden])',{timeout:10000});await page.waitForTimeout(900);
   const code=await page.textContent('#passCode');T(/^[A-Z0-9]{6}$/.test(code),'送出後主網站顯示 6 碼確認碼：'+code);
@@ -76,7 +76,17 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   T(await page.isHidden('#flow')&&await page.isVisible('#main'),'簽過的裝置重開直接進主網站');
   await page.click('.faq summary >> nth=0');await page.waitForTimeout(700);T(await page.locator('.faq details[open]').count()===1,'常見問題可展開');
   T(errs.length===0,'手機沒有錯誤訊息 '+errs.join(' | '));
-  /* ---- 電腦：滾輪往下滑轉場、未成年 ---- */
+  /* ---- 寬螢幕：整個重排填滿畫面、雲鋪滿整個寬、吉祥物完整而且不擋提示 ---- */
+  {const cw=await b.newContext({viewport:{width:1920,height:937},serviceWorkers:'block'});await sdk(cw);const pw=await cw.newPage();
+   await pw.goto(SITE);await pw.waitForSelector('#stage.play',{timeout:8000});await pw.waitForTimeout(600);await pw.screenshot({path:'/tmp/airpark1-wide.png'});
+   const w=await pw.evaluate(()=>{const R=e=>e.getBoundingClientRect(),vis=[...document.querySelectorAll('#stage .cloud')].filter(c=>c.offsetParent).map(R);
+     const m=R(document.getElementById('mascot')),c=R(document.querySelector('#cue span')),lg=R(document.getElementById('logo'));
+     return {n:vis.length,left:Math.min(...vis.map(r=>r.left)),right:Math.max(...vis.map(r=>r.right)),pc:[...document.querySelectorAll('.pc')].every(e=>!e.offsetParent),
+       m:[m.top,m.bottom,m.left,m.right],cue:[c.top,c.bottom,c.left,c.right],logo:lg.width,W:innerWidth,H:innerHeight}});
+   T(w.n>=13&&w.left<=0&&w.right>=w.W&&w.pc,'寬螢幕雲鋪滿整個寬（看得到 '+w.n+' 朵，最左 '+Math.round(w.left)+'、最右 '+Math.round(w.right)+'），原稿被切到的雲換成補齊的');
+   T(w.logo>=w.H*.9,'寬螢幕標準字放大（寬 '+Math.round(w.logo)+'px，畫面高 '+w.H+'）');
+   T(w.m[0]>=0&&w.m[1]<=w.H&&(w.m[2]>w.cue[3]||w.m[0]>w.cue[1]),'吉祥物整隻在畫面裡、不擋「往下滑」');
+   await cw.close()}
   const c2=await b.newContext({viewport:{width:1366,height:800},serviceWorkers:'block'});await sdk(c2);const p2=await c2.newPage();const e2=[];p2.on('pageerror',e=>e2.push(e.message));
   await p2.goto(SITE);await p2.mouse.move(683,400);await p2.mouse.wheel(0,300);await p2.waitForTimeout(400);
   T(await p2.evaluate(()=>document.getElementById('stage').classList.contains('play')),'進場中往下滑：動畫直接跑完');
@@ -86,7 +96,7 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   await p2.mouse.wheel(0,700);await p2.waitForTimeout(500);
   T(await p2.evaluate(()=>document.getElementById('stage').classList.contains('away')),'滑過舞台高度：紙蓋到頂，舞台只剩背景');
   await p2.screenshot({path:'/tmp/airpark1-desk-waiver.png'});
-  await fill(p2,{name:'陳小華',studentId:'高一',phone:'0922333444',by:'2010',bm:'01',bd:'02',emgName:'陳媽媽',emgRel:'母親 0933444555'});
+  await fill(p2,{name:'陳小華',phone:'0922333444',by:'2010',bm:'01',bd:'02',emgName:'陳媽媽',emgRel:'母親 0933444555'});
   await p2.waitForTimeout(700);
   T((await p2.getAttribute('#guard','class')).includes('on')&&await p2.isDisabled('.sigslot[data-sig="G"]')&&await p2.isDisabled('[name=guardianName]')
     &&(await p2.textContent('.sigslot[data-sig="G"] .ph'))==='送出後傳給家長簽','未成年：法定代理人那列標出來「送出後傳給家長簽」，學生這邊不能填');
@@ -141,7 +151,7 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   {const st=await p2.evaluate(()=>({flow:!document.getElementById('flow').hidden,top:document.querySelector('.paper').getBoundingClientRect().top,name:document.querySelector('#wvForm [name=name]').value}));
    T(st.flow&&st.top>0&&st.top<120&&st.name==='','幫另一個人簽：直接回到空白的切結書')}
   /* 家長就在旁邊：同一支手機簽 */
-  await fill(p2,{name:'林小安',phone:'0955666777',by:'2011',bm:'03',bd:'04',emgName:'林爸爸',emgRel:'父親 0966777888'});   /* 系級／學號留白也能送 */
+  await fill(p2,{name:'林小安',phone:'0955666777',by:'2011',bm:'03',bd:'04',emgName:'林爸爸',emgRel:'父親 0966777888'});   /* 沒有系級那一列 */
   await p2.click('.p-photo .pbox >> nth=1');await p2.click('.p-agree .pbox');await sign(p2,'P');
   await p2.click('button[type=submit][form=wvForm]');await p2.waitForSelector('#main:not([hidden])',{timeout:10000});await p2.waitForTimeout(700);
   await p2.click('#hereBtn');await p2.waitForFunction(()=>document.body.classList.contains('gmode')&&document.querySelector('#wvForm [name=name]').value==='林小安',null,{timeout:10000});await p2.waitForTimeout(500);
@@ -151,7 +161,7 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   await p2.click('#gBackBtn');await p2.waitForSelector('#main:not([hidden])',{timeout:10000});await p2.waitForTimeout(600);
   T(!p2.url().includes('#')&&(await p2.textContent('#passName'))==='林小安'&&(await p2.textContent('#passTag'))==='家長已簽'&&await p2.isVisible('#passCode'),'回到入場憑證：已經是「家長已簽」＋確認碼');
   {const lid=await p2.evaluate(()=>JSON.parse(localStorage.getItem('airpark-pass')).code);const ld=(await count()).find(d=>d.name.split('/').pop().slice(0,6).toUpperCase()===lid);
-   T(ld&&ld.fields.studentId.stringValue===''&&ld.fields.status.stringValue==='signed','系級／學號留白送得出去（存成空字串）')}
+   T(ld&&ld.fields.studentId.stringValue===''&&ld.fields.status.stringValue==='signed','沒有系級那一列也送得出去（資料裡系級是空字串，等下次發布規則再拿掉）')}
   T(e2.length===0,'電腦沒有錯誤訊息 '+e2.join(' | '));
   await b.close();console.log(`airpark1：${ok} 項通過，${bad} 項失敗`);process.exit(bad?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});

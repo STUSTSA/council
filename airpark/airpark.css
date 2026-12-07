@@ -38,19 +38,19 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
    背景（bg-wide＝原稿背景、左右接最邊緣那一欄）疊兩層：上層跟原稿對齊（寬＝原稿三倍），下層同一張拉到整個舞台寬，
    畫面比原稿三倍還寬（電腦寬螢幕）時兩側露出的是下層的最邊緣那一欄，顏色接得起來，不會有白邊；.scene（雲、椰子樹、吉祥物）四邊淡進背景，看不出原稿的邊 */
 .flow{position:relative;background:#fdf4f5}
-.stage{--sh:100vh;--p:0;--pw:min(100vw,var(--sh)*.7071,760px);--ph:calc(var(--pw)*1.41429);--pt:max(0px,(var(--sh) - var(--ph))/2);position:sticky;top:0;z-index:0;height:var(--sh);overflow:hidden;background:url(assets/bg-wide.webp) center/calc(var(--pw)*3) max(var(--sh),var(--ph)) no-repeat,url(assets/bg-wide.webp) center/100% max(var(--sh),var(--ph)) no-repeat,#fdf4f5;touch-action:pan-y}
+.stage{--sh:100vh;--u:calc(var(--sh)/100);--p:0;--pw:min(100vw,var(--sh)*.7071,760px);--ph:calc(var(--pw)*1.41429);--pt:max(0px,(var(--sh) - var(--ph))/2);position:sticky;top:0;z-index:0;height:var(--sh);overflow:hidden;background:url(assets/bg-wide.webp) center/calc(var(--pw)*3) max(var(--sh),var(--ph)) no-repeat,url(assets/bg-wide.webp) center/100% max(var(--sh),var(--ph)) no-repeat,#fdf4f5;touch-action:pan-y}
 @supports (height:100svh){.stage{--sh:100svh}}
 .stage::after{content:"";position:absolute;inset:0;z-index:5;background:var(--cloud);opacity:calc(var(--p)*.6);pointer-events:none}
 .stage .wash{position:absolute;inset:0;z-index:6;background:var(--cloud)}
-.poster{position:absolute;left:50%;top:var(--pt);width:var(--pw);height:var(--ph);transform:translateX(-50%);container-type:inline-size}
+.poster{position:absolute;left:50%;top:var(--pt);width:var(--pw);height:var(--ph);transform:translateX(-50%)}
 /* 上下淡 5%／14%；左右：原稿比螢幕窄（電腦、平板）淡 14%，手機原稿貼齊螢幕邊只淡 2.5%（雲、椰子樹動起來時看不到原稿邊上的切口） */
 .scene{--hf:2.5%;position:absolute;inset:0;-webkit-mask-image:linear-gradient(transparent,#000 5%,#000 86%,transparent),linear-gradient(90deg,transparent,#000 var(--hf),#000 calc(100% - var(--hf)),transparent);mask-image:linear-gradient(transparent,#000 5%,#000 86%,transparent),linear-gradient(90deg,transparent,#000 var(--hf),#000 calc(100% - var(--hf)),transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
 @media (min-aspect-ratio:3/4),(min-width:761px){.scene{--hf:14%}}
-.lyr{position:absolute;transform-origin:var(--o,50% 50%);transform:translate(calc(var(--fx,0)*var(--p)*var(--pw)),calc(var(--fy,0)*var(--p)*var(--pw))) rotate(calc(var(--fr,0)*var(--p)*1deg)) scale(calc(1 + var(--fs,0)*var(--p)));opacity:calc(1 - clamp(0,(var(--p) - .3)/.55,1));will-change:transform}
+.lyr{position:absolute;left:var(--x);top:var(--y);width:var(--w);transform-origin:var(--o,50% 50%);transform:translate(calc(var(--fx,0)*var(--p)*var(--pw)),calc(var(--fy,0)*var(--p)*var(--pw))) rotate(calc(var(--fr,0)*var(--p)*1deg)) scale(calc(1 + var(--fs,0)*var(--p)));opacity:calc(var(--a,1)*(1 - clamp(0,(var(--p) - .3)/.55,1)));will-change:transform}
 .lyr.brand{inset:0;opacity:calc(1 - clamp(0,(var(--p) - .08)/.5,1))}
 .lyr>.pk{position:relative;display:block;width:100%}
 /* 紙蓋到頂之後舞台只剩背景：上面的東西藏起來、動畫暫停，捲回來再出現 */
-.stage.away .scene,.stage.away .brand,.stage.away .cue{visibility:hidden}
+.stage.away .scene,.stage.away .sky,.stage.away .mlyr,.stage.away .brand,.stage.away .cue{visibility:hidden}
 .stage.away *{animation-play-state:paused}
 .pk{position:absolute;height:auto;max-width:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none;pointer-events:none}
 .stage.play{cursor:pointer}
@@ -64,20 +64,41 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 @keyframes sway-r{50%{rotate:3deg}}
 .cloud{transform-origin:var(--co,50% 100%)}
 .cloud.drift{animation:float var(--t,10s) ease-in-out var(--d,0s) infinite}
-@keyframes float{50%{translate:var(--dx,2cqw) var(--dy,-1cqw);scale:1.035}}
+@keyframes float{50%{translate:var(--dx,calc(var(--pw)*.02)) var(--dy,calc(var(--pw)*-.01));scale:1.035}}
+/* 吉祥物在所有雲的前面（不被雲蓋成一塊一塊），寬螢幕放大移到標準字右下方，不擋「往下滑」 */
+.mlyr{--x:52.571%;--y:73.131%;--w:25.929%;--lc:25;--ly:64%;--lw:26}
 .mascot{transform-origin:50% 100%}
 .mascot:focus{outline:none}
 .mascot:focus-visible{outline:2px dashed var(--cloud);outline-offset:8px;border-radius:24px}
 
 /* 標準字：原稿的向量白字（左 7.485%、上 26.607%、寬 89.807%），拆成六塊 svg，進場時各自充氣彈出 */
 .logo{position:absolute;left:7.485%;top:26.607%;width:89.807%;aspect-ratio:1069.2/564.72}
-.glow{position:absolute;height:auto;max-width:none;pointer-events:none}   /* 原稿標準字底下的紅色光暈 */
+.glow{position:absolute;left:-.9376%;top:-3.134%;width:102.044%;height:auto;max-width:none;pointer-events:none}   /* 原稿標準字底下的紅色光暈（位置換算成標準字框的比例） */
 .lp{inset:0;width:100%;height:100%;transform-origin:var(--o)}
 /* 副標：原稿是 LINE Seed TW 16（第一行 Bold、第二行 Regular），左緣 x=339.01、第一行基線 y=745.39、行距 23.6（原稿單位）。
-   換算到標準字外框：左 23.372%、行框上緣 49.587%（LINE Seed 的字身高 1.61em、行高 23.6÷16＝1.4751），字級＝原稿寬的 16÷1190.55 */
-.ttl-sub{position:absolute;left:23.372%;top:49.587%;font-family:"LINE Seed TW","DM Sans",sans-serif;font-size:1.3439cqw;font-weight:700;letter-spacing:0;line-height:1.4751;color:#fff;white-space:nowrap;overflow:hidden;pointer-events:none}
+   換算到標準字外框：左 23.372%、行框上緣 49.587%（LINE Seed 的字身高 1.61em、行高 23.6÷16＝1.4751），字級＝原稿寬的 16÷1190.55＝標準字寬的 1.4964%。
+   不用 cqw：有些手機的內建瀏覽器（LINE 等）不認得，字會變回 15px 蓋到標準字；改用舞台的 --pw／--u 算 */
+.ttl-sub{position:absolute;left:23.372%;top:49.587%;font-family:"LINE Seed TW","DM Sans",sans-serif;font-size:calc(var(--pw)*.013439);font-weight:700;letter-spacing:0;line-height:1.4751;color:#fff;white-space:nowrap;overflow:hidden;pointer-events:none}
 .ttl-sub span{display:block}
 .ttl-sub span+span{font-weight:400}
+
+/* 多出來的雲（.sky）：手機只有近排前三朵（補滿原稿下面）；遠、中兩排和近排後兩朵（.lo）只在寬螢幕出現 */
+.sky{position:absolute;inset:0}
+.sky.far,.sky.mid,.sky .lo{display:none}
+/* 寬螢幕（畫面比高還寬：電腦、橫放平板）：原稿是直的，整張放大會切掉上下，所以整個重排一次把畫面填滿——
+   標準字放大在正中間、吉祥物在右下、兩棵椰子樹貼著畫面左右兩邊（被原稿邊切到的地方落在畫面外）、雲一排排鋪滿整個寬；
+   原稿裡被邊切到的那幾朵雲（.pc）改用補齊的雲代替。每一層的位置：左邊＝畫面寬的 --lp ＋ --lc 個 u、上緣＝畫面高的 --ly、寬＝--lw 個 u（u＝畫面高的 1%），
+   所以東西的大小跟著畫面高，雲的分布跟著畫面寬，16:9 到超寬螢幕都鋪得滿 */
+@media (min-aspect-ratio:1/1){
+  .stage{--pw:calc(var(--sh)*.9);background:url(assets/bg-wide.webp) center/100% 100% no-repeat,#fdf4f5}
+  .poster{left:0;top:0;width:100%;height:100%;transform:none}
+  .scene{-webkit-mask-image:none;mask-image:none}
+  .lyr{left:calc(var(--lp,50%) + var(--lc,0)*var(--u));top:var(--ly);width:calc(var(--lw)*var(--u))}
+  .pc{display:none}
+  .sky.far,.sky.mid,.sky .lo{display:block}
+  .logo{left:calc(50% - 48*var(--u));top:13%;width:calc(96*var(--u))}
+  .ttl-sub{font-size:calc(var(--u)*1.4366)}   /* 96u 的 1.4964% */
+}
 
 /* 往下滑提示：舞台最下面正中間，海報上的紅字（LINE Seed TW）＋往下的箭頭輕輕跳。一往下捲就淡掉；點了也會捲到切結書 */
 .cue{position:absolute;left:50%;bottom:calc(var(--sa-bottom) + clamp(10px,2.6vh,26px));z-index:7;translate:-50% 0;display:flex;flex-direction:column;align-items:center;min-height:0;padding:8px 18px 2px;border:0;background:none;color:#e60012;font:700 15px/1.4 "LINE Seed TW","Noto Sans TC",sans-serif;letter-spacing:.24em;opacity:calc(1 - var(--p)*5);visibility:hidden}
@@ -125,8 +146,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .p-agree{display:flex;align-items:flex-start;gap:4px;margin:0 0 14px;cursor:pointer}
 .p-agree .pbox{margin:0;padding-top:.3em}
 /* 下方簽名表：桌面照原本四欄，手機改兩欄（標籤｜內容） */
-.p-sign{grid-template-columns:7.5em 1fr 7em 1fr;grid-template-areas:"sl sv nl nv" "sl sv il iv" "pl pv bl bv" "el ev rl rv" "gl gv ql qv"}
-.a-sl{grid-area:sl}.a-sv{grid-area:sv}.a-nl{grid-area:nl}.a-nv{grid-area:nv}.a-il{grid-area:il}.a-iv{grid-area:iv}
+.p-sign{grid-template-columns:7.5em 1fr 7em 1fr;grid-template-areas:"sl sv nl nv" "sl sv nl nv" "pl pv bl bv" "el ev rl rv" "gl gv ql qv"}
+.a-sl{grid-area:sl}.a-sv{grid-area:sv}.a-nl{grid-area:nl}.a-nv{grid-area:nv}
 .a-pl{grid-area:pl}.a-pv{grid-area:pv}.a-bl{grid-area:bl}.a-bv{grid-area:bv}.a-el{grid-area:el}.a-ev{grid-area:ev}
 .a-rl{grid-area:rl}.a-rv{grid-area:rv}.a-gl{grid-area:gl}.a-gv{grid-area:gv}.a-ql{grid-area:ql}.a-qv{grid-area:qv}
 .p-sign .l{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.5;font-size:14px}
@@ -182,7 +203,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
   .p-info .w3{grid-column:auto}
   .p-info .c{padding:5px 8px}
   .p-info .l,.p-sign .l{letter-spacing:0;padding-left:4px;padding-right:4px}
-  .p-sign{grid-template-columns:6.4em 1fr;grid-template-areas:"sl sv" "nl nv" "il iv" "pl pv" "bl bv" "el ev" "rl rv" "gl gv" "ql qv"}
+  .p-sign{grid-template-columns:6.4em 1fr;grid-template-areas:"sl sv" "nl nv" "pl pv" "bl bv" "el ev" "rl rv" "gl gv" "ql qv"}
   .p-sign .l{font-size:12.5px}
   .p-sign .l small{font-size:10px}
   .wv-actions{flex-direction:column-reverse}
