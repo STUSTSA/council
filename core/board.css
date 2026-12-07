@@ -3025,7 +3025,6 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
   .ag-rbi{flex:none;overflow:visible}
   .ag-right[data-focus]>.ag-rb .ag-rbi{opacity:1;pointer-events:auto}
   .ag-wrap{gap:16px}
-  .ag-sheet{box-shadow:0 3px 14px rgba(0,0,0,.12)/* 例外：陰影黑 */}   /* 單欄時紙張正上方就是部門列：陰影淡、短，不在兩塊之間卡一條灰帶（2026-12-07） */
   .ag-scroll{padding-top:10px;-webkit-mask-image:linear-gradient(transparent,#000 10px);mask-image:linear-gradient(transparent,#000 10px)}   /* 捲上去的字在分隔線下面淡出，不是被一刀切掉 */
 }
 @media (max-width:640px){
