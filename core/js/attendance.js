@@ -2,12 +2,13 @@
    「會議」分頁的一張卡片 #attPanel。2026-12-06 重排（DievE：太亂、功能太多；不要先設定是第幾次會議，打開就能點，匯出 PDF 時才打標題）：
    - 點名頁（AT.page 空）：一行人數（出席／應到、請假、缺席）→ 一個部門一段、每人一顆按鈕 →「其餘 N 人都出席」（先確認）→「匯出 PDF」。
      畫面上沒有「場次」：打開就是今天的點名；第一次點人時才在背後建一筆今天的紀錄（attendanceSessions，名稱固定「點名」、日期＝今天）。
-     點法：點一下＝出席（再點一下＝還沒點）；長按＝跳出「出席｜請假｜缺席」三格，手指滑到要的那一格放開（放開時沒滑到任何一格＝留著讓你點；選到原本的狀態＝退回還沒點）。
-     實心＝出席、外框＝請假、斜紋＝缺席、平面＝還沒點（DESIGN-next 第三節）。畫面先換、背景寫入；寫入失敗就換回來並提示。
+     點法：點一下＝出席（再點一下＝還沒點）；長按＝跳出「出席｜請假｜缺席」膠囊，底塊跟著手指滑，放開吸到最近的一格（長按後沒移動就放開＝留著讓你點；選到原本的狀態＝退回還沒點）。
+     點完只換那一個人的按鈕（原地換樣式，有過渡）與上面的人數、進度條（atPatch），不重畫整張卡。
+     實心＝出席、外框＝請假、淡紅底紅字＝缺席（DESIGN-next 第六節：缺席是紅色）、平面＝還沒點。畫面先換、背景寫入；寫入失敗就換回來並提示。
      退回「還沒點」＝紀錄的 status 寫成 none（規則不讓秘書處刪除文件）。
    - 匯出 PDF：用工作報告的預覽頁（report.js 的 openReport）開一張點名表，標題在紙上直接改，再按「存成 PDF」。
    - 管理頁（AT.page＝menu，標題列唯一一顆按鈕進出）：名冊、出席統計、之前的點名、複製結果。
-   - 名冊頁（roster）：上傳試算表（.xlsx／.csv，三欄 部門、職稱、姓名；匯入前先預覽新增、更新職稱、對不上的列）、貼上名單（一行一人）、+ 成員；
+   - 名冊頁（roster）：上傳試算表（.xlsx／.csv，三欄 部門、職稱、姓名；檔案＝正本：匯入前先預覽新增、更新職稱、停用檔案裡沒有的人、對不上的列）、貼上名單（一行一人）、+ 成員；
      點一個人開編輯視窗（部門、職稱、姓名；取消「在名冊中」＝停用，不再出現在點名，過去的紀錄還在）。不刪文件。名冊由秘書處自己維護，不從帳號帶。
    - 統計頁（stats）：最近幾次有點名的紀錄裡，每個人出席、請假、缺席各幾次與出席率（出席 ÷ 已點名的次數），可下載 CSV（每人每次一格）。
    - 之前的點名（past）：最近 40 次，點一筆回去看或改；「再開一次新的點名」＝同一天要點第二次時用。
@@ -50,14 +51,39 @@ function atHTML(){
   if(AT.page==="past")return atPastHTML();
   const act=atSorted();
   if(!act.length)return `<p class="sub at-st">還沒有名冊。上傳試算表（三欄：部門、職稱、姓名），或貼上名單、一筆一筆新增。</p><div class="at-bar">${atAddBtns}</div>`;
-  const s=atSess(),md=d=>esc(d.slice(5).replace("-","/")),c=atCount(act),n0=atRest().length,any=act.length-n0;
+  const s=atSess(),md=d=>esc(d.slice(5).replace("-","/"));
   return (s&&s.date!==today()?`<button type="button" class="at-row at-back" data-at="today">正在看 ${md(s.date)} 的點名<small>回今天 ›</small></button>`:"")
-    +`<p class="at-line"><span><b class="num">${c.present}</b>／${act.length} 出席</span><span>請假 <i class="num">${c.leave}</i></span><span>缺席 <i class="num">${c.absent}</i></span></p>`
-    +`<p class="sub at-st">點一下＝出席；長按可以選請假、缺席。</p>`
-    +atGroups(act).map(g=>atHead(g,g.ms.filter(m=>AT.recs[m.id]==="present").length+"/"+g.ms.length)+`<div class="at-grid">${g.ms.map(m=>{const st=AT.recs[m.id];
-      return `<button type="button" class="at-m${st?" "+AT_CL[st]:""}" data-at="mark" data-id="${esc(m.id)}" aria-label="${esc(m.role)} ${esc(m.name)}：${st?AT_LB[st]:"還沒點"}"><span class="nm">${esc(m.name)}<small>${esc(m.role)}</small></span><i>${st?AT_LB[st]:"還沒點"}</i></button>`}).join("")}</div>`).join("")
-    +(n0?`<button type="button" class="primary at-go" data-at="rest">其餘 ${n0} 人都出席</button>`:"")
-    +(any?`<button type="button" class="${n0?"":"primary "}at-go" data-at="pdf">匯出 PDF</button>`:"");
+    +atTopHTML(act)+atGroups(act).map(g=>`<section class="at-g" data-d="${esc(g.dept)}">${atGroupHead(g)}<div class="at-grid">${g.ms.map(atTileHTML).join("")}</div></section>`).join("")+atFootHTML(act);
+}
+/* 點名頁的幾塊（點一個人之後只換這幾塊，人的按鈕原地換樣式，換色才有過渡；atPatch） */
+function atTopHTML(act){
+  const c=atCount(act),n=act.length,seg=(k,v)=>`<i class="${k}" style="flex-grow:${v}"></i>`;
+  return `<div class="at-top"><p class="at-big"><b class="num">${c.present}</b><span>／${n} 出席</span></p><p class="at-meta">請假 <i class="num">${c.leave}</i>　缺席 <i class="num">${c.absent}</i></p>`
+    +`<div class="at-prog" aria-hidden="true">${seg("on",c.present)}${seg("lv",c.leave)}${seg("ab",c.absent)}${seg("no",c.none)}</div>`
+    +(c.none===n?`<p class="at-hint">點一下＝出席　長按＝選請假、缺席</p>`:"")+`</div>`;
+}
+const atGroupHead=g=>atHead(g,g.ms.filter(m=>AT.recs[m.id]==="present").length+"/"+g.ms.length);
+const atTileCls=m=>{const st=AT.recs[m.id];return "at-m"+(st?" "+AT_CL[st]:"")};
+const atTileLabel=m=>{const st=AT.recs[m.id];return `${m.role} ${m.name}：${st?AT_LB[st]:"還沒點"}`};
+const atTileHTML=m=>{const st=AT.recs[m.id];return `<button type="button" class="${atTileCls(m)}" data-at="mark" data-id="${esc(m.id)}" aria-label="${esc(atTileLabel(m))}"><span class="nm">${esc(m.name)}<small>${esc(m.role)}</small></span><i class="at-tag">${st?AT_LB[st]:""}</i></button>`};
+function atFootHTML(act){
+  const n0=atRest().length,any=act.length-n0;
+  return `<div class="at-foot">${n0?`<button type="button" class="primary at-go" data-at="rest">其餘 ${n0} 人都出席</button>`:""}${any?`<button type="button" class="${n0?"":"primary "}at-go" data-at="pdf">匯出 PDF</button>`:""}</div>`;
+}
+/* 只換一個人：按鈕原地換 class 與字（不重畫整張卡），上面的人數、部門的到場數、下面的按鈕跟著換 */
+function atPatch(id){
+  const p=$("#attPanel"),b=p&&p.querySelector(`[data-at=mark][data-id="${CSS.escape(id)}"]`),m=AT.members&&AT.members.find(x=>x.id===id);
+  if(!b||!m||AT.page!==""){renderAttendance(true);return}
+  const act=atSorted(),g=atGroups(act).find(x=>x.dept===m.dept),st=AT.recs[id];
+  b.className=atTileCls(m);b.setAttribute("aria-label",atTileLabel(m));b.querySelector(".at-tag").textContent=st?AT_LB[st]:"";
+  const sw=(sel,html)=>{const el=p.querySelector(sel);if(el)el.outerHTML=html};
+  {const t=p.querySelector(".at-top"),h=new DOMParser().parseFromString(atTopHTML(act),"text/html").body.firstChild;
+    if(t){t.querySelector(".at-big").replaceWith(h.querySelector(".at-big"));t.querySelector(".at-meta").replaceWith(h.querySelector(".at-meta"));
+      t.querySelectorAll(".at-prog i").forEach((x,i)=>{x.style.flexGrow=h.querySelectorAll(".at-prog i")[i].style.flexGrow});
+      const hint=t.querySelector(".at-hint");if(hint&&!h.querySelector(".at-hint"))hint.remove()}}
+  if(g){const sec=[...p.querySelectorAll(".at-g")].find(x=>x.dataset.d===g.dept);if(sec)sec.querySelector(".at-h").outerHTML=atGroupHead(g)}
+  sw(".at-foot",atFootHTML(act));
+  AT.html=atHTML();   /* 畫面已經跟資料一樣：下一次 render 不用重畫 */
 }
 /* 管理頁：一列一件事 */
 function atMenuHTML(){
@@ -209,55 +235,80 @@ async function atGo(page){
 /* 把一個人記成某個狀態（none＝退回還沒點）：畫面先換，背後寫入（今天還沒有紀錄就先建） */
 async function atSet(id,next){
   const prev=AT.recs[id],sel=AT.sel;if((prev||"none")===next)return;
-  if(next==="none")delete AT.recs[id];else AT.recs[id]=next;AT.all=null;renderAttendance(true);
+  if(next==="none")delete AT.recs[id];else AT.recs[id]=next;AT.all=null;atPatch(id);
   try{const s=await atEnsure();await (await atMod()).mark(CFG.firebase,s,id,next)}
-  catch(e){console.error(e);if(AT.sel===sel||!sel){if(prev)AT.recs[id]=prev;else delete AT.recs[id];renderAttendance(true)}toast(AT_ERR[e&&e.code]||"沒有存到，請稍後再試")}
+  catch(e){console.error(e);if(AT.sel===sel||!sel){if(prev)AT.recs[id]=prev;else delete AT.recs[id];atPatch(id)}toast(AT_ERR[e&&e.code]||"沒有存到，請稍後再試")}
 }
 /* 點一下：還沒點 → 出席、出席 → 還沒點；已經是請假、缺席的＝打開三格讓你選 */
 function atTap(id,el){const st=AT.recs[id];if(st==="leave"||st==="absent")return atPick(id,el,false);return atSet(id,st?"none":"present")}
-/* 三格選單（出席｜請假｜缺席）：浮在那個人的按鈕上方。slide＝手指還按著（滑到哪一格就亮哪一格，放開＝選定）；放開時沒有亮任何一格＝留著讓你點 */
-const AT_PK={el:null,id:"",slide:false,press:null,done:0};   /* done：剛處理完一次按壓的時間（緊接著的 click 不再算一次） */
-function atPickClose(){if(AT_PK.el)AT_PK.el.remove();AT_PK.el=null;AT_PK.slide=false}
-function atPick(id,el,slide){
+/* 三格選單（出席｜請假｜缺席），2026-12-06 第二版（DievE：選擇不夠好滑）：
+   長按 0.32 秒（按著時那顆按鈕慢慢縮一點，看得出正在長按），在手指正上方浮出一條膠囊，裡面一塊實心底塊；
+   手指左右移動時底塊「直接跟著手指」走（不跳格），經過哪一格那一格的字就反白、手機輕震一下；放開時底塊吸到最近的那一格、選定、膠囊淡出。
+   手指往上或往下離開膠囊太遠（110px）＝底塊淡掉，放開＝取消。長按後沒移動就放開＝膠囊留著讓你點（底塊停在現在的狀態）。
+   選到原本的狀態＝退回還沒點。Esc、點別處、捲動＝收起。 */
+const AT_PK={el:null,id:"",slide:false,press:null,done:0,idx:-1,seg:0,pad:0};   /* done：剛處理完一次按壓的時間（緊接著的 click 不再算一次）；idx：底塊停在第幾格（-1＝沒有）；seg：一格寬 */
+function atPickClose(fade){
+  const el=AT_PK.el;AT_PK.el=null;AT_PK.slide=false;AT_PK.idx=-1;if(!el)return;
+  if(!fade||reduceMotion())return el.remove();el.classList.add("out");setTimeout(()=>el.remove(),180);
+}
+function atPick(id,el,slide,fx){
   atPickClose();const r=el.getBoundingClientRect(),st=AT.recs[id];
-  document.body.insertAdjacentHTML("beforeend",`<div class="at-pk" role="menu" aria-label="選狀態">${AT_ST.map(k=>`<button type="button" role="menuitemradio" data-st="${k}" aria-checked="${st===k}">${AT_LB[k]}</button>`).join("")}</div>`);
-  const pk=AT_PK.el=document.body.lastElementChild,w=pk.offsetWidth,h=pk.offsetHeight;
-  pk.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+"px";pk.style.top=(r.top-h-8<8?r.bottom+8:r.top-h-8)+"px";
-  AT_PK.id=id;AT_PK.slide=slide;if(slide&&navigator.vibrate)try{navigator.vibrate(12)}catch(_){}
+  document.body.insertAdjacentHTML("beforeend",`<div class="at-pk" role="menu" aria-label="選狀態"><span class="at-pk-th" aria-hidden="true"></span>${AT_ST.map(k=>`<button type="button" role="menuitemradio" data-st="${k}" aria-checked="${st===k}">${AT_LB[k]}</button>`).join("")}</div>`);
+  const pk=AT_PK.el=document.body.lastElementChild,w=pk.offsetWidth,h=pk.offsetHeight,b0=pk.querySelector("button");
+  AT_PK.pad=b0.offsetLeft;AT_PK.seg=b0.offsetWidth;
+  const cx=fx==null?r.left+r.width/2:fx,left=Math.max(8,Math.min(innerWidth-w-8,cx-w/2));
+  pk.style.left=left+"px";pk.style.top=(r.top-h-12<8?r.bottom+12:r.top-h-12)+"px";pk.style.transformOrigin=`${cx-left}px ${r.top-h-12<8?"0%":"100%"}`;
+  AT_PK.id=id;AT_PK.slide=slide;atPickIdx(AT_ST.indexOf(st),true);
+  if(slide&&navigator.vibrate)try{navigator.vibrate(10)}catch(_){}
 }
-/* 手指位置 → 亮哪一格（左右照格子，上下放寬 70px：手指不必剛好壓在格子上） */
-function atPickAt(x,y){
-  if(!AT_PK.el)return null;const r=AT_PK.el.getBoundingClientRect();if(y<r.top-70||y>r.bottom+70)return null;
-  return [...AT_PK.el.children].find(b=>{const q=b.getBoundingClientRect();return x>=q.left&&x<q.right})||null;
+/* 底塊：snap＝吸到第 i 格（有過渡）；沒有 snap＝放在 x（跟著手指、沒有過渡）。i＝-1：底塊淡掉 */
+function atPickIdx(i,snap,x){
+  const pk=AT_PK.el;if(!pk)return;const th=pk.querySelector(".at-pk-th");
+  if(i!==AT_PK.idx&&i>=0&&AT_PK.idx>=0&&!snap&&navigator.vibrate)try{navigator.vibrate(6)}catch(_){}
+  AT_PK.idx=i;pk.querySelectorAll("button").forEach((b,k)=>b.classList.toggle("hi",k===i));
+  th.classList.toggle("snap",!!snap);th.style.opacity=i<0?"0":"1";
+  if(i>=0)th.style.transform=`translateX(${x!=null?x:AT_PK.pad+i*AT_PK.seg}px)`;
 }
-const atPickHi=b=>{if(AT_PK.el)[...AT_PK.el.children].forEach(x=>x.classList.toggle("hi",x===b))};
-const atPickDone=b=>{const id=AT_PK.id,st=b.dataset.st;atPickClose();atSet(id,AT.recs[id]===st?"none":st)};
+/* 手指 → 底塊位置與第幾格 */
+function atPickMove(cx,cy){
+  const pk=AT_PK.el;if(!pk)return;const r=pk.getBoundingClientRect();
+  if(cy<r.top-110||cy>r.bottom+110)return atPickIdx(-1,true);
+  const x=Math.max(AT_PK.pad,Math.min(AT_PK.pad+2*AT_PK.seg,cx-r.left-AT_PK.seg/2));
+  atPickIdx(Math.max(0,Math.min(2,Math.round((x-AT_PK.pad)/AT_PK.seg))),false,x);
+}
+/* 選定第 i 格：底塊吸過去，稍停一下讓眼睛看到，再寫入並淡出 */
+function atPickDone(i){
+  const id=AT_PK.id,st=AT_ST[i];if(!st||!AT_PK.el)return;atPickIdx(i,true);AT_PK.slide=false;
+  const go=()=>{atPickClose(true);atSet(id,AT.recs[id]===st?"none":st)};reduceMotion()?go():setTimeout(go,150);
+}
 document.addEventListener("pointerdown",ev=>{
-  const pkb=ev.target.closest(".at-pk button");if(pkb)return;
-  if(AT_PK.el)atPickClose();
+  if(ev.target.closest(".at-pk"))return;
+  if(AT_PK.el)atPickClose(true);
   const t=ev.target.closest("#attPanel [data-at=mark]");if(!t||ev.button>0)return;
-  const p=AT_PK.press={id:t.dataset.id,x:ev.clientX,y:ev.clientY,pid:ev.pointerId,open:false,
-    timer:setTimeout(()=>{const el=document.querySelector(`#attPanel [data-at=mark][data-id="${CSS.escape(p.id)}"]`);if(AT_PK.press!==p||!el)return;p.open=true;atPick(p.id,el,true)},380)};
+  t.classList.add("hold");
+  const p=AT_PK.press={id:t.dataset.id,el:t,x:ev.clientX,y:ev.clientY,pid:ev.pointerId,open:false,moved:false,
+    timer:setTimeout(()=>{t.classList.remove("hold");if(AT_PK.press!==p||!t.isConnected)return;p.open=true;p.ox=p.lx??p.x;p.oy=p.ly??p.y;atPick(p.id,t,true,p.ox)},320)};
 });
 document.addEventListener("pointermove",ev=>{
-  const p=AT_PK.press;if(!p||ev.pointerId!==p.pid)return;
-  if(p.open)return atPickHi(atPickAt(ev.clientX,ev.clientY));
-  if(Math.hypot(ev.clientX-p.x,ev.clientY-p.y)>10){clearTimeout(p.timer);AT_PK.press=null}   /* 還沒長按就移動＝在捲動，不算 */
+  const p=AT_PK.press;if(!p||ev.pointerId!==p.pid)return;p.lx=ev.clientX;p.ly=ev.clientY;
+  if(p.open){if(!p.moved&&Math.hypot(ev.clientX-p.ox,ev.clientY-p.oy)>8)p.moved=true;if(p.moved)atPickMove(ev.clientX,ev.clientY);return}
+  if(Math.hypot(ev.clientX-p.x,ev.clientY-p.y)>10){clearTimeout(p.timer);p.el.classList.remove("hold");AT_PK.press=null}   /* 還沒長按就移動＝在捲動，不算 */
 });
 const atPressEnd=(ev,cancel)=>{
-  const p=AT_PK.press;if(!p||ev.pointerId!==p.pid)return;clearTimeout(p.timer);AT_PK.press=null;
-  if(cancel){if(p.open)atPickClose();return}
-  if(p.open){const b=atPickAt(ev.clientX,ev.clientY);AT_PK.slide=false;AT_PK.done=performance.now();if(b&&b.classList.contains("hi"))atPickDone(b);return}
-  AT_PK.done=performance.now();atTap(p.id,ev.target.closest("[data-at=mark]")||document.querySelector(`#attPanel [data-at=mark][data-id="${CSS.escape(p.id)}"]`));
+  const p=AT_PK.press;if(!p||ev.pointerId!==p.pid)return;clearTimeout(p.timer);p.el.classList.remove("hold");AT_PK.press=null;
+  if(cancel){if(p.open)atPickClose(true);return}
+  AT_PK.done=performance.now();
+  if(p.open){if(!p.moved){AT_PK.slide=false;return}if(AT_PK.idx<0)return atPickClose(true);return atPickDone(AT_PK.idx)}
+  atTap(p.id,p.el.isConnected?p.el:document.querySelector(`#attPanel [data-at=mark][data-id="${CSS.escape(p.id)}"]`));
 };
 document.addEventListener("pointerup",ev=>atPressEnd(ev,false));
 document.addEventListener("pointercancel",ev=>atPressEnd(ev,true));
-/* 三格開著、手指還按著時不讓頁面跟著捲（放開後照常） */
-document.addEventListener("touchmove",ev=>{if(AT_PK.slide&&ev.cancelable)ev.preventDefault()},{passive:false});
+/* 長按中、三格開著且手指還按著：不讓頁面跟著捲（放開後照常） */
+document.addEventListener("touchmove",ev=>{if((AT_PK.slide||AT_PK.press&&AT_PK.press.open)&&ev.cancelable)ev.preventDefault()},{passive:false});
 document.addEventListener("contextmenu",ev=>{if(AT_PK.press||AT_PK.slide)ev.preventDefault()});
-document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&AT_PK.el)atPickClose()});
-addEventListener("scroll",()=>{if(AT_PK.el&&!AT_PK.slide)atPickClose()},true);
-document.addEventListener("click",ev=>{const b=ev.target.closest(".at-pk button");if(b&&AT_PK.el)atPickDone(b)});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&AT_PK.el)atPickClose(true)});
+addEventListener("scroll",()=>{if(AT_PK.el&&!AT_PK.slide)atPickClose(true)},true);
+document.addEventListener("click",ev=>{const b=ev.target.closest(".at-pk button");if(b&&AT_PK.el)atPickDone(AT_ST.indexOf(b.dataset.st))});
 document.addEventListener("click",async ev=>{
   const t=ev.target.closest("#attPanel [data-at]");if(!t||t.disabled)return;
   const k=t.dataset.at;
@@ -292,19 +343,22 @@ async function atUploadFile(f){
   const p=atSheetRows(grid),cnt={};p.fresh.forEach(r=>{cnt[r.dept]=(cnt[r.dept]||0)+1});
   const some=(a,fn)=>a.slice(0,10).map(fn).join("\n")+(a.length>10?`\n…還有 ${a.length-10} 筆`:"");
   const note=[p.fresh.length?`新增 ${p.fresh.length} 人：${Object.entries(cnt).map(([d,n])=>`${d} ${n}`).join("、")}`:"",
-    p.upd.length?`更新職稱 ${p.upd.length} 人：\n${some(p.upd,u=>`${u.m.dept} ${u.m.name}（${u.m.role} → ${u.role}）`)}`:"",
+    p.upd.length?`更新 ${p.upd.length} 人：\n${some(p.upd,u=>`${u.m.dept} ${u.m.name}（${u.m.active?"":"恢復、"}${u.m.role===u.role?u.role:u.m.role+" → "+u.role}）`)}`:"",
     p.same?`已經在名冊、沒有變動：${p.same} 人`:"",
+    p.gone.length?`名冊裡有、檔案裡沒有，會停用（不刪除，之前的點名紀錄還在）：${p.gone.length} 人\n${some(p.gone,m=>`${m.dept} ${m.name}`)}`:"",
     p.bad.length?`對不上、不會匯入（${p.bad.length} 列）：\n${some(p.bad,b=>b)}`:""].filter(Boolean).join("\n\n")||"檔案裡沒有讀到任何一列。";
-  const n=p.fresh.length+p.upd.length;
-  if(!await ask(n?`匯入 ${n} 人？`:"沒有可以匯入的",[],{note,wide:true})||!n)return;
+  const n=p.fresh.length+p.upd.length+p.gone.length;
+  if(!await ask(n?"照這個檔案更新名冊？":"名冊跟檔案一樣",[],{note,wide:true})||!n)return;
   await atRun(async()=>{const B=await atMod();if(p.fresh.length)await B.addMembers(CFG.firebase,p.fresh);
-    for(const u of p.upd)await B.updateMember(CFG.firebase,u.m.id,{name:u.m.name,dept:u.m.dept,role:u.role,active:u.m.active})},`已匯入 ${n} 人`);
+    for(const u of p.upd)await B.updateMember(CFG.firebase,u.m.id,{name:u.m.name,dept:u.m.dept,role:u.role,active:true});
+    for(const m of p.gone)await B.updateMember(CFG.firebase,m.id,{name:m.name,dept:m.dept,role:m.role,active:false})},"名冊已照檔案更新");
 }
-/* 表格 → {fresh 新增的 [{dept,role,name}]、upd 要更新職稱的 [{m,role}]、same 沒變的人數、bad 對不上的說明}。同部門同姓名算同一個人 */
+/* 表格 → {fresh 新增的 [{dept,role,name}]、upd 要更新職稱或恢復的 [{m,role}]、same 沒變的人數、gone 名冊裡有但檔案裡沒有的（會停用）、bad 對不上的說明}。
+   同部門同姓名算同一個人。檔案＝名冊的正本（2026-12-06 DievE：以他的清單為準）：檔案裡沒有的人停用；檔案一列都對不上時不停用任何人。 */
 function atSheetRows(grid){
   const hi=grid.slice(0,5).findIndex(r=>r&&r.some(c=>/部門|單位/.test(c))&&r.some(c=>/姓名|名字/.test(c))),h=hi<0?[]:grid[hi],col=re=>h.findIndex(c=>re.test(c||""));
   const di=hi<0?0:col(/部門|單位/),ri=hi<0?1:col(/職稱|職位|職務/),ni=hi<0?2:col(/姓名|名字/);
-  const have=new Map((AT.members||[]).map(m=>[m.dept+"|"+m.name,m])),seen=new Set(),out={fresh:[],upd:[],same:0,bad:[]};
+  const have=new Map((AT.members||[]).map(m=>[m.dept+"|"+m.name,m])),seen=new Set(),out={fresh:[],upd:[],same:0,gone:[],bad:[]};
   grid.forEach((r,i)=>{if(i<=hi||!r)return;
     const d=(r[di]||"").trim(),role=(ri<0?"":r[ri]||"").trim(),name=(r[ni]||"").trim(),at=`第 ${i+1} 列`;if(!d&&!role&&!name)return;
     const dept=atDeptOf(d),k=dept+"|"+name;
@@ -313,7 +367,8 @@ function atSheetRows(grid){
     if(!role)return out.bad.push(`${at}：${name} 沒有職稱`);
     if(name.length>30||role.length>20)return out.bad.push(`${at}：${name.slice(0,12)} 的姓名或職稱太長`);
     if(seen.has(k))return out.bad.push(`${at}：${dept} ${name} 重複`);seen.add(k);
-    const m=have.get(k);if(!m)out.fresh.push({dept,role,name});else if(m.role!==role)out.upd.push({m,role});else out.same++});
+    const m=have.get(k);if(!m)out.fresh.push({dept,role,name});else if(m.role!==role||!m.active)out.upd.push({m,role});else out.same++});
+  out.gone=seen.size?(AT.members||[]).filter(m=>m.active&&!seen.has(m.dept+"|"+m.name)):[];
   return out;
 }
 /* 讀檔 → 二維陣列（列 → 格子的文字）。開頭是 PK＝.xlsx（zip），其餘當 CSV（UTF-8，讀不通就當 Big5：Excel 中文版存的 CSV） */

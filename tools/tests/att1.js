@@ -114,9 +114,9 @@ const upload=async(p,name,buffer)=>{const [fc]=await Promise.all([p.waitForEvent
   const sel=id=>`#attPanel [data-at=mark][data-id="${id}"]`;
   const tap=async(p,id)=>p.click(sel(id));
   /* 長按一個人，滑到某一格放開（st＝present｜leave｜absent；null＝不滑、直接放開） */
-  const hold=async(p,id,st)=>{const b=await p.locator(sel(id)).boundingBox();await p.mouse.move(b.x+b.width/2,b.y+b.height/2);await p.mouse.down();await p.waitForSelector('.at-pk',{timeout:3000});
-    if(st){const q=await p.locator(`.at-pk [data-st=${st}]`).boundingBox();await p.mouse.move(q.x+q.width/2,q.y+q.height/2,{steps:4})}await p.mouse.up();await p.waitForTimeout(150)};
-  const hold2=async(p,id)=>{const b=await p.locator(sel(id)).boundingBox();await p.mouse.move(b.x+b.width/2,b.y+b.height/2);await p.mouse.down();await p.waitForSelector('.at-pk');const q=await p.locator('.at-pk [data-st=leave]').boundingBox();await p.mouse.move(q.x+q.width/2,q.y+q.height/2,{steps:4})};   /* 截圖用：長按後滑到「請假」先不放 */
+  const hold=async(p,id,st)=>{const b=await p.locator(sel(id)).boundingBox();await p.mouse.move(b.x+b.width/2,b.y+b.height/2);await p.mouse.down();await p.waitForSelector('.at-pk:not(.out)',{timeout:3000});
+    if(st){const q=await p.locator(`.at-pk:not(.out) [data-st=${st}]`).boundingBox();await p.mouse.move(q.x+q.width/2,q.y+q.height/2,{steps:4})}await p.mouse.up();await p.waitForTimeout(150)};
+  const hold2=async(p,id)=>{const b=await p.locator(sel(id)).boundingBox();await p.mouse.move(b.x+b.width/2,b.y+b.height/2);await p.mouse.down();await p.waitForSelector('.at-pk:not(.out)');const q=await p.locator('.at-pk:not(.out) [data-st=leave]').boundingBox();await p.mouse.move(q.x+q.width/2,q.y+q.height/2,{steps:4})};   /* 截圖用：長按後滑到「請假」先不放 */
   const rec=async(sid,m)=>(await list('attendanceRecords')).find(r=>r.id===`${sid}_${m}`);
   ms=await list('attendanceMembers');const lin=mid('林昱辰'),hua=mid('黃柏叡'),gao=mid('高苡安');
   await Promise.all([tap(pe,lin)]);await tap(pe,hua);await tap(pe,gao);   /* 連點三個人：背後只建一筆今天的紀錄 */
@@ -127,42 +127,47 @@ const upload=async(p,name,buffer)=>{const [fc]=await Promise.all([p.waitForEvent
   let r=await rec(s1,lin);
   ok(r&&r.status==='present'&&r.sessionId===s1&&r.memberId===lin&&r.updatedBy===eUid&&r.sessionAt.toMillis()===ss[0].at.toMillis(),'點一下＝出席；文件 ID＝場次＿成員，帶 sessionAt、updatedBy');
   await pe.waitForTimeout(600);await tap(pe,gao);await until(async()=>(await rec(s1,gao)).status==='none');
-  ok(await pe.evaluate(g=>!AT.recs[g]&&!/ (on|lv|ab)/.test($(`#attPanel [data-id="${g}"]`).className)&&/還沒點/.test($(`#attPanel [data-id="${g}"]`).textContent),gao),'出席的人再點一下＝退回還沒點（紀錄寫成 none、畫面是平面）');
+  ok(await pe.evaluate(g=>!AT.recs[g]&&!/ (on|lv|ab)/.test($(`#attPanel [data-id="${g}"]`).className)&&/還沒點/.test($(`#attPanel [data-id="${g}"]`).getAttribute('aria-label'))&&$(`#attPanel [data-id="${g}"] .at-tag`).textContent==='',gao),'出席的人再點一下＝退回還沒點（紀錄寫成 none、畫面是平面）');
 
   /* ---------- 4. 長按：三格（出席｜請假｜缺席），滑到哪一格放開就是哪個 ---------- */
   await pe.waitForTimeout(600);await hold(pe,hua,'leave');await until(async()=>(await rec(s1,hua)).status==='leave');
-  ok(await pe.evaluate(h=>$(`#attPanel [data-id="${h}"]`).classList.contains('lv')&&!document.querySelector('.at-pk'),hua)&&(await list('attendanceRecords')).filter(x=>x.memberId===hua).length===1,'長按滑到「請假」放開：請假＝外框；三格收起；還是同一份文件');
+  ok(await pe.evaluate(h=>$(`#attPanel [data-id="${h}"]`).classList.contains('lv')&&!document.querySelector('.at-pk:not(.out)'),hua)&&(await list('attendanceRecords')).filter(x=>x.memberId===hua).length===1,'長按滑到「請假」放開：請假＝外框；三格收起；還是同一份文件');
   await pe.waitForTimeout(600);await hold(pe,hua,'absent');await until(async()=>(await rec(s1,hua)).status==='absent');
-  ok(await pe.evaluate(h=>$(`#attPanel [data-id="${h}"]`).classList.contains('ab'),hua),'長按滑到「缺席」：缺席＝斜紋');
+  ok(await pe.evaluate(h=>$(`#attPanel [data-id="${h}"]`).classList.contains('ab'),hua),'長按滑到「缺席」：缺席＝淡紅底、小字「缺席」');
   await pe.waitForTimeout(600);await hold(pe,hua,'absent');await until(async()=>(await rec(s1,hua)).status==='none');
   ok(await pe.evaluate(h=>!AT.recs[h],hua),'選到原本的狀態＝退回還沒點');
   await pe.waitForTimeout(600);await hold(pe,hua,null);
-  ok(await pe.evaluate(()=>document.querySelectorAll('.at-pk button').length===3&&[...document.querySelectorAll('.at-pk button')].map(b=>b.textContent).join()==='出席,請假,缺席'),'長按後沒滑就放開：三格留著讓你點');
-  await pe.click('.at-pk [data-st=leave]');await until(async()=>(await rec(s1,hua)).status==='leave');
-  ok(await pe.evaluate(()=>!document.querySelector('.at-pk')),'點其中一格：選定並收起');
+  ok(await pe.evaluate(()=>document.querySelectorAll('.at-pk:not(.out) button').length===3&&[...document.querySelectorAll('.at-pk:not(.out) button')].map(b=>b.textContent).join()==='出席,請假,缺席'),'長按後沒滑就放開：三格留著讓你點');
+  await pe.click('.at-pk:not(.out) [data-st=leave]');await until(async()=>(await rec(s1,hua)).status==='leave');
+  ok(await pe.evaluate(()=>!document.querySelector('.at-pk:not(.out)')),'點其中一格：選定並收起');
   await pe.waitForTimeout(600);await tap(pe,hua);await pe.waitForTimeout(300);
-  ok(await pe.evaluate(h=>!!document.querySelector('.at-pk [data-st=leave][aria-checked=true]')&&AT.recs[h]==='leave',hua),'已經請假的人點一下：打開三格（現在的狀態有框），不直接改');
+  ok(await pe.evaluate(h=>!!document.querySelector('.at-pk:not(.out) [data-st=leave][aria-checked=true]')&&AT.recs[h]==='leave',hua),'已經請假的人點一下：打開三格（現在的狀態有框），不直接改');
   await pe.keyboard.press('Escape');await pe.waitForTimeout(200);
-  ok(await pe.evaluate(()=>!document.querySelector('.at-pk')),'Esc：收起三格');
+  ok(await pe.evaluate(()=>!document.querySelector('.at-pk:not(.out)')),'Esc：收起三格');
   {const b=await pe.locator(sel(gao)).boundingBox();await pe.mouse.move(b.x+20,b.y+20);await pe.mouse.down();await pe.mouse.move(b.x+20,b.y+60,{steps:3});await pe.waitForTimeout(600);await pe.mouse.up();await pe.waitForTimeout(300)}
-  ok(await pe.evaluate(g=>!AT.recs[g]&&!document.querySelector('.at-pk'),gao),'按住後先移動（在捲動）：不算長按、也不算點');
+  ok(await pe.evaluate(g=>!AT.recs[g]&&!document.querySelector('.at-pk:not(.out)'),gao),'按住後先移動（在捲動）：不算長按、也不算點');
   await pe.focus(sel(gao));await pe.keyboard.press('Enter');await until(async()=>(await rec(s1,gao)).status==='present');
   ok(true,'鍵盤 Enter：等於點一下');
   await pe.waitForTimeout(400);await pe.focus(sel(gao));await pe.keyboard.press('Enter');await until(async()=>(await rec(s1,gao)).status==='none');
   /* 手指（觸控）：長按後滑到「缺席」放開；滑的時候頁面不跟著捲 */
   {const cdp=await pe.context().newCDPSession(pe);await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
     const b=await pe.locator(sel(gao)).boundingBox(),x=Math.round(b.x+b.width/2),y=Math.round(b.y+b.height/2),sc0=await pe.evaluate(()=>[...document.querySelectorAll('*')].reduce((a,e)=>a+e.scrollTop+e.scrollLeft,0));
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await pe.waitForSelector('.at-pk',{timeout:3000});
-    const q=await pe.locator('.at-pk [data-st=absent]').boundingBox(),tx=Math.round(q.x+q.width/2),ty=Math.round(q.y+q.height/2);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await pe.waitForSelector('.at-pk:not(.out)',{timeout:3000});
+    const q=await pe.locator('.at-pk:not(.out) [data-st=absent]').boundingBox(),tx=Math.round(q.x+q.width/2),ty=Math.round(q.y+q.height/2);
     for(let i=1;i<=6;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(x+(tx-x)*i/6),y:Math.round(y+(ty-y)*i/6)}]});await pe.waitForTimeout(30)}
-    const hi=await pe.evaluate(()=>($('.at-pk .hi')||{}).textContent);
+    const hi=await pe.evaluate(()=>($('.at-pk:not(.out) .hi')||{}).textContent);
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await until(async()=>(await rec(s1,gao)).status==='absent',4000);
     const sc1=await pe.evaluate(()=>[...document.querySelectorAll('*')].reduce((a,e)=>a+e.scrollTop+e.scrollLeft,0));
-    ok(hi==='缺席'&&(await rec(s1,gao)).status==='absent'&&sc0===sc1&&await pe.evaluate(()=>!document.querySelector('.at-pk')),'觸控長按滑到「缺席」放開：記成缺席、滑的時候畫面沒有捲動（亮的是 '+hi+'）');
+    ok(hi==='缺席'&&(await rec(s1,gao)).status==='absent'&&sc0===sc1&&await pe.evaluate(()=>!document.querySelector('.at-pk:not(.out)')),'觸控長按滑到「缺席」放開：記成缺席、滑的時候畫面沒有捲動（亮的是 '+hi+'）');
     await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});await cdp.detach();
     await pe.waitForTimeout(600);await hold(pe,gao,'absent');await until(async()=>(await rec(s1,gao)).status==='none')}
-  const sum=await pe.evaluate(()=>[...document.querySelectorAll('#attPanel .at-line .num')].map(x=>+x.textContent));
-  ok(sum.join()==='1,1,0'&&/／4 出席/.test(await pe.evaluate(()=>$('#attPanel .at-line').textContent)),'一行人數：出席 1／4、請假 1、缺席 0（'+sum+'）');
+  const sum=await pe.evaluate(()=>[...document.querySelectorAll('#attPanel .at-top .num')].map(x=>+x.textContent));
+  ok(sum.join()==='1,1,0'&&/／4 出席/.test(await pe.evaluate(()=>$('#attPanel .at-top').textContent)),'上面：出席 1／4、請假 1、缺席 0（'+sum+'）');
+  ok(await pe.evaluate(()=>[...document.querySelectorAll('#attPanel .at-prog i')].map(i=>i.className+i.style.flexGrow).join()==='on1,lv1,ab0,no2'&&!$('#attPanel .at-hint')),'進度條四段跟著數字（出席 1、請假 1、缺席 0、還沒點 2）；點過人之後提示消失');
+  ok(await pe.evaluate(()=>{const n=document.querySelectorAll('#attPanel .at-m').length;const b=document.querySelector('#attPanel .at-m');b.dataset.keep='1';return n}) && true,'（記住一顆按鈕，下面確認點人不會重畫整張卡）');
+  {const keep=await pe.evaluate(()=>document.querySelector('#attPanel .at-m[data-keep]').dataset.id);await pe.waitForTimeout(600);await tap(pe,keep);await pe.waitForTimeout(400);
+    ok(await pe.evaluate(()=>{const b=document.querySelector('#attPanel .at-m[data-keep]');return !!b&&b.isConnected}),'點一個人：那顆按鈕原地換樣式（沒有整張卡重畫，換色才有過渡）');
+    await pe.waitForTimeout(600);await tap(pe,keep);await pe.waitForTimeout(600)}
   ok(await pe.evaluate(()=>!!$('#attPanel [data-at=pdf]')&&/其餘 2 人都出席/.test($('#attPanel [data-at=rest]').textContent)),'點過人之後：下面有「其餘 2 人都出席」「匯出 PDF」');
 
   /* ---------- 5. 之前的點名、再開一次 ---------- */
@@ -289,21 +294,22 @@ const upload=async(p,name,buffer)=>{const [fc]=await Promise.all([p.waitForEvent
     'xl/worksheets/sheet2.xml':sheet([['姓名','部門','備註','職稱'],['新部長',0,'x',1],['林昱辰','權益部',null,'部長'],['黃柏叡','權益部','','次長'],['學權人','學權部','','部員'],['路人','不存在部','','部員'],['沒職稱','權益部','',null],[null,'權益部','','部員'],['新部長','行銷部','','部員'],['<u>甲</u>','財務部','','部員']])},['xl/worksheets/sheet1.xml']);
   await upload(pe,'名冊.xlsx',xlsx);await pe.waitForSelector('#dlgForm [data-act=ok]');
   const pv1=await pe.evaluate(()=>({t:$('#dlgForm').innerText,img:!!$('#dlgForm .dlg-note u')}));
-  ok(/匯入 4 人/.test(pv1.t)&&/新增 3 人：行銷部 1、權益部 1、財務部 1/.test(pv1.t)&&/更新職稱 1 人/.test(pv1.t)&&/權益部 黃柏叡（部員 → 次長）/.test(pv1.t)&&/沒有變動：1 人/.test(pv1.t),'預覽：新增 3（讀「名冊」工作表、欄位照標題找、共用字串與行內字串都讀、學權部＝權益部）、更新職稱 1、沒變 1');
+  const goneN=await pe.evaluate(()=>AT.members.filter(m=>m.active&&!['林昱辰','黃柏叡'].includes(m.name)).length);
+  ok(/照這個檔案更新名冊/.test(pv1.t)&&/新增 3 人：行銷部 1、權益部 1、財務部 1/.test(pv1.t)&&/更新 1 人/.test(pv1.t)&&/權益部 黃柏叡（部員 → 次長）/.test(pv1.t)&&/沒有變動：1 人/.test(pv1.t)&&new RegExp(`檔案裡沒有，會停用（不刪除，之前的點名紀錄還在）：${goneN} 人`).test(pv1.t)&&goneN>0,'預覽（檔案＝正本）：檔案裡沒有的人列出會停用；新增 3（讀「名冊」工作表、欄位照標題找、共用字串與行內字串都讀、學權部＝權益部）、更新職稱 1、沒變 1');
   ok(/不會匯入（4 列）/.test(pv1.t)&&/第 6 列：部門「不存在部」不在系統裡/.test(pv1.t)&&/第 7 列：沒職稱 沒有職稱/.test(pv1.t)&&/第 8 列：沒有姓名/.test(pv1.t)&&/第 9 列：行銷部 新部長 重複/.test(pv1.t)&&!pv1.img&&await pe.evaluate(()=>window.__xss!==1),'預覽：列出對不上的 4 列與原因；名字帶 HTML 不執行');
   ok((await list('attendanceMembers')).length===n0,'還沒按確定：沒有寫入');
   await pe.click('#dlgForm [data-act=ok]');await until(()=>pe.evaluate(n=>!AT.busy&&!AT.loading&&AT.members.length===n+3,n0));
   const um=await list('attendanceMembers');
-  ok(um.length===n0+3&&um.some(m=>m.name==='新部長'&&m.dept==='行銷部'&&m.role==='部長'&&m.active===true&&m.updatedBy===eUid)&&um.some(m=>m.name==='學權人'&&m.dept==='權益部')&&um.some(m=>m.name==='<u>甲</u>'&&m.dept==='財務部')&&um.find(m=>m.id===hua).role==='次長'&&um.find(m=>m.id===lin).role==='部長','確定：新增 3 人、黃柏叡職稱改成次長、其他人不動');
+  ok(um.length===n0+3&&um.some(m=>m.name==='新部長'&&m.dept==='行銷部'&&m.role==='部長'&&m.active===true&&m.updatedBy===eUid)&&um.some(m=>m.name==='學權人'&&m.dept==='權益部')&&um.some(m=>m.name==='<u>甲</u>'&&m.dept==='財務部')&&um.find(m=>m.id===hua).role==='次長'&&um.find(m=>m.id===lin).role==='部長'&&um.filter(m=>m.active===true).map(m=>m.name).sort().join()===['<u>甲</u>','新部長','學權人','林昱辰','黃柏叡'].sort().join()&&um.length===n0+3&&(await list('attendanceRecords')).length>0,'確定：新增 3 人、黃柏叡職稱改成次長、檔案裡沒有的人停用（文件與點名紀錄都還在）');
   ok(await pe.evaluate(()=>atRank('次長')<atRank('部員')&&atParse('權益部 次長 王小明').rows[0].role==='次長'),'「次長」：排在部員前面、貼上名單也認得');
   /* CSV（UTF-8 含 BOM、有引號、沒有標題列＝前三欄照 部門、職稱、姓名）；取消＝不寫入 */
   await upload(pe,'名冊.csv',Buffer.from('\ufeff公關部,"部長","逗,號"\r\n公關部,次長,乙\r\n','utf8'));await pe.waitForSelector('#dlgForm [data-act=ok]');
-  ok(await pe.evaluate(()=>/匯入 2 人/.test($('#dlgForm').textContent)&&/公關部 2/.test($('#dlgForm').textContent)),'CSV：沒有標題列也讀得到 2 人');
+  ok(await pe.evaluate(()=>/新增 2 人：公關部 2/.test($('#dlgForm').textContent)&&/公關部 2/.test($('#dlgForm').textContent)),'CSV：沒有標題列也讀得到 2 人');
   await pe.click('#dlgForm [data-act=cancel]');await pe.waitForTimeout(500);
   ok((await list('attendanceMembers')).length===n0+3,'預覽按取消：沒有寫入');
   /* Big5 的 CSV（Excel 中文版另存的）：「秘書處,處長,王」 */
   await upload(pe,'big5.csv',Buffer.from([0xaf,0xb5,0xae,0xd1,0xb3,0x42,0x2c,0xb3,0x42,0xaa,0xf8,0x2c,0xa4,0xfd]));await pe.waitForSelector('#dlgForm [data-act=ok]');
-  ok(await pe.evaluate(()=>/匯入 1 人/.test($('#dlgForm').textContent)&&/秘書處 1/.test($('#dlgForm').textContent)),'Big5 的 CSV 也讀得到');
+  ok(await pe.evaluate(()=>/新增 1 人：秘書處 1/.test($('#dlgForm').textContent)&&/秘書處 1/.test($('#dlgForm').textContent)),'Big5 的 CSV 也讀得到');
   await pe.click('#dlgForm [data-act=cancel]');await pe.waitForTimeout(500);
   pe.toasts.length=0;await upload(pe,'壞掉.xlsx',Buffer.from('PK\u0003\u0004這不是試算表'));await pe.waitForTimeout(600);
   ok(pe.toasts.some(m=>/讀不了這個檔案/.test(m))&&!(await pe.evaluate(()=>$('#dlg').open)),'壞掉的檔案：提示、不開預覽');
@@ -324,6 +330,13 @@ const upload=async(p,name,buffer)=>{const [fc]=await Promise.all([p.waitForEvent
     for(const [n,w,h,cs] of [['mob',412,915,'light'],['dark',412,915,'dark'],['desk',1366,768,'light']]){
       await pe.setViewportSize({width:w,height:h});await pe.evaluate(m=>UI.set({mode:m}),cs);await pe.waitForTimeout(500);
       await shot(`att_${n}_1點名`);
+      if(n==='mob'){const id=await pe.evaluate(()=>atSorted()[9].id);const b=await pe.locator(sel(id)).boundingBox();await pe.mouse.move(b.x+b.width/2,b.y+b.height/2);await pe.mouse.down();await pe.waitForSelector('.at-pk:not(.out)');await pe.waitForTimeout(260);
+        const q=await pe.locator('.at-pk:not(.out)').boundingBox(),y=q.y+q.height/2,clip={x:0,y:Math.max(0,q.y-70),width:412,height:220};fs.mkdirSync(path.join(process.env.SHOTS,'slide'),{recursive:true});let f=0;
+        const snap=async()=>pe.screenshot({path:path.join(process.env.SHOTS,'slide',`f${String(f++).padStart(3,'0')}.png`),clip});
+        for(let i=0;i<4;i++)await snap();
+        const xs=[...Array(14)].map((_,i)=>q.x+30+(q.width-60)*i/13);for(const x of xs){await pe.mouse.move(x,y-10);await snap()}for(let i=0;i<3;i++)await snap();
+        for(const x of [...xs].reverse().slice(0,9)){await pe.mouse.move(x,y-10);await snap()}for(let i=0;i<3;i++)await snap();
+        await pe.mouse.up();for(let i=0;i<8;i++){await pe.waitForTimeout(40);await snap()}await pe.waitForTimeout(400)}
       if(n!=='dark'){const id=await pe.evaluate(()=>atSorted()[6].id);await hold2(pe,id);await pe.waitForTimeout(300);await pe.screenshot({path:path.join(process.env.SHOTS,`att_${n}_2長按.png`)});await pe.keyboard.press('Escape');await pe.mouse.up();await pe.waitForTimeout(600)}
       await go(pe,'menu');await shot(`att_${n}_3管理`);
       if(n!=='dark'){await go(pe,'roster');await shot(`att_${n}_4名冊`);await go(pe,'stats');await until(()=>pe.evaluate(()=>!!document.querySelector('#attPanel .at-r')));await shot(`att_${n}_5統計`)}
