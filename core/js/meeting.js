@@ -289,9 +289,15 @@ function agItems(){
    哪一輪：跟每週報告的紅點同一個算法（weekly.js 的 weekDue）——會議日期往前最近的週五起算七天，日期落在裡面的最新一份（週五到週日提前生成、歸在下週一的，與週一到會議前補交的都算）。
    沒交的部門不放舊週報：紙上那一段寫紅字、左邊膠囊照舊亮紅。秘書手動打的文字不會被蓋掉；文字跟最新週報不一樣（改過，或部門重新生成）先問要不要換。只動文件上的文字，不改部門資料。 */
 const agCycle=date=>addDays(date,-((pd(date).getDay()-WEEK_DUE_DAY+7)%7));
+/* 這一輪部門還沒有週報（部門編輯者這週還沒存過東西，自動週報沒建起來）、但有要報告的卡片或完成事項：用部門自己的資料當場排一份同格式的週報
+   （weekly.js 的 weeklyText，跟部門的「每週報告」同一個產生器），所以每個部門在紙上都是「（一）週例行政工作回報、說明、編號，（二）完成事項」，
+   不會有的部門變成卡片清單加狀態小字（2026-12-07，DievE：秘書處的格式跟權益部不同）。只用在這一輪或之後的會議；過去的會議不補。 */
 function agWeekOf(dept,date){
-  const d=mnData(dept),from=agCycle(date),to=addDays(from,7);
-  return d&&d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()&&w.date>=from&&w.date<to).sort((a,b)=>b.date.localeCompare(a.date))[0]||null:null;
+  const d=mnData(dept),from=agCycle(date),to=addDays(from,7);if(!d)return null;
+  const w=d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()&&w.date>=from&&w.date<to).sort((a,b)=>b.date.localeCompare(a.date))[0]:null;
+  if(w||typeof weeklyText!=="function"||(from!==agCycle(today())&&date<today()))return w||null;
+  const name=((window.BOARD_DEPTS||[]).find(x=>x.id===dept)||{}).name||"",r=weeklyText(d,name);
+  return r.n?{date:today(),text:r.text,auto:true}:null;
 }
 const agLate=it=>!String(it.text||"").trim()&&!agWeekOf(it.dept,AG.doc.date);   /* 這一輪沒交週報，文件上也沒有手動補的文字 */
 async function agPull(){
@@ -401,7 +407,7 @@ function agSecHTML(it,n){
   /* 文件上只放大標題（部門、報告事項的編號與名稱、臨時項目名稱）；說明、結論、記錄這些細部內容都在右邊區塊編輯，複製文字時才一起帶出 */
   /* 會議資料有週報文字時不再另列要報告的卡片：週報的「（一）週例行政工作回報」就是這些卡片的標題，再列一次會重複（2026-12-07 DievE 回報權益部重複）；沒有週報文字時照舊列卡片 */
   const cards=(wk?[]:evs).map((e,i)=>{const c=agCardView(it,e);
-    return `<div class="md-item${AG.card===e.id&&it.dept===AG.sel?" is-sel":""}" data-agc="${esc(e.id)}"><p class="md-it"><span class="num">${i+1}.</span> <b>${esc(c.name)}</b><span class="md-ist">${esc(c.st)}</span></p></div>`}).join("");
+    return `<div class="md-item${AG.card===e.id&&it.dept===AG.sel?" is-sel":""}" data-agc="${esc(e.id)}"><p class="md-it"><span class="num">${i+1}.</span> <b>${esc(c.name)}</b>${ag?"":`<span class="md-ist">${esc(c.st)}</span>`}</p></div>`}).join("");   /* 會議資料不印狀態小字（2026-12-07，DievE）；會議記錄照舊 */
   return `<section class="md-sec${it.dept===AG.sel?" is-sel":""}${empty?" is-alert":""}" data-md="${esc(it.dept)}"><h5 class="md-h">${agCn(n)}、 ${esc(it.deptName)}</h5>${empty?`<p class="md-alert">${esc(it.deptName)}還沒有報告事項可以呈現<span class="md-hint">：請在右邊「文字備註」手動輸入</span>。</p>`:""}${late?`<p class="md-alert">本週週報還沒交。</p>`:""}${wk}
     ${cards}${extra.map((y,j)=>`<div class="md-item"><p class="md-it"><span class="num">${(wk?0:evs.length)+j+1}.</span> <b>${esc(y.title)}</b><span class="md-ist">臨時項目</span></p></div>`).join("")}</section>`;
 }
