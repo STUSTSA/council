@@ -31,7 +31,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,200..700&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
 <link rel="preload" href="assets/fonts/lineseed-tw-bd.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/lineseed-tw-rg.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="airpark.css?v=7">
+<link rel="stylesheet" href="airpark.css?v=8">
 </head>
 <body>
 
@@ -136,15 +136,19 @@
       <div class="c v a-bv fld" data-f="birth"><span class="ymd"><input name="by" inputmode="numeric" maxlength="4" aria-label="出生年（西元）"><i>年</i><input name="bm" inputmode="numeric" maxlength="2" aria-label="出生月"><i>月</i><input name="bd" inputmode="numeric" maxlength="2" aria-label="出生日"><i>日</i></span><span class="err">請填西元年月日</span></div>
       <label class="c l a-el" for="f-emg">緊急聯絡人</label>
       <div class="c v a-ev fld" data-f="emgName"><input id="f-emg" name="emgName" maxlength="40"><span class="err">請填寫</span></div>
-      <label class="c l a-rl" for="f-emgrel">關係／電話</label>
-      <div class="c v a-rv fld" data-f="emgRel"><input id="f-emgrel" name="emgRel" maxlength="60"><span class="err">請填寫</span></div>
+      <label class="c l a-rl" for="f-emgrel">關　　係</label>
+      <div class="c v a-rv fld" data-f="emgRelation"><input id="f-emgrel" name="emgRelation" maxlength="20"><span class="err">請填寫</span></div>
+      <label class="c l a-ml" for="f-emgtel">電　　話</label>
+      <div class="c v a-mv fld" data-f="emgTel"><input id="f-emgtel" name="emgTel" inputmode="tel" maxlength="20"><span class="err">請填電話號碼</span></div>
       <div class="c l a-gl">法定代理人<br>簽　　名<small>（未滿十八歲者）</small></div>
       <div class="c v a-gv guardcell" id="guard">
         <div class="fld" data-f="guardianSig"><button type="button" class="sigslot" data-sig="G" disabled><span class="ph">未滿十八歲才需要</span><img alt="法定代理人簽名"></button><span class="err">請法定代理人簽名</span></div>
         <div class="fld gname" data-f="guardianName"><label for="f-gname">姓名</label><input id="f-gname" name="guardianName" maxlength="40" disabled><span class="err">請填寫</span></div>
       </div>
-      <label class="c l a-ql" for="f-grel">關係／電話</label>
-      <div class="c v a-qv fld" data-f="guardianRel"><input id="f-grel" name="guardianRel" maxlength="60" disabled><span class="err">請填寫</span></div>
+      <label class="c l a-ql" for="f-grel">關　　係</label>
+      <div class="c v a-qv fld" data-f="guardianRelation"><input id="f-grel" name="guardianRelation" maxlength="20" disabled><span class="err">請填寫</span></div>
+      <label class="c l a-tl" for="f-gtel">電　　話</label>
+      <div class="c v a-tv fld" data-f="guardianTel"><input id="f-gtel" name="guardianTel" inputmode="tel" maxlength="20" disabled><span class="err">請填電話號碼</span></div>
     </div>
     <div class="p-date" id="dateLine"></div>
   </form>
@@ -227,7 +231,7 @@
       <div class="faq">
         <details><summary>要帶什麼？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">穿方便活動的衣服就好。入場要脫鞋，眼鏡、手機、鑰匙、飾品、皮帶等請先取下。</div></div></details>
         <details><summary>下雨怎麼辦？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">遇強風、降雨或設施異常時，設施會立即暫停開放，天氣好轉再恢復。</div></div></details>
-        <details><summary>未滿十八歲可以玩嗎？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">可以。在紙上填好法定代理人的關係／電話，送出後按「分享給監護人」把連結傳給家長，家長在自己的手機看過內容、簽好名才算完成；家長在旁邊也可以直接在你的手機上簽。</div></div></details>
+        <details><summary>未滿十八歲可以玩嗎？<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></summary><div class="dw"><div class="db">可以。在紙上填好法定代理人的關係和電話，送出後按「分享給監護人」把連結傳給家長，家長在自己的手機看過內容、簽好名才算完成；家長在旁邊也可以直接在你的手機上簽。</div></div></details>
       </div>
     </section>
     <p class="foot">© 2026 南臺科技大學學生會</p>
@@ -244,8 +248,8 @@
 
 
 <div class="toast" id="toast" role="status"></div>
-<script src="waiver-name.js?v=7"></script>
-<script src="airpark.js?v=7"></script>
-<script type="module" src="waiver-fs.js?v=7"></script>
+<script src="waiver-name.js?v=8"></script>
+<script src="airpark.js?v=8"></script>
+<script type="module" src="waiver-fs.js?v=8"></script>
 </body>
 </html>
