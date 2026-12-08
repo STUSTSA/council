@@ -1087,10 +1087,13 @@ service cloud.firestore {
     // 成年人送出就是 signed，沒有狀態文件，也不能帶任何代理人欄位。系級／學號可以空白或不送（2026-12-08 DievE：不用寫系級）。
     // 文件 ID 由前端隨機產生 20 碼英數；簽名是 PNG data URL，最長 200000 字。
     // 只有總管理員能刪（管理頁刪測試資料，切結書和狀態同一批刪）。
-    // 測試：backend/tests/rules-airpark.test.js（AP-01～AP-33）。
+    // 手機（phone）不限制固定碼數（2026-12-08 DievE：有外籍生）：數字和 + - ( ) # 空白、+ 只能在最前面，數字 7～15 個、全長 24 字以內（同網站的 waiverRel.isTel）。
+    // 測試：backend/tests/rules-airpark.test.js（AP-01～AP-34）。
     match /airparkWaivers/{wid} {
       function apStr(x, n)  { return x is string && x.size() >= 1 && x.size() <= n; }
       function apSig(x)     { return x is string && x.size() <= 200000 && x.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$'); }
+      // 括號要跳脫：規則的編譯器數括號時不看 [ ] 裡面，[+(] 會被當成少一個右括號（2026-12-08 實測）
+      function apTel(x)     { return x is string && x.size() <= 24 && x.matches('^[+\\(]?[-\\(\\) #]*([0-9][-\\(\\) #]*){7,15}$'); }
       function apBase()     { return ['v', 'name', 'phone', 'birth', 'emgName', 'emgRel', 'photoConsent', 'agree', 'minor', 'sig', 'status', 'createdAt']; }
       // 送出時可以有、也可以沒有的欄位：系級／學號；未成年多一個法定代理人的關係／電話
       function apOpt(w)     { return w.minor == true ? ['studentId', 'guardianRel'] : ['studentId']; }
@@ -1100,7 +1103,7 @@ service cloud.firestore {
         return w.keys().hasOnly(apBase().concat(apOpt(w))) && w.keys().hasAll(apBase()) && w.v == 2
           && apStr(w.name, 40) && (!('studentId' in w) || (w.studentId is string && w.studentId.size() <= 40))
           && (!('guardianRel' in w) || apStr(w.guardianRel, 60))
-          && w.phone is string && w.phone.matches('^09[0-9]{8}$')
+          && apTel(w.phone)
           && w.birth is string && w.birth.matches('^(19|20)[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
           && apStr(w.emgName, 40) && apStr(w.emgRel, 60)
           && w.photoConsent is bool && w.agree == true

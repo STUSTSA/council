@@ -206,8 +206,7 @@ function setGuard(on,live=false){const g=$("#guard");if(on===g.classList.contain
   if(on&&!live)flashGuard()}
 ["by","bm","bd"].forEach(n=>form[n].addEventListener("input",()=>{form[n].value=form[n].value.replace(/\D/g,"");const b=birthInfo();setGuard(!!(b&&b.minor));
   if(n==="by"&&form.by.value.length===4)form.bm.focus();if(n==="bm"&&form.bm.value.length===2)form.bd.focus()}));
-form.phone.addEventListener("input",()=>{form.phone.value=form.phone.value.replace(/\D/g,"")});
-["emgTel","guardianTel"].forEach(n=>form[n].addEventListener("input",()=>{const i=form[n];   /* 電話：全形轉半形，只留數字和 + - ( ) # 空白 */
+["phone","emgTel","guardianTel"].forEach(n=>form[n].addEventListener("input",()=>{const i=form[n];   /* 電話（三格同一套）：全形轉半形，只留數字和 + - ( ) # 空白；碼數不限（外籍生），格式見 waiverRel.isTel */
   i.value=i.value.replace(/[\uFF03\uFF08\uFF09\uFF0B\uFF0D\uFF10-\uFF19]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[^\d+\-()# ]/g,"")}));
 form.addEventListener("change",e=>{if(e.target.name==="photo"||e.target.name==="agree"){e.target.closest(".fld").classList.remove("bad");Sfx.play("check")}});
 form.addEventListener("input",e=>{const f=e.target.closest(".fld");if(f)f.classList.remove("bad")});
@@ -222,7 +221,7 @@ function validate(){
   if(!form.agree.checked)mark("agree");
   if(!sigs.P)mark("sig");
   if(!v("name"))mark("name");
-  if(!/^09\d{8}$/.test(v("phone")))mark("phone");
+  if(!waiverRel.isTel(v("phone")))mark("phone");
   const b=birthInfo();if(!b)mark("birth");
   for(const n of ["emgName","emgRelation"])if(!v(n))mark(n);
   if(!waiverRel.isTel(v("emgTel")))mark("emgTel");

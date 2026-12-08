@@ -74,8 +74,15 @@ describe('AP 氣墊樂園切結書：送出', () => {
     await assertFails(put(anon(t), adult({ sig: 'data:image/png;base64,' + 'A'.repeat(200000) })));
   });
   it('AP-07 沒勾同意被拒', async () => { await assertFails(put(anon(t), adult({ agree: false }))); });
-  it('AP-08 手機格式錯被拒', async () => {
-    for (const p of ['912345678', '09123456789', '0812345678', '09-12345678']) await assertFails(put(anon(t), adult({ phone: p })));
+  it('AP-08 手機格式錯被拒（碼數不限，但數字太少、太多、夾字母或符號、+ 不在最前面、太長、空字串、不是字串都不行）', async () => {
+    for (const p of ['0912', '123456', '1234567890123456', '0912345678a', '0912+345678', '++63 917 123 4567', '0912-345-678' + '-'.repeat(13),
+      '', '０９１２３４５６７８', '0912<b>345678', '0912\n345678', '0912.345.678', 912345678, null]) await assertFails(put(anon(t), adult({ phone: p })));
+  });
+  it('AP-34 外籍生的國際號碼可以：不限制固定碼數（數字 7～15 個，可以有 + - ( ) # 空白）', async () => {
+    const ok = ['0912345678', '+63 917 123 4567', '09171234567', '+886 912-345-678', '(02) 2533-1313 #123', '+1 (555) 123-4567', '1234567', '123456789012345'];
+    for (const [i, p] of ok.entries()) await assertSucceeds(put(anon(t), adult({ phone: p }), 'T' + String(i).padStart(2, '0') + 'dEf6hIj9lMn2pQr5t'));
+    assert.equal((await assertSucceeds(W(google(t, 'boss'), 'T01dEf6hIj9lMn2pQr5t').get())).data().phone, '+63 917 123 4567');
+    await assertSucceeds(send(anon(t), minor({ phone: '+84 912 345 678' }), ID2));   // 未成年也一樣
   });
   it('AP-09 生日格式錯被拒', async () => {
     for (const b of ['2004/05/06', '2004-13-01', '04-05-06', '2004-5-6']) await assertFails(put(anon(t), adult({ birth: b })));

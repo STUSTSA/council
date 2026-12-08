@@ -57,8 +57,10 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   T(!(await page.getAttribute('#guard','class')).includes('on')&&await page.isDisabled('[name=guardianName]')&&await page.isDisabled('[name=guardianRelation]')&&await page.isDisabled('[name=guardianTel]'),'成年：法定代理人那列（含關係、電話）不能填');
   await page.click('button[type=submit][form=wvForm]');await page.waitForTimeout(400);
   T(await page.locator('[data-f="phone"].bad').count()===1&&await page.locator('[data-f="sig"].bad').count()===1&&await page.locator('[data-f="emgTel"].bad').count()===1,'手機格式錯、緊急聯絡人電話不像電話、沒簽名被擋下');
-  await page.fill('#wvForm [name=phone]','0912345678');await page.fill('#wvForm [name=emgTel]','');await page.type('#wvForm [name=emgTel]','０９８７-654-321號');
-  T(await page.inputValue('[name=emgTel]')==='0987-654-321','電話格：全形數字轉半形、只留數字和 - ( ) # + 空白');
+  /* 手機不限制固定碼數（2026-12-08 DievE：有外籍生）：國際號碼也可以，全形自動轉半形 */
+  await page.fill('#wvForm [name=phone]','');await page.type('#wvForm [name=phone]','＋63 917-123-4567');await page.fill('#wvForm [name=emgTel]','');await page.type('#wvForm [name=emgTel]','０９８７-654-321號');
+  T(await page.inputValue('[name=phone]')==='+63 917-123-4567'&&await page.inputValue('[name=emgTel]')==='0987-654-321','電話格：全形數字轉半形、只留數字和 - ( ) # + 空白；手機也收外籍生的國際號碼');
+  T(await page.evaluate(()=>JSON.stringify(['0912345678','+63 917 123 4567','09171234567','(02) 2533-1313 #123','1234567','0912','1234567890123456','0912+345678','0912345678a'].map(waiverRel.isTel)))===JSON.stringify([true,true,true,true,true,false,false,false,false]),'電話格式：碼數不限（數字 7～15 個），太短、太長、+ 不在最前面、夾字母被擋（規則同一個條件）');
   {const t=await page.evaluate(()=>{const R=s=>document.querySelector(s).getBoundingClientRect();return [R('[data-f="emgRelation"]'),R('[data-f="emgTel"]'),R('[data-f="emgName"]')].map(r=>[Math.round(r.left),Math.round(r.top),Math.round(r.bottom)])});
    T(t[0][0]===t[1][0]&&t[1][1]>=t[0][2]-1&&t[2][1]<t[0][1],'手機：緊急聯絡人下面「關係」「電話」各一格（不再是一格關係／電話）')}
   T(await page.evaluate(()=>JSON.stringify(['父親 0987654321','Mother / 09171234567','母親0933444555','父親','父 / 母 / 0912345678'].map(s=>{const r=waiverRel.split(s);return r.rel+'|'+r.tel})))===JSON.stringify(['父親|0987654321','Mother|09171234567','母親|0933444555','父親|','父 / 母|0912345678']),'之前一格自由填的關係／電話也拆得開（PDF、家長頁用）');
@@ -93,7 +95,7 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
    const s=await pi.evaluate(async()=>{const d=window.__story,f=d.files&&d.files[0],bm=f?await createImageBitmap(f):null;
      return {keys:Object.keys(d).join(','),n:d.files.length,name:f&&f.name,type:f&&f.type,w:bm&&bm.width,h:bm&&bm.height,drawn:window.__drawn.join('')}});
    T(s.keys==='files'&&s.n===1&&s.name==='氣DAMN樂園票根.png'&&s.type==='image/png'&&s.w===1080&&s.h===1920,'手機按「存成圖片發 IG 限動」：叫出分享，只帶一張 1080×1920 的 PNG（分享選單才有 IG 限動）');
-   T(s.drawn.includes('王小明')&&s.drawn.includes('已簽署')&&!s.drawn.includes(code)&&!s.drawn.includes('0912345678'),'限動圖有名字和「已簽署」，沒有入場碼、沒有手機');
+   T(s.drawn.includes('王小明')&&s.drawn.includes('已簽署')&&!s.drawn.includes(code)&&!s.drawn.includes('917-123-4567'),'限動圖有名字和「已簽署」，沒有入場碼、沒有手機');
    await pi.close()}
   {const t=await page.evaluate(()=>{const R=e=>e.getBoundingClientRect(),tk=R(document.querySelector('.tk')),acts=R(document.querySelector('.tk-acts'));
      return {top:tk.top,bottom:tk.bottom,left:tk.left,right:tk.right,acts:acts.bottom,W:innerWidth,H:innerHeight,rot:getComputedStyle(document.querySelector('.tk')).transform,
@@ -111,6 +113,7 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   let docs=await count();T(docs.length===1,'Firestore 有一筆');
   const f=docs[0]&&docs[0].fields||{};T(f.photoConsent&&f.photoConsent.booleanValue===false&&f.minor.booleanValue===false&&f.sig.stringValue.startsWith('data:image/png;base64,')&&f.status.stringValue==='signed'&&f.v.integerValue==='2','欄位內容正確（不同意、成年、簽名 PNG、送出就是 signed）');
   T(f.emgRel&&f.emgRel.stringValue==='父親 / 0987-654-321'&&!f.emgRelation&&!f.emgTel,'關係、電話照舊存成一欄 emgRel（「父親 / 0987-654-321」），規則和管理頁不用改');
+  T(f.phone&&f.phone.stringValue==='+63 917-123-4567','外籍生的國際手機號碼存得進去（規則放寬碼數）');
   T(docs[0]&&docs[0].name.split('/').pop().slice(0,6).toUpperCase()===code,'確認碼＝文件 ID 前 6 碼');
   T(await page.isHidden('#waiver')&&await page.evaluate(()=>document.body.classList.contains('on-main')),'送出後切結書收起來，換成票根頁');
   await page.reload();await page.waitForTimeout(800);
