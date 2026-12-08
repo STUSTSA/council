@@ -311,6 +311,38 @@ $("#installBtn").addEventListener("click", async () => {
   toast(isIOS ? "按 Safari 下方的「分享」→「加入主畫面」" : "用瀏覽器選單的「安裝」或「加到主畫面」", 4200);
 });
 
+/* ===== Q彈（DievE：「要有拉伸跟回彈動畫，物件也是」）=====
+   1. 方塊、按鈕、分頁、勾選框：按下去 CSS 壓扁（:active），放開播一段拉伸回彈（橫豎交替、越來越小）。
+   2. 頁面：在最上面往下拉、最下面往上拉，內容跟著被拉長，放手像橡皮筋彈回；最上面拉超過 90px 放手就重新整理。
+   都用 scale／transform，減少動態效果時不做。 */
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const JELLY = ".tile[data-go],button.tile,.pill,.tab,.ibtn,.chip.who,.seg button,.chk";
+function jelly(el, k = 1) {
+  if (calm() || !el.animate) return;
+  const s = (x, y) => ({ scale: `${1 + x * k} ${1 + y * k}` });
+  el.animate([s(-.07, -.12), s(.06, -.04), s(-.03, .04), s(.015, -.015), s(0, 0)], { duration: 560, easing: "cubic-bezier(.25,.7,.3,1)" });
+}
+addEventListener("pointerup", e => { const el = e.target.closest && e.target.closest(JELLY); if (el && !el.disabled) jelly(el, el.matches(".tile") ? .5 : 1); });
+(() => {
+  const app = $("#main"), ptr = $("#ptr"); let y0 = null, edge = 0, pull = 0, raf = 0;
+  const atTop = () => scrollY <= 0, atBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 1;
+  const set = v => { pull = v; app.style.setProperty("--pull", v.toFixed(1)); app.style.setProperty("--pull-a", Math.abs(v).toFixed(1)); app.style.setProperty("--po", v >= 0 ? "0%" : "100%"); ptr.style.setProperty("--pull", Math.max(0, v).toFixed(1)); };
+  function back() {   /* 放手：阻尼彈簧回 0，會稍微彈過頭 */
+    let v = pull, s = 0, last = 0; cancelAnimationFrame(raf);
+    const step = t => { const dt = Math.min(.032, last ? (t - last) / 1000 : .016); last = t; s += (-v * 260 - s * 16) * dt; v += s * dt; set(v);
+      if (Math.abs(v) < .3 && Math.abs(s) < 4) { set(0); return; } raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+  }
+  addEventListener("touchstart", e => { if (calm() || app.hidden || !$("#qrFull").hidden || e.touches.length > 1) return; if (e.target.closest(".slide,.seg.wide,.hold")) return;
+    edge = atTop() ? 1 : atBottom() ? -1 : 0; y0 = edge ? e.touches[0].clientY : null; cancelAnimationFrame(raf); }, { passive: true });
+  addEventListener("touchmove", e => { if (y0 == null) return; const d = e.touches[0].clientY - y0;
+    if ((edge === 1 && d <= 0) || (edge === -1 && d >= 0)) { if (pull) set(0); return; }
+    const r = Math.sign(d) * 160 * (1 - Math.exp(-Math.abs(d) / 260));   /* 越拉越緊 */
+    set(r); if (e.cancelable) e.preventDefault(); }, { passive: false });
+  const end = () => { if (y0 == null) return; y0 = null; if (pull > 90 && tab !== "qr") { ptr.classList.add("go"); load().then(ok => { if (ok) toast("已更新"); }).catch(() => {}).finally(() => ptr.classList.remove("go")); } if (pull) back(); };
+  addEventListener("touchend", end); addEventListener("touchcancel", end);
+})();
+
 /* ===== 帳號選單 ===== */
 function openSheet(el) { el.hidden = false; requestAnimationFrame(() => el.classList.add("on")); }
 function closeSheet(el) { el.classList.remove("on"); setTimeout(() => { el.hidden = true; }, 220); }

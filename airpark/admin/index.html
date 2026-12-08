@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#17110f">
-<!-- 可以「加到主畫面」當 App 開：沒有網址列；iPhone 狀態列透明疊在深色底上，內容用 safe-area 讓開上面的瀏海和下面的主畫面橫條 -->
+<meta name="theme-color" content="#e8352b">
+<!-- 可以「加到主畫面」當 App 開：沒有網址列；iPhone 狀態列透明疊在紅色背景上，內容用 safe-area 讓開上面的瀏海和下面的主畫面橫條 -->
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="切結書後台">
-<link rel="manifest" href="manifest.webmanifest?v=1">
+<link rel="manifest" href="manifest.webmanifest?v=2">
 <title>切結書管理｜氣DAMN樂園</title>
 <link rel="icon" href="../assets/favicon.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="../assets/favicon-32.png?v=2" type="image/png" sizes="32x32">
@@ -21,9 +21,23 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Noto Serif TC：PDF 排版用（同主網站）；Noto Sans TC：LINE Seed 子集沒有的罕用字備援 -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=2">
+<link rel="stylesheet" href="admin.css?v=3">
 </head>
 <body>
+<!-- 全螢幕背景：海報的紅橘漸層＋原稿的椰子樹和雲（固定不捲動），內容浮在上面 -->
+<div class="scene" aria-hidden="true">
+  <img class="palm l" src="../assets/layer-1.webp" alt="">
+  <img class="palm r" src="../assets/layer-0.webp" alt="">
+  <img class="cl far" style="--x:-6%;--y:16%;--w:34vw;--t:26s;--d:-4s" src="../assets/cloud-c.webp" alt="">
+  <img class="cl far" style="--x:66%;--y:24%;--w:30vw;--t:30s;--d:-12s" src="../assets/cloud-a.webp" alt="">
+  <img class="cl mid" style="--x:-10%;--y:58%;--w:46vw;--t:22s;--d:-7s" src="../assets/cloud-b.webp" alt="">
+  <img class="cl mid" style="--x:62%;--y:52%;--w:44vw;--t:24s;--d:-15s" src="../assets/cloud-a.webp" alt="">
+  <img class="cl near" style="--x:-14%;--y:86%;--w:62vw;--t:18s;--d:-3s" src="../assets/cloud-a.webp" alt="">
+  <img class="cl near" style="--x:30%;--y:90%;--w:60vw;--t:20s;--d:-9s" src="../assets/cloud-b.webp" alt="">
+  <img class="cl near" style="--x:66%;--y:84%;--w:58vw;--t:19s;--d:-13s" src="../assets/cloud-b.webp" alt="">
+</div>
+<!-- 往下拉重新整理的小圓 -->
+<div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg></div>
 <!-- 頂欄：左邊即時人數、中間標準字、右邊帳號（點了登出） -->
 <header class="top">
   <span class="chip live" id="liveChip" hidden><i></i><span class="n" id="liveN">0</span></span>
@@ -127,6 +141,6 @@
 </div></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="../waiver-name.js?v=12"></script>
-<script type="module" src="admin.js?v=2"></script>
+<script type="module" src="admin.js?v=3"></script>
 </body>
 </html>
