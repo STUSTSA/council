@@ -170,6 +170,8 @@ const sameDay = (a, b) => { const x = new Date(a), y = new Date(b); return x.get
 const FILTERS = [
   ["all", "全部", () => true],
   ["ok", "可入場", w => w.status === "signed"],
+  ["signed", "已完成", w => stateOf(w) === "signed"],
+  ["guardian", "家長已簽", w => stateOf(w) === "guardian"],
   ["pending", "等家長簽", w => stateOf(w) === "pending"],
   ["expired", "已逾期", w => stateOf(w) === "expired"],
   ["minor", "未成年", w => !!w.minor],
@@ -193,6 +195,8 @@ function renderHome() {
   $("#heroN").innerHTML = pxSvg(ok, { min: 2 }); $("#heroN").setAttribute("aria-label", `可入場 ${ok} 人`);
   const cells = Math.max(20, Math.min(60, n || 20)), on = n ? Math.round(ok / n * cells) : 0, half = n ? Math.min(cells - on, Math.round(c.pending / n * cells)) : 0;
   $("#heroDots").innerHTML = Array.from({ length: cells }, (_, i) => `<i${i < on ? ' class="on"' : i < on + half ? ' class="half"' : ""}></i>`).join("");
+  /* 可入場拆成兩種：成年自己簽完、未成年家長也簽好（2026-12-08 DievE：「家長已簽名的類別消失了」） */
+  $("#heroSplit").innerHTML = `<button class="split-b" data-go="signed"><i class="dot signed"></i>已完成 <span class="n">${c.signed}</span></button><button class="split-b" data-go="guardian"><i class="dot guardian"></i>家長已簽 <span class="n">${c.guardian}</span></button>`;
   $("#heroCap").innerHTML = n ? `共 <span class="n">${n}</span> 份 · <span class="n">${Math.round(ok / n * 100)}%</span>` : "還沒有人送出";
   const kpi = (k, l, v, sub, cls = "") => `<button class="tile kpi ${cls}${v ? "" : " zero"}" data-go="${k}"><span class="k-n">${v}</span><span class="k-l">${l}${sub ? `<small>${sub}</small>` : ""}</span></button>`;
   $("#kpis").innerHTML =
@@ -218,21 +222,38 @@ function renderHome() {
   $("#liveN").textContent = `今天 ${today}`;
 }
 
-/* ===== 名單 ===== */
-const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
+/* ===== 名單：每列只有姓名、時間、狀態；點一列開詳細資料；要刪多份才進「選取」 ===== */
+let selMode = false;
+const hm = ms => { const d = new Date(ms); return sameDay(ms, Date.now()) ? `${z(d.getHours())}:${z(d.getMinutes())}` : `${d.getMonth() + 1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`; };
 function renderList() {
-  $("#filt").innerHTML = FILTERS.map(([k, t, f]) => `<button role="tab" aria-selected="${filter === k}" class="${filter === k ? "on" : ""}" data-f="${k}">${t}<span class="c">${all.filter(f).length}</span></button>`).join("");
+  /* 篩選膠囊：數量是 0 的先收起來（全部和正在用的那個一定在） */
+  $("#filt").innerHTML = FILTERS.map(([k, t, f]) => { const n = all.filter(f).length; return (n || k === "all" || k === filter) ? `<button role="tab" aria-selected="${filter === k}" class="${filter === k ? "on" : ""}" data-f="${k}">${t}<span class="c">${n}</span></button>` : ""; }).join("");
   const list = shown();
-  $("#rows").innerHTML = list.map(w => { const st = stateOf(w), on = sel.has(w.id); return `<div class="row${on ? " sel" : ""}">
-    <button class="chk" data-ck="${esc(w.id)}" role="checkbox" aria-checked="${on}" aria-label="選取 ${esc(w.name)}"></button>
-    <div class="r-main"><p class="r-nm"><span>${esc(w.name)}</span>${w.minor ? '<span class="minor">未成年</span>' : ""}<span class="tag ${st}">${STATE_TXT[st]}</span></p>
-      <p class="r-sub"><span>${esc(fmt(w.at))}</span><span>${esc(w.phone)}</span><span class="x">${esc(w.emgName)}（${esc(w.emgRel)}）</span><span class="x">肖像${w.photoConsent ? "同意" : "不同意"}</span></p></div>
-    <div class="r-end"><button class="ibtn" data-pdf="${esc(w.id)}" aria-label="下載 ${esc(w.name)} 的 PDF">PDF</button><button class="ibtn del" data-del="${esc(w.id)}" aria-label="刪除 ${esc(w.name)}" title="刪除">${TRASH}</button></div></div>`; }).join("");
-  $("#empty").hidden = list.length > 0;
+  $("#rows").innerHTML = list.map(w => { const st = stateOf(w), on = sel.has(w.id); return `<button class="row${on ? " sel" : ""}" data-open="${esc(w.id)}">
+    ${selMode ? `<span class="chk" role="checkbox" aria-checked="${on}"></span>` : ""}
+    <span class="r-main"><span class="r-nm">${esc(w.name)}</span><span class="r-sub">${esc(hm(w.at))}${w.minor ? " · 未成年" : ""}</span></span>
+    <span class="st ${st}">${STATE_TXT[st]}</span></button>`; }).join("");
+  $("#rows").hidden = !list.length; $("#empty").hidden = list.length > 0;
   const allOn = list.length > 0 && list.every(w => sel.has(w.id));
+  $("#ckAll").hidden = !selMode; $("#selMode").textContent = selMode ? "完成" : "選取";
   $("#ckAll").setAttribute("aria-checked", allOn ? "true" : list.some(w => sel.has(w.id)) ? "mixed" : "false");
   $("#ckAll").textContent = allOn ? "取消全選" : "全選";
 }
+$("#selMode").addEventListener("click", () => { selMode = !selMode; if (!selMode) sel.clear(); render(); });
+/* 詳細資料 */
+let detId = "";
+function openDet(w) {
+  detId = w.id; const st = stateOf(w);
+  $("#detT").textContent = w.name; $("#detSt").className = `st ${st}`; $("#detSt").textContent = STATE_TXT[st];
+  const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : "";
+  $("#detList").innerHTML = row("送出時間", fmt(w.at)) + row("手機", w.phone) + row("出生日期", String(w.birth || "").replace(/-/g, "/")) +
+    row("緊急聯絡人", `${w.emgName || ""}　${w.emgRel || ""}`.trim()) +
+    (w.minor ? row("法定代理人", `${w.guardianName || "還沒簽"}　${w.guardianRel || ""}`.trim()) + row("家長簽名時間", fmt(w.gAt)) : "") +
+    row("肖像", w.photoConsent ? "同意" : "不同意");
+  openSheet($("#det"));
+}
+$("#det").addEventListener("click", e => { if (e.target.id === "det") closeSheet($("#det")); });
+$("#detDel").addEventListener("click", () => { closeSheet($("#det")); remove([detId]); });
 function render() {
   for (const id of [...sel]) if (!all.some(w => w.id === id)) sel.delete(id);
   renderHome(); renderList();
@@ -315,13 +336,13 @@ $("#installBtn").addEventListener("click", async () => {
    2. 頁面：在最上面往下拉、最下面往上拉，內容跟著被拉長，放手像橡皮筋彈回；最上面拉超過 90px 放手就重新整理。
    都用 scale／transform，減少動態效果時不做。 */
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const JELLY = ".tile[data-go],button.tile,.pill,.tab,.ibtn,.chip.who,.seg button,.chk";
+const JELLY = ".row,.split-b,.tile[data-go],button.tile,.pill,.tab,.chip.who,.seg button";
 function jelly(el, k = 1) {
   if (calm() || !el.animate) return;
   const s = (x, y) => ({ scale: `${1 + x * k} ${1 + y * k}` });
   el.animate([s(-.07, -.12), s(.06, -.04), s(-.03, .04), s(.015, -.015), s(0, 0)], { duration: 560, easing: "cubic-bezier(.25,.7,.3,1)" });
 }
-addEventListener("pointerup", e => { const el = e.target.closest && e.target.closest(JELLY); if (el && !el.disabled) jelly(el, el.matches(".tile") ? .5 : 1); });
+addEventListener("pointerup", e => { const el = e.target.closest && e.target.closest(JELLY); if (el && !el.disabled) jelly(el, el.matches(".tile,.row") ? .5 : 1); });
 (() => {
   const app = $("#main"), ptr = $("#ptr"); let y0 = null, edge = 0, pull = 0, raf = 0;
   const atTop = () => scrollY <= 0, atBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 1;
@@ -362,7 +383,7 @@ function closeDlg(v) { closeSheet($("#dlg")); if (dlgDone) { dlgDone(v); dlgDone
 $("#dlgNo").addEventListener("click", () => closeDlg(false));
 $("#dlgYes").addEventListener("click", () => closeDlg(true));
 $("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") closeDlg(false); });
-addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("#dlg").hidden) closeDlg(false); else if (!$("#acct").hidden) closeSheet($("#acct")); });
+addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("#dlg").hidden) closeDlg(false); else if (!$("#acct").hidden) closeSheet($("#acct")); else if (!$("#det").hidden) closeSheet($("#det")); });
 async function remove(ids) {
   const ws = all.filter(w => ids.includes(w.id)); if (!ws.length) return;
   if (!await ask(ws)) return;
@@ -377,7 +398,7 @@ async function remove(ids) {
   } catch (e) { toast(e && e.code === "permission-denied" ? "沒有刪除權限（規則還沒更新？）" : "刪除失敗，請再試一次"); }
 }
 $("#ckAll").addEventListener("click", () => { const list = shown(), on = !list.every(w => sel.has(w.id)); list.forEach(w => on ? sel.add(w.id) : sel.delete(w.id)); render(); });
-$("#selClear").addEventListener("click", () => { sel.clear(); render(); });
+$("#selClear").addEventListener("click", () => { sel.clear(); selMode = false; render(); });
 $("#selDel").addEventListener("click", () => remove([...sel]));
 
 /* ===== 匯出 Excel（CSV，UTF-8 BOM 讓 Excel 直接認中文；手機、學號用 ="…" 保留開頭的 0） ===== */
@@ -414,11 +435,13 @@ function zip(files) {
 
 /* ===== PDF ===== */
 const pdfOf = async w => { await loadForm(); return WvPdf.pdf(w); };
-$("#rows").addEventListener("click", async e => {
-  const ck = e.target.closest("[data-ck]"); if (ck) { const id = ck.dataset.ck; sel.has(id) ? sel.delete(id) : sel.add(id); render(); return; }
-  const dl = e.target.closest("[data-del]"); if (dl) return remove([dl.dataset.del]);
-  const b = e.target.closest("[data-pdf]"); if (!b) return;
-  const w = all.find(x => x.id === b.dataset.pdf); if (!w) return;
+$("#rows").addEventListener("click", e => {
+  const r = e.target.closest("[data-open]"); if (!r) return; const w = all.find(x => x.id === r.dataset.open); if (!w) return;
+  if (selMode) { sel.has(w.id) ? sel.delete(w.id) : sel.add(w.id); render(); return; }
+  openDet(w);
+});
+$("#detPdf").addEventListener("click", async () => {
+  const b = $("#detPdf"), w = all.find(x => x.id === detId); if (!w) return;
   b.disabled = true;
   try { download(await pdfOf(w), pdfName(w) + ".pdf"); }
   catch (_) { toast("PDF 產生失敗，請再試一次"); }
