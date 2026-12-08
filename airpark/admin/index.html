@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Noto Serif TC：PDF 排版用（同主網站）；Noto Sans TC：LINE Seed 子集沒有的罕用字備援 -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=3">
+<link rel="stylesheet" href="admin.css?v=4">
 </head>
 <body>
 <!-- 全螢幕背景：海報的紅橘漸層＋原稿的椰子樹和雲（固定不捲動），內容浮在上面 -->
@@ -49,8 +49,11 @@
 
 <!-- 未登入 -->
 <section class="gate" id="gate">
+  <!-- 登入頁：標準字放大當主角（2026-12-08 DievE：「標準字大一點，視窗比較小」） -->
+  <span class="wm big" role="img" aria-label="氣DAMN樂園">
+    <img src="../assets/logo-qi.svg" alt=""><img src="../assets/logo-damn.svg" alt=""><img src="../assets/logo-arr1.svg" alt=""><img src="../assets/logo-arr2.svg" alt=""><img src="../assets/logo-le.svg" alt=""><img src="../assets/logo-yuan.svg" alt="">
+  </span>
   <div class="gate-tile">
-    <div class="px-art" aria-hidden="true" id="gateArt"></div>
     <p class="eyebrow">只有總管理員</p>
     <h1>切結書後台</h1>
     <p class="gate-txt">用學生會看板的總管理員 Google 帳號登入。</p>
@@ -141,6 +144,6 @@
 </div></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="../waiver-name.js?v=12"></script>
-<script type="module" src="admin.js?v=3"></script>
+<script type="module" src="admin.js?v=4"></script>
 </body>
 </html>

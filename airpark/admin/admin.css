@@ -30,7 +30,7 @@
   color-scheme:light;accent-color:var(--acc)}
 *,*::before,*::after{box-sizing:border-box}
 html{background:var(--bg);overscroll-behavior:none}
-body{margin:0;min-height:100dvh;color:var(--ink);font:400 15px/1.6 var(--f-sans);background:var(--bg);-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body{margin:0;min-height:100dvh;color:var(--ink);font:400 15px/1.6 var(--f-sans);-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 button,input{font:inherit;color:inherit}
 button{-webkit-user-select:none;user-select:none}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -99,14 +99,13 @@ button.tile,.tile[data-go]{cursor:pointer}
 .px .off{fill:currentColor;opacity:.08}
 
 /* ===== 登入 ===== */
-.gate{display:flex;flex-direction:column;align-items:stretch;gap:14px;width:min(420px,calc(100% - 32px));margin:6vh auto 40px;animation:rise .5s var(--ease)}
-.gate-tile{padding:34px 26px 30px;text-align:center}
-.gate-tile{background:var(--tile);border-radius:var(--r-xl)}
-.px-art{height:96px;margin:0 auto 22px;display:flex;justify-content:center;color:var(--acc)}
-.px-art svg{height:100%;width:auto;fill:currentColor;stroke:none}
-.gate h1{margin:8px 0 8px;font-size:26px;line-height:1.3;font-weight:700}
-.gate-txt{color:var(--muted);margin:0;font-size:14px}
-.gate .pill{width:100%;background:var(--tile);color:var(--acc);box-shadow:var(--sh)}
+.gate{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(380px,calc(100% - 40px));margin:4vh auto 40px;animation:rise .5s var(--ease)}
+.wm.big{height:auto;width:min(86vw,400px);margin-bottom:10px;filter:drop-shadow(0 10px 24px rgba(120,20,0,.35))}
+body:has(#gate:not([hidden])) .top .wm{visibility:hidden}   /* 登入頁已經有大的標準字 */
+.gate-tile{width:100%;padding:20px 22px 18px;text-align:center;background:var(--tile);border-radius:var(--r-lg);box-shadow:var(--sh)}
+.gate h1{margin:6px 0 4px;font-size:20px;line-height:1.3;font-weight:700}
+.gate-txt{color:var(--muted);margin:0;font-size:13px}
+.gate .pill{width:100%;height:52px;background:var(--tile);color:var(--acc);box-shadow:var(--sh)}
 .gate-msg{min-height:1.6em;margin:0;text-align:center;color:var(--on-bg);font-weight:700;font-size:14px}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
 
