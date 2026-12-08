@@ -118,42 +118,194 @@ const DAY7 = 7 * 864e5;
 const stateOf = w => w.status === "signed" ? (w.minor ? "guardian" : "signed") : (w.at && Date.now() < w.at + DAY7 ? "pending" : "expired");
 const STATE_TXT = { signed: "已完成", guardian: "家長已簽章", pending: "等家長簽", expired: "已逾期" };
 
-/* ===== 讀資料 ===== */
-let all = [], filter = "all";
+/* ===== 點陣字（5×7，跟參考錄影的大數字一樣一格一格）：畫成 SVG，亮的格子＋很淡的暗格 ===== */
+const PXF = {
+  "0": "11111,10001,10001,10001,10001,10001,11111", "1": "00100,01100,00100,00100,00100,00100,01110", "2": "11111,00001,00001,11111,10000,10000,11111",
+  "3": "11111,00001,00001,01111,00001,00001,11111", "4": "10001,10001,10001,11111,00001,00001,00001", "5": "11111,10000,10000,11111,00001,00001,11111",
+  "6": "11111,10000,10000,11111,10001,10001,11111", "7": "11111,00001,00001,00010,00100,00100,00100", "8": "11111,10001,10001,11111,10001,10001,11111",
+  "9": "11111,10001,10001,11111,00001,00001,11111", D: "11110,10001,10001,10001,10001,10001,11110", A: "01110,10001,10001,11111,10001,10001,10001",
+  M: "10001,11011,10101,10101,10001,10001,10001", N: "10001,11001,10101,10011,10001,10001,10001",
+};
+function pxSvg(text, { min = 0, ghost = true } = {}) {
+  const s = String(text).padStart(min, "0"); let x = 0, on = "", off = "";
+  for (const ch of s) {
+    const g = (PXF[ch] || "00000,00000,00000,00000,00000,00000,00000").split(",");
+    g.forEach((row, y) => [...row].forEach((b, i) => { const r = `<rect x="${x + i}" y="${y}" width=".86" height=".86"/>`; if (b === "1") on += r; else off += r; }));
+    x += 6;
+  }
+  return `<svg viewBox="0 0 ${x - 1.14} 6.86" aria-hidden="true">${ghost ? `<g class="off">${off}</g>` : ""}<g>${on}</g></svg>`;
+}
+
+/* ===== 讀資料：登入後每 30 秒自己更新一次（畫面在前景時） ===== */
+let all = [], filter = "all", tab = "home", day = "", lastAt = 0;
 const sel = new Set();   /* 勾選要刪的文件 ID */
 async function load() {
   $("#reBtn").disabled = true; $("#reBtn").classList.add("spin");
   try {
     const snap = await getDocs(query(collection(db, "airparkWaivers"), orderBy("createdAt", "desc")));
     all = snap.docs.map(s => { const d = s.data(); return { ...d, id: s.id, at: d.createdAt ? d.createdAt.toMillis() : 0, gAt: d.guardianAt ? d.guardianAt.toMillis() : 0 }; });
-    render();
+    lastAt = Date.now(); render();
     return true;
   } catch (e) {
     if (e && e.code === "permission-denied") return false;
     toast("讀取失敗，請再試一次"); throw e;
   } finally { $("#reBtn").disabled = false; $("#reBtn").classList.remove("spin"); }
 }
+let pollT = 0;
+function poll(on) { clearInterval(pollT); if (on) pollT = setInterval(() => { if (document.visibilityState === "visible" && $("#qrFull").hidden) load().catch(() => {}); }, 30000); }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !$("#main").hidden && Date.now() - lastAt > 20000) load().catch(() => {}); });
+
+/* 篩選：狀態四種＋可入場（已完成＋家長已簽）、未成年、今天 */
+const sameDay = (a, b) => { const x = new Date(a), y = new Date(b); return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate(); };
+const FILTERS = [
+  ["all", "全部", () => true],
+  ["ok", "可入場", w => w.status === "signed"],
+  ["pending", "等家長簽", w => stateOf(w) === "pending"],
+  ["expired", "已逾期", w => stateOf(w) === "expired"],
+  ["minor", "未成年", w => !!w.minor],
+  ["today", "今天", w => sameDay(w.at, Date.now())],
+];
+const fOf = k => (FILTERS.find(f => f[0] === k) || FILTERS[0])[2];
 function shown() {
-  const q = $("#q").value.trim().toLowerCase();
-  return all.filter(w => (filter === "all" || stateOf(w) === filter) && (!q || [w.name, w.phone, w.emgName, w.emgRel].some(x => String(x || "").toLowerCase().includes(q))));
+  const q = $("#q").value.trim().toLowerCase(), f = fOf(filter);
+  return all.filter(w => f(w) && (!q || [w.name, w.phone, w.emgName, w.emgRel].some(x => String(x || "").toLowerCase().includes(q))));
 }
+
+/* ===== 總覽 ===== */
+const DAYS = [new Date(2026, 11, 8), new Date(2026, 11, 9), new Date(2026, 11, 10)];   /* 活動三天，每天 11～21 時 */
+const HOURS = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
+function renderHome() {
+  const n = all.length, c = { signed: 0, guardian: 0, pending: 0, expired: 0 }; all.forEach(w => c[stateOf(w)]++);
+  const ok = c.signed + c.guardian, now = Date.now();
+  const today = all.filter(w => sameDay(w.at, now)).length, minor = all.filter(w => w.minor).length;
+  /* 大數字＋完成比例點點（最多 60 格：橘＝可入場、奶油＝等家長簽） */
+  $("#heroN").innerHTML = pxSvg(ok, { min: 2 }); $("#heroN").setAttribute("aria-label", `可入場 ${ok} 人`);
+  const cells = Math.max(20, Math.min(60, n || 20)), on = n ? Math.round(ok / n * cells) : 0, half = n ? Math.min(cells - on, Math.round(c.pending / n * cells)) : 0;
+  $("#heroDots").innerHTML = Array.from({ length: cells }, (_, i) => `<i${i < on ? ' class="on"' : i < on + half ? ' class="half"' : ""}></i>`).join("");
+  $("#heroCap").innerHTML = n ? `共 <span class="n">${n}</span> 份 · <span class="n">${Math.round(ok / n * 100)}%</span>` : "還沒有人送出";
+  const kpi = (k, l, v, sub, cls = "") => `<button class="tile kpi ${cls}${v ? "" : " zero"}" data-go="${k}"><span class="k-n">${v}</span><span class="k-l">${l}${sub ? `<small>${sub}</small>` : ""}</span></button>`;
+  $("#kpis").innerHTML =
+    kpi("today", "今天送出", today, md(new Date()), "hot") +
+    kpi("pending", "等家長簽", c.pending, "", c.pending ? "warn" : "") +
+    kpi("minor", "未成年", minor, n ? `${Math.round(minor / n * 100)}%` : "") +
+    kpi("expired", "已逾期", c.expired, "");
+  /* 每小時：預設今天（活動期間），否則最後一個有資料的那天 */
+  if (!day) { const t = DAYS.find(d => sameDay(d, now)); day = md(t || [...DAYS].reverse().find(d => all.some(w => sameDay(w.at, d))) || DAYS[0]); }
+  $("#daySeg").innerHTML = DAYS.map(d => `<button role="tab" aria-selected="${md(d) === day}" class="${md(d) === day ? "on" : ""}" data-day="${md(d)}">${md(d)}</button>`).join("");
+  const D = DAYS.find(d => md(d) === day), dayList = all.filter(w => sameDay(w.at, D));
+  const per = HOURS.map(h => dayList.filter(w => new Date(w.at).getHours() === h).length), max = Math.max(1, ...per);
+  const curH = sameDay(D, now) ? new Date(now).getHours() : -1, STEPS = 12;
+  $("#hrs").innerHTML = HOURS.map((h, i) => { const k = per[i] ? Math.max(1, Math.round(per[i] / max * STEPS)) : 0;
+    return `<div class="hr${h === curH ? " now" : ""}" title="${h}:00 ${per[i]} 份"><span class="v">${per[i] || ""}</span><span class="stack">${k ? "<i></i>".repeat(k) : '<i class="ghost"></i>'}</span><span class="t">${h}</span></div>`; }).join("");
+  const out = dayList.length - per.reduce((a, b) => a + b, 0), peak = per.indexOf(Math.max(...per));
+  $("#dayFoot").innerHTML = dayList.length ? `這天共 <span class="n">${dayList.length}</span> 份 · 最多在 <span class="n">${HOURS[peak]}:00</span>${out ? ` · 時段外 <span class="n">${out}</span> 份` : ""}` : "這天還沒有人送出";
+  /* 肖像同意：20 格 */
+  const yes = all.filter(w => w.photoConsent).length, yc = n ? Math.round(yes / n * 20) : 0;
+  $("#photoBar").innerHTML = Array.from({ length: 20 }, (_, i) => `<i${i < yc ? ' class="on"' : ""}></i>`).join("");
+  $("#photoCap").innerHTML = `<span>同意 <span class="n">${yes}</span></span><span>不同意 <span class="n">${n - yes}</span></span>`;
+  $("#updAt").textContent = lastAt ? `${z(new Date(lastAt).getHours())}:${z(new Date(lastAt).getMinutes())} 更新 · 每 30 秒自動更新` : "";
+  $("#liveN").textContent = `今天 ${today}`;
+}
+
+/* ===== 名單 ===== */
 const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
-function render() {
-  const c = { signed: 0, guardian: 0, pending: 0, expired: 0 }; all.forEach(w => c[stateOf(w)]++);
-  const st = (k, t, n) => `<button class="stat${filter === k ? " on" : ""}" data-f="${k}" role="tab" aria-selected="${filter === k}"><span class="stat-n">${n}</span><span class="stat-l"><i class="dot ${k}"></i>${t}</span></button>`;
-  $("#stats").innerHTML = st("all", "全部", all.length) + st("signed", "已完成", c.signed) + st("guardian", "家長已簽章", c.guardian) + st("pending", "等家長簽", c.pending) + st("expired", "已逾期", c.expired);
-  for (const id of [...sel]) if (!all.some(w => w.id === id)) sel.delete(id);
+function renderList() {
+  $("#filt").innerHTML = FILTERS.map(([k, t, f]) => `<button role="tab" aria-selected="${filter === k}" class="${filter === k ? "on" : ""}" data-f="${k}">${t}<span class="c">${all.filter(f).length}</span></button>`).join("");
   const list = shown();
-  $("#rows").innerHTML = list.map(w => { const st = stateOf(w), on = sel.has(w.id); return `<tr class="${on ? "sel" : ""}">
-    <td class="ck"><button class="chk" data-ck="${esc(w.id)}" role="checkbox" aria-checked="${on}" aria-label="選取 ${esc(w.name)}"></button></td>
-    <td class="n">${esc(fmt(w.at))}</td><td class="nm">${esc(w.name)}${w.minor ? '<span class="minor">未成年</span>' : ""}</td><td class="n">${esc(w.phone)}</td><td class="n">${esc(String(w.birth || "").replace(/-/g, "/"))}</td>
-    <td><span class="tag ${st}">${STATE_TXT[st]}</span></td><td>${esc(w.emgName)}（${esc(w.emgRel)}）</td><td>${w.photoConsent ? "同意" : "不同意"}</td>
-    <td class="end"><button class="btn sm" data-pdf="${esc(w.id)}">PDF</button><button class="btn icon sm del" data-del="${esc(w.id)}" aria-label="刪除 ${esc(w.name)}" title="刪除">${TRASH}</button></td></tr>`; }).join("");
+  $("#rows").innerHTML = list.map(w => { const st = stateOf(w), on = sel.has(w.id); return `<div class="row${on ? " sel" : ""}">
+    <button class="chk" data-ck="${esc(w.id)}" role="checkbox" aria-checked="${on}" aria-label="選取 ${esc(w.name)}"></button>
+    <div class="r-main"><p class="r-nm"><span>${esc(w.name)}</span>${w.minor ? '<span class="minor">未成年</span>' : ""}<span class="tag ${st}">${STATE_TXT[st]}</span></p>
+      <p class="r-sub"><span>${esc(fmt(w.at))}</span><span>${esc(w.phone)}</span><span class="x">${esc(w.emgName)}（${esc(w.emgRel)}）</span><span class="x">肖像${w.photoConsent ? "同意" : "不同意"}</span></p></div>
+    <div class="r-end"><button class="ibtn" data-pdf="${esc(w.id)}" aria-label="下載 ${esc(w.name)} 的 PDF">PDF</button><button class="ibtn del" data-del="${esc(w.id)}" aria-label="刪除 ${esc(w.name)}" title="刪除">${TRASH}</button></div></div>`; }).join("");
   $("#empty").hidden = list.length > 0;
   const allOn = list.length > 0 && list.every(w => sel.has(w.id));
   $("#ckAll").setAttribute("aria-checked", allOn ? "true" : list.some(w => sel.has(w.id)) ? "mixed" : "false");
-  $("#selbar").hidden = !sel.size; $("#selN").textContent = `已選 ${sel.size} 份`;
+  $("#ckAll").textContent = allOn ? "取消全選" : "全選";
 }
+function render() {
+  for (const id of [...sel]) if (!all.some(w => w.id === id)) sel.delete(id);
+  renderHome(); renderList();
+  $("#selbar").hidden = !sel.size || tab !== "list"; $("#selN").textContent = `已選 ${sel.size} 份`;
+}
+
+/* ===== 分頁 ===== */
+const TAB_KEY = "airpark-admin-tab";
+function go(t, f) {
+  tab = ["home", "list", "qr"].includes(t) ? t : "home"; try { localStorage.setItem(TAB_KEY, tab); } catch (_) {}
+  if (f) { filter = f; $("#q").value = ""; }
+  $$(".tab").forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); });
+  $$(".pg").forEach(p => p.hidden = p.dataset.pg !== tab);
+  if (tab === "qr" && !$("#qrPrev").src) $("#qrPrev").src = "../qr/";
+  if (tab === "qr") requestAnimationFrame(sizeSlide);
+  render(); scrollTo(0, 0);
+}
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b && b.dataset.tab !== tab) go(b.dataset.tab); });
+$("#pgHome").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go("list", b.dataset.go); const d = e.target.closest("[data-day]"); if (d) { day = d.dataset.day; renderHome(); } });
+$("#filt").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; filter = b.dataset.f; render(); });
+
+/* ===== QR 全螢幕：滑到底切過去，按住右上角一秒才回來；記住狀態，重新整理後還是 QR ===== */
+const QR_KEY = "airpark-admin-qr";
+let lock = null;
+function keepAwake() { if (!("wakeLock" in navigator) || document.visibilityState !== "visible" || lock || $("#qrFull").hidden) return;
+  navigator.wakeLock.request("screen").then(l => { lock = l; l.addEventListener("release", () => { lock = null; }); }).catch(() => {}); }
+document.addEventListener("visibilitychange", keepAwake);
+function enterQr() {
+  const f = $("#qrFull"); if (!$("#qrFrame").src) $("#qrFrame").src = "../qr/";
+  f.hidden = false; $("#tabs").hidden = true; $("#selbar").hidden = true; document.body.style.overflow = "hidden";
+  try { localStorage.setItem(QR_KEY, "1"); } catch (_) {}
+  const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().catch(() => {});
+  keepAwake();
+}
+function exitQr() {
+  $("#qrFull").hidden = true; $("#tabs").hidden = false; document.body.style.overflow = "";
+  try { localStorage.removeItem(QR_KEY); } catch (_) {}
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  if (lock) { lock.release().catch(() => {}); lock = null; }
+  resetSlide(); render();
+}
+/* 按住離開 */
+(() => {
+  const b = $("#holdBtn"); let t0 = 0, raf = 0;
+  const stop = () => { cancelAnimationFrame(raf); t0 = 0; b.style.setProperty("--h", 0); };
+  const step = t => { const p = Math.min(1, (t - t0) / 1000); b.style.setProperty("--h", p); if (p >= 1) { stop(); exitQr(); return; } raf = requestAnimationFrame(step); };
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); t0 = performance.now(); raf = requestAnimationFrame(step); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(k => b.addEventListener(k, stop));
+  b.addEventListener("contextmenu", e => e.preventDefault());
+})();
+/* 滑動切換 */
+const slide = $("#slide");
+function sizeSlide() { slide.style.setProperty("--w", slide.clientWidth + "px"); }
+addEventListener("resize", sizeSlide);
+function setP(p) { slide.style.setProperty("--p", p); slide.setAttribute("aria-valuenow", Math.round(p * 100)); }
+function resetSlide() { slide.classList.add("back"); setP(0); }
+(() => {
+  let x0 = 0, drag = false;
+  slide.addEventListener("pointerdown", e => { sizeSlide(); drag = true; x0 = e.clientX - (parseFloat(slide.style.getPropertyValue("--p")) || 0) * (slide.clientWidth - 88); slide.classList.remove("back"); slide.setPointerCapture(e.pointerId); });
+  slide.addEventListener("pointermove", e => { if (!drag) return; setP(Math.max(0, Math.min(1, (e.clientX - x0) / (slide.clientWidth - 88)))); });
+  const end = () => { if (!drag) return; drag = false; if ((parseFloat(slide.style.getPropertyValue("--p")) || 0) > .9) { setP(1); enterQr(); } else resetSlide(); };
+  slide.addEventListener("pointerup", end); slide.addEventListener("pointercancel", () => { drag = false; resetSlide(); });
+  slide.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") { e.preventDefault(); setP(1); enterQr(); } });
+})();
+
+/* ===== 加到主畫面：Android／電腦 Chrome 用安裝提示；iPhone 只能教他按分享 → 加入主畫面 ===== */
+const standalone = () => matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone === true;
+let installEvt = null;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("#installBtn").hidden = standalone(); });
+addEventListener("appinstalled", () => { $("#installBtn").hidden = true; installEvt = null; toast("裝好了，從主畫面打開"); });
+if (isIOS && !standalone()) { $("#installBtn").hidden = false; $("#installTxt").textContent = "Safari 下方「分享」→「加入主畫面」，開起來就是全螢幕"; }
+$("#installBtn").addEventListener("click", async () => {
+  if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); if (r && r.outcome === "accepted") $("#installBtn").hidden = true; installEvt = null; return; }
+  toast(isIOS ? "按 Safari 下方的「分享」→「加入主畫面」" : "用瀏覽器選單的「安裝」或「加到主畫面」", 4200);
+});
+
+/* ===== 帳號選單 ===== */
+function openSheet(el) { el.hidden = false; requestAnimationFrame(() => el.classList.add("on")); }
+function closeSheet(el) { el.classList.remove("on"); setTimeout(() => { el.hidden = true; }, 220); }
+$("#who").addEventListener("click", () => openSheet($("#acct")));
+$("#acctNo").addEventListener("click", () => closeSheet($("#acct")));
+$("#acct").addEventListener("click", e => { if (e.target.id === "acct") closeSheet($("#acct")); });
 
 /* ===== 刪除：自製確認框 → 同一批刪切結書＋公開狀態（規則只准總管理員刪；成年那份沒有狀態文件，刪不存在的也沒關係） ===== */
 let dlgDone = null;
@@ -161,14 +313,14 @@ function ask(ws) {
   $("#dlgT").textContent = `刪除 ${ws.length} 份切結書？`;
   const names = ws.slice(0, 6).map(w => w.name).join("、");
   $("#dlgList").textContent = ws.length > 6 ? `${names}⋯等 ${ws.length} 份` : names;
-  $("#dlg").hidden = false; requestAnimationFrame(() => $("#dlg").classList.add("on")); $("#dlgNo").focus();
+  openSheet($("#dlg")); $("#dlgNo").focus();
   return new Promise(r => { dlgDone = r; });
 }
-function closeDlg(v) { const d = $("#dlg"); d.classList.remove("on"); setTimeout(() => { d.hidden = true; }, 200); if (dlgDone) { dlgDone(v); dlgDone = null; } }
+function closeDlg(v) { closeSheet($("#dlg")); if (dlgDone) { dlgDone(v); dlgDone = null; } }
 $("#dlgNo").addEventListener("click", () => closeDlg(false));
 $("#dlgYes").addEventListener("click", () => closeDlg(true));
 $("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") closeDlg(false); });
-addEventListener("keydown", e => { if (e.key === "Escape" && !$("#dlg").hidden) closeDlg(false); });
+addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("#dlg").hidden) closeDlg(false); else if (!$("#acct").hidden) closeSheet($("#acct")); });
 async function remove(ids) {
   const ws = all.filter(w => ids.includes(w.id)); if (!ws.length) return;
   if (!await ask(ws)) return;
@@ -247,8 +399,8 @@ $("#zipBtn").addEventListener("click", async () => {
 });
 $("#csvBtn").addEventListener("click", () => { const list = shown(); if (!list.length) return toast("沒有可以下載的切結書"); download(new Blob([csv()], { type: "text/csv;charset=utf-8" }), `氣DAMN樂園切結書總表_${ymd()}.csv`); });
 $("#reBtn").addEventListener("click", async () => { if (await load()) toast("已更新"); });
+$("#gateArt").innerHTML = pxSvg("DAMN", { ghost: false });
 $("#q").addEventListener("input", render);
-$("#stats").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; filter = b.dataset.f; render(); });
 
 /* ===== 登入 ===== */
 const gateMsg = t => $("#gateMsg").textContent = t || "";
@@ -260,14 +412,19 @@ $("#inBtn").addEventListener("click", async () => {
     else if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") gateMsg("登入失敗，請再試一次");
   }
 });
-$("#outBtn").addEventListener("click", () => signOut(auth));
+$("#outBtn").addEventListener("click", () => { closeSheet($("#acct")); signOut(auth); });
 onAuthStateChanged(auth, async u => {
-  if (!u) { $("#main").hidden = true; $("#who").hidden = true; $("#gate").hidden = false; return; }
+  if (!u) { $("#main").hidden = true; $("#who").hidden = true; $("#liveChip").hidden = true; $("#tabs").hidden = true; $("#selbar").hidden = true; $("#gate").hidden = false; poll(false); return; }
   $("#inBtn").disabled = true; gateMsg("確認權限中…");
   let ok = false;
   try { ok = await load(); } catch (_) { gateMsg("讀取失敗，請重新整理"); $("#inBtn").disabled = false; return; }
   $("#inBtn").disabled = false;
   if (!ok) { const m = u.email; await signOut(auth); gateMsg(`${m} 不是總管理員，請換帳號登入`); return; }
-  gateMsg(""); $("#whoMail").textContent = u.email || ""; $("#who").hidden = false; $("#gate").hidden = true; $("#main").hidden = false;
+  gateMsg(""); $("#whoMail").textContent = u.email || ""; $("#acctMail").textContent = u.email || ""; $("#whoAv").textContent = (u.displayName || u.email || "?").trim().charAt(0).toUpperCase();
+  $("#who").hidden = false; $("#liveChip").hidden = false; $("#gate").hidden = true; $("#main").hidden = false; $("#tabs").hidden = false;
+  let t = "home"; try { t = localStorage.getItem(TAB_KEY) || "home"; } catch (_) {}
+  go(t); poll(true);
+  let q = null; try { q = localStorage.getItem(QR_KEY); } catch (_) {}
+  if (q) enterQr();   /* 平板重新整理後回到 QR 畫面 */
   loadForm().catch(() => {});
 });

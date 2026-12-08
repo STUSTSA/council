@@ -41,6 +41,8 @@ const Sfx=(()=>{
     no(){tone(300,170,.13,.15,"triangle");tick(.12,900)},
     /* 戳氣墊：短而軟的「啵」，第 n 下音高往上 */
     pop(n=0){const f=330*Math.pow(1.12,n);tone(f,f*2.1,.09,.18,"sine");tick(.12,1400+n*200)},
+    /* 捏票根放手：軟軟的「啵ㄧㄛˊ」，越用力（p 越大）音越高 */
+    boing(p=1){const f=190+p*110;tone(f,f*2.4,.07,.16,"sine");tone(f*2.2,f*1.3,.22,.07,"triangle",.06)},
   };
   function fire(k,a){if(!on()||document.hidden||!K[k])return;const t=performance.now();if(!ctx&&!(t-gestAt<1000&&init()))return;
     if(t-(last[k]||-1e9)<40)return;last[k]=t;const go=()=>{try{K[k](a)}catch(_){}};if(ctx.state==="running")go();else ctx.resume().then(go,()=>{})}
@@ -418,6 +420,37 @@ $("#shareBtn").addEventListener("click",async()=>{const p=store.get(PASS_KEY,nul
   const url=gLink(p.id),text=`${p.name} 的氣DAMN樂園切結書，請法定代理人看過內容後簽名：`;
   if(navigator.share){try{await navigator.share({title:"氣DAMN樂園切結書",text,url});return}catch(e){if(e&&e.name==="AbortError")return}}
   if(await copyText(text+url)){Sfx.play("ok");toast("連結已複製，貼到 LINE 傳給家長")}else{Sfx.play("no");toast("沒辦法複製，請改用手機開這一頁")}});
+/* ===== 票根可以ㄉㄨㄞ（2026-12-08 DievE）：按住票根會被壓扁、拖著會跟著歪（3D 傾斜＋一點位移），放手像果凍一樣彈幾下回原位。
+   用彈簧算（每格算位置和速度），寫成 .tk 的 CSS 變數；直的滑動照樣捲頁（touch-action:pan-y，捲動開始就當放手）。
+   滑鼠移到票上會輕輕跟著傾斜。減少動態效果時不做。 */
+(()=>{
+  const tk=$("#pass");if(!tk||reduceMotion())return;
+  const S={x:{v:0,s:0,t:0},y:{v:0,s:0,t:0},p:{v:0,s:0,t:0}};   /* x、y：拖的位移（px），p：壓下去的程度（0～1） */
+  let raf=0,last=0,down=null,hits=0;
+  const spring=(o,k,c,dt)=>{o.s+=(-(o.v-o.t)*k-o.s*c)*dt;o.v+=o.s*dt};
+  const clamp=(v,m)=>Math.max(-m,Math.min(m,v));
+  function frame(t){const dt=Math.min(.032,(t-(last||t))/1000)||.016;last=t;
+    spring(S.x,220,11,dt);spring(S.y,220,11,dt);spring(S.p,330,9,dt);
+    const x=S.x.v,y=S.y.v,p=S.p.v,w=Math.min(1,Math.abs(S.x.s)/1400);
+    tk.style.setProperty("--jx",(x*.45).toFixed(2)+"px");tk.style.setProperty("--jy",(y*.3).toFixed(2)+"px");
+    tk.style.setProperty("--jry",clamp(x*.14,20).toFixed(2)+"deg");tk.style.setProperty("--jrx",clamp(-y*.14,16).toFixed(2)+"deg");
+    tk.style.setProperty("--jsx",(1+p*.07+w*.03).toFixed(4));tk.style.setProperty("--jsy",(1-p*.09-w*.02).toFixed(4));
+    const rest=[S.x,S.y,S.p].every(o=>Math.abs(o.v-o.t)<.002&&Math.abs(o.s)<.02);
+    if(rest&&!down){last=0;raf=0;["--jx","--jy","--jry","--jrx","--jsx","--jsy"].forEach(k=>tk.style.removeProperty(k));return}
+    raf=requestAnimationFrame(frame)}
+  const kick=()=>{if(!raf){last=0;raf=requestAnimationFrame(frame)}};
+  function release(){if(!down)return;const held=Math.min(1,(performance.now()-down.t)/350);down=null;
+    S.x.t=S.y.t=S.p.t=0;S.p.s-=4+held*6;kick();Sfx.play("boing",held)}
+  tk.addEventListener("pointerdown",e=>{if(e.button>0)return;down={x:e.clientX,y:e.clientY,t:performance.now(),id:e.pointerId};
+    S.p.t=1;S.p.s+=3;kick();hits++;if(navigator.vibrate&&e.pointerType==="touch")try{navigator.vibrate(8)}catch(_){}});
+  tk.addEventListener("pointermove",e=>{
+    if(down&&e.pointerId===down.id){const dx=e.clientX-down.x,dy=e.clientY-down.y;S.x.t=clamp(dx,160)*.9;S.y.t=clamp(dy,160)*.9;kick();return}
+    if(!down&&e.pointerType==="mouse"){const r=tk.getBoundingClientRect();S.x.t=(e.clientX-(r.left+r.width/2))*.12;S.y.t=(e.clientY-(r.top+r.height/2))*.12;kick()}});
+  ["pointerup","pointercancel"].forEach(k=>addEventListener(k,release));
+  tk.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse"){if(down)release();S.x.t=S.y.t=0;kick()}});
+  tk.addEventListener("contextmenu",e=>e.preventDefault());
+  window.__tkJelly={state:()=>({x:S.x.v,y:S.y.v,p:S.p.v,running:!!raf,hits})};   /* 測試用 */
+})();
 /* 家長就在旁邊：直接在這支手機打開法定代理人簽名頁 */
 $("#hereBtn").addEventListener("click",()=>{const p=store.get(PASS_KEY,null);if(p&&p.id)location.hash="g="+p.id});
 /* ===== 存成圖片發 IG 限動：1080×1920（限動尺寸），海報背景（漸層、椰子樹、雲）＋一張直的票根 =====
