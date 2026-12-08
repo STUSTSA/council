@@ -39,8 +39,15 @@ const WvPdf=(()=>{
     g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.scale(S,S);g.fillStyle="#1a1a1a";g.strokeStyle="#222";g.lineWidth=.6;g.textBaseline="alphabetic";
     const F=(sz,w=400)=>g.font=`${w} ${sz}px ${SERIF}`;
     const box=(x,y,w,h)=>g.strokeRect(x,y,w,h);
-    const cell=(t,x,y,w,h,sz=10.5,center=false)=>{F(sz);const lines=String(t).split("\n");const lh=sz*1.35,ty=y+h/2-(lines.length-1)*lh/2+sz*.36;
-      lines.forEach((ln,i)=>{const tw=g.measureText(ln).width;g.fillText(ln,center?x+(w-tw)/2:x+6,ty+i*lh)})};
+    /* 一格字：放不下先縮小（最小原本的七成、7.5）；還是放不下就換行（英文照空白斷，中文逐字），行數塞不下再縮（最小 6）；字一律留在格子裡（外籍生的長名字，2026-12-08） */
+    const brk=(t,room)=>t.split("\n").flatMap(p=>{if(g.measureText(p).width<=room)return [p];const ws=p.split(/(?<=\s)/);if(ws.length<2)return wrap(g,p,room);
+      const out=[];let ln="";ws.forEach(w=>{if(ln&&g.measureText((ln+w).trimEnd()).width>room){out.push(ln.trimEnd());ln=w}else ln+=w});out.push(ln.trimEnd());
+      return out.flatMap(l=>g.measureText(l).width>room?wrap(g,l,room):[l])});
+    const cell=(t,x,y,w,h,sz=10.5,center=false)=>{t=String(t??"");const room=w-(center?4:12),base=t.split("\n"),over=()=>base.some(l=>g.measureText(l).width>room);
+      let s=sz,lines=base,lh=s*1.35;F(s);while(over()&&s>Math.max(7.5,sz*.7)){s-=.5;F(s)}lh=s*1.35;
+      if(over()){s=sz;for(;;){F(s);lines=brk(t,room);if(lines.length*s*1.25<=h-3||s<=6)break;s-=.5}lh=s*1.25}
+      const ty=y+h/2-(lines.length-1)*lh/2+s*.36;g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
+      lines.forEach((ln,i)=>{const tw=g.measureText(ln).width;g.fillText(ln,center?x+(w-tw)/2:x+6,ty+i*lh)});g.restore()};
     const pen=()=>g.fillStyle="#1d2f6f",ink=()=>g.fillStyle="#1a1a1a";
     /* 標題 */
     F(12);spaced(g,"南臺科技大學學生會",PT/2,52,3.5);F(20,700);spaced(g,"氣墊樂園活動參加者切結書",PT/2,84,8);
@@ -70,19 +77,22 @@ const WvPdf=(()=>{
     y+=lh*1.3;g.fillText("此　致",M,y);y+=lh*1.2;F(12);g.fillText("南臺科技大學學生會",M+24,y);
     F(sz);y+=lh*1.3;g.fillText("☑ 本人已詳細閱讀並充分了解上述各條內容，同意確實遵守。",M,y);
     /* 簽名表 */
-    y+=12;const s1=M,s2=M+80,s3=M+300,s4=M+372,hs=[30,26,26,26,52],tot=hs.reduce((a,b)=>a+b,0),ys=[y];hs.forEach(h=>ys.push(ys[ys.length-1]+h));
+    /* 緊急聯絡人、法定代理人那兩列的右邊各分「關係」「電話」兩格（同紙上） */
+    y+=12;const s1=M,s2=M+80,s3=M+300,s4=M+372,hs=[30,26,26,44,52],tot=hs.reduce((a,b)=>a+b,0),ys=[y];hs.forEach(h=>ys.push(ys[ys.length-1]+h));
+    const h3=hs[3]/2,h4=hs[4]/2;
     box(s1,y,R-s1,tot);g.beginPath();
-    [[s1,ys[2]],[s1,ys[3]],[s1,ys[4]]].forEach(([x,yy])=>{g.moveTo(x,yy);g.lineTo(R,yy)});
+    [[s1,ys[2]],[s1,ys[3]],[s1,ys[4]],[s3,ys[3]+h3],[s3,ys[4]+h4]].forEach(([x,yy])=>{g.moveTo(x,yy);g.lineTo(R,yy)});
     [s2,s3,s4].forEach(x=>{g.moveTo(x,y);g.lineTo(x,y+tot)});g.stroke();
     cell("立切結書人\n簽　　名",s1,ys[0],s2-s1,ys[2]-ys[0],10,true);cell("姓名（正楷）",s3,ys[0],s4-s3,ys[2]-ys[0],9.5,true);
     cell("手機號碼",s1,ys[2],s2-s1,hs[2],10,true);cell("出生日期",s3,ys[2],s4-s3,hs[2],10,true);
-    cell("緊急聯絡人",s1,ys[3],s2-s1,hs[3],10,true);cell("關係／電話",s3,ys[3],s4-s3,hs[3],10,true);
-    cell("法定代理人\n簽　　名\n（未滿十八歲者）",s1,ys[4],s2-s1,hs[4],9,true);cell("關係／電話",s3,ys[4],s4-s3,hs[4],10,true);
+    cell("緊急聯絡人",s1,ys[3],s2-s1,hs[3],10,true);cell("關　　係",s3,ys[3],s4-s3,h3,10,true);cell("電　　話",s3,ys[3]+h3,s4-s3,h3,10,true);
+    cell("法定代理人\n簽　　名\n（未滿十八歲者）",s1,ys[4],s2-s1,hs[4],9,true);cell("關　　係",s3,ys[4],s4-s3,h4,10,true);cell("電　　話",s3,ys[4]+h4,s4-s3,h4,10,true);
     pen();const [by,bm,bd]=d.birth.split("-").map(Number);
     cell(d.name,s4,ys[0],R-s4,ys[2]-ys[0],14);cell(d.phone,s2,ys[2],s3-s2,hs[2],12);
-    cell(`${by} 年 ${bm} 月 ${bd} 日`,s4,ys[2],R-s4,hs[2],12);cell(d.emgName,s2,ys[3],s3-s2,hs[3],12);cell(d.emgRel,s4,ys[3],R-s4,hs[3],12);
-    if(d.guardianRel)cell(d.guardianRel,s4,ys[4],R-s4,hs[4],12);   /* 未成年學生先填的也印（家長還沒簽時下載的 PDF） */
-    if(d.guardianSig){F(8.5);ink();g.fillText("姓名",s2+5,ys[5]-6);pen();F(11);g.fillText(d.guardianName,s2+28,ys[5]-6)}
+    const er=waiverRel.split(d.emgRel);   /* 存成一欄「關係 / 電話」（waiver-name.js），之前一格自由填的也拆得開 */
+    cell(`${by} 年 ${bm} 月 ${bd} 日`,s4,ys[2],R-s4,hs[2],12);cell(d.emgName,s2,ys[3],s3-s2,hs[3],12);cell(er.rel,s4,ys[3],R-s4,h3,12);cell(er.tel,s4,ys[3]+h3,R-s4,h3,12);
+    if(d.guardianRel){const gr=waiverRel.split(d.guardianRel);cell(gr.rel,s4,ys[4],R-s4,h4,12);cell(gr.tel,s4,ys[4]+h4,R-s4,h4,12)}   /* 未成年學生先填的也印（家長還沒簽時下載的 PDF） */
+    if(d.guardianSig){F(8.5);ink();g.fillText("姓名",s2+5,ys[5]-6);pen();let gs=11;F(gs);while(gs>6&&g.measureText(d.guardianName).width>s3-s2-34){gs-=.5;F(gs)}g.fillText(d.guardianName,s2+28,ys[5]-6)}
     const fit=(im,x,yy,w,h)=>{if(!im)return;const k=Math.min(w/im.width,h/im.height);g.drawImage(im,x+(w-im.width*k)/2,yy+(h-im.height*k)/2,im.width*k,im.height*k)};
     fit(await loadImg(d.sig),s2+4,ys[0]+3,s3-s2-8,ys[2]-ys[0]-6);if(d.guardianSig)fit(await loadImg(d.guardianSig),s2+4,ys[4]+2,s3-s2-8,hs[4]-16);
     ink();F(12);spaced(g,rocDate(new Date(d.at||Date.now())).replace(/ /g,""),PT/2,ys[5]+34,6);
@@ -103,6 +113,7 @@ const WvPdf=(()=>{
   function save(blob,d){const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=waiverFileName(d);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
   return {pdf,save,canvas};
 })();
+
 
 /* ===== 小工具 ===== */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
