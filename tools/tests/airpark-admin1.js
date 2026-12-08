@@ -82,15 +82,10 @@ function docs(){const now=new Date(),at=(dd,h,m)=>new Date(now.getFullYear(),now
     await page.click('#selDel');await page.waitForSelector('#dlg.on');await page.click('#dlgYes');await page.waitForTimeout(400);
     T(await page.locator('#rows .row').count()===23,'刪除後少一份');
     await page.screenshot({path:`/tmp/airpark-admin1-${name}-list.png`});
-    /* QR：滑到底進全螢幕、按一下不會離開、按住一秒才離開 */
-    await page.click('.tab[data-tab="qr"]');await page.waitForTimeout(400);
-    await page.screenshot({path:`/tmp/airpark-admin1-${name}-qr.png`});
-    const sb=await page.locator('#slide').boundingBox();
-    await page.mouse.move(sb.x+40,sb.y+sb.height/2);await page.mouse.down();await page.mouse.move(sb.x+sb.width*.5,sb.y+sb.height/2,{steps:5});await page.mouse.up();await page.waitForTimeout(300);
-    T(await page.isHidden('#qrFull'),'滑一半放手不會切');
-    await page.mouse.move(sb.x+40,sb.y+sb.height/2);await page.mouse.down();await page.mouse.move(sb.x+sb.width-10,sb.y+sb.height/2,{steps:8});await page.mouse.up();await page.waitForTimeout(1200);
+    /* QR：點分頁列的 QR 直接全螢幕、按一下不會離開、按住一秒才離開 */
+    await page.click('.tab[data-tab="qr"]');await page.waitForTimeout(1200);
     const qf=await page.evaluate(()=>{const f=document.querySelector('#qrFrame'),r=f.getBoundingClientRect();return {vis:!document.querySelector('#qrFull').hidden,full:r.width>=innerWidth-1&&r.height>=innerHeight-1,qr:!!(f.contentDocument&&f.contentDocument.querySelector('.qr-svg')),tabs:document.querySelector('#tabs').hidden,saved:localStorage.getItem('airpark-admin-qr')}});
-    T(qf.vis&&qf.full&&qf.qr&&qf.tabs&&qf.saved==='1','滑到底：整個畫面變 QR 海報（../qr/），分頁列收起、記住狀態 '+JSON.stringify(qf));
+    T(qf.vis&&qf.full&&qf.qr&&qf.tabs&&qf.saved==='1','點 QR：整個畫面直接變 QR 海報（../qr/），分頁列收起、記住狀態 '+JSON.stringify(qf));
     await page.screenshot({path:`/tmp/airpark-admin1-${name}-qrfull.png`});
     await page.reload({waitUntil:'networkidle'});await page.waitForTimeout(600);
     T(await page.isVisible('#qrFull'),'重新整理後還是 QR 畫面');
