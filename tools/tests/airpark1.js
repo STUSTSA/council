@@ -1,7 +1,7 @@
 /* 氣墊樂園網站（airpark/）：手機走完整流程（進場 → 什麼都能戳 → 點「往下滑」轉場 → 切結書驗證 → 簽名送出 → 票根頁）、
    電腦用滾輪往下滑（舞台散開、紙蓋上來）走未成年流程：送出後憑證「等家長簽名」、傳連結；家長用另一支手機打開 #g= 連結看內容、簽名，
    學生的票根即時蓋「家長已簽」、出現入場碼；簽過的連結打不開；「家長當場簽」在同一支手機簽完回票根。簽過的裝置直接進票根頁。
-   票根下面的「存成圖片發 IG 限動」：手機叫出分享（只帶一張 1080×1920 的 PNG，不畫入場碼和手機）、電腦下載 PNG、等家長簽時不出現。
+   票根下面的「存成圖片發 IG 限動」：手機、電腦都直接下載 1080×1920 的 PNG（不畫入場碼和手機，不叫分享選單）、等家長簽時不出現。
    要 Firestore 模擬器：cd backend && npx firebase emulators:exec --only firestore --project demo-stustsa-board "node ../tools/tests/airpark1.js"
    網站：repo 根目錄開 python3 -m http.server 8300。截圖存到 /tmp/airpark1-*.png（不 commit） */
 const {chromium}=require('playwright');const fs=require('fs'),path=require('path');const ROOT=path.join(__dirname,'..','..');
@@ -83,18 +83,18 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
   const code=await page.textContent('#passCode');T(/^[A-Z0-9]{6}$/.test(code),'送出後主網站顯示 6 碼確認碼：'+code);
   T((await page.textContent('#passName'))==='王小明','憑證姓名');
   T(await page.isVisible('#passPdf'),'送出後票根下面可以再下載切結書');
-  /* 存成圖片發 IG 限動：主要按鈕在最前面、手機一整排；手機叫出分享（只帶圖片檔），圖是 1080×1920，只有名字、時間、狀態，不畫入場碼 */
+  /* 存成圖片發 IG 限動：主要按鈕在最前面、手機一整排；手機按下去直接下載，圖是 1080×1920，只有名字、時間、狀態，不畫入場碼 */
   {const a=await page.evaluate(()=>{const R=e=>e.getBoundingClientRect(),ig=document.getElementById('igBtn'),acts=document.querySelector('.tk-acts');
      return {first:acts.firstElementChild===ig,vis:!!ig.offsetParent,w:R(ig).width,aw:R(acts).width,bg:getComputedStyle(ig).backgroundColor,txt:ig.textContent,cue:R(document.getElementById('infoCue')).bottom,H:innerHeight}});
    T(a.first&&a.vis&&Math.abs(a.w-a.aw)<1&&a.bg==='rgb(232, 57, 40)'&&a.txt==='存成圖片發 IG 限動'&&a.cue<=a.H,'票根下面第一顆是紅底的「存成圖片發 IG 限動」，手機自己一整排；往下看的提示還在第一屏')}
-  /* 分享在新分頁測：前面的整頁截圖會讓模擬器丟掉觸控（pointer:coarse 變 false），新分頁才是真的手機狀態；同一個 context，票根一樣 */
+  /* 手機在新分頁測：前面的整頁截圖會讓模擬器丟掉觸控（pointer:coarse 變 false），新分頁才是真的手機狀態；同一個 context，票根一樣 */
   {const pi=await ctx.newPage();await pi.goto(SITE);await pi.waitForSelector('#main:not([hidden])',{timeout:10000});await pi.waitForTimeout(400);
    await pi.evaluate(()=>{window.__drawn=[];const f=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...r){window.__drawn.push(String(t));return f.call(this,t,...r)};
-     navigator.canShare=d=>!!(d&&d.files&&d.files.length);navigator.share=d=>{window.__story=d;return Promise.resolve()};Story.key="";Story.blob=null;Story.job=null});   /* 重做一次，才記得到畫了哪些字 */
-   await pi.tap('#igBtn');await pi.waitForFunction(()=>window.__story,null,{timeout:15000});
-   const s=await pi.evaluate(async()=>{const d=window.__story,f=d.files&&d.files[0],bm=f?await createImageBitmap(f):null;
-     return {keys:Object.keys(d).join(','),n:d.files.length,name:f&&f.name,type:f&&f.type,w:bm&&bm.width,h:bm&&bm.height,drawn:window.__drawn.join('')}});
-   T(s.keys==='files'&&s.n===1&&s.name==='氣DAMN樂園票根.png'&&s.type==='image/png'&&s.w===1080&&s.h===1920,'手機按「存成圖片發 IG 限動」：叫出分享，只帶一張 1080×1920 的 PNG（分享選單才有 IG 限動）');
+     window.__shared=0;navigator.canShare=()=>true;navigator.share=()=>{window.__shared++;return Promise.resolve()};Story.key="";Story.blob=null;Story.job=null});   /* 重做一次，才記得到畫了哪些字；瀏覽器能分享檔案也不叫分享選單 */
+   const coarse=await pi.evaluate(()=>matchMedia('(pointer:coarse)').matches);
+   const [dl]=await Promise.all([pi.waitForEvent('download',{timeout:15000}),pi.tap('#igBtn')]);const pb=fs.readFileSync(await dl.path());
+   const s=await pi.evaluate(()=>({shared:window.__shared,drawn:window.__drawn.join('')}));
+   T(coarse&&s.shared===0&&dl.suggestedFilename()==='氣DAMN樂園票根.png'&&pb.readUInt32BE(0)===0x89504e47&&pb.readUInt32BE(16)===1080&&pb.readUInt32BE(20)===1920,'手機按「存成圖片發 IG 限動」：直接下載 1080×1920 的 PNG，不叫分享選單（'+Math.round(pb.length/1024)+' KB）');
    T(s.drawn.includes('王小明')&&s.drawn.includes('已簽署')&&!s.drawn.includes(code)&&!s.drawn.includes('917-123-4567'),'限動圖有名字和「已簽署」，沒有入場碼、沒有手機');
    await pi.close()}
   {const t=await page.evaluate(()=>{const R=e=>e.getBoundingClientRect(),tk=R(document.querySelector('.tk')),acts=R(document.querySelector('.tk-acts'));
