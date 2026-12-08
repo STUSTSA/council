@@ -422,7 +422,9 @@ $("#shareBtn").addEventListener("click",async()=>{const p=store.get(PASS_KEY,nul
   if(await copyText(text+url)){Sfx.play("ok");toast("連結已複製，貼到 LINE 傳給家長")}else{Sfx.play("no");toast("沒辦法複製，請改用手機開這一頁")}});
 /* ===== 票根可以ㄉㄨㄞ（2026-12-08 DievE）：按住票根會被壓扁、拖著會跟著歪（3D 傾斜＋一點位移），放手像果凍一樣彈幾下回原位。
    用彈簧算（每格算位置和速度），寫成 .tk 的 CSS 變數；直的滑動照樣捲頁（touch-action:pan-y，捲動開始就當放手）。
-   滑鼠移到票上會輕輕跟著傾斜。減少動態效果時不做。 */
+   滑鼠移到票上會輕輕跟著傾斜。減少動態效果時不做。
+   陀螺儀（2026-12-08 DievE：「票會隨陀螺儀角度變化」）：手機一歪，票跟著往那邊 3D 傾斜、反光跟著跑；以剛拿起來的角度當水平，基準慢慢跟上（一直斜拿著會慢慢回正）。
+   Android 直接有；iPhone 要使用者點一下才能問權限，所以第一次點票根時問（系統會跳「允許取用動作與方向」）。 */
 (()=>{
   const tk=$("#pass");if(!tk||reduceMotion())return;
   const S={x:{v:0,s:0,t:0},y:{v:0,s:0,t:0},p:{v:0,s:0,t:0}};   /* x、y：拖的位移（px），p：壓下去的程度（0～1） */
@@ -435,21 +437,37 @@ $("#shareBtn").addEventListener("click",async()=>{const p=store.get(PASS_KEY,nul
     tk.style.setProperty("--jx",(x*.45).toFixed(2)+"px");tk.style.setProperty("--jy",(y*.3).toFixed(2)+"px");
     tk.style.setProperty("--jry",clamp(x*.14,20).toFixed(2)+"deg");tk.style.setProperty("--jrx",clamp(-y*.14,16).toFixed(2)+"deg");
     tk.style.setProperty("--jsx",(1+p*.07+w*.03).toFixed(4));tk.style.setProperty("--jsy",(1-p*.09-w*.02).toFixed(4));
+    tk.style.setProperty("--gx",(50-x*.35).toFixed(1)+"%");tk.style.setProperty("--gy",(40-y*.35).toFixed(1)+"%");tk.style.setProperty("--go",Math.min(.55,Math.hypot(x,y)/180).toFixed(3));   /* 反光：往歪的反方向跑，越歪越亮 */
     const rest=[S.x,S.y,S.p].every(o=>Math.abs(o.v-o.t)<.002&&Math.abs(o.s)<.02);
-    if(rest&&!down){last=0;raf=0;["--jx","--jy","--jry","--jrx","--jsx","--jsy"].forEach(k=>tk.style.removeProperty(k));return}
+    if(rest&&!down){last=0;raf=0;["--jx","--jy","--jry","--jrx","--jsx","--jsy","--gx","--gy","--go"].forEach(k=>tk.style.removeProperty(k));return}
     raf=requestAnimationFrame(frame)}
   const kick=()=>{if(!raf){last=0;raf=requestAnimationFrame(frame)}};
+  /* 陀螺儀：g＝目前手機傾斜換成的目標位移；沒在按的時候票就往 g 去 */
+  const g={x:0,y:0};let base=null,asked=false;
+  function orient(e){if(e.beta==null||e.gamma==null||document.hidden)return;
+    const a=(screen.orientation&&screen.orientation.angle)||window.orientation||0;let gx=e.gamma,gy=e.beta;   /* 橫拿時兩個軸對調 */
+    if(a===90){gx=e.beta;gy=-e.gamma}else if(a===-90||a===270){gx=-e.beta;gy=e.gamma}else if(a===180){gx=-e.gamma;gy=-e.beta}
+    if(!base){base={x:gx,y:gy};return}
+    base.x+=(gx-base.x)*.012;base.y+=(gy-base.y)*.012;
+    g.x=clamp(gx-base.x,32)*4.2;g.y=clamp(gy-base.y,32)*4.2;
+    if(!down){S.x.t=g.x;S.y.t=g.y;kick()}}
+  function listen(){addEventListener("deviceorientation",orient)}
+  const DOE=window.DeviceOrientationEvent;
+  if(DOE&&typeof DOE.requestPermission!=="function")listen();
+  function askGyro(){if(asked||!DOE||typeof DOE.requestPermission!=="function")return;asked=true;
+    DOE.requestPermission().then(r=>{if(r==="granted")listen()}).catch(()=>{})}
   function release(){if(!down)return;const held=Math.min(1,(performance.now()-down.t)/350);down=null;
-    S.x.t=S.y.t=S.p.t=0;S.p.s-=4+held*6;kick();Sfx.play("boing",held)}
+    S.x.t=g.x;S.y.t=g.y;S.p.t=0;S.p.s-=4+held*6;kick();Sfx.play("boing",held)}
+  tk.addEventListener("click",askGyro);
   tk.addEventListener("pointerdown",e=>{if(e.button>0)return;down={x:e.clientX,y:e.clientY,t:performance.now(),id:e.pointerId};
     S.p.t=1;S.p.s+=3;kick();hits++;if(navigator.vibrate&&e.pointerType==="touch")try{navigator.vibrate(8)}catch(_){}});
   tk.addEventListener("pointermove",e=>{
     if(down&&e.pointerId===down.id){const dx=e.clientX-down.x,dy=e.clientY-down.y;S.x.t=clamp(dx,160)*.9;S.y.t=clamp(dy,160)*.9;kick();return}
     if(!down&&e.pointerType==="mouse"){const r=tk.getBoundingClientRect();S.x.t=(e.clientX-(r.left+r.width/2))*.12;S.y.t=(e.clientY-(r.top+r.height/2))*.12;kick()}});
   ["pointerup","pointercancel"].forEach(k=>addEventListener(k,release));
-  tk.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse"){if(down)release();S.x.t=S.y.t=0;kick()}});
+  tk.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse"){if(down)release();S.x.t=g.x;S.y.t=g.y;kick()}});
   tk.addEventListener("contextmenu",e=>e.preventDefault());
-  window.__tkJelly={state:()=>({x:S.x.v,y:S.y.v,p:S.p.v,running:!!raf,hits})};   /* 測試用 */
+  window.__tkJelly={state:()=>({x:S.x.v,y:S.y.v,p:S.p.v,running:!!raf,hits}),orient};   /* 測試用 */
 })();
 /* 家長就在旁邊：直接在這支手機打開法定代理人簽名頁 */
 $("#hereBtn").addEventListener("click",()=>{const p=store.get(PASS_KEY,null);if(p&&p.id)location.hash="g="+p.id});

@@ -1,4 +1,4 @@
-/* 氣墊樂園切結書後台（airpark/admin/）：深色 App 版面、總覽統計、名單、QR 全螢幕切換、加到主畫面的 manifest。
+/* 氣墊樂園切結書後台（airpark/admin/）：App 版面（活動主視覺配色）、按下去回彈、頁面拉伸、總覽統計、名單、QR 全螢幕切換、加到主畫面的 manifest。
    不用模擬器：Firebase 三支模組用 route 換成假的（假帳號＋假資料，姓名電話都是編的），只測畫面和互動；權限由規則測試負責。
    不用開伺服器：網址 http://airpark.test/ 用 route 直接讀 repo 裡的檔案。node tools/tests/airpark-admin1.js。截圖存 /tmp/airpark-admin1-*.png（不 commit） */
 const {chromium,devices}=require('playwright');
@@ -47,6 +47,19 @@ function docs(){const now=new Date(),at=(dd,h,m)=>new Date(now.getFullYear(),now
     T(/共 24 份/.test(m.cap)&&m.dots>0,'完成比例：'+m.cap.trim());
     T(m.tabs==='fixed'&&!m.over,'分頁列固定在底部、沒有橫向捲動');
     await page.screenshot({path:`/tmp/airpark-admin1-${name}-home.png`,fullPage:true});
+    /* 頁面拉伸：最上面往下拉 → 內容被拉長；放手彈回 0（手機才有觸控） */
+    if(name==='phone'){
+      const cdp=await ctx.newCDPSession(page),tp=y=>[{x:200,y}];
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:tp(200)});
+      for(let y=210;y<=360;y+=15)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:tp(y)});
+      const pu=await page.evaluate(()=>parseFloat(document.querySelector('#main').style.getPropertyValue('--pull')));
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(1200);
+      const pb=await page.evaluate(()=>parseFloat(document.querySelector('#main').style.getPropertyValue('--pull')||'0'));
+      T(pu>40&&Math.abs(pb)<1,'最上面往下拉會拉伸（'+pu+'），放手彈回（'+pb+'）');
+    }
+    /* 按一下方塊會播拉伸回彈 */
+    const jl=await page.evaluate(()=>{const el=document.querySelector('#kpis [data-go="minor"]');el.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));return el.getAnimations().length});
+    T(jl>0,'按一下方塊會拉伸回彈');
     /* 點「等家長簽」那格 → 跳到名單、篩好 */
     await page.click('#kpis [data-go="pending"]');await page.waitForTimeout(300);
     const l=await page.evaluate(()=>({vis:!document.querySelector('#pgList').hidden,on:document.querySelector('#filt .on').dataset.f,rows:document.querySelectorAll('#rows .row').length,tags:[...document.querySelectorAll('#rows .tag')].map(x=>x.textContent)}));

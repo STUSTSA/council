@@ -241,6 +241,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .tk{--tr:#e60f1d;--cut:62%;--nr:calc(var(--k)*3.6);--lg:82;position:relative;display:grid;grid-template-rows:var(--cut) minmax(0,1fr);width:var(--tkw);height:calc(var(--tkw)*1.76);border-radius:calc(var(--k)*4.2);background:#fffaf1;color:var(--ink);transform:perspective(calc(var(--tkw)*2.4)) translate(var(--jx,0px),var(--jy,0px)) rotateY(var(--jry,0deg)) rotateX(var(--jrx,0deg)) rotate(var(--tilt)) scale(var(--jsx,1),var(--jsy,1));touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;   /* --j*：按住、拖、放手的果凍彈跳（airpark.js 用彈簧算） */
   -webkit-mask:radial-gradient(circle at 0 var(--cut),#0000 var(--nr),#000 calc(var(--nr) + .5px)) left/51% 100% no-repeat,radial-gradient(circle at 100% var(--cut),#0000 var(--nr),#000 calc(var(--nr) + .5px)) right/51% 100% no-repeat;
   mask:radial-gradient(circle at 0 var(--cut),#0000 var(--nr),#000 calc(var(--nr) + .5px)) left/51% 100% no-repeat,radial-gradient(circle at 100% var(--cut),#0000 var(--nr),#000 calc(var(--nr) + .5px)) right/51% 100% no-repeat}
+.tk::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(70% 55% at var(--gx,50%) var(--gy,40%),rgba(255,255,255,.75),rgba(255,255,255,0) 70%);opacity:var(--go,0)}   /* 傾斜時的反光（陀螺儀、拖、滑鼠） */
 :where(.tk) :is(p,dl,dd){margin:0}
 /* 票身：主辦、紅色標準字（原稿向量疊成遮罩，副標照原稿位置放在字裡）、大日期、最下面一排時間地點費用。
    不畫線、不放裝飾用的英文（2026-12-08 DievE）；數字用 Rubik，粗細分層次：日期 800、時間 600、年份 400 */
