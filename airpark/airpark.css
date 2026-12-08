@@ -149,11 +149,12 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .pbox input:focus-visible+i{outline:2px solid var(--pen);outline-offset:2px}
 .p-agree{display:flex;align-items:flex-start;gap:4px;margin:0 0 14px;cursor:pointer}
 .p-agree .pbox{margin:0;padding-top:.3em}
-/* 下方簽名表：桌面照原本四欄，手機改兩欄（標籤｜內容） */
-.p-sign{grid-template-columns:7.5em 1fr 7em 1fr;grid-template-areas:"sl sv nl nv" "sl sv nl nv" "pl pv bl bv" "el ev rl rv" "gl gv ql qv"}
+/* 下方簽名表：桌面照原本四欄，手機改兩欄（標籤｜內容）。
+   緊急聯絡人、法定代理人的「關係」「電話」各一格（2026-12-08 DievE：「要一個關係，一個電話」）：桌面疊在姓名／簽名右邊兩列，手機接在下面 */
+.p-sign{grid-template-columns:7.5em 1fr 7em 1fr;grid-template-areas:"sl sv nl nv" "sl sv nl nv" "pl pv bl bv" "el ev rl rv" "el ev ml mv" "gl gv ql qv" "gl gv tl tv"}
 .a-sl{grid-area:sl}.a-sv{grid-area:sv}.a-nl{grid-area:nl}.a-nv{grid-area:nv}
 .a-pl{grid-area:pl}.a-pv{grid-area:pv}.a-bl{grid-area:bl}.a-bv{grid-area:bv}.a-el{grid-area:el}.a-ev{grid-area:ev}
-.a-rl{grid-area:rl}.a-rv{grid-area:rv}.a-gl{grid-area:gl}.a-gv{grid-area:gv}.a-ql{grid-area:ql}.a-qv{grid-area:qv}
+.a-rl{grid-area:rl}.a-rv{grid-area:rv}.a-ml{grid-area:ml}.a-mv{grid-area:mv}.a-gl{grid-area:gl}.a-gv{grid-area:gv}.a-ql{grid-area:ql}.a-qv{grid-area:qv}.a-tl{grid-area:tl}.a-tv{grid-area:tv}
 .p-sign .l{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.5;font-size:14px}
 .p-sign .l small{font-size:11px;letter-spacing:.04em}
 .p-sign .v{position:relative;display:flex;align-items:center;gap:6px;padding:4px 10px}
@@ -205,7 +206,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
   .p-info .w3{grid-column:auto}
   .p-info .c{padding:5px 8px}
   .p-info .l,.p-sign .l{letter-spacing:0;padding-left:4px;padding-right:4px}
-  .p-sign{grid-template-columns:6.4em 1fr;grid-template-areas:"sl sv" "nl nv" "pl pv" "bl bv" "el ev" "rl rv" "gl gv" "ql qv"}
+  .p-sign{grid-template-columns:6.4em 1fr;grid-template-areas:"sl sv" "nl nv" "pl pv" "bl bv" "el ev" "rl rv" "ml mv" "gl gv" "ql qv" "tl tv"}
   .p-sign .l{font-size:12.5px}
   .p-sign .l small{font-size:10px}
   .wv-actions{flex-direction:column-reverse}
@@ -268,7 +269,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .tk-st{font-size:calc(var(--k)*3.2);font-weight:700;letter-spacing:.12em;line-height:1.2;color:var(--tr)}
 .tk-who{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:calc(var(--k)*2.6) calc(var(--k)*5);margin-top:calc(var(--k)*3.6);line-height:1.1}
 .w-code{grid-column:1/-1}   /* 手機：姓名、簽署時間一排，入場碼自己一排（右下留給印） */
-#passName{min-width:0;font-size:calc(var(--k)*min(7.6,44/var(--nl,4)));font-weight:900;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#passName{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-width:0;font-size:calc(var(--k)*max(4.6,min(7.6,44/var(--nl,4))));font-weight:900;letter-spacing:.06em;line-height:1.25;overflow:hidden;overflow-wrap:anywhere}   /* 名字長就縮小（--nl＝字數，英文算 0.6 個字），最小 4.6；外籍生的長名字換第二行，兩行放不下才截斷（2026-12-08） */
 .w-when{font-size:calc(var(--k)*4.4);font-weight:400;color:var(--muted)}
 .w-code{font-size:calc(var(--k)*8.2);font-weight:700;letter-spacing:.08em}
 .w-code b{font-weight:inherit}
@@ -307,7 +308,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
   .tk-kind b{font-size:calc(var(--k)*2.6)}
   .tk-st{font-size:calc(var(--k)*1.35)}
   .tk-who{grid-template-columns:minmax(0,1fr);gap:calc(var(--k)*1.2);margin-top:calc(var(--k)*2.2)}
-  #passName{font-size:calc(var(--k)*min(3.3,20/var(--nl,4)))}
+  #passName{font-size:calc(var(--k)*max(2.1,min(3.3,20/var(--nl,4))))}
   .w-when{font-size:calc(var(--k)*1.8)}
   .w-code{margin-top:calc(var(--k)*.6);font-size:calc(var(--k)*3.9)}
   .tk-bar{width:100%;height:calc(var(--k)*4.2)}
