@@ -263,19 +263,18 @@ function render() {
 /* ===== 分頁 ===== */
 const TAB_KEY = "airpark-admin-tab";
 function go(t, f) {
-  tab = ["home", "list", "qr"].includes(t) ? t : "home"; try { localStorage.setItem(TAB_KEY, tab); } catch (_) {}
+  tab = ["home", "list"].includes(t) ? t : "home"; try { localStorage.setItem(TAB_KEY, tab); } catch (_) {}
   if (f) { filter = f; $("#q").value = ""; }
   $$(".tab").forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); });
   $$(".pg").forEach(p => p.hidden = p.dataset.pg !== tab);
-  if (tab === "qr" && !$("#qrPrev").src) $("#qrPrev").src = "../qr/";
-  if (tab === "qr") requestAnimationFrame(sizeSlide);
   render(); scrollTo(0, 0);
 }
-$("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b && b.dataset.tab !== tab) go(b.dataset.tab); });
+/* QR 那顆不是分頁：點了直接整個畫面變 QR 海報（2026-12-08 DievE：「滑過來就是直接給全螢幕QR不用滑動解鎖」） */
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (!b) return; if (b.dataset.tab === "qr") return enterQr(); if (b.dataset.tab !== tab) go(b.dataset.tab); });
 $("#pgHome").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go("list", b.dataset.go); const d = e.target.closest("[data-day]"); if (d) { day = d.dataset.day; renderHome(); } });
 $("#filt").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; filter = b.dataset.f; render(); });
 
-/* ===== QR 全螢幕：滑到底切過去，按住右上角一秒才回來；記住狀態，重新整理後還是 QR ===== */
+/* ===== QR 全螢幕：點分頁列的 QR 直接切過去，按住右上角一秒才回來；記住狀態，重新整理後還是 QR ===== */
 const QR_KEY = "airpark-admin-qr";
 let lock = null;
 function keepAwake() { if (!("wakeLock" in navigator) || document.visibilityState !== "visible" || lock || $("#qrFull").hidden) return;
@@ -293,7 +292,7 @@ function exitQr() {
   try { localStorage.removeItem(QR_KEY); } catch (_) {}
   if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
   if (lock) { lock.release().catch(() => {}); lock = null; }
-  resetSlide(); render();
+  render();
 }
 /* 按住離開 */
 (() => {
@@ -304,21 +303,6 @@ function exitQr() {
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(k => b.addEventListener(k, stop));
   b.addEventListener("contextmenu", e => e.preventDefault());
 })();
-/* 滑動切換 */
-const slide = $("#slide");
-function sizeSlide() { slide.style.setProperty("--w", slide.clientWidth + "px"); }
-addEventListener("resize", sizeSlide);
-function setP(p) { slide.style.setProperty("--p", p); slide.setAttribute("aria-valuenow", Math.round(p * 100)); }
-function resetSlide() { slide.classList.add("back"); setP(0); }
-(() => {
-  let x0 = 0, drag = false;
-  slide.addEventListener("pointerdown", e => { sizeSlide(); drag = true; x0 = e.clientX - (parseFloat(slide.style.getPropertyValue("--p")) || 0) * (slide.clientWidth - 88); slide.classList.remove("back"); slide.setPointerCapture(e.pointerId); });
-  slide.addEventListener("pointermove", e => { if (!drag) return; setP(Math.max(0, Math.min(1, (e.clientX - x0) / (slide.clientWidth - 88)))); });
-  const end = () => { if (!drag) return; drag = false; if ((parseFloat(slide.style.getPropertyValue("--p")) || 0) > .9) { setP(1); enterQr(); } else resetSlide(); };
-  slide.addEventListener("pointerup", end); slide.addEventListener("pointercancel", () => { drag = false; resetSlide(); });
-  slide.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") { e.preventDefault(); setP(1); enterQr(); } });
-})();
-
 /* ===== 加到主畫面：Android／電腦 Chrome 用安裝提示；iPhone 只能教他按分享 → 加入主畫面 ===== */
 const standalone = () => matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone === true;
 let installEvt = null;
@@ -353,13 +337,13 @@ addEventListener("pointerup", e => { const el = e.target.closest && e.target.clo
       if (Math.abs(v) < .3 && Math.abs(s) < 4) { set(0); return; } raf = requestAnimationFrame(step); };
     raf = requestAnimationFrame(step);
   }
-  addEventListener("touchstart", e => { if (calm() || app.hidden || !$("#qrFull").hidden || e.touches.length > 1) return; if (e.target.closest(".slide,.seg.wide,.hold")) return;
+  addEventListener("touchstart", e => { if (calm() || app.hidden || !$("#qrFull").hidden || e.touches.length > 1) return; if (e.target.closest(".seg.wide,.hold")) return;
     edge = atTop() ? 1 : atBottom() ? -1 : 0; y0 = edge ? e.touches[0].clientY : null; cancelAnimationFrame(raf); }, { passive: true });
   addEventListener("touchmove", e => { if (y0 == null) return; const d = e.touches[0].clientY - y0;
     if ((edge === 1 && d <= 0) || (edge === -1 && d >= 0)) { if (pull) set(0); return; }
     const r = Math.sign(d) * 160 * (1 - Math.exp(-Math.abs(d) / 260));   /* 越拉越緊 */
     set(r); if (e.cancelable) e.preventDefault(); }, { passive: false });
-  const end = () => { if (y0 == null) return; y0 = null; if (pull > 90 && tab !== "qr") { ptr.classList.add("go"); load().then(ok => { if (ok) toast("已更新"); }).catch(() => {}).finally(() => ptr.classList.remove("go")); } if (pull) back(); };
+  const end = () => { if (y0 == null) return; y0 = null; if (pull > 90) { ptr.classList.add("go"); load().then(ok => { if (ok) toast("已更新"); }).catch(() => {}).finally(() => ptr.classList.remove("go")); } if (pull) back(); };
   addEventListener("touchend", end); addEventListener("touchcancel", end);
 })();
 
