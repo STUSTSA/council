@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Noto Serif TC：PDF 排版用（同主網站）；Noto Sans TC：LINE Seed 子集沒有的罕用字備援 -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=3">
+<link rel="stylesheet" href="admin.css?v=6">
 </head>
 <body>
 <!-- 全螢幕背景：海報的紅橘漸層＋原稿的椰子樹和雲（固定不捲動），內容浮在上面 -->
@@ -49,8 +49,11 @@
 
 <!-- 未登入 -->
 <section class="gate" id="gate">
+  <!-- 登入頁：標準字放大當主角（2026-12-08 DievE：「標準字大一點，視窗比較小」） -->
+  <span class="wm big" role="img" aria-label="氣DAMN樂園">
+    <img src="../assets/logo-qi.svg" alt=""><img src="../assets/logo-damn.svg" alt=""><img src="../assets/logo-arr1.svg" alt=""><img src="../assets/logo-arr2.svg" alt=""><img src="../assets/logo-le.svg" alt=""><img src="../assets/logo-yuan.svg" alt="">
+  </span>
   <div class="gate-tile">
-    <div class="px-art" aria-hidden="true" id="gateArt"></div>
     <p class="eyebrow">只有總管理員</p>
     <h1>切結書後台</h1>
     <p class="gate-txt">用學生會看板的總管理員 Google 帳號登入。</p>
@@ -67,6 +70,7 @@
       <div class="px" id="heroN" role="img"></div>
       <div class="dots" id="heroDots" aria-hidden="true"></div>
       <p class="hero-cap"><b>可入場</b><span id="heroCap"></span></p>
+      <div class="split" id="heroSplit"></div>
     </div>
     <div class="grid4" id="kpis"></div>
     <div class="tile day">
@@ -90,12 +94,15 @@
   <section class="pg" id="pgList" data-pg="list" hidden>
     <div class="seg wide" id="filt" role="tablist" aria-label="依狀態篩選"></div>
     <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="搜尋姓名、手機、緊急聯絡人" autocomplete="off"></label>
+    <!-- 名單只留姓名、時間、狀態；其他點那一列再看（2026-12-08 DievE：「畫面跟資訊有點繁雜很亂，你可以簡化一下」） -->
     <div class="acts">
-      <button class="pill pri" id="csvBtn">下載 Excel</button>
-      <button class="pill" id="zipBtn">全部 PDF</button>
-      <button class="pill ghost" id="ckAll" role="checkbox" aria-checked="false">全選</button>
+      <button class="pill sm" id="csvBtn">下載 Excel</button>
+      <button class="pill sm" id="zipBtn">全部 PDF</button>
+      <span class="sp"></span>
+      <button class="pill ghost sm" id="ckAll" role="checkbox" aria-checked="false" hidden>全選</button>
+      <button class="pill ghost sm" id="selMode">選取</button>
     </div>
-    <div class="rows" id="rows"></div>
+    <div class="tile rows" id="rows"></div>
     <p class="empty" id="empty" hidden>沒有符合的切結書</p>
   </section>
 
@@ -127,6 +134,12 @@
   <button class="hold" id="holdBtn"><i></i><span>按住離開</span></button>
 </div>
 
+<!-- 一份的詳細資料（點名單的一列） -->
+<div class="sheet" id="det" hidden><div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="detT">
+  <div class="det-head"><h2 id="detT"></h2><span id="detSt"></span></div>
+  <dl class="det-list" id="detList"></dl>
+  <div class="dlg-acts"><button class="pill" id="detDel">刪除</button><button class="pill pri" id="detPdf">下載 PDF</button></div>
+</div></div>
 <!-- 帳號選單 -->
 <div class="sheet" id="acct" hidden><div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="acctT">
   <p class="eyebrow" id="acctT">登入中</p><p class="acct-mail" id="acctMail"></p>
@@ -141,6 +154,6 @@
 </div></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="../waiver-name.js?v=12"></script>
-<script type="module" src="admin.js?v=3"></script>
+<script type="module" src="admin.js?v=6"></script>
 </body>
 </html>

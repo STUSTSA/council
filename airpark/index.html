@@ -25,7 +25,12 @@
 <link rel="icon" href="assets/favicon-32.png?v=2" type="image/png" sizes="32x32">
 <link rel="icon" href="assets/favicon-16.png?v=2" type="image/png" sizes="16x16">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2">
-<link rel="manifest" href="assets/site.webmanifest">
+<!-- 加到主畫面：Android 全螢幕開（沒有上面的狀態列和下面的導覽列）；iPhone 狀態列透明疊在畫面上，內容用 safe-area 讓開（2026-12-08 DievE：「PWA也可以把上下兩條修掉」） -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="氣DAMN樂園">
+<link rel="manifest" href="assets/site.webmanifest?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,200..700&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">

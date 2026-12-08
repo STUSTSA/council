@@ -62,12 +62,23 @@ function docs(){const now=new Date(),at=(dd,h,m)=>new Date(now.getFullYear(),now
     T(jl>0,'按一下方塊會拉伸回彈');
     /* 點「等家長簽」那格 → 跳到名單、篩好 */
     await page.click('#kpis [data-go="pending"]');await page.waitForTimeout(300);
-    const l=await page.evaluate(()=>({vis:!document.querySelector('#pgList').hidden,on:document.querySelector('#filt .on').dataset.f,rows:document.querySelectorAll('#rows .row').length,tags:[...document.querySelectorAll('#rows .tag')].map(x=>x.textContent)}));
+    const l=await page.evaluate(()=>({vis:!document.querySelector('#pgList').hidden,on:document.querySelector('#filt .on').dataset.f,rows:document.querySelectorAll('#rows .row').length,tags:[...document.querySelectorAll('#rows .st')].map(x=>x.textContent)}));
     T(l.vis&&l.on==='pending'&&l.rows>0&&l.tags.every(x=>x==='等家長簽'),'點「等家長簽」跳到名單只剩等家長簽（'+l.rows+' 份）');
+    /* 家長已簽：總覽有一顆，點了名單只剩家長已簽 */
+    await page.click('.tab[data-tab="home"]');await page.click('#heroSplit [data-go="guardian"]');await page.waitForTimeout(300);
+    const gd=await page.evaluate(()=>({on:document.querySelector('#filt .on').dataset.f,tags:[...document.querySelectorAll('#rows .st')].map(x=>x.textContent)}));
+    T(gd.on==='guardian'&&gd.tags.length>0&&gd.tags.every(x=>x==='家長已簽章'),'「家長已簽」類別：總覽點了跳名單（'+gd.tags.length+' 份）');
     await page.click('#filt [data-f="all"]');await page.fill('#q','逾期');await page.waitForTimeout(200);
     T(await page.locator('#rows .row').count()===1,'搜尋姓名');
-    await page.fill('#q','');await page.click('#rows .chk >> nth=0');
-    T(await page.isVisible('#selbar'),'勾一份出現刪除列');
+    await page.fill('#q','');
+    /* 名單一列只有姓名、時間、狀態；點了開詳細資料 */
+    const r1=await page.evaluate(()=>{const r=document.querySelector('#rows .row');return {kids:r.children.length,txt:r.textContent.replace(/\s+/g,' ').trim()}});
+    T(r1.kids===2&&!/09\d{8}|聯絡人|肖像|PDF/.test(r1.txt),'一列只有姓名、時間、狀態：'+r1.txt);
+    await page.click('#rows .row >> nth=0');await page.waitForSelector('#det.on');
+    T(/手機/.test(await page.textContent('#detList'))&&await page.isVisible('#detPdf'),'點一列：詳細資料（手機、緊急聯絡人…、下載 PDF、刪除）');
+    await page.click('#det',{position:{x:10,y:10}});await page.waitForTimeout(300);
+    await page.click('#selMode');await page.click('#rows .row >> nth=0');
+    T(await page.isVisible('#selbar'),'按「選取」再點一列出現刪除列');
     await page.click('#selDel');await page.waitForSelector('#dlg.on');await page.click('#dlgYes');await page.waitForTimeout(400);
     T(await page.locator('#rows .row').count()===23,'刪除後少一份');
     await page.screenshot({path:`/tmp/airpark-admin1-${name}-list.png`});
