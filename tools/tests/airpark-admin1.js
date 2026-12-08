@@ -84,15 +84,14 @@ function docs(){const now=new Date(),at=(dd,h,m)=>new Date(now.getFullYear(),now
     await page.screenshot({path:`/tmp/airpark-admin1-${name}-list.png`});
     /* QR：點分頁列的 QR 直接全螢幕、按一下不會離開、按住一秒才離開 */
     await page.click('.tab[data-tab="qr"]');await page.waitForTimeout(1200);
-    const qf=await page.evaluate(()=>{const f=document.querySelector('#qrFrame'),r=f.getBoundingClientRect();return {vis:!document.querySelector('#qrFull').hidden,full:r.width>=innerWidth-1&&r.height>=innerHeight-1,qr:!!(f.contentDocument&&f.contentDocument.querySelector('.qr-svg')),tabs:document.querySelector('#tabs').hidden,saved:localStorage.getItem('airpark-admin-qr')}});
-    T(qf.vis&&qf.full&&qf.qr&&qf.tabs&&qf.saved==='1','點 QR：整個畫面直接變 QR 海報（../qr/），分頁列收起、記住狀態 '+JSON.stringify(qf));
+    const qf=await page.evaluate(()=>{const f=document.querySelector('#qrFrame'),r=f.getBoundingClientRect();return {vis:!document.querySelector('#qrFull').hidden,full:r.width>=innerWidth-1&&r.height>=innerHeight*.8&&r.bottom<=document.querySelector('#tabs').getBoundingClientRect().top+1,qr:!!(f.contentDocument&&f.contentDocument.querySelector('.qr-svg')),tabs:document.querySelector('#tabs').hidden,saved:localStorage.getItem('airpark-admin-qr')}});
+    T(qf.vis&&qf.full&&qf.qr&&!qf.tabs&&qf.saved==='1','點 QR：整個畫面直接變 QR 海報（../qr/），分頁列留著、記住狀態 '+JSON.stringify(qf));
+    T(await page.evaluate(()=>document.querySelector('.tab.on').dataset.tab)==='qr','QR 那顆是選中的');
     await page.screenshot({path:`/tmp/airpark-admin1-${name}-qrfull.png`});
     await page.reload({waitUntil:'networkidle'});await page.waitForTimeout(600);
-    T(await page.isVisible('#qrFull'),'重新整理後還是 QR 畫面');
-    await page.click('#holdBtn');await page.waitForTimeout(300);
-    T(await page.isVisible('#qrFull'),'按一下「按住離開」不會離開');
-    const hb=await page.locator('#holdBtn').boundingBox();await page.mouse.move(hb.x+hb.width/2,hb.y+hb.height/2);await page.mouse.down();await page.waitForTimeout(1250);await page.mouse.up();await page.waitForTimeout(300);
-    T(await page.isHidden('#qrFull')&&await page.isVisible('#tabs'),'按住一秒回到後台');
+    T(await page.isVisible('#qrFull')&&await page.isVisible('#tabs'),'重新整理後還是 QR 畫面，分頁列還在');
+    await page.click('.tab[data-tab="list"]');await page.waitForTimeout(300);
+    T(await page.isHidden('#qrFull')&&!(await page.isHidden('#pgList')),'點「名單」回到後台名單');
     /* manifest */
     const mf=await page.evaluate(async()=>{const r=await fetch(document.querySelector('link[rel=manifest]').href);return r.json()});
     T(mf.display==='standalone'&&mf.display_override[0]==='fullscreen'&&mf.start_url==='./'&&mf.icons.length===2,'manifest：全螢幕／獨立視窗、從後台開');

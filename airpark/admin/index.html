@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Noto Serif TC：PDF 排版用（同主網站）；Noto Sans TC：LINE Seed 子集沒有的罕用字備援 -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=7">
+<link rel="stylesheet" href="admin.css?v=8">
 </head>
 <body>
 <!-- 全螢幕背景：海報的紅橘漸層＋原稿的椰子樹和雲（固定不捲動），內容浮在上面 -->
@@ -108,17 +108,16 @@
 
 </main>
 
-<!-- 底部分頁列（QR 那顆點了直接全螢幕 QR） -->
+<!-- 底部分頁列（QR 那顆點了直接全螢幕 QR，分頁列浮在 QR 上面） -->
 <nav class="tabs" id="tabs" hidden aria-label="分頁">
   <button class="tab on" data-tab="home" aria-label="總覽"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V11M10 19V6M15 19v-5M20 19V9"/></svg><span>總覽</span></button>
   <button class="tab" data-tab="list" aria-label="名單"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>名單</span></button>
   <button class="tab" data-tab="qr" aria-label="QR 畫面"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg><span>QR</span></button>
 </nav>
 
-<!-- QR 全螢幕：整頁蓋上去，右上角按住一秒才離開（給排隊的人看的平板，避免誤觸回到名單） -->
+<!-- QR 全螢幕：整頁蓋上去，底下的分頁列留著，點總覽／名單回來 -->
 <div class="qrfull" id="qrFull" hidden>
   <iframe id="qrFrame" title="掃描簽切結書 QR"></iframe>
-  <button class="hold" id="holdBtn"><i></i><span>按住離開</span></button>
 </div>
 
 <!-- 一份的詳細資料（點名單的一列） -->
@@ -141,6 +140,6 @@
 </div></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="../waiver-name.js?v=12"></script>
-<script type="module" src="admin.js?v=7"></script>
+<script type="module" src="admin.js?v=8"></script>
 </body>
 </html>
