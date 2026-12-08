@@ -11,9 +11,10 @@ window.waiverFileName=function(d){
 /* 二、關係／電話（緊急聯絡人 emgRel、法定代理人 guardianRel）：紙上分「關係」「電話」兩格填（2026-12-08 起），
    資料照舊存成一個欄位「關係 / 電話」（規則、管理頁不用改）；PDF、家長頁用 split 拆回兩格。
    split 也看得懂之前一格自由填的（「父親 0987654321」「Mother / 0933…」「母親0912…」）：從後面找電話，找不到就整段當關係。
-   isTel：只有數字和 + - ( ) # 空白，數字 7～15 個 */
+   isTel：電話格式（參加者手機、緊急聯絡人、法定代理人共用；規則 apTel 同一個條件）：只有數字和 + - ( ) # 空白、+ 只能在最前面，
+   數字 7～15 個、全長 24 字以內。不限制固定碼數，外籍生的國際號碼（+63 917 123 4567）也可以（2026-12-08 DievE：「電話的部分不要限制固定碼數，有外籍生」） */
 window.waiverRel=(()=>{
-  const isTel=t=>/^[+(]?[\d\-()# ]+$/.test(t=String(t??"").trim())&&/^\d{7,15}$/.test(t.replace(/\D/g,""));
+  const isTel=t=>(t=String(t??"").trim()).length<=24&&/^[+(]?[\d\-()# ]+$/.test(t)&&/^\d{7,15}$/.test(t.replace(/\D/g,""));
   const join=(rel,tel)=>`${String(rel??"").trim()} / ${String(tel??"").trim()}`;
   const tidy=s=>s.replace(/[\s\u3000,，、\/／:：\-]+$/,"").trim();
   function split(s){s=String(s??"").trim();if(!s)return {rel:"",tel:""};
