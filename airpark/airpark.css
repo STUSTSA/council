@@ -269,7 +269,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .tk-st{font-size:calc(var(--k)*3.2);font-weight:700;letter-spacing:.12em;line-height:1.2;color:var(--tr)}
 .tk-who{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:calc(var(--k)*2.6) calc(var(--k)*5);margin-top:calc(var(--k)*3.6);line-height:1.1}
 .w-code{grid-column:1/-1}   /* 手機：姓名、簽署時間一排，入場碼自己一排（右下留給印） */
-#passName{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-width:0;font-size:calc(var(--k)*max(4.6,min(7.6,44/var(--nl,4))));font-weight:900;letter-spacing:.06em;line-height:1.25;overflow:hidden;overflow-wrap:anywhere}   /* 名字長就縮小（--nl＝字數，英文算 0.6 個字），最小 4.6；外籍生的長名字換第二行，兩行放不下才截斷（2026-12-08） */
+#passName{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;min-width:0;font-size:calc(var(--k)*max(4.6,min(7.6,44/var(--nl,4))));font-weight:900;letter-spacing:.06em;line-height:1.25;overflow:hidden;overflow-wrap:anywhere}   /* 名字長就縮小（--nl＝字數，英文算 0.6 個字），最小 4.6；外籍生的長名字換行，最多三行（量過 360～1440 寬，第三行還在條碼上面），三行放不下才截斷（2026-12-08） */
 .w-when{font-size:calc(var(--k)*4.4);font-weight:400;color:var(--muted)}
 .w-code{font-size:calc(var(--k)*8.2);font-weight:700;letter-spacing:.08em}
 .w-code b{font-weight:inherit}

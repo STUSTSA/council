@@ -141,9 +141,21 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
    await ps.goto(SITE);await ps.evaluate(()=>{localStorage.setItem('airpark-pass',JSON.stringify({name:'王小明',at:Date.now(),code:'AB12CD'}))});await ps.reload();await ps.waitForTimeout(1500);
    const s=await ps.evaluate(()=>{const R=q=>document.querySelector(q).getBoundingClientRect();return {tk:R('.tk').top,ig:R('#igBtn'),again:R('#againBtn').top,cue:R('#infoCue').bottom,H:innerHeight,W:innerWidth}});
    T(s.tk>=0&&s.again>s.ig.top&&s.ig.width>s.W*.7&&s.cue<=s.H,'小手機（375×600）：票根、兩排按鈕、往下看的提示都在第一屏（提示底 '+Math.round(s.cue)+'，畫面高 '+s.H+'）');
-   await ps.evaluate(()=>{localStorage.setItem('airpark-pass',JSON.stringify({name:'Angela Bernadette Reyes Santos',at:Date.now(),code:'AB12CD'}))});await ps.reload();await ps.waitForTimeout(1200);
-   const n=await ps.evaluate(()=>{const e=document.getElementById('passName'),cs=getComputedStyle(e);return {r:parseFloat(cs.fontSize)/(document.querySelector('.tk').offsetWidth/100),lines:Math.round(e.clientHeight/parseFloat(cs.lineHeight)),cue:document.getElementById('infoCue').getBoundingClientRect().bottom,H:innerHeight}});
-   T(n.r>=4.5&&n.lines===2&&n.cue<=n.H,'票根：外籍生的長名字換兩行，字不會縮到看不見（字級是票寬的 '+n.r.toFixed(1)+'％），第一屏照樣放得下');
+   /* 外籍生的長名字：字級不縮到看不見，換行最多三行、全名放得下，入場碼還在條碼上面，第一屏照樣放得下（名字都是假的） */
+   const nameAt=async nm=>{await ps.evaluate(n=>{localStorage.setItem('airpark-pass',JSON.stringify({name:n,at:Date.now(),code:'AB12CD'}))},nm);await ps.reload();await ps.waitForTimeout(1200);
+     return ps.evaluate(()=>{const e=document.getElementById('passName'),cs=getComputedStyle(e),stub=document.querySelector('.tk-stub'),code=document.getElementById('passCode'),bar=document.getElementById('passBar');
+       const top=el=>{let y=0;for(let n=el;n&&n!==stub;n=n.offsetParent)y+=n.offsetTop;return y},sc=getComputedStyle(stub);
+       return {r:parseFloat(cs.fontSize)/(document.querySelector('.tk').offsetWidth/100),lines:Math.round(e.clientHeight/parseFloat(cs.lineHeight)),cut:e.scrollHeight>e.clientHeight+1,
+         room:stub.offsetHeight-parseFloat(sc.paddingBottom)-parseFloat(getComputedStyle(bar).height)-(top(code)+code.offsetHeight),cue:document.getElementById('infoCue').getBoundingClientRect().bottom,H:innerHeight}})};
+   const n2=await nameAt('Angela Bernadette Reyes Santos'),n3=await nameAt('Maria Angelica Bernadette Santos Dela Cruz');
+   T(n2.r>=4.5&&n2.lines===2&&!n2.cut&&n2.cue<=n2.H,'票根：外籍生的長名字換兩行，字不會縮到看不見（字級是票寬的 '+n2.r.toFixed(1)+'％），第一屏照樣放得下');
+   T(n3.r>=4.5&&n3.lines===3&&!n3.cut&&n3.room>=4&&n3.cue<=n3.H,'票根：更長的名字換三行、全名都看得到，入場碼還在條碼上面（離條碼 '+Math.round(n3.room)+'px）');
+   const sn=await ps.evaluate(async()=>{const rec=[],f=CanvasRenderingContext2D.prototype.fillText;
+     CanvasRenderingContext2D.prototype.fillText=function(t,x,y,...r){if(this.font.startsWith('900'))rec.push([String(t),Math.round(y),x+this.measureText(t).width]);return f.call(this,t,x,y,...r)};
+     try{await TkImg.blob({name:'Maria Angelica Bernadette Santos Dela Cruz',at:Date.now(),code:'AB12CD'})}finally{CanvasRenderingContext2D.prototype.fillText=f}
+     const rows={};rec.forEach(([t,y,r])=>{const o=rows[y]=rows[y]||{s:'',r:0};o.s+=t;o.r=Math.max(o.r,r)});
+     const nm=Object.values(rows).filter(o=>/Maria|Angelica|Bernadette|Santos|Dela|Cruz/.test(o.s));return {n:nm.length,txt:nm.map(o=>o.s).join(' '),right:Math.max(...nm.map(o=>o.r))}});
+   T(sn.n===3&&sn.txt==='Maria Angelica Bernadette Santos Dela Cruz'&&sn.right<=710,'限動圖：長名字跟票根一樣換三行，全名都畫出來、沒有超出副券（'+sn.n+' 行：'+sn.txt+'）');
    await cs.close()}
   const c2=await b.newContext({viewport:{width:1366,height:800},serviceWorkers:'block'});await sdk(c2);const p2=await c2.newPage();const e2=[];p2.on('pageerror',e=>e2.push(e.message));
   await p2.goto(SITE);await p2.mouse.move(683,400);await p2.mouse.wheel(0,300);await p2.waitForTimeout(400);

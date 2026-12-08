@@ -480,13 +480,14 @@ const TkImg=(()=>{
     g.save();g.strokeStyle="rgba(58,18,8,.38)";g.lineWidth=K*.5;g.setLineDash([K*1.5,K*1.5]);g.beginPath();g.moveTo(NR+K*1.6,top+K*.25);g.lineTo(TW-NR-K*1.6,top+K*.25);g.stroke();g.restore();
     let y=top+K*6;const kb=text(g,"入場憑證",PX,y,900,K*5.6,SANS,{lh:K*5.6*1.2,ls:K*5.6*.1});
     text(g,st,PX+CW,0,700,K*3.2,SANS,{ls:K*3.2*.12,color:TR,align:"right",base:kb.base});y+=K*5.6*1.2+K*3.6;
-    /* 名字長就縮小（照實際寬度，最小跟票根一樣 4.6）；還放不下換第二行（英文照空白斷），兩行都放不下才截斷 */
+    /* 名字長就縮小（照實際寬度，最小跟票根一樣 4.6）；還放不下就換行（英文照空白斷），最多三行，三行都放不下才截斷（同票根） */
     const ww=width(g,when,400,K*4.4,NUM),room=CW-ww-K*5,nw=width(g,name,900,K*7.6,SANS,K*7.6*.06),ns=nw>room?Math.max(K*4.6,K*7.6*room/nw):K*7.6;
-    const fits=t=>width(g,t,900,ns,SANS,ns*.06)<=room;let rows=[name];
-    if(!fits(name)){let ln="";for(const w of name.split(/(?<=\s)/)){if(fits((ln+w).trimEnd())){ln+=w;continue}if(!ln)for(const ch of w){if(!fits(ln+ch))break;ln+=ch}break}
-      ln=ln.trimEnd();let rest=name.slice(ln.length).trim();
-      if(!fits(rest)){while([...rest].length>1&&!fits(rest+"…"))rest=[...rest].slice(0,-1).join("");rest=rest.trimEnd()+"…"}rows=[ln,rest]}
-    const nb=text(g,rows[0],PX,y,900,ns,SANS,{lh:ns*1.25,ls:ns*.06});if(rows[1])text(g,rows[1],PX,y+ns*1.25,900,ns,SANS,{lh:ns*1.25,ls:ns*.06});
+    const fits=t=>width(g,t,900,ns,SANS,ns*.06)<=room,rows=[];let rest=name.trim();
+    while(rest&&rows.length<3){if(fits(rest)){rows.push(rest);rest="";break}
+      let ln="";for(const w of rest.split(/(?<=\s)/)){if(fits((ln+w).trimEnd())){ln+=w;continue}if(!ln)for(const ch of w){if(!fits(ln+ch))break;ln+=ch}break}
+      ln=ln.trimEnd()||[...rest][0];rows.push(ln);rest=rest.slice(ln.length).trim()}
+    if(rest){let ln=rows.pop()+" "+rest;while([...ln].length>1&&!fits(ln+"…"))ln=[...ln].slice(0,-1).join("");rows.push(ln.trimEnd()+"…")}
+    let nb;rows.forEach((r,i)=>{const t=text(g,r,PX,y+i*ns*1.25,900,ns,SANS,{lh:ns*1.25,ls:ns*.06});if(!i)nb=t});
     text(g,when,PX+CW,0,400,K*4.4,NUM,{color:MUTED,align:"right",base:nb.base});
     const bc=code39("AIRPARK"),bw=CW*.68,bh=K*8.6,by=TH-K*5.4-bh,sx=bw/bc.w;g.fillStyle=INK;bc.bars.forEach(([x,w])=>g.fillRect(PX+x*sx,by,w*sx,bh));
     const S=K*33,im=await stamp();
