@@ -423,7 +423,7 @@ $("#hereBtn").addEventListener("click",()=>{const p=store.get(PASS_KEY,null);if(
 /* ===== 存成圖片發 IG 限動：1080×1920（限動尺寸），海報背景（漸層、椰子樹、雲）＋一張直的票根 =====
    票根照 CSS 的直式票根（.tk，手機那種）重畫在 canvas 上：票寬 760，所有尺寸照 CSS 一樣用票寬的百分比（K＝票寬 1%）。票根排版改了這裡要跟著改。
    公開發的圖不放入場碼（條碼換成固定的 AIRPARK：看起來還是票，不能拿來入場），也不放手機、生日：只有名字、簽署時間、狀態（已簽署／家長已簽）和學生會的印。
-   進票根頁就先在背景做好，按按鈕時直接叫出分享（iPhone 要在按下的當下呼叫分享才叫得出來）；電腦或不能分享檔案的瀏覽器改成下載 PNG */
+   進票根頁就先在背景做好，按按鈕直接下載 PNG（手機、電腦都一樣；2026-12-08 起不再叫出分享選單） */
 const TkImg=(()=>{
   const W=1080,H=1920,TW=760,K=TW/100,TH=TW*1.76,CUT=TH*.62,NR=K*3.6,RAD=K*4.2,PX=K*6.6,CW=TW-2*PX;
   const INK="#3a1208",MUTED="#8a5a48",TR="#e60f1d";
@@ -512,14 +512,10 @@ function prepStory(){const p=store.get(PASS_KEY,null);if(!p||(p.id&&p.wait))retu
   Story.key=k;Story.blob=null;
   return Story.job=TkImg.blob(p).then(b=>{if(Story.key===k){Story.blob=b;Story.job=null}return b},e=>{if(Story.key===k){Story.key="";Story.job=null}throw e})}
 function saveFile(blob,name){const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},4000)}
-/* 手機（觸控）而且能分享檔案：叫出分享（IG 限動、存到相簿都在裡面）；電腦或不能分享檔案：下載 PNG */
-$("#igBtn").addEventListener("click",async()=>{const name="氣DAMN樂園票根.png";let blob=Story.blob,late=false;
-  if(!blob){late=true;try{blob=await busyRun(()=>prepStory()||Promise.reject(new Error("no pass")),"做圖中…")}catch(_){Sfx.result(false);toast("圖片做不出來，請再試一次");return}}
-  const file=new File([blob],name,{type:"image/png"});
-  if(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file]});Sfx.play("ok");return}
-    catch(e){if(e&&e.name==="AbortError")return;if(late&&e&&e.name==="NotAllowedError"){Sfx.play("tap");toast("圖片好了，再按一次");return}}}
-  saveFile(blob,name);Sfx.play("ok");toast("圖片存好了，可以發 IG 限動")});
+/* 按下去直接下載 PNG，手機、電腦都一樣（Android 存到下載、相簿看得到；iPhone 的 Safari 先問要不要下載，存在「檔案」App） */
+$("#igBtn").addEventListener("click",async()=>{let blob=Story.blob;
+  if(!blob){try{blob=await busyRun(()=>prepStory()||Promise.reject(new Error("no pass")),"做圖中…")}catch(_){Sfx.result(false);toast("圖片做不出來，請再試一次");return}}
+  saveFile(blob,"氣DAMN樂園票根.png");Sfx.play("ok");toast("圖片存好了，可以發 IG 限動")});
 /* 幫另一個人簽：票根頁收起來，直接停在空白的切結書（舞台在後面當背景） */
 $("#againBtn").addEventListener("click",async()=>{
   await anim(mainEl,[{opacity:1},{opacity:0}],{duration:220,easing:MO.in}).finished.catch(()=>{});
