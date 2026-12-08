@@ -238,7 +238,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .tkscreen>*{pointer-events:auto}
 .tkwrap{margin:calc(var(--tkw)*.026) 0;filter:drop-shadow(0 calc(var(--k)*2.4) calc(var(--k)*2.6) rgba(110,18,4,.34));animation:bob 5s ease-in-out infinite}   /* 上下留票斜放多出來的高度（寬×sin 傾角÷2） */
 @keyframes bob{50%{translate:0 -6px}}
-.tk{--tr:#e60f1d;--cut:62%;--nr:calc(var(--k)*3.6);--lg:82;position:relative;display:grid;grid-template-rows:var(--cut) minmax(0,1fr);width:var(--tkw);height:calc(var(--tkw)*1.76);border-radius:calc(var(--k)*4.2);background:#fffaf1;color:var(--ink);transform:rotate(var(--tilt));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+.tk{--tr:#e60f1d;--cut:62%;--nr:calc(var(--k)*3.6);--lg:82;position:relative;display:grid;grid-template-rows:var(--cut) minmax(0,1fr);width:var(--tkw);height:calc(var(--tkw)*1.76);border-radius:calc(var(--k)*4.2);background:#fffaf1;color:var(--ink);transform:perspective(calc(var(--tkw)*2.4)) translate(var(--jx,0px),var(--jy,0px)) rotateY(var(--jry,0deg)) rotateX(var(--jrx,0deg)) rotate(var(--tilt)) scale(var(--jsx,1),var(--jsy,1));touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;   /* --j*：按住、拖、放手的果凍彈跳（airpark.js 用彈簧算） */
   -webkit-mask:radial-gradient(circle at 0 var(--cut),#0000 var(--nr),#000 calc(var(--nr) + .5px)) left/51% 100% no-repeat,radial-gradient(circle at 100% var(--cut),#0000 var(--nr),#000 calc(var(--nr) + .5px)) right/51% 100% no-repeat;
   mask:radial-gradient(circle at 0 var(--cut),#0000 var(--nr),#000 calc(var(--nr) + .5px)) left/51% 100% no-repeat,radial-gradient(circle at 100% var(--cut),#0000 var(--nr),#000 calc(var(--nr) + .5px)) right/51% 100% no-repeat}
 :where(.tk) :is(p,dl,dd){margin:0}
