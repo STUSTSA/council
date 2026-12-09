@@ -166,7 +166,7 @@ for(const [name,w,h,touch] of [['m',412,880,true],['d',1366,768,false]]){
   ok(await p.locator('.gd-in .gd-agp .gd-late').count()===2,name+' 會議資料：打開就有各部門報告，沒交的兩個部門寫紅字');
   await p.screenshot({path:`${OUT}/${name}_agenda.png`});
   await tap('[data-gd=pull]');
-  ok(await p.locator('.gd-in .gd-agp .gd-late').count()===1&&(await p.locator('.gd-in .gd-msg').textContent()).includes('還沒交：公關部'),name+' 會議資料：一鍵生成帶進後來交的部門，提示還沒交的');
+  ok(await p.locator('.gd-in .gd-agp .gd-late').count()===1&&(await p.locator('.gd-in .gd-msg').textContent()).includes('還沒交：公關部'),name+' 會議資料：刷新帶進後來交的部門，提示還沒交的');
   await tap('[data-gd=pdf]');await tap('[data-gd=save]');
   ok((await tip(p)).includes('練習完成'),name+' 會議資料教學做完');
   await p.goBack();await p.waitForTimeout(600);
