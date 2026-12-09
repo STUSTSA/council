@@ -315,18 +315,18 @@ const GUIDE=[
     },
     tasks:[["按「用 Google 登入」（練習不會真的登入）",s=>s.did.login],["按「申請編輯權限」",s=>s.did.apply],["選一個部門和一個位階",s=>s.did.pick],["按「確定」送出",s=>s.did.send]],
     demo:[{do:"tap",on:"[data-gd=login]",say:"設定裡按「用 Google 登入」"},{do:"tap",on:"[data-gd=apply]",say:"登入後按「申請編輯權限」"},{do:"tap",on:"[data-gd=dept]",say:"選部門"},{do:"tap",on:"[data-gd=rank]",say:"選位階"},{do:"tap",on:"[data-gd=send]",say:"按「確定」送出"},{do:"wait",ms:2000,say:"等部長審核，通過後重新整理就能編輯"}]},
-  /* 11 秘書處會議資料：會議分頁 →「會議資料」→ 打開就帶好各部門這一輪的週報；一鍵生成再帶一次、存成 PDF、儲存 */
+  /* 11 秘書處會議資料：會議分頁 →「會議資料」→ 打開就帶好各部門這一輪的週報；編輯欄的「刷新」再帶一次、存成 PDF、儲存 */
   {k:"agenda",ic:"doc",t:"秘書處會議資料",
-    steps:["秘書處看板下面的「會議」分頁，上面一塊是「會議資料」，點一下打開這次行政會議的文件（要有秘書處的編輯權限）。","打開時，各部門這一輪的每週報告已經放進文件，不用自己貼；還沒交的部門，紙上會寫紅字「本週週報還沒交」。","部門後來才交或改了報告，按「一鍵生成」再帶一次最新的；紙上的字可以直接點著改，自己打的字不會被蓋掉。","按「存成 PDF」，在列印畫面選「另存為 PDF」就下載好了；文件改完記得按「儲存」。"],
+    steps:["秘書處看板下面的「會議」分頁，上面一塊是「會議資料」，按「打開會議資料」打開這次行政會議的文件（要有秘書處的編輯權限）。","打開時，各部門這一輪的每週報告已經放進文件，不用自己貼；還沒交的部門，紙上會寫紅字「本週週報還沒交」。","部門後來才交或改了報告，按編輯欄上的「刷新」再帶一次最新的；已經改過字的部門會先問要不要換成最新的，選取消就保留你改的。紙上的字可以直接點著改。","按「存成 PDF」，在列印畫面選「另存為 PDF」就下載好了；文件改完記得按「儲存」。"],
     init:()=>({view:"tab",late:["財務部","公關部"],msg:"",did:{}}),
     secs:[["權益部",["（一）完成事項","1. 迎新茶會","（二）週例行政工作回報","1. 社團博覽會場地"]],["財務部",["（一）完成事項","1. 請款進度"]],["公關部",[]]],
     html(s){
       const msg=s.msg?`<p class="gd-msg" data-key="msg">${esc(s.msg)}</p>`:"",n=this.secs.length-s.late.length;
       if(s.view==="tab")return `<div class="gd-view" data-key="tab">${gdBar("秘書處")}
-        <button type="button" class="gd-rep" data-gd="doc"><small>會議資料</small><small>開啟文件 ›</small><b class="gd-wide">行政會議</b><small class="num gd-wide">${gdMD(1)}・各部門報告已帶入 ${n} 份</small></button>
+        <button type="button" class="gd-rep" data-gd="doc"><small>會議資料</small><small>打開會議資料 →</small><b class="gd-wide">行政會議</b><small class="num gd-wide">${gdMD(1)}・各部門報告已帶入 ${n} 份</small></button>
         <p class="gd-box gd-dim"><small>點名</small>今天的點名</p></div>`;
       return `<div class="gd-view" data-key="doc"><div class="gd-bar"><button type="button" class="gd-ib" data-gd="back" aria-label="關閉">${ico("close","solo")}</button><b>行政會議資料</b></div>
-        <div class="gd-acts"><button type="button" class="icon" data-gd="pull">一鍵生成</button><button type="button" class="icon" data-gd="pdf">存成 PDF</button><button type="button" class="primary icon" data-gd="save">儲存</button></div>
+        <div class="gd-acts"><button type="button" class="icon" data-gd="pull">刷新</button><button type="button" class="icon" data-gd="pdf">存成 PDF</button><button type="button" class="primary icon" data-gd="save">儲存</button></div>
         <div class="gd-paper gd-agp">${this.secs.map(([d,ls])=>`<span class="gd-agh" data-key="h${esc(d)}">${esc(d)}</span>${s.late.includes(d)?`<em class="gd-late" data-key="l${esc(d)}">本週週報還沒交。</em>`:ls.map(t=>`<span>${esc(t)}</span>`).join("")}`).join("")}</div>${msg}</div>`;
     },
     act(s,a){
@@ -337,8 +337,8 @@ const GUIDE=[
       else if(a==="pdf"){s.did.pdf=true;s.msg="實際使用時會開列印，選「另存為 PDF」"}
       else if(a==="save"){s.did.save=true;s.msg="已儲存"}
     },
-    tasks:[["點「會議資料」打開文件",s=>s.did.doc],["財務部剛交了報告：按「一鍵生成」",s=>s.did.pull],["按「存成 PDF」",s=>s.did.pdf],["按「儲存」",s=>s.did.save]],
-    demo:[{do:"tap",on:"[data-gd=doc]",say:"會議分頁裡點「會議資料」"},{do:"wait",ms:2000,say:"各部門的每週報告已經放好；沒交的寫紅字"},{do:"tap",on:"[data-gd=pull]",say:"部門後來才交：按「一鍵生成」再帶一次"},{do:"wait",ms:1400,say:"財務部的報告放進來了"},
+    tasks:[["按「打開會議資料」",s=>s.did.doc],["財務部剛交了報告：按「刷新」",s=>s.did.pull],["按「存成 PDF」",s=>s.did.pdf],["按「儲存」",s=>s.did.save]],
+    demo:[{do:"tap",on:"[data-gd=doc]",say:"會議分頁裡按「打開會議資料」"},{do:"wait",ms:2000,say:"各部門的每週報告已經放好；沒交的寫紅字"},{do:"tap",on:"[data-gd=pull]",say:"部門後來才交：按「刷新」再帶一次"},{do:"wait",ms:1400,say:"財務部的報告放進來了"},
       {do:"tap",on:"[data-gd=pdf]",say:"按「存成 PDF」下載"},{do:"tap",on:"[data-gd=save]",say:"改完按「儲存」"}]},
 
   /* 12 秘書處點名：點一下＝出席；長按跳出「出席｜請假｜缺席」滑過去放開；匯出 PDF 時才打標題；管理 → 名冊 → 上傳試算表 */
