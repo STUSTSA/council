@@ -20,6 +20,13 @@ const lvWide=()=>lvWideV;
   ["#liveMD",".wks-cols"].forEach(k=>{const el=$(k);if(el)ro.observe(el)})}   /* 完成紀錄量整個兩欄容器（.wks-cols）：電腦版左邊多了週疊卡，#doneMD 只剩右半，門檻仍照整塊的寬度算 */
 const kpType=b=>b.timeId?"time":b.check===null?"text":"check";
 /* 沒有連到任何一行的時間標記（03 以前的舊資料）：列在逐行內容下面（時間頁也列出來，可以改） */
+/* 逐行內容的畫面順序：時間行依日期時間先後排（同日再看開始時刻、再看結束），文字行、核取行留在原來的位置，時間行只在原本時間行的位置之間換（2026-12-09 DievE：日期順序很跳）。
+   只影響畫面，存檔的 blocks 順序不變；位置一一對應，所以編輯中 Enter 插入用畫面上的位置（kpKey）、大輸入框的連續文字行不受影響 */
+function lnOrder(ev){
+  const bs=ev.blocks||[],tm=new Map((ev.times||[]).map(t=>[t.id,t])),key=b=>{const t=b.timeId&&tm.get(b.timeId);return t&&t.start?t.start+"|"+(t.end||""):null};
+  const ts=bs.filter(key).sort((a,b)=>key(a).localeCompare(key(b)));let n=0;
+  return bs.map(b=>key(b)?ts[n++]:b);
+}
 const evFreeTimes=ev=>{const on=new Set((ev.blocks||[]).map(b=>b.timeId).filter(Boolean));return evTimesSorted(ev).filter(t=>!on.has(t.id))};
 /* 編輯次數＝版本（firestore 模式 cards.version）；GitHub 模式沒有每張卡片的版本，不顯示 */
 const lvVer=ev=>{if(!fsMode()||!storeFsBase)return 0;const c=(storeFsBase.src.cards||[]).find(c=>StoreMap.oid(CFG.deptId,c.id)===ev.id);return c&&+c.version||0};
@@ -67,7 +74,7 @@ function freeHTML(t,ed){const when=evTimeText(t).when;
 /* 逐行內容＋超連結（檢視是膠囊、編輯中是名稱與網址兩欄） */
 function lcLinesHTML(ev,ed,ro){
   const tm=new Map((ev.times||[]).map(t=>[t.id,t])),out=[];let g=[];const flush=()=>{if(g.length)out.push(kpGrpHTML(g));g=[]};
-  (ev.blocks||[]).forEach(b=>{if(ed&&kpType(b)==="text")g.push(b);else{flush();out.push(lnHTML(b,tm.get(b.timeId),ed,ro))}});flush();
+  lnOrder(ev).forEach(b=>{if(ed&&kpType(b)==="text")g.push(b);else{flush();out.push(lnHTML(b,tm.get(b.timeId),ed,ro))}});flush();
   const rows=out.join("")+evFreeTimes(ev).map(t=>freeHTML(t,ed)).join("");
   const empty=rows?"":ed?"":ro?`<p class="ln-empty">沒有說明</p>`:`<button type="button" class="ln-empty" data-kpgo="">沒有說明</button>`;
   const links=ed?(ev.links||[]).map(l=>`<div class="lk kp-lk" data-lk="${esc(l.id)}"><input data-e="name" value="${esc(l.name)}" maxlength="60" placeholder="按鈕名稱" aria-label="按鈕名稱"><input data-e="url" value="${esc(l.url)}" maxlength="2000" placeholder="https://" aria-label="網址" inputmode="url"><button type="button" class="ln-x" data-kplkdel aria-label="刪除這個超連結">${ico("close","solo")}</button></div>`).join("")
@@ -420,8 +427,8 @@ function kpKey(e){
     if(e.key==="Backspace"&&!a.value&&ev.blocks.length>1){e.preventDefault();kpDel(ev,a.dataset.kpgrp);return true}
     return false}
   const id=a.dataset.kptx;if(id===undefined||a.closest(".te"))return false;
-  const i=ev.blocks.findIndex(b=>b.id===id);
-  if(e.key==="Enter"){e.preventDefault();kpAdd(ev,i+1,ev.blocks[i]);return true}
+  const i=lnOrder(ev).findIndex(b=>b.id===id);   /* 畫面上的位置（時間行照時間排過，見 lnOrder）：新的一行接在按 Enter 的那一行下面 */
+  if(e.key==="Enter"){e.preventDefault();kpAdd(ev,i+1,ev.blocks.find(b=>b.id===id));return true}
   if(e.key==="Backspace"&&!a.value&&ev.blocks.length>1){e.preventDefault();kpDel(ev,id);return true}
   return false;
 }
