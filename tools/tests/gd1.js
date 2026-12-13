@@ -12,8 +12,8 @@ for(const [name,w,h,touch] of [['m',412,880,true],['d',1366,768,false]]){
   const p=await mk(w,h,'light',touch);const host=touch?'#setSub':'#setOv .set-pane';
   const before=await p.evaluate(()=>JSON.stringify(state));
   await p.click('#setBtn');await p.waitForTimeout(900);
-  ok(await p.locator('#setOv [data-set=guide]').count()===1,name+' 沒登入也有「使用說明」一列');
-  await p.click('#setOv [data-set=guide]');await p.waitForTimeout(900);
+  ok(await p.locator('#setOv [data-set=guide]').count()===0&&await p.locator('#setOv [data-set-home]').count()===1,name+' 部門設定沒有「使用說明」，最後一列指回主頁（2026-12-13 起使用說明在主頁設定層）');
+  await p.evaluate(()=>{setShared('guide')});await p.waitForTimeout(900);   /* 主頁點「使用說明」進看板後做的事 */
   ok(await p.locator(host+' [data-gdl]').count()===13,name+' 教學清單十三項');
   await p.screenshot({path:`${OUT}/${name}_list.png`});
 

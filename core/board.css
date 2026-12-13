@@ -1645,12 +1645,13 @@ button.hm-wc{display:flex;flex-direction:column;align-items:flex-start;justify-c
   .hm-lkf input{width:88px;font-size:16px}
   .hm-lkf .hm-lku{width:140px}
 }
-/* 疊層（全會行事曆、外觀）：主頁上蓋一整層，內容最寬 760、自己捲動；右上關閉鈕 */
+/* 疊層（全會行事曆、設定）：主頁上蓋一整層，內容最寬 760、自己捲動；右上關閉鈕。設定層＝帳號、使用說明、安裝成 App 三列（跟看板設定清單同一種 .set-row）＋外觀（2026-12-13） */
 .hm-ly{position:fixed;inset:0;z-index:60;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:calc(18px + var(--sa-top)) max(clamp(16px,4vw,56px),var(--sa-right)) calc(28px + var(--sa-bottom)) max(clamp(16px,4vw,56px),var(--sa-left))}
 .hm-ly[hidden]{display:none}
 .hm-ly-in{display:grid;gap:14px;max-width:760px;margin:0 auto}
 .hm-ly-bar{display:flex;justify-content:flex-end}
 .hm-ly .look{padding:22px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh)}
+.hm-ly .hm-set+.look{margin-top:10px}
 @media (max-width:640px){
   .hm{--hm-pl:max(16px,var(--sa-left));--hm-pr:max(16px,var(--sa-right));--hm-dot:44px;--hm-gap:10px;--hm-fill:var(--bg);display:flex;flex-direction:column;padding:calc(16px + var(--sa-top)) var(--hm-pr) 0 var(--hm-pl)}
   /* 手機上排：不顯示時間；左右兩欄等寬（1fr），切換才會落在畫面正中央（標誌與設定鈕寬度不同，用 flex 兩邊撐開會偏） */
@@ -1790,6 +1791,8 @@ body.set-open #pageMain{overflow:hidden}
 .sr-ico{font-size:22px;line-height:1;display:grid}
 .sr-t{flex:1;min-width:0;font-weight:500;letter-spacing:.06em}
 .sr-chev{color:var(--muted);display:grid}
+/* 部門設定最後一列「帳號與共用設定在主頁」（nav.js 的 homeSec）是連結：不畫底線、字色跟一般列一樣 */
+.set-row.set-home{text-decoration:none}
 /* 「安裝」頁的「推薦」膠囊：接在名稱右邊、箭頭左邊 */
 .sr-tag{flex:none;padding:3px 12px 2px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:12px;letter-spacing:.12em;line-height:1.5}
 .set-p{margin:0;color:var(--muted);font-size:14px;line-height:1.85;padding:0}

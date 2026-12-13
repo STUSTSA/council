@@ -44,3 +44,5 @@ function icoOnce(h){
 document.addEventListener("pointerover",e=>{if(e.pointerType!=="mouse")return;const h=icoHost(e.target);if(h&&!h.contains(e.relatedTarget)){h._hov=true;if(!h.classList.contains("ico-once"))icoStart(h)}},{passive:true});
 document.addEventListener("pointerout",e=>{if(e.pointerType!=="mouse")return;const h=icoHost(e.target);if(h&&!h.contains(e.relatedTarget)){h._hov=false;if(!h.classList.contains("ico-once"))icoStop(h)}},{passive:true});
 document.addEventListener("pointerdown",e=>icoOnce(icoHost(e.target)),{passive:true});
+/* 設定列右邊的小箭頭（有下一層）：看板的設定清單（nav.js 的 setRow）與主頁的設定層（home.js）共用 */
+const SR_CHEV='<span class="sr-chev" aria-hidden="true"><svg viewBox="0 0 8 14" width="7" height="12"><path d="M1.5 1.5 6.5 7l-5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';

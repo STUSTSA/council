@@ -9,12 +9,10 @@ function offlinePill(){
 window.addEventListener("offline",()=>{if(!editing)render();else offlinePill()});
 window.addEventListener("online",async()=>{netFail=false;if(cloudOn()){const r=await cloudPull({force:true});if(r==="updated")toast("已重新連線，內容已更新")}if(!editing)render();else offlinePill()});
 
-/* ---------- 安裝成 App（03 F4，設定 →「這台裝置」）----------
+/* ---------- 安裝成 App（03 F4；2026-12-13 起入口在主頁設定層的「安裝成 App」，打開的是看板設定的「安裝」頁，nav.js 的 setShared）----------
    瀏覽器支援安裝（Android Chrome、電腦的 Chrome／Edge：beforeinstallprompt）時記下事件，「這台裝置」頁顯示一顆「安裝」；
    已經是安裝後的 App 打開的、或瀏覽器不支援時不顯示。iPhone／iPad 的 Safari（沒有安裝事件）尚未加入主畫面時，改顯示加入主畫面的步驟。 */
 let pwaPrompt=null;
-/* 已安裝＝從主畫面／App 打開（manifest 是 fullscreen，所以三種顯示模式都算；iOS 看 navigator.standalone） */
-const pwaStandalone=()=>{try{return matchMedia("(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)").matches||navigator.standalone===true}catch(_){return false}};
 /* iPhone／iPad 的 Safari：IS_IOS（nav.js）、不是 App 內建瀏覽器（inAppBrowser，account.js）、不是其他瀏覽器（iOS 的 Chrome／Firefox／Edge…） */
 const pwaIosSafari=()=>IS_IOS&&!inAppBrowser()&&/Safari\//.test(navigator.userAgent)&&!/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|YaBrowser|DuckDuckGo/.test(navigator.userAgent);
 const pwaCanInstall=()=>!!pwaPrompt&&!pwaStandalone();

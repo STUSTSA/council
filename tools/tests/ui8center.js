@@ -5,7 +5,7 @@
    （瀏覽器會把底色與圖示各自對齊到整數像素，所以對照畫出來的形狀，不是排版的小數座標）；兩個邊界框中心的差＝偏移。
    - 只有圖示（沒有文字，或只有 ×／＋／− 這類單一符號）：左右、上下都要在 0.5px 以內。
    - 圖示＋文字的膠囊鈕：整組（圖示＋文字）的左右中心在 0.5px 以內；上下只列出不判定（文字的墨跡上下不對稱，跟字型有關，測試環境沒有載入網路字型）。
-   畫面：主頁（下排、設定鈕、常用連結編輯）、全會行事曆層、外觀層、部門標題列、搜尋列、工具列、新增圓鈕、即時回報卡片（含編輯中工具列）、
+   畫面：主頁（下排、設定鈕、常用連結編輯）、全會行事曆層、設定層、部門標題列、搜尋列、工具列、新增圓鈕、即時回報卡片（含編輯中工具列）、
    通知頁（含行事曆）、今日層、設定（手機子頁）、對話框（數字上下按鈕）。412（觸控）與 1300（滑鼠），淺色與深色。
    環境變數 LIST=1 印出每一顆的偏移（修正前後對照用）。失敗會印 FAIL 並以非 0 結束 */
 const {chromium}=require('playwright');const fs=require('fs');
@@ -127,7 +127,7 @@ const CALC=async(calc,a,b,c3,cands,dpr)=>calc.evaluate(async([a,b,c3,cands,dpr])
       await measure(p,'主頁',tag);
       if(await tap(p,'.hm-lkadd')){await W(900);await measure(p,'主頁連結編輯',tag);await p.keyboard.press('Escape');await W(700)}
       if(await tap(p,'#hmPub')){await W(1400);await measure(p,'全會行事曆層',tag);await tap(p,'.hm-ly-x');await W(1000)}
-      if(await tap(p,'#hmSet')){await W(1400);await measure(p,'外觀層',tag);await tap(p,'.hm-ly-x');await W(900)}
+      if(await tap(p,'#hmSet')){await W(1400);await measure(p,'設定層',tag);await tap(p,'.hm-ly-x');await W(900)}
       ok(!p.errs.length,`${tag} 主頁沒有錯誤 ${p.errs.join('｜')}`);await p.context().close()}
     /* ---- 部門 ---- */
     {const p=await mk(w,h,scheme);await p.goto(U+'index.html');await W(2200);await login(p);

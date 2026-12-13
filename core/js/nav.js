@@ -314,7 +314,6 @@ document.addEventListener("click",e=>{
 
 /* ---------- 設定頁 ---------- */
 /* 登入前整頁只顯示鎖頭；桌面（900px 以上）點了有下一層的項目，清單往左滑、右側面板顯示內容；手機照舊跳出對話框 */
-const SR_CHEV='<span class="sr-chev" aria-hidden="true"><svg viewBox="0 0 8 14" width="7" height="12"><path d="M1.5 1.5 6.5 7l-5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
 /* 一列：k＝項目代號；attr＝"set"（設定清單）或 "hub"（合併頁裡的一列） */
 /* 設定列：只有圖示、名稱、右側箭頭（DESIGN-next 第十二節：列下面不放小字，目前的值也不放）。k、標題 t 一律在這裡跳脫（03 審查 P2-3），呼叫端傳純文字、不傳 HTML */
 const setRow=(k,ic,t,off,attr="set",tag="")=>`<button type="button" class="set-row" data-${attr}="${esc(k)}"${off?' aria-disabled="true"':""}${attr==="set"&&k===paneKey?' aria-current="true"':""}><span class="sr-ico">${ico(ic,"solo")}</span><b class="sr-t">${esc(t)}</b>${tag?`<span class="sr-tag">${esc(tag)}</span>`:""}${off?"":SR_CHEV}</button>`;
@@ -324,9 +323,10 @@ const GATE_LOCK='<svg viewBox="0 0 64 64" width="104" height="104" fill="none" s
 /* 列名：Firestore 模式裡面只有安裝（含 iPhone 加入主畫面的步驟），直接叫「安裝」（下載圖示）；GitHub 模式還有「忘記這台裝置」，仍叫「這台裝置」 */
 const devRow=()=>devForget()?setRow("device","device","這台裝置"):setRow("device","download","安裝");
 const devSec=()=>devShow()?setSec(devRow()):"";
-/* 「外觀」：所有情況都是設定清單最後一列，點進去是合併頁（SET_HUBS.look；主題、深淺色、音效） */
-/* 使用說明（guide.js）：示範動畫＋假資料練習，不用登入；跟「外觀」同一塊，放在它上面 */
-const lookSec=()=>setSec(setRow("guide","help","使用說明")+setRow("look","theme","外觀"));
+/* 部門的設定只放這個部門自己才用得到的（2026-12-13 DievE：「單獨弄部門自己才用的到的設定 總體設定放在主頁選部門那邊」）。
+   帳號、使用說明、安裝成 App、外觀在主頁的設定層（home.js）；這裡最後一列指過去，點了回主頁、打開設定層（home.html?set=1）。
+   那幾頁的程式還是在這裡（SET_SHARED）：主頁點了會進你的部門看板、直接打開那一頁（app.js 的 ?set=、setShared），看完回主頁 */
+const homeSec=()=>setSec(`<a class="set-row set-home" href="home.html?set=1" data-set-home><span class="sr-ico">${ico("home","solo")}</span><b class="sr-t">帳號與共用設定在主頁</b>${SR_CHEV}</a>`);
 /* 「重看新手引導」：只給能編輯的人（引導教的是完成、刪除、編輯卡片）；按了關掉設定、回即時回報從頭再看一次（tour.js 的 tourReplay）。沒有下一層，所以沒有箭頭 */
 const tourSec=()=>setSec(`<button type="button" class="set-row" data-tour-replay><span class="sr-ico">${ico("eye","solo")}</span><b class="sr-t">重看新手引導</b></button>`);
 /* 設定清單（2026-11-06 整理）：不寫小標題，用間距分成幾塊；同類的功能合成一列（點了進合併頁，見下面 SET_HUBS），部長用不到的不列。
@@ -336,15 +336,15 @@ function settingsInner(){
   /* 登入前：只有標題與按鈕，標題下不放說明句（ui-08） */
   if(!loggedIn())return (boardLocked()
     ?`<div class="set-gate"><b>${storeLocked()?"暫停編輯":"這是唯讀版"}</b></div>`
-    :`<div class="set-gate"><button type="button" class="set-gate-ico" data-set-login aria-label="登入">${GATE_LOCK}</button><b>登入後才能使用設定</b><button type="button" class="primary" data-set-login>登入</button></div>`)+devSec()+lookSec();
-  if(readOnly())return setSec(setRow("log","history","編輯紀錄"))+devSec()+lookSec();
+    :`<div class="set-gate"><button type="button" class="set-gate-ico" data-set-login aria-label="登入">${GATE_LOCK}</button><b>登入後才能使用設定</b><button type="button" class="primary" data-set-login>登入</button></div>`)+devSec()+homeSec();
+  if(readOnly())return setSec(setRow("log","history","編輯紀錄"))+devSec()+homeSec();
   return setSec(setRow("report","doc","工作報告")+setRow("log","history","編輯紀錄"))+
     setSec(setRow("team","people","人員")+
       setRow("labels","tag","標籤")+
       (termOwn()?setRow("term","calendar","學年與開學日"):""))+
     setSec(setRow("backup","download","備份")+
       devRow())+
-    (siteAdmin()?setSec(setRow("site","cloud","網站管理")):"")+tourSec()+lookSec();
+    (siteAdmin()?setSec(setRow("site","cloud","網站管理")):"")+tourSec()+homeSec();
 }
 /* 設定是部門內的一頁（DESIGN-next 第六節「部門內」、第十二節；ui-09）：部門標題列（同一個節點，data-fx-keep）留在畫面上，設定清單、桌面右側面板、手機子頁都從標題列下緣開始蓋。
    打開時頁面捲回頂端（跟換分頁一樣，render.js 的 secSwap），底下的頁面鎖住不捲（board.css body.set-open）；--set-top＝標題列下緣，視窗大小變了重量 */
@@ -512,10 +512,8 @@ const SET_HUBS={
   device:()=>hubRun(devForget()?"這台裝置":"安裝",()=>{const n=remName();
     return [...pwaOptions().map(o=>({...o,act:async()=>{await o.act();if(!devForget()&&!devShow())paneDismiss()}})),   /* 安裝完沒有別的可做：收掉這一頁 */
       ...(!devForget()?[]:[{k:"forget",ic:"device",t:"忘記這台裝置",off:!n,act:()=>forgetDevice()}])]},
-    {head:()=>devForget()?hubSt([["記住的身分",remName()||"沒有記住身分"]]):"",   /* GitHub 模式：這台裝置記住了誰（忘記之後即時改） */
+    {head:()=>devForget()?hubSt([["記住的身分",remName()||"沒有記住身分"]]):devShow()||pwaIosSteps()?"":hubSt([["安裝","這個瀏覽器沒有提供安裝，或已經裝好了"]]),   /* GitHub 模式：這台裝置記住了誰（忘記之後即時改）；主頁點「安裝成 App」進來但沒有可以做的：寫一行狀態 */
      foot:()=>pwaIosSteps()?`<ol class="dev-steps">${PWA_IOS_STEPS.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`:""}),
-  /* 外觀：設定清單最後一列的入口，內容跟主頁外觀層同一份（lookHTML） */
-  look:()=>hubRun("外觀",()=>[],{foot:()=>lookHTML(false),mount:lookMount}),
   /* 學年與開學日：只有秘書處有這一列 */
   term:()=>hubRun("學年與開學日",()=>[
     {k:"year",ic:"cap",t:"學年",flow:()=>editBoardInfo("year")},
@@ -540,12 +538,26 @@ const SET_FLOWS={
   ...SET_HUBS,
   ...ACCT_FLOWS,
 };
+/* 從主頁的設定層進來（app.js 的 ?set=）：打開設定、直接到那一頁（帳號、使用說明、安裝）；那一頁結束、沒有換去別的項目＝回主頁。
+   從主頁點進來的用瀏覽器返回退回主頁那一筆（主頁的設定層還開著），不然直接開主頁的設定層 */
+const SET_SHARED=["acct","guide","device"];
+async function setShared(k,fromHome){
+  if(!SET_SHARED.includes(k)||!SET_FLOWS[k])return;
+  if(!setOpen)await openSettings();
+  if(k==="acct"&&(!acctOn()||!acct.user))return;   /* 還沒登入：設定最上面就是登入 */
+  const job=PANE_MQ.matches?paneRun(k,SET_FLOWS[k]):subRun(SET_FLOWS[k]);
+  if(!fromHome)return;
+  await job;
+  if(!setOpen||paneKey||subOpen)return;
+  if(Back.cameFromHome()&&history.length>1)PageFx.leave(()=>history.go(-(Back.depth()+1)),true);else PageFx.leave("home.html?set=1",true);
+}
 document.addEventListener("click",async e=>{
   if(!e.target.closest)return;
+  if(e.target.closest("#setOv [data-set-home]")){e.preventDefault();PageFx.leave("home.html?set=1",true);return}   /* 「帳號與共用設定在主頁」：返回的離開，主頁打開設定層 */
   if(e.target.closest("#setOv [data-set-login]")){if(await ensureLogin()){renderSettings();render()}return}   /* 登入後看板上的「編輯」鈕才出現（body.authed） */
   const r=e.target.closest("#setOv [data-set]");if(!r)return;
   const k=r.dataset.set;
-  if(r.getAttribute("aria-disabled")==="true"||(k!=="device"&&k!=="look"&&k!=="guide"&&!ACCT_FLOWS[k]&&!loggedIn())||!SET_FLOWS[k])return;   /* 登入前、唯讀時清單上的「外觀」「使用說明」不用登入；帳號、系統管理看 Google 登入（account.js） */
+  if(r.getAttribute("aria-disabled")==="true"||(!SET_SHARED.includes(k)&&!ACCT_FLOWS[k]&&!loggedIn())||!SET_FLOWS[k])return;   /* 安裝、使用說明不用登入；帳號、部門成員、系統管理看 Google 登入（account.js） */
   if(!PANE_MQ.matches){await subRun(SET_FLOWS[k]);return}   /* 手機：進到下一層全畫面子頁 */
   if(k===paneKey){await paneClose();return}   /* 再點一次選到的項目＝收起 */
   await paneRun(k,SET_FLOWS[k]);

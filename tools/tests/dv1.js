@@ -1,4 +1,4 @@
-/* 03 F3 專員名單（deptMembers）與 F4 安裝成 App（設定 →「這台裝置」）：Auth＋Firestore 模擬器、正式規則；權益部切成 firestore。
+/* 03 F3 專員名單（deptMembers）與 F4 安裝成 App（2026-12-13 起從主頁設定層的「安裝成 App」進來：看板用 setShared('device') 直接打開那一頁；部門設定清單不再有這一列）：Auth＋Firestore 模擬器、正式規則；權益部切成 firestore。
    F3：有角色的人登入後補上自己的名單；編輯者選專員時列出同部門全部有角色的人（名字從 profiles）；別部門、沒有角色的人讀不到；總管理員撤權後對齊、打開人員清掉過期的。
    F4：瀏覽器支援安裝時「這台裝置」只有一顆「安裝」；iPhone／iPad Safari 還沒加入主畫面時顯示步驟；已安裝、不支援（iPhone 的 Chrome、電腦還沒提供安裝）時不出現。
    執行（會自己開模擬器與網站）：cd backend && npm run test:web */
@@ -51,6 +51,8 @@ const file=f=>JSON.parse(fs.readFileSync(path.join(ROOT,f),'utf8'));
     await p.waitForFunction(()=>acct.user&&acct.user.uid,null,{timeout:10000});return p.evaluate(()=>acct.user.uid)};
   const openSet=async p=>{if(!await p.evaluate(()=>setOpen))await p.click('#setBtn');await p.waitForTimeout(700)};
   const setText=p=>p.evaluate(()=>document.querySelector('#setOv .set-inner').innerText);
+  const openDev=async p=>{await p.evaluate(()=>{setShared('device')});await p.waitForTimeout(900)};   /* 主頁點「安裝成 App」進看板後做的事 */
+  const devTxt=p=>p.evaluate(()=>{const b=[...document.querySelectorAll('.set-hub')].pop();return b?b.innerText:''});
 
   /* ---------- F3 專員名單 ---------- */
   /* 三個權益部的人（管理員、兩個編輯者）、一個活動部的人；先各自登入一次（建立 profiles、補上自己的名單） */
@@ -84,11 +86,13 @@ const file=f=>JSON.parse(fs.readFileSync(path.join(ROOT,f),'utf8'));
   /* ---------- F4 安裝成 App ---------- */
   const fakePrompt=p=>p.evaluate(()=>{const e=new Event('beforeinstallprompt',{cancelable:true});e.prompt=async()=>{window.__prompted=true};e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e)});
   {const p=await open('rights');await signIn(p,'rb','權益編輯一');await p.waitForTimeout(800);await openSet(p);
-    ok(!(await p.$('[data-set="device"]')),'F4 電腦、瀏覽器還沒提供安裝：設定頁沒有「安裝」那一列');
+    ok(!(await p.$('#setOv [data-set="device"]'))&&(await setText(p)).includes('帳號與共用設定在主頁'),'F4 部門設定清單沒有「安裝」那一列，最後一列指回主頁');
+    await openDev(p);
+    ok(!(await p.$('[data-hub="install"]'))&&/這個瀏覽器沒有提供安裝/.test(await devTxt(p)),'F4 電腦、瀏覽器還沒提供安裝：「安裝」頁只寫一行狀態、沒有按鈕');
+    await p.evaluate(()=>{paneKey?paneClose():subOpen&&subCloseNow()});await p.waitForTimeout(700);
     await fakePrompt(p);await p.waitForTimeout(400);
-    ok(!!(await p.$('[data-set="device"]')),'F4 瀏覽器支援安裝：出現「安裝」那一列');
-    await p.click('[data-set="device"]');await p.waitForTimeout(800);
-    const t=await p.evaluate(()=>{const b=[...document.querySelectorAll('.set-hub')].pop();return b?b.innerText:''});
+    await openDev(p);
+    const t=await devTxt(p);
     ok(/安裝/.test(t)&&!/分享|加入主畫面/.test(t)&&!/忘記這台裝置/.test(t),`F4 「安裝」頁：只有一顆「安裝」（沒有步驟說明、沒有 GitHub 模式的忘記身分）`);
     await p.click('[data-hub="install"]');await p.waitForTimeout(600);
     ok(await p.evaluate(()=>window.__prompted===true)&&p.toasts.includes('已安裝'),'F4 按「安裝」：叫出瀏覽器的安裝視窗，接受後提示已安裝');
@@ -97,45 +101,44 @@ const file=f=>JSON.parse(fs.readFileSync(path.join(ROOT,f),'utf8'));
   /* 取消安裝：事件只能用一次，取消後「安裝」那一列也收起來（等瀏覽器下次再給）；03 審查 P1-1 */
   {const p=await open('rights');await signIn(p,'rb','權益編輯一');await p.waitForTimeout(800);
     await p.evaluate(()=>{const e=new Event('beforeinstallprompt',{cancelable:true});e.prompt=async()=>{window.__n=(window.__n||0)+1};e.userChoice=Promise.resolve({outcome:'dismissed'});dispatchEvent(e)});
-    await openSet(p);await p.click('[data-set="device"]');await p.waitForTimeout(800);await p.click('[data-hub="install"]');await p.waitForTimeout(700);
+    await openDev(p);await p.click('[data-hub="install"]');await p.waitForTimeout(700);
     ok(await p.evaluate(()=>window.__n===1&&!document.querySelector('[data-hub="install"]')&&!pwaCanInstall()),'F4 安裝視窗按取消：只叫一次，「安裝」收起來（不會留一顆按了沒反應的鈕）');
-    ok(!(await p.$('[data-set="device"]')),'F4 取消後沒有別的可做：「安裝」那一列也收起來');
+    ok(await p.evaluate(()=>!pwaOptions().length),'F4 取消後沒有別的可做：安裝選項清空（主頁那一列進來只會看到狀態）');
     await p.ctx.close();}
   /* 沒登入也能安裝（Chrome 自己的安裝提示被收起來，要給入口；03 審查 P1-2） */
   {const p=await open('rights');await p.waitForTimeout(800);await fakePrompt(p);await openSet(p);
-    ok(!!(await p.$('[data-set="device"]'))&&(await setText(p)).includes('用 Google 登入'),'F4 沒登入：瀏覽器支援安裝時也有「安裝」那一列');
-    await p.click('[data-set="device"]');await p.waitForTimeout(800);ok(!!(await p.$('[data-hub="install"]')),'F4 沒登入：「安裝」頁裡有「安裝」');
+    ok((await setText(p)).includes('用 Google 登入'),'F4 沒登入：設定頁是登入入口');
+    await openDev(p);ok(!!(await p.$('[data-hub="install"]')),'F4 沒登入：從主頁進來的「安裝」頁裡有「安裝」');
     await p.ctx.close();}
   const IOS='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
   const IOS_CHROME='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1';
   {const p=await open('rights',{ua:IOS,w:390,vh:844});await signIn(p,'rb','權益編輯一');await p.waitForTimeout(800);await openSet(p);
-    ok(!!(await p.$('[data-set="device"]')),'F4 iPhone Safari 還沒加入主畫面：有「安裝」那一列');
-    await p.click('[data-set="device"]');await p.waitForTimeout(900);
+    await openDev(p);
     const st=await p.evaluate(()=>[...document.querySelectorAll('.dev-steps li')].map(x=>x.textContent));
     ok(st.length===3&&st[1].includes('加入主畫面')&&!(await p.$('[data-hub="install"]')),`F4 iPhone Safari：顯示加入主畫面的步驟、沒有「安裝」鈕（${st.join('／')}）`);
     await p.ctx.close();}
   /* 安裝頁選項：Android 有 APK（推薦）與網頁版；iPhone Safari 的「加入主畫面」會叫出分享面板 */
   const ANDROID='Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
   {const p=await open('rights',{ua:ANDROID,w:390,vh:844});await signIn(p,'rb','權益編輯一');await p.waitForTimeout(800);await fakePrompt(p);await openSet(p);
-    await p.click('[data-set="device"]');await p.waitForTimeout(900);
+    await openDev(p);
     const r=await p.evaluate(()=>[...document.querySelectorAll('[data-hub]')].map(x=>x.dataset.hub+':'+(x.querySelector('.sr-tag')||{}).textContent));
     ok(r.join()==='apk:推薦,install:undefined',`F4 Android：APK 排第一並標推薦、網頁版第二（${r.join('／')}）`);
     await p.ctx.close();}
   {const p=await open('rights',{ua:ANDROID,w:390,vh:844});await p.waitForTimeout(800);await openSet(p);
-    await p.click('[data-set="device"]');await p.waitForTimeout(900);
+    await openDev(p);
     const r=await p.evaluate(()=>[...document.querySelectorAll('[data-hub]')].map(x=>x.dataset.hub+':'+!!x.querySelector('.sr-tag')));
     ok(r.join()==='apk:false',`F4 Android 瀏覽器沒提供安裝：只有 APK、不標推薦（${r.join('／')}）`);await p.ctx.close();}
   {const p=await open('rights',{ua:IOS,w:390,vh:844});await signIn(p,'rb','權益編輯一');await p.waitForTimeout(800);await openSet(p);await p.evaluate(()=>{window.__sh=0;navigator.share=async()=>{window.__sh++}});
-    await p.click('[data-set="device"]');await p.waitForTimeout(900);await p.click('[data-hub="ios"]');await p.waitForTimeout(400);
+    await openDev(p);await p.click('[data-hub="ios"]');await p.waitForTimeout(400);
     ok(await p.evaluate(()=>window.__sh===1)&&!!(await p.$('.dev-steps')),'F4 iPhone Safari：按「加入主畫面」叫出分享面板，步驟仍顯示');await p.ctx.close();}
   {const p=await open('rights',{ua:IOS,w:390,vh:844,standalone:true});await signIn(p,'rb','權益編輯一');await p.waitForTimeout(800);await openSet(p);
-    ok(!(await p.$('[data-set="device"]')),'F4 iPhone 已加入主畫面（從主畫面打開）：沒有「安裝」那一列');await p.ctx.close();}
+    ok(await p.evaluate(()=>pwaStandalone()&&!pwaOptions().length),'F4 iPhone 已加入主畫面（從主畫面打開）：沒有安裝選項（主頁設定層也不列「安裝成 App」，ui7 測）');await p.ctx.close();}
   {const p=await open('rights',{ua:IOS_CHROME,w:390,vh:844});await signIn(p,'rb','權益編輯一');await p.waitForTimeout(800);await openSet(p);
-    ok(!(await p.$('[data-set="device"]')),'F4 iPhone 的 Chrome（不是 Safari）：不顯示步驟');await p.ctx.close();}
+    await openDev(p);ok(!(await p.$('.dev-steps'))&&!(await p.$('[data-hub="ios"]')),'F4 iPhone 的 Chrome（不是 Safari）：不顯示步驟');await p.ctx.close();}
 
   /* 帳號頁個人卡：名稱就地編輯（沒有「名稱」那一列；點名字變輸入框，Enter 存、Esc 取消） */
   {const p=await open('rights');const uid=await signIn(p,'rb','權益編輯一');await p.waitForTimeout(800);await openSet(p);
-    await p.click('[data-set="acct"]');await p.waitForTimeout(900);
+    await p.evaluate(()=>{setShared('acct')});await p.waitForTimeout(900);
     ok(!(await p.$('[data-hub="name"]'))&&!!(await p.$('.acct-me [data-acct-name]')),'帳號頁：個人卡有可點的名字，沒有「名稱」那一列');
     await p.click('[data-acct-name]');await p.waitForTimeout(300);await p.keyboard.press('Control+A');await p.keyboard.type('改過的名字');await p.keyboard.press('Escape');await p.waitForTimeout(500);
     ok(await p.evaluate(()=>document.querySelector('[data-acct-name]').textContent.includes('權益編輯一')),'名稱就地編輯：Esc 取消、名字沒變');
