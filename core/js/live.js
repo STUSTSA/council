@@ -148,19 +148,22 @@ function lvRise(split){
 addEventListener("resize",()=>{const md=$("#liveMD");if(md&&md.classList.contains("split"))lvRise(true)});
 /* 整區：膠囊清單（報告在上、細線、其他）＋寬螢幕右邊的卡片；全螢幕的卡片在 #lcFull（lcFullSync） */
 function renderEvents(){
-  const live=liveOrder(),ids=live.map(e=>e.id),rep=live.filter(reportOn),rest=live.filter(e=>!reportOn(e));
+  /* 會長室的「收藏」（長按工具列的即時回報，follow.js 的 favPick）：只列收藏的別的部門卡片；「自己」只列自己的。標題跟著換，自己才用的面板藏起來（board.css「會長室的自己／收藏」） */
+  const fvw=favOn("live"),g=$("#livePanel")&&$("#livePanel").closest(".sgroup");
+  if(CFG.follow){if(g)g.classList.toggle("fav-v",fvw);const h=$("#evH");if(h)h.textContent=fvw?"收藏的即時回報":"即時回報"}
+  const live=fvw?[]:liveOrder(),ids=live.map(e=>e.id),rep=live.filter(reportOn),rest=live.filter(e=>!reportOn(e));
   if(lvOpen&&!ids.includes(lvOpen)){lvOpen=null;lcGone()}
   if(!editing){kp=null;lvPane=null;lvPop=false;lvSeg=null;if(kpSt&&kpSt.st!=="saving"&&kpSt.id!==lvOpen)kpSt=null}   /* 收合（或換成別張）＝儲存回饋與「復原」消失 */
-  const favs=favItems().live,fids=favs.map(fvKey),fv=fvOpen&&favs.find(x=>fvKey(x)===fvOpen);
+  const favs=fvw?favItems().live:[],fids=favs.map(fvKey),fv=fvOpen&&favs.find(x=>fvKey(x)===fvOpen);
   if(fvOpen&&!fv){fvOpen=null;lcGone()}   /* 收藏的那張完成了、被刪了或讀不到了：卡片收掉 */
   const wide=lvWide(),split=wide&&!!(lvOpen||fvOpen),pane=$("#evDetail");
   $("#liveMD").classList.toggle("split",split);
   lvRise(split);
   const cp=ev=>cpHTML(ev,{sel:split&&ev.id===lvOpen,away:!wide&&ev.id===lvOpen});
   /* 原位更新（morph.js）：沒變的膠囊、正在打字的欄位都是同一個節點，焦點、捲動、正在播的動畫都留著。新增鈕是右下角的浮動圓鈕（nav.js 的 fabSync） */
-  /* 會長收藏的別的部門的即時回報：排在自己的後面、自成一區（小標「收藏」＋細線），名稱右邊寫部門；點了跟自己的卡片一樣打開，但唯讀（lcFavHTML） */
+  /* 會長收藏的別的部門的即時回報（收藏那一頁）：名稱右邊寫部門；點了跟自己的卡片一樣打開，但唯讀（lcFavHTML） */
   const fav=favs.map(x=>{const key=fvKey(x),on=key===fvOpen;return `<button type="button" class="cp fav-cp${split&&on?" sel":""}${!wide&&on?" away":""}" data-cp="${esc(key)}" data-st="${esc(evStatus(x.e))}"${split&&on?' aria-current="true"':""}><span class="live-dot" aria-hidden="true"></span><b>${esc(evName(x.e))}</b><span class="cp-d">${esc(deptName(x.dept))}</span></button>`}).join("");
-  morphTo($("#events"),live.length||fav?`<div class="cps">${rep.map(cp).join("")}${rep.length&&rest.length?'<span class="sepr" aria-hidden="true"></span>':""}${rest.map(cp).join("")}${fav?'<h3 class="cps-h">收藏</h3>':""}${fav}</div>`:`<p class="empty">目前沒有即時回報。</p>`);
+  morphTo($("#events"),live.length||fav?`<div class="cps">${rep.map(cp).join("")}${rep.length&&rest.length?'<span class="sepr" aria-hidden="true"></span>':""}${rest.map(cp).join("")}${fav}</div>`:`<p class="empty">${fvw?"目前沒有收藏的即時回報。":"目前沒有即時回報。"}</p>`);
   if(split){morphTo(pane,fv?lcFavHTML(fv,{ids:fids}):lcLiveHTML(live.find(e=>e.id===lvOpen),{k:"live",ids}));pane.hidden=false}else{pane.textContent="";pane.hidden=true}
   document.body.classList.toggle("lc-lock",split&&editing&&!!kp);   /* 寬螢幕編輯中：鎖住整頁捲動（卡片內容自己捲） */
   lvDrag.check();lcFullSync();Anim.syncPings();fabSync();

@@ -307,9 +307,9 @@ button.add-row:hover{color:var(--ink);transform:none;box-shadow:none}
 /* --- 膠囊清單（live.js 的 cpHTML；完成紀錄的膠囊同一套，views.js 的 renderDone；DESIGN-next 第七節「清單」） ---
    一筆一顆（高 54）：燈號、名稱、右邊紅字「報告」（完成紀錄：右邊完成日，整顆半透明）；標了報告的排在上面，一條細線隔開（.sepr）。
    寬螢幕沒打開卡片時排成格；打開時左邊一欄膠囊、右邊卡片（.split）。全螢幕卡片從哪一顆長出去，那一顆留著位置但看不到（.away） */
-.ev-list .cps{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+:is(.ev-list,.fav-done) .cps{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
 .cps .sepr{grid-column:1/-1;height:1px;margin:8px 0;background:color-mix(in srgb,var(--ink) 22%,transparent)}
-.cps .cps-h{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:14px 4px 2px;font-size:12.5px;font-weight:500;letter-spacing:.1em;color:var(--muted)}   /* 分區小標（會長室的「收藏」）：字＋細線，下面是別的部門的卡片 */
+.cps .cps-h{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:14px 4px 2px;font-size:12.5px;font-weight:500;letter-spacing:.1em;color:var(--muted)}   /* 分區小標（完成紀錄的「勾選項目」）：字＋細線 */
 .cps .cps-h:first-child{margin-top:0}
 .cps .cps-h::after{content:"";flex:1;height:1px;background:color-mix(in srgb,var(--ink) 22%,transparent)}
 .cp{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-width:0;height:54px;min-height:54px;padding:1.2px 20px 0;border:0;border-radius:999px;background:var(--blk);color:var(--ink);box-shadow:var(--blk-sh);text-align:left;font-size:15px;touch-action:pan-y;-webkit-touch-callout:none;transition:transform .24s var(--mo-spring),opacity var(--mo-base) var(--mo-out),box-shadow var(--mo-base) var(--mo-out),background-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out)}
@@ -660,20 +660,26 @@ body:not(.authed) .ev-edrow,body.edit .ev-edrow{display:none}
 .stg-cur{min-height:30px;padding:0 12px;font-size:12px;color:var(--muted);border-color:var(--hair);transition:background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease)}
 .stg-cur[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .stg-del{width:30px;min-height:30px;padding:0}
-/* ===== 擴充套組的頁面（config.js 的 EXT_TABS；shell.js 把面板搬進 .sgroup-x，一頁一個代號；2026-12-06 取代「部門專用分頁」） =====
-   會長室：預約審核（預約卡）｜收藏一覽（收藏清單、文件、秘書處會議開關）；秘書處：點名｜會議資料。面板之間的間距交給 .sgroup 的 gap，面板自己不留下邊距。
+/* ===== 部門自己的頁（config.js 的 EXT_SECS；shell.js 把面板搬進 .sgroup-x，一頁一個代號） =====
+   秘書處：會議資料｜點名（長按工具列的完成紀錄浮出，nav.js 的 tbMenu）。面板之間的間距交給 .sgroup 的 gap，面板自己不留下邊距
    這一頁的面板全部藏著（沒權限）時只顯示一行次要色小字（.sx-empty） */
 .sgroup-x>.panel{margin:0}
 .sgroup-x>.sx-empty{display:none}
 .sgroup-x:not(:has(>.panel:not([hidden])))>.sx-empty{display:block}
-/* 收藏一覽在電腦版（1000px 以上）：文件與秘書處會議開關並排在收藏下面 */
+/* ===== 會長室的自己／收藏（follow.js 的 FAVV；2026-12-13） =====
+   即時回報、進度、完成紀錄各自切到「收藏」時（區塊或面板加 .fav-v）：只留收藏清單，會長室自己才用的東西藏起來
+   （即時回報的會議結論、文件、秘書處會議開關；進度的 + 議題、編輯、時間軸範圍；完成紀錄的週疊卡與每週報告）。
+   文件、秘書處會議開關（2026-12-13 從收藏一覽搬到即時回報那一區）：電腦版文件標題與膠囊同一排 */
+.sgroup.fav-v>:is(#mpPanel,#docsPanel,#grantPanel){display:none}
+#progPanel.fav-v :is(#addIssue,#ganttEdBtn,.range){display:none}
+#donePanel.fav-v>.wks-cols{display:none}
+.fav-done[hidden]{display:none}
+#calPage .calp-l>#bkPanel{margin:16px 0 0}
 @media (min-width:1000px){
-  .sgroup-x:has(#docsPanel){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:stretch}
-  .sgroup-x>:is(#favPanel,.sx-empty){grid-column:1/-1}
-  .sgroup-x>#grantPanel{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
-  .sgroup-x>#docsPanel:not(.sec-edit){display:flex;align-items:center;gap:8px 16px}   /* 文件：標題與膠囊同一排（一排就好，不要兩層） */
-  .sgroup-x>#docsPanel:not(.sec-edit) .panel-head{margin:0;flex:none}
-  .sgroup-x>#docsPanel:not(.sec-edit) .docs{flex:1;min-width:0}
+  #docsPanel:not(.sec-edit){display:flex;align-items:center;gap:8px 16px}   /* 一排就好，不要兩層 */
+  #docsPanel[hidden]{display:none}
+  #docsPanel:not(.sec-edit) .panel-head{margin:0;flex:none}
+  #docsPanel:not(.sec-edit) .docs{flex:1;min-width:0}
 }
 /* ===== 文件（會長室，follow.js 的 renderDocs） =====
    平常：一排膠囊按鈕（外框、文件 icon、名稱、右邊 ↗），點了新分頁打開；按下微縮、滑過 ↗ 往右上推。
@@ -694,8 +700,8 @@ a.doc-pill:active{scale:.96}
 .docs-panel .add-row{margin-top:12px}
 .docs-panel[hidden]{display:none}
 
-/* ===== 會長收藏（follow.js 的 favItems；live.js、views.js 把它們放進會長室自己的即時回報與甘特圖） =====
-   即時回報清單裡是普通膠囊（.cp）：在「收藏」小標（.cps-h）底下，名稱右邊寫部門，點了跟自己的卡片一樣打開、但唯讀（live.js 的 lcFavHTML）；甘特圖裡是普通的一列，名稱底下寫「部門 · 期間」，唯讀 */
+/* ===== 會長收藏（follow.js 的 favItems；live.js、views.js 在會長室長按選「收藏」時列出來，見上面「會長室的自己／收藏」） =====
+   即時回報清單裡是普通膠囊（.cp），名稱右邊寫部門，點了跟自己的卡片一樣打開、但唯讀（live.js 的 lcFavHTML）；甘特圖裡是普通的一列，名稱是連到原看板的連結，底下寫「部門 · 期間」，唯讀 */
 .g-fav .g-fav-t{font-weight:500}
 
 /* ===== 會議報告事項（秘書處，meeting.js） =====
@@ -1456,23 +1462,14 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
   .tabbar .tab .tab-l{position:absolute;left:calc(100% + 18px);top:50%;padding:7px 13px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:500;letter-spacing:.06em;line-height:1.2;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-8px,-50%) scale(.92);transform-origin:0 50%}
   .tabbar .tab:is(.tip,:focus-visible) .tab-l{opacity:1;transform:translate(0,-50%)}
   .tb-lens{left:6px;top:0;width:50px;height:44px}
-  .tabbar.multi .tb-tabs{min-height:calc(var(--tb-n,1)*48px)}   /* 有擴充套組：列的高度固定成最多那一組，換成格數少的那組時列不跳動（nav.js 寫 --tb-n） */
 }
-/* 翻面換套組（2026-12-06 起；12-07 改成整塊分頁列像雙面板翻過去；nav.js 的換組手勢，只有會長室、秘書處這種有兩組以上的單位）：
-   翻的時候 nav.js 只寫 .tb-main 的 rotate（獨立屬性），透視放在工具列上（離 700px）；滑的時候整條列浮起（.stacking：放大 4%、手機 2%，陰影加深）。
-   每組一個小點（.tb-dots）：手機在列的左邊直排、桌面在設定鍵下面橫排；只在滑的時候與換完後 1.2 秒（.dots-show）看得到 */
-#tabbar.multi{perspective:700px}
-#tabbar.stacking{scale:1.04}
-#tabbar.stacking .tb-main{box-shadow:0 0 0 1px var(--hair),0 22px 44px -12px var(--stack-sh)}
-.tb-dots{position:absolute;display:flex;gap:5px;pointer-events:none;opacity:0;transition:opacity .25s var(--mo-out)}
-.tb-dots i{width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.45;transition:opacity .25s,background-color .25s,transform .3s var(--mo-spring)}
-.tb-dots i.on{opacity:1;background:var(--ink);transform:scale(1.25)}
-#tabbar:is(.stacking,.dots-show) .tb-dots{opacity:1}
-@media (max-width:899px){
-  #tabbar.stacking{scale:1.02}
-  .tb-dots{left:-9px;top:50%;flex-direction:column;transform:translateY(-50%)}
-}
-@media (min-width:900px){.tb-dots{left:50%;bottom:-14px;transform:translateX(-50%)}}
+/* 工具列長按選單（2026-12-13 起取代翻面換套組；nav.js 的 tbMenuOpen）：秘書處長按完成紀錄＝會議資料、點名；會長室長按前三格＝自己、收藏。
+   跟圓鈕的選項同一套（背景淡暗 .fab-scrim、膠囊 .fab-opt，見「新增即時回報的浮動圓鈕」）；位置由 nav.js 量那一格寫 left／bottom（手機，往上排、對齊那一格中線）或 left／top（桌面直立列，往右排）。
+   現在所在的那一項（.on）用主要動作色，跟鏡片同色 */
+.tb-menu[hidden]{display:none}
+.tb-menu .tbm-opts{position:fixed;z-index:48;display:flex;flex-direction:column;align-items:center;gap:12px;translate:-50% 0}
+.tb-menu.rail .tbm-opts{align-items:flex-start;translate:0 -50%}
+.tbm-opt.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 
 /* ===== 跟著做一次的新手引導（tour.js；DievE 2026-11-24，2026-12-06 改成一步步帶著做）=====
    #tour 氣泡＝主要動作色的實心圓角塊（跟＋鈕同色），指著這一步要按的地方（位置由 tour.js 量：下面放不下就上面，小尖角 --ax 對準那個東西；沒有東西可指＝畫面下方中間、沒有尖角）；

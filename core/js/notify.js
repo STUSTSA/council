@@ -380,12 +380,9 @@ document.addEventListener("keydown",e=>{
   const os=[...(calHost(c)?.querySelectorAll(".cal-pop [data-calset]")||[])],i=os.indexOf(document.activeElement),k={ArrowRight:1,ArrowDown:3,ArrowLeft:-1,ArrowUp:-3}[e.key];
   if(k&&i>=0){e.preventDefault();os[Math.max(0,Math.min(os.length-1,i+k))].focus()}
 },true);
-/* 行事曆分頁的內容：今日／明日、行事曆（手機由上到下；桌面左右兩欄，board.css「行事曆分頁」段） */
-function calPageInner(){
-  const list=notiMine(),t=today();
-  return `<div class="calp-l"><div class="noti-days">${dayCardHTML(t,"今日","today",list)}${dayCardHTML(addDays(t,1),"明日","",list)}</div></div>
-    <div class="calp-r">${calHTML(DCAL)}</div>`;
-}
+/* 行事曆分頁的內容：左欄今日／明日（#calDays；會長室看板下面接預約審核 #bkPanel，shell.js 搬進來）、右欄行事曆（#calR）。
+   手機由上到下；桌面左右兩欄（board.css「行事曆分頁」段）。骨架在 shell.js，這裡只原位更新這兩塊（預約審核是 booking.js 自己畫，不被蓋掉） */
+function calDaysHTML(){const list=notiMine(),t=today();return dayCardHTML(t,"今日","today",list)+dayCardHTML(addDays(t,1),"明日","",list)}
 /* ---------- 清點區（DESIGN.md「通知層」）：還沒勾的時間行集中在這裡，分兩段：已過期、本週到期 ----------
    收的是還沒結案的即時回報上、有開始時間而且核取框還沒勾的時間行；03 以前沒有連到任何一行的舊時間標記（沒有核取框）也收，當作還沒勾。
    已過期的用卡片堆處理（下面的 tlFly／tlBind），沒有移除：右滑或按鈕＝完成（勾起來；舊時間標記在按下的這一刻才補一行核取行，只動那一張卡片，不批次轉換）、
@@ -600,7 +597,7 @@ function calLeave(){calIn=false;DCAL.pop=false}
 function renderCal(){
   const el=$("#calPage");if(!el||secShown()!=="cal")return;
   if(!calIn)calEnter();
-  const sw=calSwapPrep(el);morphTo(el,calPageInner());calAfter(DCAL,el,sw);   /* 原位更新：月曆沒變的節點留著 */
+  const sw=calSwapPrep(el);morphTo($("#calDays"),calDaysHTML());morphTo($("#calR"),calHTML(DCAL));calAfter(DCAL,el,sw);   /* 原位更新：月曆沒變的節點留著 */
 }
 
 /* ---------- 進出這一頁 ----------

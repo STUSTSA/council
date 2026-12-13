@@ -19,12 +19,13 @@ const CFG=(()=>{
   if(!Array.isArray(o.stageTags))o.stageTags=D.stageTags;
   return Object.freeze(o);
 })();
-/* 擴充套組（2026-12-06，DievE：會長室、秘書處、活動部改成跟各部門同一套功能列，長按功能列滑到「擴充套組」＝這個單位自己的幾頁；nav.js 的 SUITES）。
-   用部門原本的設定判斷（follow＝會長室、meeting＝秘書處），不另加設定項；[分頁代號, 名稱, 圖示]，每一格是自己一頁（shell.js 把面板搬進 .sgroup[data-sec=代號]）。
-   還沒想好的格子不放。取代舊的單一「部門專用分頁」（設定檔的 ext／extIcon 不再讀）；舊網址 ?tab=ext 到擴充套組第一頁（render.js 的 curSec） */
-const EXT_TABS=CFG.follow?[["book","預約審核","calendar"],["fav","收藏一覽","bookmark"]]
-  :CFG.meeting?[["attend","點名","people"],["agenda","會議資料","doc"]]:[];
-const isExt=k=>EXT_TABS.some(t=>t[0]===k);
+/* 部門自己的頁（2026-12-06 起是工具列的第二組；2026-12-13 DievE：「放棄智慧堆疊的呈現」，改成長按工具列那一格往上浮出選項，nav.js 的 tbMenu）。
+   秘書處：長按「完成紀錄」＝「會議資料」「點名」，各自一頁（shell.js 把面板搬進 .sgroup-x[data-sec=代號]），不是工具列的分頁（secTab 為假），
+   鏡片停在「完成紀錄」那一格（secOf）。會長室沒有自己的頁了：預約審核併進行事曆分頁、收藏拆到前三格的「收藏」（follow.js 的 favOn）。
+   [代號, 名稱, 圖示]；舊網址 ?tab=ext、?tab=book、?tab=fav 見 render.js 的 curSec */
+const EXT_SECS=CFG.meeting?[["agenda","會議資料","doc"],["attend","點名","people"]]:[];
+const EXT_HOST="done";   /* 這幾頁掛在哪一格（長按那一格浮出、鏡片停在那一格） */
+const isExt=k=>EXT_SECS.some(t=>t[0]===k);
 const secOn=k=>k==="progress"?(CFG.sections.timeline||CFG.sections.cards):isExt(k)||CFG.sections[k]!==false;
 /* 進度頁裡「議題」的叫法：活動部的議題就是活動專案（名稱、起訖、專員、階段、說明），畫面叫「專案」；資料欄位、規則、其他部門都不變（2026-11-21）。
    只改畫面上的字：資料仍存在 issues，之後要換成獨立專案資料集時，改這一個地方與讀取處 */
@@ -34,9 +35,9 @@ const ISS=CFG.deptId==="events"?"專案":"議題";
    在這裡新增的卡片自動掛在它底下；專案結案後整頁唯讀（store.js 的 boardLocked）。資料仍然存在活動部（卡片的 issueId），權限、規則都不變。
    找不到這個專案（刪了、網址打錯）＝當成一般的活動部看板。判斷與篩選在 render.js 的 projCur／inProj */
 const PROJ_ID=(()=>{if(CFG.deptId!=="events")return "";try{return (new URLSearchParams(location.search).get("proj")||"").replace(/^events__/,"")}catch(_){return ""}})();
-/* 底部工具列的分頁（區塊）：完成紀錄併進即時回報的部門（mergeDone）不另外算一區；secOf＝某一區實際在哪個分頁裡 */
-const secTab=k=>secOn(k)&&!(k==="done"&&CFG.mergeDone)&&!(k==="progress"&&PROJ_ID);   /* 專案頁只有即時回報、完成紀錄、行事曆三個分頁（專案的階段、日期、結案在活動部看板的「專案」分頁管） */
-const secOf=k=>k==="done"&&CFG.mergeDone?"live":k;
+/* 底部工具列的分頁（區塊）：完成紀錄併進即時回報的部門（mergeDone）不另外算一區、部門自己的頁（EXT_SECS）不是分頁；secOf＝某一區實際在哪個分頁裡（鏡片停的那一格） */
+const secTab=k=>secOn(k)&&!isExt(k)&&!(k==="done"&&CFG.mergeDone)&&!(k==="progress"&&PROJ_ID);   /* 專案頁只有即時回報、完成紀錄、行事曆三個分頁（專案的階段、日期、結案在活動部看板的「專案」分頁管） */
+const secOf=k=>isExt(k)?secOf(EXT_HOST):k==="done"&&CFG.mergeDone?"live":k;
 /* 部門英文名（DESIGN-next 第四節）：標題列名稱上面、主頁色塊上的英文小標（ui-07 從 shell.js 搬來，主頁也用）。用部門代號（dept/config.js 的 id）對照，不改設定檔；
    表上沒有的部門（例如測試用的水果部）不放英文小標 */
 const DEPT_EN={president:"PRESIDENT",secretariat:"SECRETARIAT",rights:"STUDENT RIGHTS",marketing:"MARKETING",finance:"FINANCE",events:"EVENTS",affairs:"CLUB AFFAIRS",pr:"PUBLIC RELATIONS",works:"FACILITIES"};

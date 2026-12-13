@@ -107,7 +107,10 @@ function renderGantt(){
   if(ganttSeg&&!ganttTerm&&ganttSeg.cur!==["all","up","down"].indexOf(gTermNow()))ganttSeg.set(gTermNow(),true);   /* 還沒臨時切過：跟著設定的學期 */
   const ms=months(),tp=pos(today()),[s0,e0]=rangeMs(),inRange=Date.now()>s0&&Date.now()<e0;
   /* 上學期／下學期只列期間碰到那段的議題；「全部」與還沒填期間的照舊全列 */
-  const act=activeIssues(),inView=i=>gTermNow()==="all"||!hasDates(i)||(([a,b])=>pd(a).getTime()<e0&&pd(b).getTime()>=s0)(issueSpan(i));
+  /* 會長室的「收藏」（長按工具列的進度，follow.js 的 favPick）：只列收藏的別的部門議題；「自己」只列自己的。標題跟著換，+ 議題、編輯、時間軸範圍藏起來（board.css「會長室的自己／收藏」） */
+  const fvw=favOn("progress");
+  if(CFG.follow){$("#progPanel").classList.toggle("fav-v",fvw);$("#ganttH").textContent=fvw?`收藏的${ISS}`:ISS==="專案"?"專案":"進度"}
+  const act=fvw?[]:activeIssues(),inView=i=>gTermNow()==="all"||!hasDates(i)||(([a,b])=>pd(a).getTime()<e0&&pd(b).getTime()>=s0)(issueSpan(i));
   const all=act.filter(inView),list=all.filter(hasDates),undated=all.filter(i=>!hasDates(i));
   const narrow=innerWidth<640,nameW=narrow?104:170;
   /* 手機看單一學期（6 個月）時，時間軸剛好塞進畫面寬，不用左右滑（2026-11-06）；看「全部」照舊依月份數加寬、可以左右滑 */
@@ -117,8 +120,9 @@ function renderGantt(){
      今天＝每列一條細綠線（在條的後面，從把手上下露出來），時間軸上方綠色小膠囊寫日期 */
   const grid=inRange?`<span class="today" style="left:${tp}%"></span>`:"";
   let h=`<div style="min-width:${width+nameW}px"><div class="g-row"><div class="g-name g-nh sub">${ISS}</div><div class="g-axis">${inRange?`<span class="today-tag" style="left:${tp}%">今天 ${fmt(today()).slice(5)}</span>`:""}${ms.map((m,k)=>`<span style="left:${pos(ymd(m))}%">${!fit&&(k===0||m.getMonth()===0)?m.getFullYear()+"/":""}${m.getMonth()+1}月</span>`).join("")}</div></div>`;
-  /* 會長收藏的別的部門的進度（follow.js 的 favItems）：跟自己的列同一種，只是名稱列寫部門、點了開原看板，不能拖、不能改 */
-  const favI=favItems().issue.filter(x=>inView(x.i)&&hasDates(x.i));
+  /* 會長收藏的別的部門的進度（follow.js 的 favItems）：跟自己的列同一種，只是名稱列寫部門、名稱是連到原看板進度的連結，不能拖、不能改 */
+  const favA=fvw?favItems().issue:[],favI=favA.filter(x=>inView(x.i)&&hasDates(x.i)),favU=favA.filter(x=>!hasDates(x.i));
+  const favLink=(it,fd)=>`<a class="g-fav-t" href="index.html?d=${encodeURIComponent(fd)}&amp;tab=progress">${esc(it.title)}</a>`;
   const rowOf=(it,fd)=>{
     let s=it.start,e=it.end;if(e<s)[s,e]=[e,s];
     /* p：把手的位置（%）＝今天在條上的位置，不四捨五入（才跟今天線對齊）；還沒開始＝0（把手在最左）、已經結束＝100（最右）。
@@ -127,7 +131,7 @@ function renderGantt(){
     /* 註記（DESIGN.md 第八節：不用小圓點）：最新一筆＝深色膠囊標籤＋細線連到條；其他＝條上方的短線（位置照日期，滑過才顯示標籤）；還沒勾的處理紀錄 .pend 半透明 */
     const gL=latestMarkerId(it.markers.filter(m=>m.date));const mk=it.markers.filter(m=>m.date).map(m=>{const x=pos(m.date);return `<span class="g-mk ${x<6?"edgeL":x>94?"edgeR":""} ${m.id!==gL?"quiet":""}${mkPending(m)?" pend":""}" style="left:${x}%"><span class="stem"></span><span class="lbl">${esc(m.text)}</span></span>`}).join("");
     const dates=`${esc(fmt(s).slice(5))} – ${esc(fmt(e).slice(5))}`;
-    return fd?`<div class="g-row g-issue g-fav" data-fk="gf${esc(fd)}${esc(it.id)}"><div class="g-name"><b class="g-fav-t">${esc(it.title)}</b><span class="sub" style="font-size:11.5px">${esc(deptName(fd))} · ${dates}</span></div>
+    return fd?`<div class="g-row g-issue g-fav" data-fk="gf${esc(fd)}${esc(it.id)}"><div class="g-name">${favLink(it,fd)}<span class="sub" style="font-size:11.5px">${esc(deptName(fd))} · ${dates}</span></div>
       <div class="g-track">${grid}${sliderHTML(it,{l,w,p,sel:false})}${mk}</div></div>`
     :`<div class="g-row g-issue" data-jump="${esc(it.id)}" data-fk="g${esc(it.id)}"><div class="g-name"><a href="#" data-jump="${esc(it.id)}">${esc(it.title)}</a><span class="sub" style="font-size:11.5px">${dates}</span></div>
       <div class="g-track">${grid}${sliderHTML(it,{l,w,p,sel:it.id===ganttSel})}${mk}</div></div>`;
@@ -137,8 +141,10 @@ function renderGantt(){
   h+=undated.map(it=>`<div class="g-row g-issue g-undated" data-jump="${esc(it.id)}" data-fk="g${esc(it.id)}"><div class="g-name"><a href="#" data-jump="${esc(it.id)}">${esc(it.title)}</a><span class="sub" style="font-size:11.5px">未排程</span></div><div class="g-track">${grid}</div></div>`).join("");
   h+="</div>";
   /* 空狀態：唯讀＝「目前沒有進行中的議題」；已登入＝只寫狀態（DESIGN.md「介面不放教學說明文字」；ui-11）；github 模式還沒登入的照舊 */
-  if(!act.length&&!favI.length)h+=`<p class="empty">${boardLocked()?`目前沒有進行中的${ISS}。`:loggedIn()?`還沒有${ISS}。`:`還沒有${ISS}，登入後按「+ ${ISS}」開始。`}</p>`;
-  else if(!all.length&&!favI.length)h+=`<p class="empty">這段期間沒有${ISS}。</p>`;
+  h=h.replace(/<\/div>$/,favU.map(x=>`<div class="g-row g-issue g-fav g-undated" data-fk="gf${esc(x.dept)}${esc(x.i.id)}"><div class="g-name">${favLink(x.i,x.dept)}<span class="sub" style="font-size:11.5px">${esc(deptName(x.dept))} · 未排程</span></div><div class="g-track">${grid}</div></div>`).join("")+"</div>");
+  if(fvw){if(!favA.length)h+=`<p class="empty">目前沒有收藏的${ISS}。</p>`;else if(!favI.length&&!favU.length)h+=`<p class="empty">這段期間沒有收藏的${ISS}。</p>`}
+  else if(!act.length)h+=`<p class="empty">${boardLocked()?`目前沒有進行中的${ISS}。`:loggedIn()?`還沒有${ISS}。`:`還沒有${ISS}，登入後按「+ ${ISS}」開始。`}</p>`;
+  else if(!all.length)h+=`<p class="empty">這段期間沒有${ISS}。</p>`;
   morphTo($("#gantt"),h);   /* 原位更新（morph.js）：沒變的列、時程條、註記都是同一個節點 */
 }
 
@@ -534,6 +540,7 @@ document.addEventListener("click",e=>{
 /* 要開某一筆（搜尋、其他地方跳過來）：先進到它那一週 */
 function doneWeekFor(id){const x=doneItems().find(y=>y.id===id);if(x){wkSet(wkStart(x.d));renderDone()}}
 function renderDone(){
+  if(renderDoneFav())return;   /* 會長室的「收藏」：換成收藏的完成項目（follow.js） */
   const items=doneItems(),ids=new Set(items.map(x=>x.id));
   const dnew=id=>prevDone&&!prevDone.has(id)?" new":"";
   if(dnOpen&&!ids.has(dnOpen)){dnOpen=null;lcGone()}

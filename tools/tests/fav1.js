@@ -82,8 +82,8 @@ const XSS='<img src=x onerror="window.__xss=1">';
   ok(await pa.evaluate(()=>document.querySelector('.lc [data-fav]').getAttribute('aria-label')==='取消收藏'),'鈕變成實心（已收藏）');
   if(process.env.SHOTS){await pa.waitForTimeout(500);await pa.locator('.lc').first().screenshot({path:process.env.SHOTS+'/fav_on.png'})}
   await pp.reload();await pp.waitForFunction(()=>typeof state!=='undefined'&&document.querySelector('#events'),null,{timeout:15000});await pp.waitForTimeout(2500);
-  await pp.evaluate(()=>setSection&&setSection('live',{instant:true}));await until(()=>pp.evaluate(()=>!!document.querySelector('#events .fav-cp')),8000);
-  ok(await pp.evaluate(id=>!!document.querySelector('#events .fav-cp')&&state.follows.some(f=>f.dept==='rights'&&f.ref===id),id),'會長室自己的即時回報清單有收藏的那一項（膠囊，部門名在右邊）');
+  await pp.evaluate(()=>{setSection('live',{instant:true});return favPick('live',true)});await until(()=>pp.evaluate(()=>!!document.querySelector('#events .fav-cp')),8000);   /* 2026-12-13 起收藏自己一頁：長按即時回報選「收藏」 */
+  ok(await pp.evaluate(id=>!!document.querySelector('#events .fav-cp')&&state.follows.some(f=>f.dept==='rights'&&f.ref===id),id),'會長室即時回報的「收藏」有收藏的那一項（膠囊，部門名在右邊）');
   await pa.click('.lc [data-fav]');
   await until(async()=>!((await read('deptSettings/president')).follows||[]).some(f=>f.ref===`${D}__${id}`),8000);
   const a2=await read('deptSettings/president');ok(a2.rev===a1.rev+1,`再按＝取消收藏（rev ${a2.rev}）`);
