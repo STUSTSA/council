@@ -43,11 +43,6 @@ const SHELL_HTML=`<div class="pager" id="pager">
       <section class="panel grant-panel" id="grantPanel" hidden>
         <div class="grant-row"><span class="grant-l" id="grH">秘書處會議編輯</span><button type="button" class="sw" id="grantSw" role="switch" aria-checked="false" aria-labelledby="grH"><i aria-hidden="true"></i></button><p class="sub grant-st" id="grantSt"></p></div>
       </section>
-      <!-- 會長室：收藏一覽（2026-12-06，擴充套組「收藏一覽」；follow.js 的 renderFavList）：會長在別的部門按書籤收藏的即時回報與進度，點了到那個部門 -->
-      <section class="panel fav-panel" id="favPanel" aria-labelledby="fvH" hidden>
-        <div class="panel-head"><h2 class="sec-h" id="fvH" data-en="SAVED">收藏</h2></div>
-        <div id="favList" data-flip></div>
-      </section>
       <!-- 秘書處：點名（07，attendance.js）：選場次、點人；其餘在「管理」（標題列唯一一顆按鈕）；只有秘書處編輯者以上與總管理員看得到 -->
       <section class="panel at-panel" id="attPanel" aria-labelledby="atH" hidden>
         <div class="panel-head"><h2 class="sec-h" id="atH" data-en="ATTENDANCE">點名</h2><button type="button" class="icon" data-at="nav" disabled>管理</button></div>
@@ -116,10 +111,11 @@ const SHELL_HTML=`<div class="pager" id="pager">
               <div class="wks-rep" id="doneRep" hidden></div>
               <div class="md" id="doneMD"><div class="ev-list" id="doneList" data-flip></div><div class="lc-pane" id="doneDetail" hidden></div></div>
             </div>
+            <div class="fav-done" id="doneFav" hidden></div>
           </aside>
         </div>
         <!-- 行事曆分頁（工具列的「行事曆」，各部門都有）：今日／明日、行事曆、撞期分析與約時間；內容由 notify.js 的 renderCal 畫 -->
-        <div class="sgroup sg-cal" data-sec="cal" id="calPage" role="region" aria-label="行事曆"></div>
+        <div class="sgroup sg-cal" data-sec="cal" id="calPage" role="region" aria-label="行事曆"><div class="calp-l"><div class="noti-days" id="calDays"></div></div><div class="calp-r" id="calR"></div></div>
         <!-- 通知（DESIGN-next 第九節）：標題列的通知鈕進到這一頁（不是工具列的分頁，鏡片留在原分頁），只有清點；內容由 notify.js 的 renderNoti 畫 -->
         <div class="sgroup sg-noti" data-sec="noti" id="notiPage" role="region" aria-label="通知"></div>
       </div>
@@ -163,19 +159,21 @@ function suLogoColor(label){
   /* 完成紀錄併進即時回報（CFG.mergeDone，見 dept/config.js） */
   const lay=document.querySelector(".layout");
   if(lay&&CFG.mergeDone){const g=lay.querySelector('.sgroup[data-sec="done"]'),l=lay.querySelector('.sgroup[data-sec="live"]');if(g&&l){while(g.firstChild)l.append(g.firstChild);g.remove()}}
-  /* 擴充套組（config.js 的 EXT_TABS；2026-12-06 取代單一的「部門專用分頁」）：每一格自己一頁（.sgroup.sgroup-x[data-sec=代號]），面板搬進去。
-     只搬這個部門用得到的面板，其他的拿掉（各面板的 render 找不到自己就不畫：follow.js renderDocs／renderFavList、meeting.js renderGrant／renderAgenda、booking.js、attendance.js）。
-     會長室：預約審核＝預約卡；收藏一覽＝收藏清單＋文件連結＋秘書處會議開關（後兩塊原本在「會長室」分頁，DievE 沒說要拿掉，先放在這一頁）。秘書處：點名、會議資料各一頁 */
-  const PAGES={book:["#bkPanel"],fav:["#favPanel","#docsPanel","#grantPanel"],attend:["#attPanel"],agenda:["#agEntry"]};
-  const keep=new Set(EXT_TABS.flatMap(([k])=>PAGES[k]||[]));
-  Object.values(PAGES).flat().forEach(q=>{const p=document.querySelector(q);if(p&&!keep.has(q))p.remove()});
-  if(lay)EXT_TABS.forEach(([k])=>{if(lay.querySelector(`.sgroup[data-sec="${k}"]`))return;
-    /* 這一頁的面板全部藏著（沒登入、沒有這個單位的權限）時，只顯示一行次要色小字（board.css「擴充套組的頁面」） */
+  /* 部門自己的頁（config.js 的 EXT_SECS；秘書處長按「完成紀錄」浮出的會議資料、點名）：每一頁自己一個區塊（.sgroup.sgroup-x[data-sec=代號]），面板搬進去。
+     會長室的面板（2026-12-13 起沒有自己的頁）：預約審核（#bkPanel）搬進行事曆分頁左欄今日／明日下面；文件（#docsPanel）、秘書處會議開關（#grantPanel）搬到即時回報那一區（「自己」才看得到，board.css「會長室的自己／收藏」）。
+     別的部門用不到的面板拿掉（各面板的 render 找不到自己就不畫：follow.js renderDocs、meeting.js renderGrant／renderAgenda、booking.js、attendance.js） */
+  const PAGES={attend:["#attPanel"],agenda:["#agEntry"]},PRES=["#bkPanel","#docsPanel","#grantPanel"];
+  const keep=new Set([...EXT_SECS.flatMap(([k])=>PAGES[k]||[]),...(CFG.follow?PRES:[])]);
+  [...Object.values(PAGES).flat(),...PRES].forEach(q=>{const p=document.querySelector(q);if(p&&!keep.has(q))p.remove()});
+  if(lay)EXT_SECS.forEach(([k])=>{if(lay.querySelector(`.sgroup[data-sec="${k}"]`))return;
+    /* 這一頁的面板全部藏著（沒登入、沒有這個單位的權限）時，只顯示一行次要色小字（board.css「部門自己的頁」） */
     lay.insertAdjacentHTML("beforeend",`<div class="sgroup sgroup-x" data-sec="${k}"><p class="empty sx-empty"></p></div>`);const x=lay.lastElementChild;
     x.firstChild.textContent=`要有${CFG.dept.name||"這個單位"}的權限才看得到這一頁`;
     (PAGES[k]||[]).forEach(q=>{const p=document.querySelector(q);if(p)x.append(p)})});
+  if(lay&&CFG.follow){const l=lay.querySelector('.sgroup[data-sec="live"]'),c=lay.querySelector("#calPage .calp-l"),bk=document.getElementById("bkPanel");
+    if(c&&bk)c.append(bk);if(l)["#docsPanel","#grantPanel"].forEach(q=>{const p=document.querySelector(q);if(p)l.append(p)})}
   const ov=document.getElementById("agOv");   /* 會議資料自己一頁：蓋在整個畫面上（不在分頁裡） */
-  if(ov&&EXT_TABS.length)document.body.append(ov);
+  if(ov&&EXT_SECS.length)document.body.append(ov);
   /* 關閉的區塊 */
   Object.entries(CFG.sections).forEach(([k,on])=>document.body.classList.toggle("no-"+k,!on));
 })();

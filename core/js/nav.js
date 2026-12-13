@@ -10,16 +10,12 @@ const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==
      - 點分頁＝「按下 → 鏡片移過去（彈簧 1／1000）→ 接近目標或 400ms 後放開」
    設定鍵：按下放大 4px、被指標拖著微微偏移與拉伸（tanh 阻尼），放開彈回 */
 let setOpen=false;
-/* 分頁順序（2026-12-06 DievE：完成紀錄排在進度前面）。換分頁的方向（render.js 的 setSection）也照這個順序（各組接在一起算） */
-/* 功能列的套組（2026-12-06 DievE：像手機小工具的「智慧堆疊」）：第一組＝各部門都一樣的即時回報｜完成紀錄｜進度｜行事曆（2026-12-13 加，notify.js 的 renderCal）；
-   有擴充套組的單位（config.js 的 EXT_TABS：會長室、秘書處）多一組。列上顯示「目前這一頁所在的那一組」，長按功能列再滑＝換組（setupTabbar 的換組手勢） */
-const SUITES=()=>[[["live","即時回報","live"],["done","完成紀錄","done"],["progress",ISS==="專案"?"專案":"進度","progress"],["cal","行事曆","calendar"]],EXT_TABS].map(g=>g.filter(([k])=>secTab(k))).filter(g=>g.length);
-const suiteOf=k=>Math.max(0,SUITES().findIndex(g=>g.some(t=>t[0]===secOf(k))));
-const TABS=()=>SUITES()[suiteOf(curSec)]||[];
-const suiteLast=[];   /* 每一組上次停的分頁：換回那一組時回到那一頁（第一次＝第一格） */
-const tabBtns=tabs=>tabs.map(([k,t,ic])=>`<button type="button" class="tab" role="tab" data-tab="${k}" aria-label="${t}"><span class="tab-ind">${ico(ic,"solo")}</span><span class="tab-l">${t}</span>${k==="done"?'<span class="tb-due" aria-hidden="true"></span>':""}</button>`).join("");
-/* 設定打開時，三個分頁都不亮；點任一個就關掉並回到那一區 */
-const tbActive=()=>setOpen?"":curSec;
+/* 分頁順序（2026-12-06 DievE：完成紀錄排在進度前面；2026-12-13 加行事曆，notify.js 的 renderCal）。換分頁的方向（render.js 的 setSection）也照這個順序。
+   各部門都是這一組（2026-12-13 DievE：「放棄智慧堆疊的呈現」，拿掉翻面換套組）；部門自己的頁、會長室的自己／收藏改成長按那一格浮出選項（下面的 tbMenu） */
+const TABS=()=>[["live","即時回報","live"],["done","完成紀錄","done"],["progress",ISS==="專案"?"專案":"進度","progress"],["cal","行事曆","calendar"]].filter(([k])=>secTab(k));
+const tabBtns=tabs=>tabs.map(([k,t,ic])=>`<button type="button" class="tab" role="tab" data-tab="${k}" aria-label="${t}"${tbMenuItems(k).length?` aria-haspopup="menu" aria-expanded="false"`:""}><span class="tab-ind">${ico(ic,"solo")}</span><span class="tab-l">${t}</span>${k==="done"?'<span class="tb-due" aria-hidden="true"></span>':""}</button>`).join("");
+/* 設定打開時，分頁都不亮；點任一個就關掉並回到那一區。部門自己的頁（秘書處的會議資料、點名）亮它掛的那一格（config.js 的 secOf） */
+const tbActive=()=>setOpen?"":secOf(curSec);
 const RAIL_MQ=matchMedia("(min-width:900px)");
 const isRail=()=>RAIL_MQ.matches;
 const PRESSED=78/56;
@@ -114,17 +110,9 @@ function renderTabbar(){
   }
   const tabs=TABS(),box=tb.querySelector(".tb-tabs"),sig=tabs.map(t=>t[0]).join();
   if(box._sig!==sig){box._sig=sig;box.innerHTML=tabBtns(tabs);lens.shown=false;tbGeoDrop()}
-  /* 套組：記下這一組停在哪一頁；有兩組以上時旁邊放每組一個小點（換組時才看得到）、桌面直立列的高度固定成最多那一組（換組時列不跳動） */
-  const sus=SUITES(),si=suiteOf(curSec);suiteLast[si]=secOf(curSec);
-  tb.classList.toggle("multi",sus.length>1);box.style.setProperty("--tb-n",Math.max(...sus.map(g=>g.length)));
-  let dots=tb.querySelector(".tb-dots");
-  if(sus.length>1){
-    if(!dots){tb.insertAdjacentHTML("beforeend",'<span class="tb-dots" aria-hidden="true"></span>');dots=tb.querySelector(".tb-dots")}
-    if(dots.children.length!==sus.length)dots.innerHTML="<i></i>".repeat(sus.length);
-    [...dots.children].forEach((d,i)=>d.classList.toggle("on",i===si))}
-  else if(dots)dots.remove();
   const act=tbActive();
-  box.querySelectorAll(".tab").forEach(b=>{const on=b.dataset.tab===act;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)});
+  box.querySelectorAll(".tab").forEach(b=>{const k=b.dataset.tab,on=k===act,t=tabs.find(x=>x[0]===k);b.classList.toggle("on",on);b.setAttribute("aria-selected",on);
+    if(t)b.setAttribute("aria-label",t[1]+(favOn(k)?"・收藏":isExt(curSec)&&on?"・"+EXT_SECS.find(x=>x[0]===curSec)[1]:""))});   /* 會長室的收藏、秘書處的會議資料／點名：念得出現在在哪一頁 */
   const g=tb.querySelector("#setBtn");g.classList.toggle("on",setOpen);g.setAttribute("aria-expanded",setOpen);
   Anim.toggle(g,!roView,{collapse:true});   /* 唯讀檢視（render.js 的 roView）：設定鍵不出現（DESIGN-next 第十四節）。沒有權限的單位照舊有設定鍵：要用它登入 */
   requestAnimationFrame(()=>lensTo(act));
@@ -137,7 +125,7 @@ const liveCardOpen=()=>!!lvOpen||!!fvOpen||(CFG.mergeDone&&!!dnOpen);   /* 即�
 function fabSync(){
   let fb=$("#addEvent");
   if(!fb){document.body.insertAdjacentHTML("beforeend",`<button type="button" class="fab" id="addEvent" aria-label="新增即時回報" aria-haspopup="menu" aria-expanded="false" hidden>${ico("plus","solo")}</button>`);fb=$("#addEvent")}
-  const on=secTab("live")&&curSec==="live"&&!notiOpen&&canEdit()&&!editing&&!HS.mode&&!liveCardOpen();
+  const on=secTab("live")&&curSec==="live"&&!notiOpen&&canEdit()&&!editing&&!HS.mode&&!liveCardOpen()&&!favOn("live");   /* 會長室的收藏那一頁不能新增 */
   if(!on&&fabOn)fabClose(true);
   Anim.toggle(fb,on);
   tourSync(on);   /* 新手引導（tour.js）：圓鈕能出現＝可以引導 */
@@ -176,6 +164,68 @@ function fabClose(now,fromBack){
   Promise.all(os.map((o,i)=>o.animate([{opacity:1,transform:"translateY(0)"},{opacity:0,transform:"translateY(16px)"}],{duration:MO.fast,delay:i*20,easing:MO.in,fill:"forwards"}).finished.catch(()=>{}))).then(done);
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&fabOn){e.preventDefault();e.stopPropagation();fabClose()}},true);
+/* ---------- 工具列長按浮出的選項（2026-12-13 DievE：取代智慧堆疊的翻面） ----------
+   秘書處長按「完成紀錄」＝會議資料、點名（config.js 的 EXT_SECS，掛在完成紀錄底下）；會長室長按即時回報、完成紀錄、進度＝自己、收藏（follow.js 的 favPick）。
+   跟圓鈕的選項同一套樣子與動畫（背景淡暗＋膠囊從那一格往外依序浮出，board.css「工具列長按選單」）。
+   role="menu"：上下鍵移動、Home／End、Enter 或空白選、Esc／Tab／點背景／系統返回收起，收起後焦點回到那一格 */
+function tbMenuItems(k){
+  if(EXT_SECS.length&&k===EXT_HOST)return EXT_SECS.map(([s,t,ic])=>({t,ic,on:curSec===s,go:()=>tabGo(s)}));
+  if(CFG.follow&&k in FAVV&&secTab(k)){const ic=(TABS().find(x=>x[0]===k)||[])[2]||k;
+    return [{t:"自己",ic,on:!favOn(k),radio:true,go:()=>favPick(k,false)},{t:"收藏",ic:"bookmark",on:favOn(k),radio:true,go:()=>favPick(k,true)}]}
+  return [];
+}
+const tbm={on:false,k:"",items:[]};let tbNoClick=0;
+function tbMenuOpen(k,kbd){
+  if(tbm.on)tbMenuClose(true);
+  const items=tbMenuItems(k),tab=$(`#tabbar .tab[data-tab="${k}"]`);if(!items.length||!tab)return;
+  if(fabOn)fabClose(true);tabTip();
+  let m=$("#tbMenu");
+  if(!m){document.body.insertAdjacentHTML("beforeend",`<div class="tb-menu" id="tbMenu" hidden><div class="fab-scrim tb-scrim" data-tbx></div><div class="tbm-opts" role="menu"></div></div>`);m=$("#tbMenu")}
+  const box=m.querySelector(".tbm-opts"),t=(TABS().find(x=>x[0]===k)||[])[1]||"";
+  box.setAttribute("aria-label",t+"的選項");
+  box.innerHTML=items.map((o,i)=>`<button type="button" class="fab-opt tbm-opt${o.on?" on":""}" role="${o.radio?"menuitemradio":"menuitem"}"${o.radio?` aria-checked="${o.on}"`:o.on?` aria-current="page"`:""} data-tbi="${i}" tabindex="-1">${ico(o.ic,"solo")}<span>${esc(o.t)}</span></button>`).join("");
+  tbm.on=true;tbm.k=k;tbm.items=items;
+  m.getAnimations({subtree:true}).forEach(a=>a.cancel());m.hidden=false;
+  /* 位置：手機在那一格正上方（置中、往上排），桌面直立列在那一格右邊（往右排、對齊那一格） */
+  const r=tab.getBoundingClientRect(),rail=isRail();m.classList.toggle("rail",rail);
+  if(rail){box.style.left=Math.round(r.right+14)+"px";box.style.top=Math.round(r.top+r.height/2)+"px";box.style.bottom=""}
+  else{box.style.left=Math.round(r.left+r.width/2)+"px";box.style.bottom=Math.round(innerHeight-r.top+14)+"px";box.style.top=""}
+  tab.setAttribute("aria-expanded","true");Sfx.play("open");
+  Back.opened("tbmenu",()=>tbMenuClose(false,true));
+  const os=[...box.querySelectorAll(".tbm-opt")];(os.find(o=>o.classList.contains("on"))||os[0]).focus({preventScroll:true});
+  if(reduceMotion())return;
+  m.querySelector(".tb-scrim").animate([{opacity:0},{opacity:1}],{duration:MO.base,easing:MO.out});
+  (rail?os:[...os].reverse()).forEach((o,i)=>o.animate([{opacity:0,transform:rail?"translateX(-20px)":"translateY(20px)"},{opacity:1,transform:"none"}],{duration:MO.base+60,delay:i*45,easing:MO.out,fill:"backwards"}));   /* 離那一格最近的先出 */
+}
+/* 收起：now＝馬上藏；fromBack＝系統返回已經退了瀏覽紀錄；keep＝焦點不回分頁（選了一項，換頁自己會處理焦點） */
+function tbMenuClose(now,fromBack,keep){
+  if(!tbm.on)return;tbm.on=false;
+  const m=$("#tbMenu"),tab=$(`#tabbar .tab[data-tab="${tbm.k}"]`);if(!fromBack)Back.closed("tbmenu");
+  if(tab){tab.setAttribute("aria-expanded","false");if(!keep&&m&&m.contains(document.activeElement))tab.focus({preventScroll:true})}
+  if(!m)return;
+  const done=()=>{if(!tbm.on){m.hidden=true;m.getAnimations({subtree:true}).forEach(a=>a.cancel())}};
+  if(now||reduceMotion()){done();return}
+  m.querySelector(".tb-scrim").animate([{opacity:1},{opacity:0}],{duration:MO.fast,easing:MO.in,fill:"forwards"});
+  const rail=m.classList.contains("rail");
+  Promise.all([...m.querySelectorAll(".tbm-opt")].map((o,i)=>o.animate([{opacity:1,transform:"none"},{opacity:0,transform:rail?"translateX(-12px)":"translateY(12px)"}],{duration:MO.fast,delay:i*20,easing:MO.in,fill:"forwards"}).finished.catch(()=>{}))).then(done);
+}
+document.addEventListener("click",e=>{
+  if(!tbm.on||!e.target.closest)return;
+  const o=e.target.closest("#tbMenu .tbm-opt");
+  if(o){const it=tbm.items[+o.dataset.tbi];tbMenuClose(false,false,true);if(it)it.go();return}
+  if(e.target.closest("[data-tbx]"))tbMenuClose();
+});
+document.addEventListener("keydown",e=>{
+  if(!tbm.on)return;
+  const os=[...document.querySelectorAll("#tbMenu .tbm-opt")],i=os.indexOf(document.activeElement);
+  const mv=j=>{e.preventDefault();e.stopPropagation();const o=os[(j+os.length)%os.length];if(o)o.focus({preventScroll:true})};
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();tbMenuClose()}
+  else if(e.key==="Tab"){e.preventDefault();tbMenuClose()}
+  else if(e.key==="ArrowDown"||e.key==="ArrowRight")mv(i+1);
+  else if(e.key==="ArrowUp"||e.key==="ArrowLeft")mv(i-1);
+  else if(e.key==="Home")mv(0);else if(e.key==="End")mv(os.length-1);
+},true);
+addEventListener("resize",()=>tbMenuClose(true));
 function tabGo(k){Sfx.play("tab");if(setOpen)closeSettings();if(notiOpen){closeNoti(false,k);return}setSection(k)}   /* 通知那一頁：按任一分頁＝離開這一頁、到那個分頁（notify.js） */
 function setupTabbar(tb){
   const main=tb.querySelector(".tb-main"),gear=tb.querySelector(".tb-gear"),lensEl=tb.querySelector(".tb-lens");
@@ -218,90 +268,24 @@ function setupTabbar(tb){
   /* 觸控時瀏覽器會先把指標鎖在按下的那顆按鈕；改鎖到整列時，那顆按鈕送出的 lostpointercapture 會冒泡上來，不能當成放開 */
   main.addEventListener("lostpointercapture",e=>{if(e.target===main)dragEnd()});
   addEventListener("pointerup",dragEnd);addEventListener("pointercancel",dragEnd);addEventListener("blur",dragEnd);
-  /* ---------- 翻面換套組（2026-12-06 起；12-07 DievE：直接上滑下滑、不用長按；再改成「整個版子換」＝雙面的板子，不是框裡的圖示換一組；只有兩組以上的單位：config.js 的 EXT_TABS） ----------
-     在分頁列任何地方按下後往「垂直於列」的方向滑（手機往上＝下一組、往下＝上一組；桌面直立列往左＝下一組、往右＝上一組）：
-     移動超過 8px 而且主要是垂直於列的方向＝換組手勢（主要沿著列＝原本的拖鏡片）。整塊分頁列（外框、分頁、鏡片一起）像一塊雙面板跟著手指翻（手機繞水平軸、桌面繞直立軸，
-     每滑 1px 轉 1.8°），翻過 90° 那一刻背面就是另一組（換上那一組的分頁、鏡片先藏著（visibility，不等淡出））；沒有下一組的方向最多翹 25°（橡皮筋）。
-     放開時翻過 60°、或快速甩一下＝翻完（約 0.42 秒、最後輕微回彈），畫面到那一組上次停的分頁（第一次＝第一格），鏡片在新的那一格放大淡入；不夠就翻回原面。
-     滑的時候整條列微微浮起（.stacking）、旁邊出現每組一個小點。桌面另外可以在列上捲滑鼠滾輪換組（往下＝下一組）。
-     只動 rotate（獨立屬性，不碰鏡片動畫在寫的 transform／scale）；減少動態時直接換 */
-  const FLIP_PX=1.8;
-  let stk=null,dotT=0,wheelAcc=0,wheelT=0;
-  const perp=e=>isRail()?e.clientX:e.clientY,along=e=>isRail()?e.clientY:e.clientX;
+  /* ---------- 長按分頁浮出選項（2026-12-13 DievE：取代翻面換套組；選項見下面的 tbMenuItems） ----------
+     按住有選項的那一格 0.45 秒、手指沒移動超過 8px＝浮出（按在鏡片那一格時放掉拖鏡片）；放開時不算點那一格（tbNoClick）。
+     滑鼠右鍵、手機瀏覽器自己的長按（contextmenu）也一樣浮出 */
+  let hold=null;
+  const holdOff=()=>{if(hold){clearTimeout(hold.t);hold=null}};
   main.addEventListener("pointerdown",e=>{
-    if(e.button>0||stk&&stk.on||SUITES().length<2||!e.target.closest(".tb-tabs"))return;
-    stk={id:e.pointerId,p0:perp(e),a0:along(e),on:false,th:0,dir:0,to:-1,lp:perp(e),lt:performance.now(),vel:0};
+    holdOff();const b=e.button>0?null:e.target.closest(".tab");if(!b||!tbMenuItems(b.dataset.tab).length)return;
+    hold={id:e.pointerId,x:e.clientX,y:e.clientY,k:b.dataset.tab,t:setTimeout(()=>{const h=hold;hold=null;if(!h)return;
+      if(lens.drag){lens.drag=null;tb.classList.remove("dragging");tabEls().forEach(x=>x.classList.remove("hov"));lens.off.t=0;lens.val.t=Math.round(lens.val.x);lensRelease();tbKick()}
+      tbNoClick=Infinity;tbMenuOpen(h.k)},450)};
   });
-  function stkStart(k){
-    k.on=true;
-    if(lens.drag){lens.drag=null;tb.classList.remove("dragging");tabEls().forEach(b=>b.classList.remove("hov"));lens.off.t=0;lens.val.t=Math.round(lens.val.x)}   /* 按在鏡片那一格：放掉拖鏡片 */
-    tabTip();lens.press.t=0;lens.sx.t=1;lens.sy.t=1;tbKick();
-    k.cur=suiteOf(curSec);k.n=SUITES().length;k.box=main.querySelector(".tb-tabs");k.lens=main.querySelector(".tb-lens");k.old=k.box.innerHTML;k.oldSig=k.box._sig;k.back=false;
-    if(k.tm)k.tm.cancel();clearTimeout(dotT);tb.classList.remove("dots-show");tb.classList.add("stacking");
-  }
-  /* 板子轉到 th 度（有正負＝往哪邊翻；0～180）：過了 90° 換成背面那一組，畫面上的角度＝th−180（背面朝向看的人，字不會反過來） */
-  function flipTo(k,th){
-    k.th=th;const back=Math.abs(th)>90&&k.to>=0;
-    if(back!==k.back){k.back=back;
-      if(back){k.box.innerHTML=tabBtns(SUITES()[k.to]);k.box._sig="";k.lens.style.visibility="hidden"}
-      else{k.box.innerHTML=k.old;k.box._sig=k.oldSig;k.lens.style.visibility=""}
-      tbGeoDrop()}
-    const shown=back?th-Math.sign(th)*180:th;
-    main.style.rotate=Math.abs(shown)<.05?"":`${isRail()?"y":"x"} ${shown.toFixed(2)}deg`;
-  }
-  /* 手指位移 d（px，垂直於列）→ 角度：往上（桌面往左）＝下一組；手機往上滑＝板子下緣往上翻過來（繞 x 軸正轉），桌面往左＝右緣往左翻過來 */
-  function stkPlace(k,d){
-    const to=d<0?(k.cur+1<k.n?k.cur+1:-1):d>0?(k.cur>0?k.cur-1:-1):-1;
-    if(to!==k.to&&k.back)flipTo(k,0);   /* 翻回原面再換方向 */
-    k.to=to;const sg=isRail()?Math.sign(d):-Math.sign(d);
-    const a=to<0?Math.min(25,Math.abs(d)*.4):Math.min(180,Math.abs(d)*FLIP_PX);
-    flipTo(k,sg*a);
-  }
-  addEventListener("pointermove",e=>{
-    const k=stk;if(!k||e.pointerId!==k.id)return;
-    const dp=perp(e)-k.p0,da=along(e)-k.a0;
-    if(!k.on){
-      if(Math.abs(da)>8&&Math.abs(da)>=Math.abs(dp)){stk=null;return}   /* 沿著列＝拖鏡片（或只是點），不換組 */
-      if(Math.abs(dp)>8&&Math.abs(dp)>Math.abs(da)*1.2){stkStart(k);k.p0+=Math.sign(dp)*8}else return;
-    }
-    const now=performance.now();k.vel=(perp(e)-k.lp)/Math.max(8,now-k.lt);k.lp=perp(e);k.lt=now;
-    stkPlace(k,perp(e)-k.p0);
-  });
-  /* 從目前角度轉到 end（0＝翻回原面、±180＝翻完），用時間補間（過 90° 要換面，CSS 動畫做不到）；最後一成時間輕微超過再回來 */
-  function flipRun(k,end,done){
-    const from=k.th,dur=reduceMotion()?0:Math.max(220,Math.abs(end-from)/180*420),t0=performance.now();
-    const ez=t=>{const c=1.4;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};   /* easeOutBack（輕微回彈） */
-    const step=now=>{const t=dur?Math.min(1,(now-t0)/dur):1;flipTo(k,from+(end-from)*(t<1?ez(t):1));if(t<1)requestAnimationFrame(step);else done()};
-    requestAnimationFrame(step);
-  }
-  function stkCommit(k){
-    const end=Math.sign(k.th||(isRail()?-1:1))*180;
-    flipRun(k,end,()=>{
-      main.style.rotate="";k.lens.style.visibility="";
-      const sus=SUITES(),last=suiteLast[k.to],to=sus[k.to].some(t=>t[0]===last)?last:sus[k.to][0][0];
-      k.box._sig="";tabGo(to);   /* renderTabbar 會照新的那一組重畫分頁、鏡片直接定位到新的那一格 */
-      tb.classList.add("dots-show");dotT=setTimeout(()=>tb.classList.remove("dots-show"),1200);
-      if(!reduceMotion())requestAnimationFrame(()=>requestAnimationFrame(()=>k.lens.animate([{scale:.5,opacity:0},{scale:1,opacity:1}],{duration:340,easing:"cubic-bezier(.2,.9,.25,1.12)"})));
-    });
-  }
-  function stkUp(e){
-    const k=stk;if(!k||e&&e.pointerId!==undefined&&e.pointerId!==k.id)return;stk=null;if(!k.on)return;
-    suppress=true;setTimeout(()=>suppress=false,120);tb.classList.remove("stacking");tbKick();
-    const fling=Math.abs(k.vel)>.35&&k.to>=0&&Math.abs(k.th)>8,go=k.to>=0&&(Math.abs(k.th)>60||fling);
-    if(go)return stkCommit(k);
-    flipRun(k,0,()=>{main.style.rotate="";k.lens.style.visibility=""});
-  }
-  addEventListener("pointerup",stkUp);addEventListener("pointercancel",stkUp);addEventListener("blur",()=>stkUp());
-  /* 桌面：在列上捲滾輪換組（累積 40 才算一次，換完 0.6 秒內不再換；往下＝下一組） */
-  main.addEventListener("wheel",e=>{
-    if(SUITES().length<2||stk)return;e.preventDefault();
-    const now=performance.now();if(now-wheelT<600){wheelAcc=0;return}
-    wheelAcc+=e.deltaY||e.deltaX;if(Math.abs(wheelAcc)<40)return;
-    const k={on:false,th:0,to:-1};stkStart(k);tb.classList.remove("stacking");const d=wheelAcc>0?-1:1;wheelAcc=0;wheelT=now;
-    k.to=d<0?(k.cur+1<k.n?k.cur+1:-1):(k.cur>0?k.cur-1:-1);
-    if(k.to<0){const sg=isRail()?d:-d;flipTo(k,sg*1);flipRun(k,0,()=>{main.style.rotate=""});return}   /* 沒有那一組：不動 */
-    k.th=(isRail()?d:-d)*.1;stkCommit(k);
-  },{passive:false});
+  addEventListener("pointermove",e=>{if(hold&&e.pointerId===hold.id&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>8)holdOff()});
+  const holdUp=()=>{holdOff();if(tbNoClick===Infinity)tbNoClick=performance.now()+150};
+  addEventListener("pointerup",holdUp);addEventListener("pointercancel",holdUp);addEventListener("blur",holdUp);
+  main.addEventListener("contextmenu",e=>{const b=e.target.closest(".tab");if(!b||!tbMenuItems(b.dataset.tab).length)return;e.preventDefault();holdOff();if(!tbm.on)tbMenuOpen(b.dataset.tab)});
+  /* 鍵盤：分頁上按 ContextMenu、Shift+F10，或往列外的方向鍵（手機橫排往上、桌面直排往右） */
+  main.addEventListener("keydown",e=>{const b=e.target.closest&&e.target.closest(".tab");if(!b||!tbMenuItems(b.dataset.tab).length)return;
+    if(e.key==="ContextMenu"||e.key==="F10"&&e.shiftKey||e.key===(isRail()?"ArrowRight":"ArrowUp")){e.preventDefault();tbMenuOpen(b.dataset.tab,true)}});
   /* 設定鍵：LiquidButton */
   gear.addEventListener("pointerdown",e=>{
     if(e.button>0||reduceMotion())return;const g=gearSt;
@@ -321,7 +305,7 @@ document.addEventListener("click",e=>{
   const t=e.target;if(!t.closest)return;
   /* 用滑鼠／手指點的：先放掉焦點，關掉對話框後才不會在按鈕上留下焦點框 */
   const tbBtn=t.closest("#tabbar button");if(tbBtn&&e.detail>0)tbBtn.blur();
-  const tab=t.closest("#tabbar .tab");if(tab){tabTip(tab.dataset.tab);tabGo(tab.dataset.tab);return}
+  const tab=t.closest("#tabbar .tab");if(tab){if(performance.now()<tbNoClick)return;tabTip(tab.dataset.tab);tabGo(tab.dataset.tab);return}   /* 長按浮出選項後放開：不算點這一格 */
   if(t.closest("#setBtn")){
     /* 通知頁開著：把它那一筆瀏覽紀錄直接換成設定（Back.replace），不先 history.back() 再推一筆——非同步的退一筆會跟設定推的那筆打架，紀錄變 null、系統返回直接離站（ui-06 審查 P2-7） */
     if(notiOpen&&!setOpen){Back.replace("noti","settings",i=>closeSettings(i));closeNoti(true)}

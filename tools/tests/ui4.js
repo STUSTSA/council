@@ -158,11 +158,11 @@ const vis=(p,sel)=>p.evaluate(s=>{const e=document.querySelector(s);return !!e&&
     ok(mx.off>0.5&&mx.off<=4.01,`拖過左端：整條列偏移最多 4px（${mx.off.toFixed(2)}）`);
     await c2.b.close()}
 
-  /* 會長室的「會長室」分頁沒有搜尋列 */
+  /* 會長室：即時回報有搜尋列，行事曆分頁沒有（同一個位置換成搜尋事件；2026-12-13 起會長室沒有自己的頁） */
   {const q=await (async()=>{c.q='?d=president';const x=await mk(412,860,'light',true);c.q='';return x})();
-    const a=await vis(q,'#dSearch');await q.evaluate(()=>setSection(EXT_TABS[0][0],{instant:true}));await q.waitForTimeout(400);const bb=await vis(q,'#dSearch');
+    const a=await vis(q,'#dSearch');await q.evaluate(()=>setSection('cal',{instant:true}));await q.waitForTimeout(400);const bb=await vis(q,'#dSearch');
     const en=await q.evaluate(()=>$('#dhEn').textContent);
-    ok(a&&!bb&&en==='PRESIDENT',`會長室：即時回報有搜尋列、自己的分頁沒有（${a} ${bb}），英文小標 ${en}`);
+    ok(a&&!bb&&en==='PRESIDENT',`會長室：即時回報有搜尋列、行事曆分頁沒有（${a} ${bb}），英文小標 ${en}`);
     await q.context().close()}
   {c.q='?d=fruit';const q=await mk(412,860,'light',true);c.q='';
     ok(await q.evaluate(()=>$('#dhEn').textContent===''&&$('#dhEn').hidden&&$('#dhName').textContent==='水果部'),'對照表上沒有的部門（水果部）：不放英文小標');
