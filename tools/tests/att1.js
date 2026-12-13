@@ -302,6 +302,9 @@ const upload=async(p,name,buffer)=>{const [fc]=await Promise.all([p.waitForEvent
   const um=await list('attendanceMembers');
   ok(um.length===n0+3&&um.some(m=>m.name==='新部長'&&m.dept==='行銷部'&&m.role==='部長'&&m.active===true&&m.updatedBy===eUid)&&um.some(m=>m.name==='學權人'&&m.dept==='權益部')&&um.some(m=>m.name==='<u>甲</u>'&&m.dept==='財務部')&&um.find(m=>m.id===hua).role==='次長'&&um.find(m=>m.id===lin).role==='部長'&&um.filter(m=>m.active===true).map(m=>m.name).sort().join()===['<u>甲</u>','新部長','學權人','林昱辰','黃柏叡'].sort().join()&&um.length===n0+3&&(await list('attendanceRecords')).length>0,'確定：新增 3 人、黃柏叡職稱改成次長、檔案裡沒有的人停用（文件與點名紀錄都還在）');
   ok(await pe.evaluate(()=>atRank('次長')<atRank('部員')&&atParse('權益部 次長 王小明').rows[0].role==='次長'),'「次長」：排在部員前面、貼上名單也認得');
+  ok(await pe.evaluate(()=>atRank('會長')<atRank('副會長')&&atRank('副會長')<atRank('部長')&&atRank('部長')<atRank('副部長')&&atRank('副部長')<atRank('部員')&&atRank('學生會會長')===0),'職位順序：會長、副會長、部長、副部長、部員（「學生會會長」＝會長）');
+  ok(await pe.evaluate(()=>atDeptOf('會長')==='會長室'&&atDeptOf('副會長')==='會長室'&&atDeptOf('學生會')==='會長室'),'人資名單「隸屬部門」寫會長、副會長、學生會＝會長室');
+  ok(await pe.evaluate(()=>{const r=atParse('會長 張三\n副會長 李四').rows;return r.length===2&&r[0].dept==='會長室'&&r[0].role==='會長'&&r[1].role==='副會長'}),'貼上「會長 姓名」：部門＝會長室、職位＝會長');
   /* CSV（UTF-8 含 BOM、有引號、沒有標題列＝前三欄照 部門、職稱、姓名）；取消＝不寫入 */
   await upload(pe,'名冊.csv',Buffer.from('\ufeff公關部,"部長","逗,號"\r\n公關部,次長,乙\r\n','utf8'));await pe.waitForSelector('#dlgForm [data-act=ok]');
   ok(await pe.evaluate(()=>/新增 2 人：公關部 2/.test($('#dlgForm').textContent)&&/公關部 2/.test($('#dlgForm').textContent)),'CSV：沒有標題列也讀得到 2 人');

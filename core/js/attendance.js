@@ -21,11 +21,16 @@ const AT_ERR={"permission-denied":"沒有權限，沒有變更",unavailable:"沒
 const atMod=()=>storeModLoad("attendance-fs.js","board-attendance-ready","BoardAttendance");
 const atMe=()=>acct.user&&acct.user.uid||"";
 const atSee=()=>CFG.meeting&&fsMode()&&!!atMe()&&((typeof acctSuper==="function"&&acctSuper())||fsWriter());
-const atRank=r=>/^(會長|部長|處長|秘書長|主任)$/.test(r)?0:/^副/.test(r)?1:/長$/.test(r)?2:3;
+/* 職位高低（2026-12-13 DievE：點名沒照職位跟部門分清楚，會長那些也要算）：會長 → 副會長 → 秘書長、處長、部長 → 副處長、副部長 → 次長 → 組長 → 特助、顧問 → 其他（部員、專員…）。
+   前面的「學生會」不算（「學生會會長」＝會長）。會議資料選主席也用這個順序（meeting.js） */
+const AT_RANKS=[/^會長$/,/^副會長$/,/^(秘書長|處長|部長|主任|總召)$/,/^副(秘書長|處長|部長|主任|總召)$/,/(次長|執行長)$/,/組長$/,/(特助|顧問)$/];
+const atRank=r=>{r=String(r||"").replace(/^學生會/,"");const i=AT_RANKS.findIndex(x=>x.test(r));return i<0?AT_RANKS.length:i};
+const atLead=m=>atRank(m.role)<AT_RANKS.length;   /* 幹部（有職位的）；其餘＝部員 */
 const atSess=()=>AT.sessions.find(s=>s.id===AT.sel)||null;
-/* 名單排序：部門照看板的部門順序，同部門部長、副部長、其他 */
+/* 名單排序：會長室、秘書處在最前面，其他部門照看板的部門順序；同部門照職位高低（atRank）、再照姓名 */
+const AT_FIRST=["會長室","秘書處"];
 function atSorted(all){
-  const order=(window.BOARD_DEPTS||[]).map(d=>d.name),di=n=>{const i=order.indexOf(n);return i<0?99:i};
+  const ds=(window.BOARD_DEPTS||[]).map(d=>d.name),order=[...AT_FIRST.filter(n=>ds.includes(n)),...ds.filter(n=>!AT_FIRST.includes(n))],di=n=>{const i=order.indexOf(n);return i<0?99:i};
   return AT.members.filter(m=>all||m.active).sort((a,b)=>di(a.dept)-di(b.dept)||atRank(a.role)-atRank(b.role)||a.name.localeCompare(b.name,"zh-Hant"));
 }
 async function atLoad(){
@@ -53,7 +58,7 @@ function atHTML(){
   if(!act.length)return `<p class="sub at-st">還沒有名冊。上傳試算表（三欄：部門、職稱、姓名），或貼上名單、一筆一筆新增。</p><div class="at-bar">${atAddBtns}</div>`;
   const s=atSess(),md=d=>esc(d.slice(5).replace("-","/"));
   return (s&&s.date!==today()?`<button type="button" class="at-row at-back" data-at="today">正在看 ${md(s.date)} 的點名<small>回今天 ›</small></button>`:"")
-    +atTopHTML(act)+atGroups(act).map(g=>`<section class="at-g" data-d="${esc(g.dept)}">${atGroupHead(g)}<div class="at-grid">${g.ms.map(atTileHTML).join("")}</div></section>`).join("")+atFootHTML(act);
+    +atTopHTML(act)+atGroups(act).map(g=>`<section class="at-g" data-d="${esc(g.dept)}">${atGroupHead(g)}${atTiers(g.ms,atTileHTML)}</section>`).join("")+atFootHTML(act);
 }
 /* 點名頁的幾塊（點一個人之後只換這幾塊，人的按鈕原地換樣式，換色才有過渡；atPatch） */
 function atTopHTML(act){
@@ -62,6 +67,9 @@ function atTopHTML(act){
     +`<div class="at-prog" aria-hidden="true">${seg("on",c.present)}${seg("lv",c.leave)}${seg("ab",c.absent)}${seg("no",c.none)}</div>`
     +(c.none===n?`<p class="at-hint">點一下＝出席　長按＝選請假、缺席</p>`:"")+`</div>`;
 }
+/* 一個部門裡分兩排：幹部（有職位的）在上、部員在下；兩種都有才標小字（只有幹部或只有部員就不標） */
+const atTiers=(ms,tile)=>{const a=ms.filter(atLead),b=ms.filter(m=>!atLead(m)),grid=xs=>`<div class="at-grid">${xs.map(tile).join("")}</div>`;
+  return a.length&&b.length?`<p class="at-sub">幹部</p>${grid(a)}<p class="at-sub">部員</p>${grid(b)}`:grid(ms)};
 const atGroupHead=g=>atHead(g,g.ms.filter(m=>AT.recs[m.id]==="present").length+"/"+g.ms.length);
 const atTileCls=m=>{const st=AT.recs[m.id];return "at-m"+(st?" "+AT_CL[st]:"")};
 const atTileLabel=m=>{const st=AT.recs[m.id];return `${m.role} ${m.name}：${st?AT_LB[st]:"還沒點"}`};
@@ -97,7 +105,7 @@ function atPastHTML(){
 }
 /* 名冊頁：全部的人（含停用），點人編輯 */
 function atRosterHTML(){
-  return `<div class="at-bar">${atAddBtns}</div>`+atGroups(atSorted(true)).map(g=>atHead(g,g.ms.length)+`<div class="at-grid">${g.ms.map(m=>`<button type="button" class="at-m${m.active?"":" off"}" data-at="edit1" data-id="${esc(m.id)}" aria-label="編輯 ${esc(m.role)} ${esc(m.name)}"><span class="nm">${esc(m.name)}<small>${esc(m.role)}</small></span>${m.active?"":"<i>停用中</i>"}</button>`).join("")}</div>`).join("");
+  return `<div class="at-bar">${atAddBtns}</div>`+atGroups(atSorted(true)).map(g=>atHead(g,g.ms.length)+atTiers(g.ms,m=>`<button type="button" class="at-m${m.active?"":" off"}" data-at="edit1" data-id="${esc(m.id)}" aria-label="編輯 ${esc(m.role)} ${esc(m.name)}"><span class="nm">${esc(m.name)}<small>${esc(m.role)}</small></span>${m.active?"":"<i>停用中</i>"}</button>`)).join("");
 }
 /* 還沒點的人：「其餘都出席」的對象 */
 const atRest=()=>atSorted().filter(m=>!AT.recs[m.id]);
@@ -133,7 +141,8 @@ function renderAttendance(force){
   const nb=p.querySelector("[data-at=nav]");nb.disabled=!AT.members;nb.textContent=AT.page===""?"管理":AT.page==="menu"?"‹ 回點名":"‹ 管理";
 }
 /* 認部門：系統裡的部門名稱；前兩個字一樣且是「部、處、室」結尾也算；學生會習慣的別名（學權部＝權益部） */
-const AT_ALIAS={"學權部":"權益部","學生權益部":"權益部"};
+/* 會長、副會長：人資名單的「隸屬部門」常直接寫「會長」「副會長」或「學生會」，都算會長室（2026-12-13 DievE：會長那些也要算） */
+const AT_ALIAS={"學權部":"權益部","學生權益部":"權益部","會長":"會長室","副會長":"會長室","正副會長":"會長室","學生會":"會長室","學生會會長":"會長室","學生會副會長":"會長室","會本部":"會長室"};
 function atDeptOf(x){
   const dn=(window.BOARD_DEPTS||[]).map(d=>d.name);x=AT_ALIAS[x]||x;
   return dn.find(d=>d===x)||(/[部處室]$/.test(x)&&dn.find(d=>d.slice(0,2)===x.slice(0,2)))||"";
@@ -146,7 +155,8 @@ function atParse(txt){
     const di=ps.findIndex(x=>atDeptOf(x));
     if(di<0||ps.length<2){if(!/部門|單位|姓名/.test(line))skip++;return}
     const dept=atDeptOf(ps[di]),rest=ps.filter((_,k)=>k!==di),
-      ri=rest.findIndex(x=>/(會長|部長|處長|次長|秘書長|主任|組長|部員|幹部|特助|專員|組員|委員)$/.test(x)),role=ri>=0?rest[ri]:"部員",name=rest.filter((_,k)=>k!==ri)[0];
+      ri=rest.findIndex(x=>/(會長|部長|處長|次長|秘書長|主任|組長|部員|幹部|特助|專員|組員|委員|顧問)$/.test(x)),
+      role=ri>=0?rest[ri]:/^(學生會)?(副?會長)$/.test(ps[di])?ps[di].replace(/^學生會/,""):"部員",name=rest.filter((_,k)=>k!==ri)[0];   /* 「會長 張思筠」：部門欄就是職位 */
     if(!name){skip++;return}rows.push({dept,role,name:name.slice(0,30)});
   });
   return {rows,skip};
