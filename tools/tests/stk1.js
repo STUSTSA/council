@@ -18,12 +18,12 @@ const swipe=async(p,d,steps=10)=>{const r=await ctr(p);await p.mouse.move(r.x,r.
   await p.mouse.up();await p.waitForTimeout(900);return st};
 /* 1 一般部門 */
 {const p=await open('rights',390,844,true);
- ok(await tabs(p)==='live,done,progress'&&!(await p.$('#tabbar .tb-dots')),'權益部：只有一組（即時回報、完成紀錄、進度），沒有小點');
- await swipe(p,-60);ok(await p.evaluate(()=>curSec)==='live'&&await tabs(p)==='live,done,progress','權益部：長按往上滑不換組');
+ ok(await tabs(p)==='live,done,progress,cal'&&!(await p.$('#tabbar .tb-dots')),'權益部：只有一組（即時回報、完成紀錄、進度、行事曆），沒有小點');
+ await swipe(p,-60);ok(await p.evaluate(()=>curSec)==='live'&&await tabs(p)==='live,done,progress,cal','權益部：長按往上滑不換組');
  ok(p.errs.length===0,'權益部沒有錯誤 '+p.errs.join('|'));await p.close()}
 /* 2、3 秘書處手機 */
 {const p=await open('secretariat',390,844,true);
- const t0=await tabs(p);ok(t0==='live,done,progress','秘書處第一組跟各部門一樣三格（完成紀錄自己一格，2026-12-07）：'+t0);
+ const t0=await tabs(p);ok(t0==='live,done,progress,cal','秘書處第一組跟各部門一樣四格（完成紀錄自己一格，2026-12-07；行事曆 2026-12-13）：'+t0);
  const st=await swipe(p,-60);ok(st.s&&st.dots==='1','直接往上滑（不用長按）：滑的時候列浮起、小點出現');
  ok(/^x /.test(st.rot||''),'滑到一半：整塊分頁列繞水平軸翻（雙面板）：'+st.rot);
  if(out)await p.screenshot({path:out+'/秘書處_手機_點名.png'});

@@ -118,8 +118,10 @@ const SHELL_HTML=`<div class="pager" id="pager">
             </div>
           </aside>
         </div>
-        <!-- 通知與行事曆（DESIGN-next 第九節）：標題列的通知鈕進到這一頁（不是工具列的分頁，鏡片留在原分頁）；內容由 notify.js 的 renderNoti 畫 -->
-        <div class="sgroup sg-noti" data-sec="noti" id="notiPage" role="region" aria-label="通知與行事曆"></div>
+        <!-- 行事曆分頁（工具列的「行事曆」，各部門都有）：今日／明日、行事曆、撞期分析與約時間；內容由 notify.js 的 renderCal 畫 -->
+        <div class="sgroup sg-cal" data-sec="cal" id="calPage" role="region" aria-label="行事曆"></div>
+        <!-- 通知（DESIGN-next 第九節）：標題列的通知鈕進到這一頁（不是工具列的分頁，鏡片留在原分頁），只有清點；內容由 notify.js 的 renderNoti 畫 -->
+        <div class="sgroup sg-noti" data-sec="noti" id="notiPage" role="region" aria-label="通知"></div>
       </div>
       </div></div>
     </div>

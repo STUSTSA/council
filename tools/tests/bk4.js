@@ -25,8 +25,8 @@ for(const [w,h,touch] of [[412,880,true],[1300,860,false]]){
   for(const k of ['report','log','team','labels','backup']){
     await tap('#setBtn');if(!await p.$(`#setOv [data-set=${k}]`)){await tap('#setBtn');continue}
     await tap(`#setOv [data-set=${k}]`);await unwind('設定→'+k)}
-  /* 通知與行事曆 */
-  await tap('#notiBtn');await unwind('通知與行事曆');
+  /* 通知（2026-12-13 起只有清點；行事曆是工具列的分頁） */
+  await tap('#notiBtn');await unwind('通知');
   /* 進度：議題詳情 */
   await tap('#tabbar [data-tab=progress]');
   if(await p.$('#pvGantt [data-issue], #pvGantt [data-gi]')){await tap('#pvGantt [data-issue], #pvGantt [data-gi]');await unwind('進度議題詳情')}

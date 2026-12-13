@@ -139,11 +139,13 @@ const CALC=async(calc,a,b,c3,cands,dpr)=>calc.evaluate(async([a,b,c3,cands,dpr])
       await measure(p,'即時回報卡片編輯',tag);
       await p.keyboard.press('Escape');await W(900);
       await p.evaluate(()=>{const b=document.querySelector('#evDetail [data-lcback]');b&&b.click()});await W(1000);
-      if(await tap(p,'#notiBtn')){await W(1500);await measure(p,'通知頁',tag);
-        await p.evaluate(()=>{const s=document.querySelector('#notiPage .cal-mon');s&&s.scrollIntoView({block:'center'})});await W(500);await measure(p,'通知頁行事曆',tag);
-        await p.evaluate(()=>{const s=document.querySelector('#notiPage');s&&s.scrollTo&&s.scrollTo(0,0);scrollTo(0,0)});await W(400);
-        if(await tap(p,'#notiPage .nd-card.today')){await W(1500);await measure(p,'今日層',tag);await p.keyboard.press('Escape');await W(1100)}
-        await p.keyboard.press('Escape');await W(1100)}
+      if(await tap(p,'#notiBtn')){await W(1500);await measure(p,'通知頁',tag);await p.keyboard.press('Escape');await W(1100)}
+      /* 2026-12-13：今日／明日與行事曆是工具列的「行事曆」分頁 */
+      if(await tap(p,'#tabbar .tab[data-tab="cal"]')){await W(1500);await measure(p,'行事曆分頁',tag);
+        await p.evaluate(()=>{const s=document.querySelector('#calPage .cal-mon');s&&s.scrollIntoView({block:'center'})});await W(500);await measure(p,'行事曆分頁月曆',tag);
+        await p.evaluate(()=>scrollTo(0,0));await W(400);
+        if(await tap(p,'#calPage .nd-card.today')){await W(1500);await measure(p,'今日層',tag);await p.keyboard.press('Escape');await W(1100)}
+        await tap(p,'#tabbar .tab[data-tab="live"]');await W(1100)}
       if(await tap(p,'#setBtn')){await W(1300);await measure(p,'設定',tag);
         if(w<700&&await tap(p,'#setOv [data-set="tags"],#setOv [data-set]')){await W(1200);await measure(p,'設定子頁',tag);await tap(p,'.dh-home');await W(900)}
         await p.evaluate(()=>{if(setOpen)closeSettings(true)});await W(700)}
