@@ -1,8 +1,8 @@
-/* 核心｜通知與行事曆（DESIGN-next 第九節；ui-06 起是部門內的一頁 #notiPage，不再是全畫面疊層）
-   - 標題列的通知鈕進到這一頁（shell.js 的 .layout 裡的 .sg-noti；換的動畫跟換分頁同一套，render.js 的 secSwap）。
+/* 核心｜通知（清點）與行事曆（DESIGN-next 第九節；2026-12-13 DievE：時間跟通知拆開來）
+   - 通知頁 #notiPage：標題列的通知鈕進到這一頁（shell.js 的 .layout 裡的 .sg-noti；換的動畫跟換分頁同一套，render.js 的 secSwap），只有「清點」（已過期、本週到期）。
      標題列、工具列留在原地，工具列的鏡片留在原本的分頁（這一頁不是工具列的分頁）；沒有搜尋列、沒有新增圓鈕。
      返回原分頁：再按通知鈕、Esc、系統返回鍵（打開時推一筆瀏覽紀錄）；按工具列任一分頁＝到那個分頁。
-   - 由上到下：今日／明日 → 清點區（已過期、本週到期）→ 行事曆。
+   - 行事曆分頁 #calPage（工具列的「行事曆」，各部門都有；.sg-cal）：今日／明日 → 行事曆（模式、海報月曆、那一天的清單與「+ 新增行程」、撞期分析與約時間、會長預約）。
    - 本部門的事＝還沒結案的即時回報上記錄的時間（ev.times）。不推播，只在看板裡顯示。 */
 let notiOpen=false;
 const WD="日一二三四五六";
@@ -12,7 +12,7 @@ function notiItems(s,dept){
   (s.events||[]).filter(e=>!e.doneAt).forEach(e=>(e.times||[]).forEach(t=>{if(!t.start)return;
     const d=t.start.slice(0,10),en=(t.end||"").slice(0,10),b=(e.blocks||[]).find(x=>x.timeId===t.id);
     const pj=dept==="events"&&e.issueId?((s.issues||[]).find(i=>i.id===e.issueId)||{}).title||"":"";   /* 活動部：這張卡片掛在哪個專案底下（行事曆的膠囊標出來） */
-    out.push({pj,key:`${dept}:t:${t.id}`,evId:e.id,tid:t.id,done:!!(b&&b.check),date:d,end:en&&en>d?en:"",time:t.start.slice(11,16),etime:(t.end||"").slice(11,16),title:t.label||"（未命名）",place:t.place||"",ev:e.name||"",dept})}));
+    out.push({pj,key:`${dept}:t:${t.id}`,evId:e.id,staff:e.staff||[],tid:t.id,done:!!(b&&b.check),date:d,end:en&&en>d?en:"",time:t.start.slice(11,16),etime:(t.end||"").slice(11,16),title:t.label||"（未命名）",place:t.place||"",ev:e.name||"",dept})}));
   return out.sort(byWhen);
 }
 const byWhen=(a,b)=>(a.date+a.time).localeCompare(b.date+b.time);
@@ -48,7 +48,7 @@ function dayWhen(x,d){
 /* 一張卡片：大日期、今日／明日、星期；下面只放一項最該先看的事（標題最多兩行、換行平均；小字＝當天開始的時刻、多天的「到 M/D」，沒有就不寫），
    右下角一個數字＝當天總件數；沒有事＝一條短細線（不寫數字）。挑的順序：當天開始、有時刻的最早一筆；沒有就挑最近到期（結束日或當天）的。
    不寫地點、所屬即時回報、「第 k／N 天」（那些在今日層與行事曆看得到）。
-   今日＝主要動作色（--pri）底；點今日＝放大成全螢幕的「今日」層（openToday），點明日＝行事曆選到那一天（notiOpenDay） */
+   今日＝主要動作色（--pri）底；點今日＝放大成全螢幕的「今日」層（openToday），點明日＝行事曆選到那一天（calOpenDay）。在行事曆分頁的最上面 */
 const daySub=x=>[x.place,x.ev].filter(Boolean).join("・");
 const dayNote=(x,d)=>[x.date===d&&x.time?x.time:"",x.end?`到 ${nmd(x.end)}`:""].filter(Boolean).join("・");
 const dayPick=(xs,d)=>{const tm=xs.filter(x=>x.date===d&&x.time).sort((a,b)=>a.time.localeCompare(b.time))[0];
@@ -64,15 +64,15 @@ function dayCardHTML(d,lab,cls,list){
 
 /* ---------- 行事曆（DESIGN-next 第九節「海報月曆」） ----------
    一個行事曆的狀態（calState）：month（YYYY-MM）、day（選到的日期，預設今天）、pop（月份選單開著）、mode（顯示哪一類）、oth（「其他」勾的部門）。
-   通知頁一份（NOTI）；畫在哪裡：通知頁＝#notiPage（renderNoti），別的地方用 calMount（host._cal 指回狀態，點擊由下面的監聽找到它）。
+   部門看板一份（DCAL）；畫在哪裡：行事曆分頁＝#calPage（renderCal），別的地方用 calMount（host._cal 指回狀態，點擊由下面的監聽找到它）。
    海報月曆：超大月份數字加英文縮寫、右上兩行年份；週一開頭、上面一排 MON–SUN；日期只有數字、沒有格線；
    月曆上不寫字：單天的事＝日期下一顆小點、跨天＝橫跨那幾天的細線（兩端圓點），同一週撞在一起的往下排一層（每層 9px）；
    跨週（或跨月）的那一端沒有圓點、線畫到那一格的邊緣（.cont-l／.cont-r），在某一週只佔一格時也是半條線、不會跟單天的小點混在一起；
    選到的日期＝選中色實心圓（直徑 40）、今天＝焦點色粗體；底下一行「部門・學生會」。
    點日期：下面的清單換成那一天（舊的原地淡出、新的一列一列浮上來，calAfter）；右上的月份鈕點開選月份（自製選單，Esc、點外面關） */
 const MON_EN=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
-function calState(pub){const t=today();return {pub:!!pub,month:t.slice(0,7),day:t,pop:false,mode:pub?"all":"mine",oth:[],q:"",find:false,fp:[],fpn:1,host:null}}
-const NOTI=calState(false),CALS=[NOTI];
+function calState(pub){const t=today();return {pub:!!pub,month:t.slice(0,7),day:t,pop:false,mode:pub?"all":"mine",oth:[],q:"",find:false,fp:[],host:null}}
+const DCAL=calState(false),CALS=[DCAL];
 /* 清單換內容的判斷：模式、勾的部門、月份、那一天 */
 const calKey=c=>[c.mode,c.oth.join(","),c.day,c.find?"f"+c.fp.join("+"):""].join("|");
 function posterHTML(c,list,ov){
@@ -82,7 +82,7 @@ function posterHTML(c,list,ov){
   const body=weeks.map(w=>{
     const lo=Math.max(1,w[0]),hi=Math.min(dim,w[6]),a=ds(lo),b=ds(hi);
     const nums=w.map(n=>{if(n<1||n>dim)return `<span class="pc-d pc-pad" aria-hidden="true"></span>`;const d=ds(n),k=list.filter(x=>covers(x,d)).length,om=ov&&ov.get(d)||0;
-      return `<button type="button" class="pc-d${d===t?" is-today":""}${d===c.day?" sel":""}${k||om?" has":""}" data-calday="${d}" aria-label="${fmt(d)}${k?`，${k} 件`:""}${om?`，重疊 ${ovHours(om)} 小時`:""}" aria-pressed="${d===c.day}"><span class="pc-n num">${n}</span>${om?`<i class="pc-m" style="--f:${(om/(OV1-OV0)).toFixed(3)}" aria-hidden="true"></i>`:""}</button>`}).join("");
+      return `<button type="button" class="pc-d${d===t?" is-today":""}${d===c.day?" sel":""}${k||om?" has":""}" data-calday="${d}" aria-label="${fmt(d)}${k?`，${k} 件`:""}${om?`，撞期 ${ovHours(om)} 小時`:""}" aria-pressed="${d===c.day}"><span class="pc-n num">${n}</span>${om?`<i class="pc-m" style="--f:${(om/(OV1-OV0)).toFixed(3)}" aria-hidden="true"></i>`:""}</button>`}).join("");
     const lanes=[];
     const evs=list.filter(x=>x.date<=b&&(x.end||x.date)>=a).map(x=>{
       const cl=x.date<a,cr=(x.end||x.date)>b,s=cl?lo:+x.date.slice(8),e=cr?hi:+(x.end||x.date).slice(8),i0=w.indexOf(s),i1=w.indexOf(e);
@@ -107,7 +107,7 @@ function calListHTML(c,r){
   const body=xs.length?xs.map(x=>x.kind==="bk"?bkEv(x):`<div class="cal-ev"><div class="ce-t"><b class="num">${nmd(d)}</b><span class="num">${esc(calWhen(x))}</span></div>${ck(x)?`<div class="ce-n ck${x.done?" done":""}"><label class="fld-check"><input type="checkbox" data-calck="${esc(x.evId)}" data-caltid="${esc(x.tid)}"${x.done?" checked":""} aria-label="完成"></label><span>${esc(x.title)}</span></div>`:`<div class="ce-n${x.done?" done":""}">${esc(x.title)}</div>`}
       <div class="ce-b">${x.place?`<span class="ce-pl">${ico("pin","solo")}${esc(x.place)}</span>`:""}<span class="ce-k${calKind(c,x)}">${esc(calPill(c,x))}</span></div></div>`).join("")
     :r.loading?`<p class="cal-none">讀取中…</p>`:r.err?`<p class="cal-none">${esc(r.err)}</p>`:`<p class="cal-none num">${nmd(d)}</p>`;
-  return `<div class="cal-list" data-callist="${esc(calKey(c))}" aria-live="polite">${body}</div>`;
+  return `<div class="cal-list" data-callist="${esc(calKey(c))}" aria-live="polite">${body}${calAddOk(c)?`<button type="button" class="cal-add" data-caladd>${ico("plus","solo")}新增行程</button>`:""}</div>`;
 }
 /* 月份選單：那個學年（8 月起算）的 12 個月 */
 function calMonths(c){const [y,mo]=c.month.split("-").map(Number),y0=mo>=8?y:y-1;return Array.from({length:12},(_,i)=>{const mm=(7+i)%12+1;return `${mm>=8?y0:y0+1}-${pad(mm)}`})}
@@ -128,7 +128,7 @@ const projItems=is=>(is||[]).filter(i=>/^\d{4}-\d\d-\d\d/.test(i.start||"")).map
   return {key:`proj:${i.id}`,date:d,end:en>d?en:"",time:"",etime:"",title:i.title||"（未命名）",place:"",ev:"",dept:"events",kind:"act"}});
 const calOthers=()=>(window.BOARD_DEPTS||[]).filter(d=>d.id!==CFG.deptId&&d.id!=="president");
 function calKeys(c){
-  if(c.find)return c.fp.filter(id=>id&&id!==CFG.deptId).map(id=>"dept:"+id);   /* 找重疊：只讀選到的兩個部門（自己的用已載入的看板） */
+  if(c.find)return c.fp.filter(k=>!k.startsWith(FP_M)&&k!==CFG.deptId).map(id=>"dept:"+id);   /* 撞期分析：只讀選到的部門（自己的部門與專員用已載入的看板） */
   const sc=s=>storeScopeOn()?[`${c.pub?"pub":"scope"}:${s}:${c.month}`]:[];
   if(c.pub)return c.mode==="act"?[...sc("all-activity"),...calProjKeys(c)]:c.mode==="meet"?sc("all-meeting"):[...sc("all-activity"),...sc("all-meeting"),...calProjKeys(c)];
   if(c.mode==="pres")return CFG.deptId==="president"?[]:["dept:president"];
@@ -158,10 +158,10 @@ function calLoad(c){
     else if(k===CAL_PROJ)p=storeDeptIssues("events").then(docs=>({items:projItems(docs)}));
     else{const [kind,s,m]=k.split(":"),a=StoreMap.parseTaipei(addDays(m+"-01",-31)),b=StoreMap.parseTaipei(ym(new Date(+m.slice(0,4),+m.slice(5,7),1))+"-01");
       p=storeScopeEvents(s,a.ms,b.ms,{pub:kind==="pub"}).then(docs=>({items:scopeItems(docs,s==="all-meeting"?"meet":"act")}))}
-    p.catch(e=>{if(!k.startsWith("dept:"))fsReadErr("行事曆 "+k,e);return {items:[],err:!k.startsWith("dept:")&&e&&e.code==="permission-denied"?"登入後才看得到":STORE_XERR(e)}}).then(   /* 活動、會議不是「某個部門搬家」：沒權限只說要登入 */v=>{CAL_DATA.set(k,{...v,at:Date.now()});CALS.forEach(x=>{if(calKeys(x).includes(k)&&(x!==NOTI||notiOpen))calPaint(x)})});
+    p.catch(e=>{if(!k.startsWith("dept:"))fsReadErr("行事曆 "+k,e);return {items:[],err:!k.startsWith("dept:")&&e&&e.code==="permission-denied"?"登入後才看得到":STORE_XERR(e)}}).then(   /* 活動、會議不是「某個部門搬家」：沒權限只說要登入 */v=>{CAL_DATA.set(k,{...v,at:Date.now()});CALS.forEach(x=>{if(calKeys(x).includes(k)&&(x!==DCAL||typeof secShown==="function"&&secShown()==="cal"))calPaint(x)})});
   });
 }
-/* 重新打開通知頁時：超過 5 分鐘或讀失敗的丟掉重讀 */
+/* 進到行事曆分頁時：超過 5 分鐘或讀失敗的丟掉重讀 */
 function calStale(){CAL_DATA.forEach((v,k)=>{if(!v.loading&&(v.err||Date.now()-v.at>3e5))CAL_DATA.delete(k)})}
 /* ---------- 搜尋事件（DESIGN.md「行事曆」）：在已載入的行事曆資料裡找關鍵字 ----------
    範圍＝本部門（看板）＋ CAL_DATA 裡已讀進來的（勾過的部門、會長室、活動、會議；公共版只有 pub: 開頭的）；不另外去讀。
@@ -189,59 +189,111 @@ function calGo(c,key){
   calLoad(c);calPaint(c);
   calHost(c)?.querySelector(".cal-list")?.scrollIntoView({block:"nearest",behavior:reduceMotion()?"auto":"smooth"});
 }
-/* ---------- 找重疊（DESIGN.md「行事曆」）：選兩個部門，兩邊都標記了的時間 ----------
+/* ---------- 撞期分析與約時間（DESIGN.md「行事曆」；2026-12-13 DievE：工具列的行事曆分頁專做約時間與完整的事項衝突分析） ----------
+   標題列右邊的圓鈕（.cal-fb）切到這個模式：模式切換換成一排膠囊，可以勾好幾個「對象」：各部門、本部門的專員（對象代號＝部門代號，專員是 "m:"＋成員 id）。
    只算有時刻的時間標記（單天：開始～結束，沒寫結束算 1 小時）；跨天的算那幾天 08–22 整段；只有日期、沒有時刻的不算。每天看 08:00–22:00。
-   資料＝本部門用已載入的看板、別的部門用 calLoad 讀（跟「其他」同一份 CAL_DATA，只讀選到的兩個、讀過不重讀） */
-const OV0=480,OV1=1320,ovMin=t=>+t.slice(0,2)*60+ +t.slice(3,5),ovHM=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`,ovHours=m=>(m/60).toFixed(1).replace(".0","");
+   撞期＝同一段時間至少兩個對象都有事，而且是兩件以上不同的事（同一件事同時算在部門與它的專員身上，不算撞）。
+   月曆：有撞期的那天日期下一條短條（.pc-m，填滿的比例＝撞期時數／14 小時）。下面＝選到那一天：每個對象一條時間軸（有事＝實心、撞期＝整格淡底加上緣一條焦點色）、
+   撞期的時段與撞到的事（哪個對象的哪件事）、大家都有空的時段（30 分鐘以上，約時間用）、這個月撞期的日子（點了跳到那一天）。
+   資料＝本部門與專員用已載入的看板、別的部門用 calLoad 讀（跟「其他」同一份 CAL_DATA，只讀選到的、讀過不重讀） */
+const OV0=480,OV1=1320,OV_FREE=30,ovMin=t=>+t.slice(0,2)*60+ +t.slice(3,5),ovHM=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`,ovHours=m=>(m/60).toFixed(1).replace(".0","");
 const ovMerge=xs=>xs.map(([a,b])=>[Math.max(OV0,a),Math.min(OV1,b)]).filter(([a,b])=>b>a).sort((p,q)=>p[0]-q[0]).reduce((o,x)=>{const z=o[o.length-1];if(z&&x[0]<=z[1])z[1]=Math.max(z[1],x[1]);else o.push(x.slice());return o},[]);
-const ovBusy=(items,d)=>ovMerge(items.filter(x=>covers(x,d)).map(x=>x.end?[OV0,OV1]:x.time?[ovMin(x.time),x.etime&&x.etime>x.time?ovMin(x.etime):ovMin(x.time)+60]:[0,0]));
-function ovDay(a,b,d){const A=ovBusy(a,d),B=ovBusy(b,d),out=[];let i=0,j=0;
-  while(i<A.length&&j<B.length){const s=Math.max(A[i][0],B[j][0]),e=Math.min(A[i][1],B[j][1]);if(e>s)out.push([s,e]);if(A[i][1]<B[j][1])i++;else j++}
-  return {A,B,out}}
-const calFindData=id=>id===CFG.deptId?{items:notiMine()}:CAL_DATA.get("dept:"+id)||{loading:true};
-function calFind(c){
-  let loading=false;const errs=[],its=c.fp.map(id=>{const v=calFindData(id);if(v.loading)loading=true;else if(v.err)errs.push(`${deptName(id)}：${v.err}`);return v.items||[]}),byDay=new Map();
-  if(!loading&&!errs.length&&c.fp.length>1){const [y,mo]=c.month.split("-").map(Number),dim=new Date(y,mo,0).getDate();
-    for(let n=1;n<=dim;n++){const d=`${c.month}-${pad(n)}`,t=ovDay(its[0],its[1],d).out.reduce((s,[a,b])=>s+b-a,0);if(t)byDay.set(d,t)}}
-  return {its,loading,errs,byDay};
+const ovSpan=x=>x.end?[OV0,OV1]:x.time?[ovMin(x.time),x.etime&&x.etime>x.time?ovMin(x.etime):ovMin(x.time)+60]:null;
+const ovBusy=(items,d)=>ovMerge(items.filter(x=>covers(x,d)).map(ovSpan).filter(Boolean));
+const FP_M="m:";
+const fpName=k=>k.startsWith(FP_M)?staffName(k.slice(FP_M.length))||"專員":deptName(k);
+/* 可以勾的對象：所有部門，加上本部門卡片上出現過的專員（還沒結案的卡片；叫得出名字的才列） */
+function fpAll(){
+  const ms=new Set();notiMine().forEach(x=>(x.staff||[]).forEach(id=>ms.add(id)));
+  return [...(window.BOARD_DEPTS||[]).map(d=>d.id),...[...ms].filter(id=>staffName(id)&&staffName(id)!==STAFF_GONE).map(id=>FP_M+id)];
 }
-/* 那一天：08–22 的時間軸，上半實心＝第一個部門有事、下半外框＝第二個部門有事，重疊＝整格淡底加上緣一條焦點色；下面列出確切時段 */
+const fpItems=k=>k.startsWith(FP_M)?{items:notiMine().filter(x=>(x.staff||[]).includes(k.slice(FP_M.length)))}:k===CFG.deptId?{items:notiMine()}:CAL_DATA.get("dept:"+k)||{loading:true};
+/* 一天：每個對象的忙碌時段（busy）、撞期的段落（hit：起訖、撞到的事 on＝[{p 第幾個對象, x 事件}]）、大家都有空的段落（free，30 分鐘以上） */
+function fpDay(f,d){
+  const segs=[];
+  f.its.forEach((xs,p)=>xs.forEach(x=>{if(!covers(x,d))return;const s=ovSpan(x);if(!s)return;const a=Math.max(OV0,s[0]),b=Math.min(OV1,s[1]);if(b>a)segs.push({a,b,p,x})}));
+  const cuts=[...new Set([OV0,OV1,...segs.flatMap(s=>[s.a,s.b])])].sort((m,n)=>m-n),hit=[],free=[];
+  for(let i=0;i<cuts.length-1;i++){
+    const a=cuts[i],b=cuts[i+1],on=segs.filter(s=>s.a<=a&&s.b>=b);
+    if(!on.length){const z=free[free.length-1];if(z&&z[1]===a)z[1]=b;else free.push([a,b]);continue}
+    if(new Set(on.map(s=>s.p)).size<2||new Set(on.map(s=>s.x.key)).size<2)continue;
+    const z=hit[hit.length-1];
+    if(z&&z.b===a){z.b=b;on.forEach(s=>{if(!z.on.some(o=>o.p===s.p&&o.x.key===s.x.key))z.on.push({p:s.p,x:s.x})})}
+    else hit.push({a,b,on:on.map(s=>({p:s.p,x:s.x}))});
+  }
+  return {busy:f.its.map(xs=>ovBusy(xs,d)),hit,free:free.filter(([a,b])=>b-a>=OV_FREE)};
+}
+function calFind(c){
+  let loading=false;const errs=[],its=c.fp.map(k=>{const v=fpItems(k);if(v.loading)loading=true;else if(v.err)errs.push(`${fpName(k)}：${v.err}`);return v.items||[]}),byDay=new Map(),f={its,loading,errs,byDay};
+  if(!loading&&!errs.length&&c.fp.length>1){const [y,mo]=c.month.split("-").map(Number),dim=new Date(y,mo,0).getDate();
+    for(let n=1;n<=dim;n++){const d=`${c.month}-${pad(n)}`,t=fpDay(f,d).hit.reduce((s,h)=>s+h.b-h.a,0);if(t)byDay.set(d,t)}}
+  return f;
+}
+/* 那一天的分析（月曆下面）：時間軸只給看（aria-hidden），撞期與有空的時段另外列成文字 */
 function calFindHTML(c,f){
   const d=c.day,pc=v=>((v-OV0)/(OV1-OV0)*100).toFixed(2)+"%",bar=(k,[a,b])=>`<i class="${k}" style="left:${pc(a)};width:calc(${pc(b)} - ${pc(a)})"></i>`;
   let body;
   if(f.loading)body=`<p class="cal-none">讀取中…</p>`;
   else if(f.errs.length)body=`<p class="cal-none">${esc(f.errs.join("；"))}</p>`;
-  else if(f.its.length<2)body=`<p class="cal-none">再選一個部門</p>`;
-  else{const r=ovDay(f.its[0],f.its[1],d),tot=r.out.reduce((s,[a,b])=>s+b-a,0);
-    body=`<div class="fnd"><div class="fnd-h"><b class="num">${nmd(d)}</b><small>週${WD[pd(d).getDay()]}</small><span class="fnd-t num">${ovHours(tot)}<small>小時重疊</small></span></div>
-      <div class="fnd-k">${c.fp.map((id,i)=>`<span><i class="fnd-pm ${i?"b":"a"}"></i>${esc(deptName(id))}</span>`).join("")}</div>
-      <div class="fnd-ax num" aria-hidden="true">${[8,10,12,14,16,18,20,22].map(h=>`<span style="left:${pc(h*60)}">${h}</span>`).join("")}</div>
-      <div class="fnd-tr" aria-hidden="true">${r.out.map(x=>bar("o",x)).join("")}${r.A.map(x=>bar("a",x)).join("")}${r.B.map(x=>bar("b",x)).join("")}</div>
-      <div class="fnd-r">${r.out.length?r.out.map(([a,b])=>`<span class="num">${ovHM(a)}–${ovHM(b)}</span>`).join(""):`<span class="none num">沒有重疊</span>`}</div></div>`}
+  else if(f.its.length<2)body=`<p class="cal-none">再選一個對象</p>`;
+  else{const r=fpDay(f,d),tot=r.hit.reduce((s,h)=>s+h.b-h.a,0),days=[...f.byDay.keys()];
+    body=`<div class="fnd"><div class="fnd-h"><b class="num">${nmd(d)}</b><small>週${WD[pd(d).getDay()]}</small><span class="fnd-t num">${ovHours(tot)}<small>小時撞期</small></span></div>
+      <div class="fnd-ax num" aria-hidden="true"><span></span><span class="fnd-axs">${[8,10,12,14,16,18,20,22].map(h=>`<span style="left:${pc(h*60)}">${h}</span>`).join("")}</span></div>
+      <div class="fnd-ps">${c.fp.map((k,i)=>`<div class="fnd-p"><span class="fnd-pn">${esc(fpName(k))}</span><div class="fnd-tr" aria-hidden="true">${r.hit.map(h=>bar("o",[h.a,h.b])).join("")}${r.busy[i].map(x=>bar("a",x)).join("")}</div></div>`).join("")}</div>
+      <h4 class="fnd-sh">撞期<span class="num">${r.hit.length}</span></h4>
+      ${r.hit.length?`<ul class="fnd-cl">${r.hit.map(h=>`<li><b class="num">${ovHM(h.a)}–${ovHM(h.b)}</b><span class="fnd-its">${h.on.map(o=>`<span class="fnd-it"><i>${esc(fpName(c.fp[o.p]))}</i>${esc(o.x.title)}</span>`).join("")}</span></li>`).join("")}</ul>`:`<p class="fnd-none">沒有撞期</p>`}
+      <h4 class="fnd-sh">大家都有空</h4>
+      <div class="fnd-r">${r.free.length?r.free.map(([a,b])=>`<span class="num">${ovHM(a)}–${ovHM(b)}</span>`).join(""):`<span class="none">沒有 30 分鐘以上的空檔</span>`}</div>
+      ${days.length?`<h4 class="fnd-sh">本月撞期的日子<span class="num">${days.length}</span></h4><div class="fnd-days">${days.map(x=>`<button type="button" class="cal-chip" data-calgoday="${x}" aria-pressed="${x===d}"><span class="num">${nmd(x)}</span></button>`).join("")}</div>`:""}</div>`}
   return `<div class="cal-list cal-find" data-callist="${esc(calKey(c))}" aria-live="polite">${body}</div>`;
 }
 function calFindToggle(c){
   c.find=!c.find;
-  if(c.find&&c.fp.length<2){const own=CFG.deptId,ids=(window.BOARD_DEPTS||[]).map(x=>x.id);c.fp=[own,ids.includes("president")&&own!=="president"?"president":ids.find(x=>x!==own)].filter(Boolean)}
+  if(c.find&&!c.fp.length){const own=CFG.deptId,ids=(window.BOARD_DEPTS||[]).map(x=>x.id);c.fp=[own,ids.includes("president")&&own!=="president"?"president":ids.find(x=>x!==own)].filter(Boolean)}
   calLoad(c);calPaint(c);
 }
-function calFindPick(c,id){if(c.fp.includes(id))return;c.fp[c.fpn]=id;c.fpn=1-c.fpn;calLoad(c);calPaint(c)}
+function calFindPick(c,k){c.fp=c.fp.includes(k)?c.fp.filter(x=>x!==k):[...c.fp,k];calLoad(c);calPaint(c)}
 function calModesHTML(c){
   if(!c.pub&&projCur())return "";   /* 專案頁：行事曆只有這個專案的時間，不放範圍切換（本部門、會長室、活動、會議、其他） */
   const ms=c.pub?CAL_PMODES:CAL_MODES;
   return `<div class="cal-modes"${c.find?" hidden":""}><div class="cal-seg lseg glass" role="tablist" aria-label="行事曆範圍"><span class="lseg-lens" aria-hidden="true"></span>${ms.map(([k,t])=>`<button type="button" role="tab" data-k="${k}" aria-selected="${c.mode===k}">${t}</button>`).join("")}</div></div>
-    ${c.find?`<div class="cal-oth cal-fp" role="group" aria-label="選兩個部門">${(window.BOARD_DEPTS||[]).map(d=>{const k=c.fp.indexOf(d.id);return `<button type="button" class="cal-chip" role="checkbox" data-calfp="${esc(d.id)}" aria-checked="${k>=0}">${k>=0?`<i class="fnd-pm ${k?"b":"a"}"></i>`:""}${esc(d.name)}</button>`}).join("")}</div>`:""}
+    ${c.find?`<div class="cal-oth cal-fp" role="group" aria-label="撞期分析的對象">${fpAll().map(k=>`<button type="button" class="cal-chip${k.startsWith(FP_M)?" m":""}" role="checkbox" data-calfp="${esc(k)}" aria-checked="${c.fp.includes(k)}">${k.startsWith(FP_M)?ico("people","solo"):""}${esc(fpName(k))}</button>`).join("")}</div>`:""}
     ${!c.pub&&!c.find&&c.mode==="other"?`<div class="cal-oth" role="group" aria-label="其他部門">${calOthers().map(d=>`<button type="button" class="cal-chip" role="checkbox" data-caloth="${esc(d.id)}" aria-checked="${c.oth.includes(d.id)}">${esc(d.name)}</button>`).join("")}</div>`:""}`;
 }
 function calMode(c,k){if(c.mode===k)return;c.mode=k;calLoad(c);calPaint(c)}
+/* ---------- 新增行程（2026-12-13 DievE 同意）：月曆點一天 →「+ 新增行程」→ 直接打名稱、日期、時刻 ----------
+   存成一個時間行（ev.times 一筆＋連到它的核取行，跟卡片時間頁新增的一樣，live.js 的 lvAddTime）：放進新的卡片（卡片名稱＝行程名稱；專案頁掛在這個專案底下），或選一張還沒結案的卡片。
+   只有本部門的行事曆、可以編輯的人看得到（會長室在「會長室」模式也有，那就是自己的行事曆）。寫入經 settingSave（跟清點的「完成」同一條） */
+const calAddOk=c=>c===DCAL&&!c.pub&&!c.find&&canEdit()&&(c.mode==="mine"||c.mode==="pres"&&CFG.deptId==="president");
+async function calAdd(c){
+  if(!calAddOk(c))return;
+  if(editing&&!(await lvEndEdit()))return;   /* 編輯中的卡片先存好（跟通知鈕一樣） */
+  const open=state.events.filter(e=>!e.doneAt&&inProj(e)),parts=o=>evTimeParts({label:o.label,sd:o.sd,st:o.st,ed:"",et:o.et});
+  const v=await ask("新增行程",[{name:"label",label:"名稱",value:""},{name:"sd",label:"日期",type:"date",value:c.day},
+    {name:"st",label:"開始時刻",type:"time",value:""},{name:"et",label:"結束時刻",type:"time",value:""},
+    {name:"to",label:"放在",type:"select",value:"new",options:[["new","新的卡片"],...open.map(e=>[e.id,e.name||"（未命名）"])]}],{
+    validate:o=>{const r=parts(o);if(r.msg)return r.msg;if(o.to==="new")return "";
+      const ev=state.events.find(e=>e.id===o.to);if(!ev||ev.doneAt)return "這張卡片已經結案或刪除，請選別張";
+      if(ev.blocks.length>=StoreMap.BLK_MAX)return `這張卡片已經有 ${StoreMap.BLK_MAX} 行，請選別張或新的卡片`}});
+  if(!v)return;
+  const r=parts(v);if(r.msg)return;
+  const ok=await settingSave(()=>{
+    let ev=v.to!=="new"&&state.events.find(e=>e.id===v.to&&!e.doneAt);
+    if(v.to!=="new"&&!ev)return false;
+    if(!ev){ev={id:uid("e"),name:v.label,desc:"",blocks:[],createdAt:today(),staff:[],links:[],times:[],round:1,touched:[],...(projCur()?{issueId:PROJ_ID}:{})};state.events.push(ev)}
+    if(ev.blocks.length>=StoreMap.BLK_MAX)return false;
+    const t={id:uid("t"),label:v.label,start:r.start,end:r.end,place:"",toIssue:false};
+    (ev.times=ev.times||[]).push(t);ev.blocks.push({id:uid("b"),text:"",check:false,timeId:t.id});evTouch(ev);kpSync(ev)},"已新增行程");
+  if(ok){const m=v.sd.slice(0,7);c.day=v.sd;if(m!==c.month){c.month=m;calLoad(c)}calPaint(c)}
+}
 function calOth(c,id){c.oth=c.oth.includes(id)?c.oth.filter(x=>x!==id):[...c.oth,id];calLoad(c);calPaint(c)}
-/* 一個行事曆的 HTML（通知頁的 renderNoti 跟 calMount 共用） */
+/* 一個行事曆的 HTML（行事曆分頁的 renderCal 跟 calMount 共用） */
 function calHTML(c){
   const f=c.find?calFind(c):null,r=f?{xs:[]}:calItems(c),m=c.month,id=c.pub?"calPubH":"calH";
   return `<section class="cal${c.pub?" pub":""}" aria-labelledby="${id}"><div class="cal-top">
     <div class="cal-h"><h3 class="sec-h" id="${id}" data-en="${c.pub?"STUSTSA CALENDAR":"CALENDAR"}">${c.pub?"全會行事曆":"行事曆"}</h3>
-      ${c.pub||projCur()?"":`<button type="button" class="cal-fb" data-calfind aria-pressed="${c.find}" aria-label="找重疊時間">${ico("both","solo")}</button>`}<span class="cal-mp"><button type="button" class="cal-mon" data-calmon aria-haspopup="listbox" aria-expanded="${c.pop}"><span class="num">${+m.slice(5)}</span> 月${ico("down","solo")}</button>${c.pop?calPopHTML(c):""}</span></div>
-    ${c===NOTI?"":`<label class="dsearch cal-q"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="搜尋事件" aria-label="搜尋事件" aria-controls="${id}Res" data-calq value="${esc(c.q)}"><button type="button" class="ds-x" data-calqx aria-label="清除搜尋"${c.q?"":" hidden"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></label>`}
+      ${c.pub||projCur()?"":`<button type="button" class="cal-fb" data-calfind aria-pressed="${c.find}" aria-label="撞期分析與約時間">${ico("both","solo")}</button>`}<span class="cal-mp"><button type="button" class="cal-mon" data-calmon aria-haspopup="listbox" aria-expanded="${c.pop}"><span class="num">${+m.slice(5)}</span> 月${ico("down","solo")}</button>${c.pop?calPopHTML(c):""}</span></div>
+    ${c===DCAL?"":`<label class="dsearch cal-q"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="搜尋事件" aria-label="搜尋事件" aria-controls="${id}Res" data-calq value="${esc(c.q)}"><button type="button" class="ds-x" data-calqx aria-label="清除搜尋"${c.q?"":" hidden"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></label>`}
     <div class="cal-res" id="${id}Res" data-calres aria-live="polite">${calResHTML(c)}</div>
     ${calModesHTML(c)}
     ${!c.find&&!c.pub&&c.mode==="pres"?bkNoteHTML():""}
@@ -249,7 +301,7 @@ function calHTML(c){
     ${f?calFindHTML(c,f):calListHTML(c,r)}</section>`;
 }
 /* 重畫一個行事曆（原位更新）。清單換了內容（calKey 不同）：舊的留一個分身原地淡出、新的一列一列浮上來 */
-const calHost=c=>c===NOTI?$("#notiPage"):c.host;
+const calHost=c=>c===DCAL?$("#calPage"):c.host;
 function calSwapPrep(host){const l=host&&host.querySelector(".cal-list");return l&&l.offsetParent&&!reduceMotion()?{key:l.dataset.callist,ghost:l.cloneNode(true),r:l.getBoundingClientRect()}:null}
 function calAfter(c,host,sw){
   host.dataset.calhost="";host._cal=c;
@@ -261,7 +313,7 @@ function calAfter(c,host,sw){
   par.append(g);const rm=()=>g.remove();g.animate([{opacity:1},{opacity:0}],{duration:MO.fast,easing:MO.in,fill:"forwards"}).finished.then(rm,rm);
   [...l.children].slice(0,12).forEach((x,i)=>x.animate([{opacity:0,transform:"translateY(12px)"},{opacity:1,transform:"none"}],{duration:MO.base+80,delay:60+i*40,easing:"cubic-bezier(.25,1.12,.4,1)",fill:"backwards"}));
 }
-function calPaint(c){if(c===NOTI){renderNoti();return}const h=c.host;if(!h)return;const sw=calSwapPrep(h);morphTo(h,calHTML(c));calAfter(c,h,sw)}
+function calPaint(c){if(c===DCAL){renderCal();return}const h=c.host;if(!h)return;const sw=calSwapPrep(h);morphTo(h,calHTML(c));calAfter(c,h,sw)}
 /* 公共版（主頁的全會行事曆，第 7 步接上）：在 host 裡畫一份 pub 的行事曆（全部／活動／會議；沒有今日／明日與逾期），回傳它的狀態。
    拿掉之前呼叫 calUnmount(host)：從 CALS 移除（不再接讀取完成的重畫、點擊、Esc）、拆掉模式切換的 LiquidSeg（視窗 resize 監聽）、清空 host */
 function calMount(host){
@@ -269,7 +321,7 @@ function calMount(host){
   const c=calState(true);c.host=host;CALS.push(c);calLoad(c);calPaint(c);return c;
 }
 function calUnmount(host){
-  const c=host&&host._cal;if(!c||c===NOTI)return;
+  const c=host&&host._cal;if(!c||c===DCAL)return;
   const i=CALS.indexOf(c);if(i>=0)CALS.splice(i,1);
   host.querySelector(".cal-seg")?._seg?.destroy();
   c.host=null;c.pop=false;delete host._cal;delete host.dataset.calhost;host.replaceChildren();
@@ -308,15 +360,16 @@ document.addEventListener("click",e=>{
   const qx=t.closest("[data-calqx]");if(qx){c.q="";host.querySelector("[data-calq]").value="";calQ(c,host);host.querySelector("[data-calq]").focus({preventScroll:true});return}
   const go=t.closest("[data-calgo]");if(go){calGo(c,go.dataset.calgo);return}
   if(t.closest("[data-calfind]")){calFindToggle(c);return}
+  if(t.closest("[data-caladd]")){calAdd(c);return}
   const fp=t.closest("[data-calfp]");if(fp){calFindPick(c,fp.dataset.calfp);return}
 });
-function calQ(c,host){const r=host.querySelector("[data-calres]"),x=c===NOTI?$("#calBarX"):host.querySelector("[data-calqx]");if(r)r.innerHTML=calResHTML(c);if(x)x.hidden=!c.q}
-/* 通知頁的搜尋列在固定區（shell.js 的 #dSearchCal）、不在卡片裡：輸入、清除、Esc 都在這裡接到 NOTI */
-function calBarSync(){const i=$("#calBarQ"),x=$("#calBarX");if(i&&i.value!==NOTI.q)i.value=NOTI.q;if(x)x.hidden=!NOTI.q}
+function calQ(c,host){const r=host.querySelector("[data-calres]"),x=c===DCAL?$("#calBarX"):host.querySelector("[data-calqx]");if(r)r.innerHTML=calResHTML(c);if(x)x.hidden=!c.q}
+/* 行事曆分頁的搜尋列在固定區（shell.js 的 #dSearchCal）、不在卡片裡：輸入、清除、Esc 都在這裡接到 DCAL */
+function calBarSync(){const i=$("#calBarQ"),x=$("#calBarX");if(i&&i.value!==DCAL.q)i.value=DCAL.q;if(x)x.hidden=!DCAL.q}
 (()=>{const i=$("#calBarQ");if(!i)return;
-  i.addEventListener("input",()=>{NOTI.q=i.value;const h=$("#notiPage");if(h)calQ(NOTI,h)});
-  i.addEventListener("keydown",e=>{if(e.key!=="Escape"||!NOTI.q)return;e.preventDefault();e.stopImmediatePropagation();NOTI.q="";i.value="";const h=$("#notiPage");if(h)calQ(NOTI,h)},true);
-  $("#calBarX").addEventListener("click",e=>{e.preventDefault();NOTI.q="";i.value="";const h=$("#notiPage");if(h)calQ(NOTI,h);i.focus({preventScroll:true})});
+  i.addEventListener("input",()=>{DCAL.q=i.value;const h=$("#calPage");if(h)calQ(DCAL,h)});
+  i.addEventListener("keydown",e=>{if(e.key!=="Escape"||!DCAL.q)return;e.preventDefault();e.stopImmediatePropagation();DCAL.q="";i.value="";const h=$("#calPage");if(h)calQ(DCAL,h)},true);
+  $("#calBarX").addEventListener("click",e=>{e.preventDefault();DCAL.q="";i.value="";const h=$("#calPage");if(h)calQ(DCAL,h);i.focus({preventScroll:true})});
 })();
 document.addEventListener("input",e=>{const i=e.target.closest&&e.target.closest("[data-calq]");if(!i)return;const host=i.closest("[data-calhost]"),c=host&&host._cal;if(!c)return;c.q=i.value;calQ(c,host)});
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||!e.target.closest||!e.target.closest("[data-calq]"))return;const i=e.target,host=i.closest("[data-calhost]"),c=host&&host._cal;if(!c||!c.q)return;e.preventDefault();e.stopImmediatePropagation();c.q="";i.value="";calQ(c,host)},true);
@@ -327,47 +380,11 @@ document.addEventListener("keydown",e=>{
   const os=[...(calHost(c)?.querySelectorAll(".cal-pop [data-calset]")||[])],i=os.indexOf(document.activeElement),k={ArrowRight:1,ArrowDown:3,ArrowLeft:-1,ArrowUp:-3}[e.key];
   if(k&&i>=0){e.preventDefault();os[Math.max(0,Math.min(os.length-1,i+k))].focus()}
 },true);
-/* 這一頁的內容：今日／明日、清點區、行事曆 */
-/* 手機（640px 以下）：通知頁＝四張疊卡（今日、明日、清點、行事曆），跟完成紀錄的週疊卡同一個元件與動作引擎（core/js/wallet.js；.hm-wal／.hm-wc）：
-   拖、甩、點露出的一條叫到焦點；點焦點卡進內容（今日＝今日層、明日＝行事曆選到明天、清點、行事曆＝各自一頁，有返回）。電腦版照舊（今日明日卡、清點、行事曆一頁排開）。 */
-const NOTIPH=matchMedia("(max-width:640px)");
-let notiWal=null,notiSig="",notiFoc=0;
-const notiStack=()=>NOTIPH.matches&&!NOTI.view;
-function notiCards(){
-  const list=notiMine(),t=today(),t2=addDays(t,1),cnt=d=>list.filter(x=>covers(x,d)).length,wd=d=>`週${WD[pd(d).getDay()]}`;
-  return [{k:"today",en:"TODAY",nm:"今日",sub:`${fmt(t)} ${wd(t)}`,n:cnt(t)},
-    {k:"tomorrow",en:"TOMORROW",nm:"明日",sub:`${fmt(t2)} ${wd(t2)}`,n:cnt(t2)},
-    {k:"tally",en:"CHECKLIST",nm:"清點",sub:"逾期與待辦",n:notiTodoItems().length},
-    {k:"cal",en:"CALENDAR",nm:"行事曆",sub:`${NOTI.month.slice(0,4)} 年 ${+NOTI.month.slice(5)} 月`,n:list.filter(x=>x.date.slice(0,7)===NOTI.month).length}];
-}
-function notiStackHTML(cs){
-  return `<nav class="hm-wal wks-wal noti-wal" id="notiWal" data-own-gesture aria-label="通知">${cs.map((c,i)=>`<button type="button" class="hm-wc" data-i="${i}" data-k="${c.k}" tabindex="-1" aria-label="${esc(c.nm)}，${esc(c.sub)}，${c.n} 件"><span class="hm-tt"><i class="hm-en">${c.en}</i><b class="hm-nm">${c.nm}</b><span class="wks-r num">${esc(c.sub)}</span></span><b class="hm-n num">${c.n}</b></button>`).join("")}</nav>`;
-}
-function notiWalOff(){if(notiWal){cancelAnimationFrame(notiWal.raf);notiWal.raf=0;notiWal.d=null}notiSig=""}
-/* 進內容／回疊卡：view＝null（疊卡）、"tally"、"cal"；返回走瀏覽紀錄（跟完成紀錄的週頁一樣） */
-function notiViewShow(v){
-  if(v===NOTI.view)return;const was=NOTI.view;NOTI.view=v;
-  if(v&&!was)Back.opened("notiview",()=>notiViewShow(null));else if(!v&&was)Back.closed("notiview");
-  renderNoti();const sc=pageSc();if(sc)sc.scrollTop=0;
-  if(typeof pvIn==="function"&&$("#notiPage"))pvIn($("#notiPage"));
-}
-function notiEnter(i){
-  const k=(notiCards()[i]||{}).k;
-  if(k==="today"){const c=$("#notiWal .hm-wc.on")||$("#notiWal .hm-wc");setTimeout(()=>{if(notiOpen)openToday(c)},0)}
-  else if(k==="tomorrow"){const c=$("#notiWal .hm-wc.on")||$("#notiWal .hm-wc");setTimeout(()=>{if(notiOpen)openToday(c,addDays(today(),1))},0)}   /* 明日跟今日同一種展開（卡片長成全螢幕的清單） */
-  else if(k==="tally")notiViewShow("tally");
-  else if(k==="cal")notiViewShow("cal");
-}
-NOTIPH.addEventListener("change",()=>{if(NOTI.view){NOTI.view=null;Back.closed("notiview")}notiWalOff();renderNoti()});
-function notiInner(){
+/* 行事曆分頁的內容：今日／明日、行事曆（手機由上到下；桌面左右兩欄，board.css「行事曆分頁」段） */
+function calPageInner(){
   const list=notiMine(),t=today();
-  if(NOTIPH.matches){
-    if(NOTI.view==="tally")return `<div class="noti-l">${tallyHTML()||'<p class="cal-none">沒有待清點的項目</p>'}</div>`;
-    if(NOTI.view==="cal")return `<div class="noti-r">${calHTML(NOTI)}</div>`;
-  }
-  return `<div class="noti-l"><div class="noti-days">${dayCardHTML(t,"今日","today",list)}${dayCardHTML(addDays(t,1),"明日","",list)}</div>
-    ${tallyHTML()}</div>
-    <div class="noti-r">${calHTML(NOTI)}</div>`;
+  return `<div class="calp-l"><div class="noti-days">${dayCardHTML(t,"今日","today",list)}${dayCardHTML(addDays(t,1),"明日","",list)}</div></div>
+    <div class="calp-r">${calHTML(DCAL)}</div>`;
 }
 /* ---------- 清點區（DESIGN.md「通知層」）：還沒勾的時間行集中在這裡，分兩段：已過期、本週到期 ----------
    收的是還沒結案的即時回報上、有開始時間而且核取框還沒勾的時間行；03 以前沒有連到任何一行的舊時間標記（沒有核取框）也收，當作還沒勾。
@@ -409,7 +426,8 @@ function tlRowHTML(x){
     <span class="tl-x"><b>${esc(x.t.label||(x.b&&x.b.text)||x.ev.name||"（未命名）")}</b><small>${sub}</small></span></li>`;
 }
 function tallyHTML(){
-  const xs=notiTodoItems(),ed=canEdit(),u=tlUndoHTML();if(!xs.length&&!u)return "";
+  const xs=notiTodoItems(),ed=canEdit(),u=tlUndoHTML();
+  if(!xs.length&&!u)return `<section class="nt-tally" id="notiTally" aria-labelledby="ntTallyH"><h3 class="sec-h" id="ntTallyH" data-en="CHECKLIST">清點</h3><p class="cal-none">沒有待清點的項目</p></section>`;
   const gs=TL_GROUPS.map(([g,nm])=>{const L=xs.filter(x=>x.g===g);if(!L.length)return "";
     return `<div class="tl-g" data-g="${g}"><h4 class="tl-gh">${nm}<span class="num">${L.length}</span></h4>${g==="late"?tlDeckHTML(L,ed):`<ul class="tl-list">${L.map(x=>tlRowHTML(x)).join("")}</ul>`}</div>`}).join("");
   return `<section class="nt-tally" id="notiTally" aria-labelledby="ntTallyH"><h3 class="sec-h" id="ntTallyH" data-en="CHECKLIST">清點</h3>${gs}${u}</section>`;
@@ -473,12 +491,12 @@ async function notiDone(evId,tid,on=true,cal=false){   /* on＝false：取消勾
       b={id:uid("b"),text:t.label||"",check:true,timeId:tid};ev.blocks.push(b);made=true}
     u={evId,tid,bid:b.id,made};evTouch(ev);kpSync(ev)},on?"已完成":"已取消完成");   /* kpSync＝desc 跟 blocks 對齊並 syncLink；只改 blocks、desc 沒跟上時，firestore 儲存會照舊的 desc 重建、把剛勾的還原 */
   if(!cal)tlUndo=ok&&u?u:null;
-  renderNoti();return ok;
+  renderNoti();renderCal();return ok;
 }
 document.addEventListener("change",async e=>{
   const i=e.target.closest&&e.target.closest("[data-calck]");if(!i)return;
   i.disabled=true;const ok=await notiDone(i.dataset.calck,i.dataset.caltid,i.checked,true);
-  if(ok===false)renderNoti();   /* 沒寫成：框回到實際狀態（存檔失敗的原因由存檔本身提示） */
+  if(ok===false)renderCal();   /* 沒寫成：框回到實際狀態（存檔失敗的原因由存檔本身提示） */
 });
 async function notiUndo(){
   const u=tlUndo;if(!u||!canEdit())return false;tlUndo=null;
@@ -542,7 +560,7 @@ function todayMorph(ov,card,reverse){
 /* 收回卡片的那一刻，卡片接著播收合彈簧剩下的那段（2026-11-06 使用者：復位那一下要明顯縮小再彈回）：
    進度 p≤0 換成卡片的縮放 1+a·p，a 讓最小值剛好 .94（彈回來約 1.01，最後停在 1、速度為 0）；
    起點就是原尺寸，跟底板收到卡片大小的那一格接得上，不會跳一下。
-   手機疊卡的卡片本身帶著疊卡引擎（wallet.js）寫的 transform（明日卡＝往下 102px）：縮放接在它後面，不能蓋掉它，否則彈的那段卡片會跳到最上面、播完才跳回原位（2026-12-06 使用者回報「明日回彈回去會卡」） */
+   卡片本身帶著 transform 時（以前手機通知頁的疊卡）縮放接在它後面，不蓋掉它（2026-12-06 使用者回報「明日回彈回去會卡」） */
 function tdCardLand(card,tail){
   if(!card||!tail||tail.length<3||reduceMotion())return;
   const base=card.style.transform||"",lo=Math.min(...tail),a=lo<0?.06/-lo:0,N=tail.length-1,kf=tail.map((p,i)=>({offset:i/N,transform:`${base} scale(${(1+a*p).toFixed(4)})`}));
@@ -561,27 +579,28 @@ function openToday(card,day){
 }
 function closeToday(instant){
   const ov=$("#todayOv");if(!ov||!todayOpen)return;todayOpen=false;Back.closed("today");Sfx.play("back");
-  const card=ov._card&&ov._card.isConnected?ov._card:$("#notiPage .nd-card.today"),done=()=>{ov.hidden=true;ov.classList.remove("on","off");ov.getAnimations({subtree:true}).forEach(a=>a.cancel());tdCardShow(card,true)};
+  const card=ov._card&&ov._card.isConnected?ov._card:$("#calPage .nd-card.today"),done=()=>{ov.hidden=true;ov.classList.remove("on","off");ov.getAnimations({subtree:true}).forEach(a=>a.cancel());tdCardShow(card,true)};
   if(instant===true||reduceMotion()||!card){done();return}
   ov.getAnimations({subtree:true}).forEach(a=>a.cancel());ov.querySelector(".td-scroll").scrollTo({top:0});
   tdCardShow(card,false);   /* 收合期間卡片藏著（底板收到卡片的位置與圓角時換回卡片，看起來就是同一張；剩下的縮過頭、彈回由卡片接著播） */
   todayMorph(ov,card,true).then(tail=>{done();tdCardLand(card,tail)}).catch(done);
 }
-/* 網址帶 ?noti=pres（首頁下排的「預約會長」）：進看板後等登入與權限就緒，自動打開通知頁、行事曆切到會長室；只做一次 */
-let notiAuto=false;try{notiAuto=new URLSearchParams(location.search).get("noti")==="pres"}catch(_){}
-function notiAutoGo(){if(!notiAuto||notiOpen||deptRO()||!loggedIn())return;notiAuto=false;NOTI.mode="pres";openNoti()}
+/* 網址帶 ?cal=pres（首頁下排的「預約會長」；舊網址 ?noti=pres 也算）：行事曆分頁一開始就在會長室模式（app.js 讓看板從行事曆分頁開始） */
+try{const q=new URLSearchParams(location.search);if(q.get("cal")==="pres"||q.get("noti")==="pres")DCAL.mode="pres"}catch(_){}
+/* 通知頁：只有清點 */
 function renderNoti(){
   const el=$("#notiPage");if(!el||!notiOpen)return;
-  if(notiStack()){   /* 疊卡：張數沒變就不重畫（動作引擎正在寫 transform） */
-    const cs=notiCards(),sig=cs.map(c=>c.k+c.n+c.sub).join("|");
-    if(!(notiSig===sig&&notiWal&&notiWal.nav&&el.contains(notiWal.nav))){
-      if(!notiWal)notiWal=Wallet.make({onShow:i=>{notiFoc=i},onEnter:notiEnter,WU:102,STEP:0,BK:3});
-      cancelAnimationFrame(notiWal.raf);notiWal.raf=0;
-      el.innerHTML=notiStackHTML(cs);notiWal.bind(el.firstChild,notiFoc);notiSig=sig}
-    return}
-  notiWalOff();
-  const sw=calSwapPrep(el);morphTo(el,notiInner());calAfter(NOTI,el,sw);   /* 原位更新（morph.js）：卡片堆、月曆沒變的節點留著 */
+  morphTo(el,tallyHTML());   /* 原位更新（morph.js）：卡片堆沒變的節點留著 */
   tlBind();
+}
+/* 行事曆分頁：在畫面上才畫；這次進來第一次畫時把超過 5 分鐘或讀失敗的行事曆資料重讀（calEnter；換到別的分頁時 calLeave） */
+let calIn=false;
+function calEnter(){calIn=true;calStale();calLoad(DCAL)}
+function calLeave(){calIn=false;DCAL.pop=false}
+function renderCal(){
+  const el=$("#calPage");if(!el||secShown()!=="cal")return;
+  if(!calIn)calEnter();
+  const sw=calSwapPrep(el);morphTo(el,calPageInner());calAfter(DCAL,el,sw);   /* 原位更新：月曆沒變的節點留著 */
 }
 
 /* ---------- 進出這一頁 ----------
@@ -594,7 +613,7 @@ async function openNoti(){
   /* 設定開著（ui-09 起設定開著時標題列的通知鈕按得到）：把設定那一筆瀏覽紀錄直接換成通知頁，不先退一筆再推一筆（跟 nav.js 設定鍵那條同一個做法；ui-09 審查） */
   if(setOpen){Back.replace("settings","noti",i=>closeNoti(i));closeSettings(true)}
   if(HS.q)hsClear();
-  notiOpen=true;Object.assign(NOTI,{month:today().slice(0,7),day:today(),pop:false,view:null});notiWalOff();notiFoc=0;calStale();calLoad(NOTI);
+  notiOpen=true;DCAL.pop=false;
   Back.layers.noti();$("#notiBtn").setAttribute("aria-pressed","true");
   hsBar();renderTabbar();renderNoti();
   secSwap(curSec,"noti",1);
@@ -602,14 +621,14 @@ async function openNoti(){
 /* 關掉：回到原分頁；to＝工具列按的那個分頁（nav.js 的 tabGo）。instant＝直接換（系統返回鍵已經播過動畫、開設定頁、權限變了） */
 function closeNoti(instant,to){
   if(!notiOpen)return;if(!instant)Sfx.play("back");   /* 從工具列換分頁（to）時換頁音先響，這裡不會蓋過 */
-  if(todayOpen)closeToday(true);if(NOTI.view){NOTI.view=null;Back.closed("notiview")}notiOpen=false;NOTI.pop=false;tlUndo=null;Back.closed("noti");$("#notiBtn").setAttribute("aria-pressed","false");
-  if(to&&SECS.includes(to))curSec=to;
-  hsBar();renderTabbar();secSwap("noti",curSec,-1,instant===true);
+  if(todayOpen)closeToday(true);notiOpen=false;tlUndo=null;Back.closed("noti");$("#notiBtn").setAttribute("aria-pressed","false");
+  if(to&&SECS.includes(to)){if(curSec==="cal"&&to!=="cal")calLeave();curSec=to}
+  hsBar();renderTabbar();renderCal();secSwap("noti",curSec,-1,instant===true);
 }
-/* 明日卡片：行事曆選到那一天（換到那個月：要讀那個月的活動、會議，calLoad），捲到行事曆 */
-function notiOpenDay(d){
-  const m=d.slice(0,7);if(m!==NOTI.month){NOTI.month=m;calLoad(NOTI)}calDay(NOTI,d);renderNoti();
-  const c=$("#notiPage .cal");if(c)c.scrollIntoView({block:"start",behavior:reduceMotion()?"auto":"smooth"});
+/* 明日卡片：行事曆選到那一天（換到那個月：要讀那個月的活動、會議，calLoad），捲到那一天的清單 */
+function calOpenDay(d){
+  const m=d.slice(0,7);if(m!==DCAL.month){DCAL.month=m;calLoad(DCAL)}calDay(DCAL,d);renderCal();
+  const c=$("#calPage .cal-list");if(c)c.scrollIntoView({block:"nearest",behavior:reduceMotion()?"auto":"smooth"});
 }
 /* 今日／明日卡片的按壓回饋：按下微縮到 .97、放開略帶回彈地彈回（只動 transform） */
 function ndPress(el,down){
@@ -623,8 +642,8 @@ document.addEventListener("pointerdown",e=>{const c=e.target.closest&&e.target.c
 document.addEventListener("click",e=>{
   const t=e.target;if(!t.closest)return;
   if(t.closest("#notiBtn")){notiOpen?closeNoti():openNoti();return}
+  const card=t.closest("#calPage .nd-card");if(card){const d=card.dataset.nopen,here=()=>secShown()==="cal";if(card.classList.contains("today")){setTimeout(()=>{if(here())openToday(card)},reduceMotion()?0:140);return}setTimeout(()=>{if(here())calOpenDay(d)},reduceMotion()?0:200);return}   /* 等回彈跑一段再換內容，按壓動畫不會被重畫打斷 */
   if(!notiOpen||!t.closest("#notiPage"))return;
-  const card=t.closest(".nd-card");if(card){const d=card.dataset.nopen;if(card.classList.contains("today")){setTimeout(()=>{if(notiOpen)openToday(card)},reduceMotion()?0:140);return}setTimeout(()=>{if(notiOpen)notiOpenDay(d)},reduceMotion()?0:200);return}   /* 等回彈跑一段再換內容，按壓動畫不會被重畫打斷 */
   const g=t.closest("[data-tlgo]");if(g){const c=$('#notiDeck .tl-card[data-i="0"]');if(c)tlFly(c,g.dataset.tlgo);return}
   if(t.closest("[data-tlundo]")){notiUndo();return}
 });

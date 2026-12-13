@@ -1,10 +1,10 @@
-/* ui-06：通知改成部門內的一頁（#notiPage），選擇器 #notiOv → #notiPage。
+/* ui-06：通知改成部門內的一頁（#notiPage），選擇器 #notiOv → #notiPage。2026-12-13：今日／明日卡片搬到工具列的「行事曆」分頁（#calPage），手機也是一般卡片（沒有疊卡）。
    今日層收合（2026-11-06 第二版：自己的欠阻尼彈簧，底板收到卡片大小後由卡片接著縮過頭到 .94、彈回、停在 1）
    與「記住這台裝置」開頁就登入（卡片上的編輯鈕一進來就看得到）。固定 8300 埠 */
 const c=require('./common');(async()=>{const {b,mk,login}=await c.setup();
 for(const [w,h,sc,tc] of [[1300,900,'dark',false],[412,860,'light',true]]){const p=await mk(w,h,sc,tc);
- await p.click('#notiBtn');await p.waitForTimeout(900);
- const CARD=w<640?'#notiWal .hm-wc':'#notiPage .nd-card.today';   /* 手機：通知頁是疊卡（第一張焦點卡＝今日） */
+ await p.click('#tabbar .tab[data-tab="cal"]');await p.waitForTimeout(900);
+ const CARD='#calPage .nd-card.today';
  await p.click(CARD);await p.waitForTimeout(1200);
  console.log(w,'today open',await p.evaluate(()=>todayOpen));
  const t0=Date.now();await p.keyboard.press('Escape');

@@ -11,9 +11,9 @@ const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==
    設定鍵：按下放大 4px、被指標拖著微微偏移與拉伸（tanh 阻尼），放開彈回 */
 let setOpen=false;
 /* 分頁順序（2026-12-06 DievE：完成紀錄排在進度前面）。換分頁的方向（render.js 的 setSection）也照這個順序（各組接在一起算） */
-/* 功能列的套組（2026-12-06 DievE：像手機小工具的「智慧堆疊」）：第一組＝各部門都一樣的即時回報｜完成紀錄｜進度；
+/* 功能列的套組（2026-12-06 DievE：像手機小工具的「智慧堆疊」）：第一組＝各部門都一樣的即時回報｜完成紀錄｜進度｜行事曆（2026-12-13 加，notify.js 的 renderCal）；
    有擴充套組的單位（config.js 的 EXT_TABS：會長室、秘書處）多一組。列上顯示「目前這一頁所在的那一組」，長按功能列再滑＝換組（setupTabbar 的換組手勢） */
-const SUITES=()=>[[["live","即時回報","live"],["done","完成紀錄","done"],["progress",ISS==="專案"?"專案":"進度","progress"]],EXT_TABS].map(g=>g.filter(([k])=>secTab(k))).filter(g=>g.length);
+const SUITES=()=>[[["live","即時回報","live"],["done","完成紀錄","done"],["progress",ISS==="專案"?"專案":"進度","progress"],["cal","行事曆","calendar"]],EXT_TABS].map(g=>g.filter(([k])=>secTab(k))).filter(g=>g.length);
 const suiteOf=k=>Math.max(0,SUITES().findIndex(g=>g.some(t=>t[0]===secOf(k))));
 const TABS=()=>SUITES()[suiteOf(curSec)]||[];
 const suiteLast=[];   /* 每一組上次停的分頁：換回那一組時回到那一頁（第一次＝第一格） */
@@ -176,7 +176,7 @@ function fabClose(now,fromBack){
   Promise.all(os.map((o,i)=>o.animate([{opacity:1,transform:"translateY(0)"},{opacity:0,transform:"translateY(16px)"}],{duration:MO.fast,delay:i*20,easing:MO.in,fill:"forwards"}).finished.catch(()=>{}))).then(done);
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&fabOn){e.preventDefault();e.stopPropagation();fabClose()}},true);
-function tabGo(k){Sfx.play("tab");if(setOpen)closeSettings();if(notiOpen){closeNoti(false,k);return}setSection(k)}   /* 通知與行事曆那一頁：按任一分頁＝離開這一頁、到那個分頁（notify.js） */
+function tabGo(k){Sfx.play("tab");if(setOpen)closeSettings();if(notiOpen){closeNoti(false,k);return}setSection(k)}   /* 通知那一頁：按任一分頁＝離開這一頁、到那個分頁（notify.js） */
 function setupTabbar(tb){
   const main=tb.querySelector(".tb-main"),gear=tb.querySelector(".tb-gear"),lensEl=tb.querySelector(".tb-lens");
   /* 毛玻璃：分頁列、設定鍵各一塊（桌面也一樣，分頁列直立） */
@@ -212,7 +212,7 @@ function setupTabbar(tb){
     const i=Math.round(clampV(lens.val.x,0,d.n-1)),k=tabEls()[i]&&tabEls()[i].dataset.tab;
     lens.vel.t=lens.vel.x;lens.off.t=0;lens.val.t=i;lensRelease();tbKick();
     if(d.moved&&k&&k!==tbActive())setTimeout(()=>tabGo(k),60);
-    else if(!d.moved&&k&&notiOpen)setTimeout(()=>tabGo(k),60);   /* 通知與行事曆那一頁：按鏡片那一格（指標被整列接走，click 不會落在分頁上）＝回到原分頁 */
+    else if(!d.moved&&k&&notiOpen)setTimeout(()=>tabGo(k),60);   /* 通知那一頁：按鏡片那一格（指標被整列接走，click 不會落在分頁上）＝回到原分頁 */
   }
   main.addEventListener("pointerup",dragEnd);main.addEventListener("pointercancel",dragEnd);
   /* 觸控時瀏覽器會先把指標鎖在按下的那顆按鈕；改鎖到整列時，那顆按鈕送出的 lostpointercapture 會冒泡上來，不能當成放開 */

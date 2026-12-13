@@ -16,14 +16,15 @@ module.exports=async({mk,measure,login,tap,W,w,h,scheme,tag,U,ok})=>{
     /* 進度：議題詳情 */
     await p.evaluate(()=>{setSection('progress',{instant:true});const i=document.querySelector('#gantt .g-issue');i&&progShow(i.dataset.jump)});await W(1000);await measure(p,'議題詳情',tag);
     await p.evaluate(()=>{progShow(null)});await W(600);
-    /* 通知與行事曆：找重疊、搜尋、月份清單、各模式、今日層 */
-    if(await tap(p,'#notiBtn')){await W(1500);await measure(p,'通知與行事曆',tag);
-      if(await tap(p,'[data-calfind]')){await W(1500);await measure(p,'找重疊',tag);await tap(p,'[data-calfind]');await W(900)}
+    /* 通知（只有清點）；行事曆分頁：撞期分析、搜尋、月份清單、各模式、今日層（2026-12-13 拆開） */
+    if(await tap(p,'#notiBtn')){await W(1500);await measure(p,'通知',tag);await p.keyboard.press('Escape');await W(1100)}
+    if(await tap(p,'#tabbar .tab[data-tab="cal"]')){await W(1500);await measure(p,'行事曆分頁',tag);
+      if(await tap(p,'[data-calfind]')){await W(1500);await measure(p,'撞期分析',tag);await tap(p,'[data-calfind]');await W(900)}
       if(await tap(p,'[data-calmon]')){await W(900);await measure(p,'月份清單',tag);await tap(p,'[data-calmon]');await W(600)}
       for(const k of await p.$$eval('.cal-seg [data-k]',e=>e.map(x=>x.dataset.k))){await p.evaluate(k=>{const x=document.querySelector(`.cal-seg [data-k="${k}"]`);x&&x.click()},k);await W(1100);await measure(p,'行事曆模式-'+k,tag)}
       await p.fill('#calBarQ','會').catch(()=>{});await W(900);await measure(p,'行事曆搜尋',tag);await p.fill('#calBarQ','').catch(()=>{});await W(500);
-      if(await tap(p,'#notiPage .nd-card.today')){await W(1500);await measure(p,'今日層',tag);await p.keyboard.press('Escape');await W(1100)}
-      await p.keyboard.press('Escape');await W(1100)}
+      if(await tap(p,'#calPage .nd-card.today')){await W(1500);await measure(p,'今日層',tag);await p.keyboard.press('Escape');await W(1100)}
+      await p.evaluate(()=>setSection('live',{instant:true}));await W(900)}
     /* 設定 */
     if(await tap(p,'#setBtn')){await W(1300);await measure(p,'設定',tag);
       const keys=await p.$$eval('#setOv [data-set]',els=>els.map(e=>e.dataset.set));

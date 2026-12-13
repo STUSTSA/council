@@ -18,7 +18,7 @@ const read=p=>p.evaluate(()=>({nm:$('#dhName').textContent,en:$('#dhEn').textCon
     const lg=await p.evaluate(()=>{const l=document.querySelector('.dhead .dh-logo');return {pj:l.classList.contains('dh-pji'),k:l.dataset.k,ico:!!l.querySelector('svg.ico'),dg:!!l.querySelector('.dg')}});
     ok(lg.pj&&lg.k==='flag'&&lg.ico&&!lg.dg,`專案頁標題列是專案自己的圖示（沒挑＝${lg.k}），不是活動部標誌`);
     if(SHOT)await p.screenshot({path:'/mnt/project-files/home-projects/專案頁_電腦.png'});
-    ok(await p.evaluate(()=>SECS.join()==='live,done'&&!document.querySelector('#tabbar [data-sec="progress"],.tb-main [data-sec="progress"]')),'只有即時回報、完成紀錄兩個分頁');
+    ok(await p.evaluate(()=>SECS.join()==='live,done,cal'&&!document.querySelector('#tabbar [data-sec="progress"],.tb-main [data-sec="progress"]')),'只有即時回報、完成紀錄、行事曆三個分頁');
     await S.login(p);await p.waitForTimeout(500);
     const n0=await p.evaluate(()=>state.events.length);
     await p.click('#addEvent').catch(()=>{});await p.waitForTimeout(500);await p.click('[data-fabadd]').catch(()=>{});await p.waitForTimeout(900);
@@ -30,16 +30,16 @@ const read=p=>p.evaluate(()=>({nm:$('#dhName').textContent,en:$('#dhEn').textCon
     if(SHOT){await p.waitForTimeout(3000);await p.screenshot({path:'/mnt/project-files/home-projects/專案頁_手機.png'})};await S.b.close()}
   for(const q of ['?d=events','?d=events&proj=nope']){c.q=q;const S=await c.setup(),p=await S.mk(1366,900,'light',false);const a=await read(p);
     ok(a.nm==='活動部'&&a.live===4&&a.act===4,`${q}：一般的活動部看板（即時回報 ${a.live}、專案 ${a.act}）`);await S.b.close()}
-  /* 通知與行事曆：專案頁只有這個專案的時間、沒有範圍切換與找重疊；活動部自己的行事曆把專案的時間標上專案名稱 */
+  /* 行事曆分頁（2026-12-13 從通知頁拆出來）：專案頁只有這個專案的時間、沒有範圍切換與撞期分析；活動部自己的行事曆把專案的時間標上專案名稱 */
   const seedT=p=>p.evaluate(P=>{const t=today(),a=state.events.find(e=>!e.doneAt&&e.issueId===P),b=state.events.find(e=>!e.doneAt&&!e.issueId);
     a.times=[{id:'tA',label:'專案的事',start:t+'T23:50',end:'',place:''}];a.blocks=[{id:'bA',text:'專案的事',check:false,timeId:'tA'}];
     b.times=[{id:'tB',label:'部門的事',start:t+'T23:55',end:'',place:''}];b.blocks=[{id:'bB',text:'部門的事',check:false,timeId:'tB'}];render()},PID);
-  const cal=p=>p.evaluate(()=>({seg:!!document.querySelector('#notiPage .cal-seg'),fb:!!document.querySelector('#notiPage [data-calfind]'),ev:[...document.querySelectorAll('#notiPage .cal-list .cal-ev')].map(x=>x.querySelector('.ce-n').textContent.trim()+'｜'+x.querySelector('.ce-k').textContent).join(),
-    cards:document.querySelectorAll('#notiPage .nd-card').length,mine:notiMine().length}));
-  {c.q='?d=events&proj='+PID;const S=await c.setup(),p=await S.mk(1366,900,'light',false);await seedT(p);await p.click('#notiBtn');await p.waitForTimeout(1000);const a=await cal(p);
-    ok(a.mine===1&&/^專案的事｜/.test(a.ev)&&!/部門的事/.test(a.ev)&&!a.seg&&!a.fb&&a.cards>=2,`專案頁的通知：今日／明日照舊，行事曆只有這個專案的時間、沒有範圍切換（${a.ev}）`);
+  const cal=p=>p.evaluate(()=>({seg:!!document.querySelector('#calPage .cal-seg'),fb:!!document.querySelector('#calPage [data-calfind]'),ev:[...document.querySelectorAll('#calPage .cal-list .cal-ev')].map(x=>x.querySelector('.ce-n').textContent.trim()+'｜'+x.querySelector('.ce-k').textContent).join(),
+    cards:document.querySelectorAll('#calPage .nd-card').length,mine:notiMine().length}));
+  {c.q='?d=events&proj='+PID;const S=await c.setup(),p=await S.mk(1366,900,'light',false);await seedT(p);await p.click('#tabbar .tab[data-tab="cal"]');await p.waitForTimeout(1000);const a=await cal(p);
+    ok(a.mine===1&&/^專案的事｜/.test(a.ev)&&!/部門的事/.test(a.ev)&&!a.seg&&!a.fb&&a.cards>=2,`專案頁的行事曆分頁：今日／明日照舊，行事曆只有這個專案的時間、沒有範圍切換（${a.ev}）`);
     if(SHOT)await p.screenshot({path:'/mnt/project-files/home-projects/專案頁_通知.png'});await S.b.close()}
-  {c.q='?d=events';const S=await c.setup(),p=await S.mk(1366,900,'light',false);await seedT(p);await p.click('#notiBtn');await p.waitForTimeout(1000);const a=await cal(p);
+  {c.q='?d=events';const S=await c.setup(),p=await S.mk(1366,900,'light',false);await seedT(p);await p.click('#tabbar .tab[data-tab="cal"]');await p.waitForTimeout(1000);const a=await cal(p);
     ok(a.mine===2&&/專案的事｜六宿停車場雜物/.test(a.ev)&&/部門的事｜/.test(a.ev)&&a.seg,`活動部自己的行事曆：專案的時間標出專案名稱（${a.ev}）`);await S.b.close()}
   /* 專案的圖示：活動部看板的專案編輯裡挑，按完成才寫回；選「不用」拿掉 */
   {c.q='?d=events';const S=await c.setup(),p=await S.mk(1366,900,'light',false);await S.login(p);await p.waitForTimeout(400);

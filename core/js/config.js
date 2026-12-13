@@ -35,7 +35,7 @@ const ISS=CFG.deptId==="events"?"專案":"議題";
    找不到這個專案（刪了、網址打錯）＝當成一般的活動部看板。判斷與篩選在 render.js 的 projCur／inProj */
 const PROJ_ID=(()=>{if(CFG.deptId!=="events")return "";try{return (new URLSearchParams(location.search).get("proj")||"").replace(/^events__/,"")}catch(_){return ""}})();
 /* 底部工具列的分頁（區塊）：完成紀錄併進即時回報的部門（mergeDone）不另外算一區；secOf＝某一區實際在哪個分頁裡 */
-const secTab=k=>secOn(k)&&!(k==="done"&&CFG.mergeDone)&&!(k==="progress"&&PROJ_ID);   /* 專案頁只有即時回報、完成紀錄兩個分頁（專案的階段、日期、結案在活動部看板的「專案」分頁管） */
+const secTab=k=>secOn(k)&&!(k==="done"&&CFG.mergeDone)&&!(k==="progress"&&PROJ_ID);   /* 專案頁只有即時回報、完成紀錄、行事曆三個分頁（專案的階段、日期、結案在活動部看板的「專案」分頁管） */
 const secOf=k=>k==="done"&&CFG.mergeDone?"live":k;
 /* 部門英文名（DESIGN-next 第四節）：標題列名稱上面、主頁色塊上的英文小標（ui-07 從 shell.js 搬來，主頁也用）。用部門代號（dept/config.js 的 id）對照，不改設定檔；
    表上沒有的部門（例如測試用的水果部）不放英文小標 */

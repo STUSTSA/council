@@ -56,12 +56,12 @@ for(const [name,w,h,touch] of [['m',412,880,true],['d',1366,768,false]]){
 
   /* 3 看過期的事 */
   await p.click(host+' [data-gdl=overdue]');await p.waitForTimeout(400);await p.click('[data-gdmode=practice]');await p.waitForTimeout(400);
-  await p.click('.gd-in [data-gd=bell]');await p.waitForTimeout(400);await p.screenshot({path:`${OUT}/${name}_overdue_noti.png`});
-  await p.click('.gd-in [data-gd=check]');await p.waitForTimeout(500);await p.screenshot({path:`${OUT}/${name}_overdue_pile.png`});
+  await p.click('.gd-in [data-gd=bell]');await p.waitForTimeout(500);await p.screenshot({path:`${OUT}/${name}_overdue_pile.png`});   /* 2026-12-13：鈴鐺的頁只剩清點，按了直接是卡片堆 */
+  ok(await p.locator('.gd-in .gd-pc').count()===3&&await p.locator('.gd-in [data-gd=check],.gd-in [data-gd=today]').count()===0,name+' 鈴鐺直接到清點的卡片堆（沒有今日／清點卡）');
   await drag(p,'.gd-in .gd-pc.top',40,0);
   ok(await p.locator('.gd-in .gd-pc').count()===3,name+' 滑不夠遠會彈回');
   await drag(p,'.gd-in .gd-pc.top',190,0);
-  ok(await p.locator('.gd-in .gd-pc').count()===2&&(await tip(p)).includes('練習 4／4'),name+' 往右滑＝完成');
+  ok(await p.locator('.gd-in .gd-pc').count()===2&&(await tip(p)).includes('練習 3／3'),name+' 往右滑＝完成');
   await drag(p,'.gd-in .gd-pc.top',-190,0);
   ok(await p.locator('.gd-in .gd-pc').count()===1&&(await tip(p)).includes('練習完成'),name+' 往左滑＝改期，做完');
   await p.click('.gd-in [data-gd=p-ok]');await p.waitForTimeout(400);
@@ -72,10 +72,11 @@ for(const [name,w,h,touch] of [['m',412,880,true],['d',1366,768,false]]){
   await p.click(host+' [data-gdl=today]');await p.waitForTimeout(400);
   await p.waitForTimeout(4200);await p.screenshot({path:`${OUT}/${name}_today_demo.png`});
   await p.click('[data-gdmode=practice]');await p.waitForTimeout(400);
-  await p.click('.gd-in [data-gd=bell]');await p.waitForTimeout(400);await p.click('.gd-in [data-gd=today]');await p.waitForTimeout(900);
+  ok(await p.locator('.gd-in [data-gd=tab-cal]').count()===1,name+' 今日：從工具列的「行事曆」進去');
+  await p.click('.gd-in [data-gd=tab-cal]');await p.waitForTimeout(400);await p.click('.gd-in [data-gd=today]');await p.waitForTimeout(900);
   ok(await p.locator('.gd-in .gd-today li').count()===3,name+' 今日層列出三件事');await p.screenshot({path:`${OUT}/${name}_today.png`});
   await p.click('.gd-in [data-gd=shut]');await p.waitForTimeout(400);
-  ok((await tip(p)).includes('練習完成'),name+' 今日教學做完');
+  ok((await tip(p)).includes('練習完成')&&await p.locator('.gd-in [data-gd=today]').count()===1,name+' 今日教學做完、回到行事曆分頁');
   await p.goBack();await p.waitForTimeout(600);
 
   /* 2 進度與專案 */
@@ -134,18 +135,19 @@ for(const [name,w,h,touch] of [['m',412,880,true],['d',1366,768,false]]){
   await p.screenshot({path:`${OUT}/${name}_check.png`});
   await p.goBack();await p.waitForTimeout(600);
 
-  /* 9 行事曆與找重疊時間 */
+  /* 9 行事曆與撞期分析（2026-12-13：從工具列的「行事曆」進去；可以勾好幾個部門與專員） */
   await p.click(host+' [data-gdl=cal]');await p.waitForTimeout(400);await p.click('[data-gdmode=practice]');await p.waitForTimeout(400);
-  await tap('[data-gd=bell]');await tap('[data-gd=cal]');
+  await tap('[data-gd=tab-cal]');
   ok(await p.locator('.gd-in .gd-day').count()===14&&await p.locator('.gd-in .gd-day i').count()===3,name+' 行事曆：兩週、三天有小點');
-  await tap('[data-n="0"]');ok((await tip(p)).includes('練習 3／6'),name+' 行事曆：點沒有事的日子不算');
+  await tap('[data-n="0"]');ok((await tip(p)).includes('練習 2／5'),name+' 行事曆：點沒有事的日子不算');
   await tap('[data-n="3"]');ok(await p.locator('.gd-in .gd-box span.num').count()===2,name+' 行事曆：點有小點的日子，列出當天兩件事');
   await p.screenshot({path:`${OUT}/${name}_cal.png`});
-  await tap('[data-gd=find]');ok(await p.locator('.gd-in .gd-day i').count()===0&&await p.locator('.gd-in .gd-chip').count()===3,name+' 找重疊：還沒選第二個部門時月曆上沒有記號');
-  await tap('[data-k=sec]');ok(await p.locator('.gd-in .gd-day i.bar').count()===1,name+' 找重疊：選了秘書處，一天有短條');
-  await tap('[data-n="3"]');ok(await p.locator('.gd-in [data-key=nohit]').count()===1&&(await tip(p)).includes('練習 6／6'),name+' 找重疊：沒有短條的那一天寫沒有重疊');
+  await tap('[data-gd=find]');ok(await p.locator('.gd-in .gd-day i').count()===0&&await p.locator('.gd-in .gd-chip').count()===4,name+' 撞期分析：還沒勾別的對象時月曆上沒有記號（本部門＋三個可勾的對象）');
+  await tap('[data-k=sec]');ok(await p.locator('.gd-in .gd-day i.bar').count()===1,name+' 撞期分析：勾了秘書處，一天有短條');
+  await tap('[data-k=m1]');ok(await p.locator('.gd-in .gd-day i.bar').count()===2&&await p.locator('.gd-in [data-k=m1][aria-pressed=true]').count()===1,name+' 撞期分析：再勾專員，兩個都算（兩天有短條）');
+  await tap('[data-n="8"]');ok(/沒有撞期/.test(await p.locator('.gd-in [data-key=hit]').textContent())&&(await tip(p)).includes('練習 5／5'),name+' 撞期分析：沒有短條的那一天寫沒有撞期');
   await tap('[data-n="1"]');await p.screenshot({path:`${OUT}/${name}_cal_find.png`});
-  ok(await p.locator('.gd-in [data-key=hit]').count()===1&&(await tip(p)).includes('練習完成'),name+' 找重疊：點有短條的那一天看到時段');
+  ok(/行政會議/.test(await p.locator('.gd-in [data-key=hit]').textContent())&&/大家都有空/.test(await p.locator('.gd-in [data-key=hit]').textContent())&&(await tip(p)).includes('練習完成'),name+' 撞期分析：點有短條的那一天看到撞到的事與大家都有空的時段');
   await p.goBack();await p.waitForTimeout(600);
 
   /* 10 登入與申請編輯權限 */

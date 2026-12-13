@@ -111,7 +111,7 @@ const HOOK=()=>{window.__an=[];const o=Element.prototype.animate;Element.prototy
 
   /* 4. 換分頁：頁首同一個節點、不參加進場動畫；5. 進場動畫的目標沒有 SVG 或圖示零件 */
   {await p.evaluate(()=>{document.querySelector('.dhead').__m=1;window.__an=[]});
-    const seq=[['tab','progress'],['tab','done'],['set'],['sub'],['unsub'],['unset'],['noti'],['unnoti'],['tab','live']];
+    const seq=[['tab','progress'],['tab','done'],['set'],['sub'],['unsub'],['unset'],['noti'],['unnoti'],['tab','cal'],['tab','live']];   /* 2026-12-13：多了行事曆分頁 */
     let topSame=true,setTopKept=true;
     for(const s of seq){
       if(s[0]==='tab')await p.click(`#tabbar .tab[data-tab="${s[1]}"]`);
@@ -154,12 +154,12 @@ const HOOK=()=>{window.__an=[];const o=Element.prototype.animate;Element.prototy
       ok(s.n===r+1&&s.has&&s.v===''&&s.same&&s.rows>=r,`標籤按 Enter 新增：多一個（${s.n}）、輸入欄清空且游標留著、原本的列是同一個節點（${s.rows}）`)}
     else ok(false,'標籤設定打不開');
     await p.evaluate(()=>closeSettings(true));await p.waitForTimeout(300);
-    await p.click('#notiBtn');await p.waitForTimeout(1300);
-    r=await p.evaluate(()=>{const els=[...document.querySelectorAll('#notiPage .noti-days,#notiPage .nd-card,#notiPage .pc,#notiPage .cal')]   /* ui-06：通知改成部門內的一頁 #notiPage */;els.forEach(el=>el.__m=1);const before=new Set(document.getAnimations());window.__an=[];
-      renderNoti();render();return {same:els.length>2&&els.every(el=>el.isConnected&&el.__m===1),fresh:document.getAnimations().filter(a=>!before.has(a)&&a.playState==='running'&&!(a instanceof CSSTransition)).length,an:window.__an.length}});
-    ok(r.same,'通知頁重畫：今日／明日卡片與月曆是同一個節點');
-    ok(r.fresh===0&&r.an===0,`通知頁重畫：沒有新的動畫（${r.fresh}／${r.an}）`);
-    await p.click('#notiBtn');await p.waitForTimeout(900);}
+    const sec0=await p.evaluate(()=>curSec);await p.click('#tabbar .tab[data-tab="cal"]');await p.waitForTimeout(1300);
+    r=await p.evaluate(()=>{const els=[...document.querySelectorAll('#calPage .noti-days,#calPage .nd-card,#calPage .pc,#calPage .cal')]   /* 2026-12-13：今日／明日與月曆搬到工具列的「行事曆」分頁 #calPage */;els.forEach(el=>el.__m=1);const before=new Set(document.getAnimations());window.__an=[];
+      renderCal();render();return {same:els.length>2&&els.every(el=>el.isConnected&&el.__m===1),fresh:document.getAnimations().filter(a=>!before.has(a)&&a.playState==='running'&&!(a instanceof CSSTransition)).length,an:window.__an.length}});
+    ok(r.same,'行事曆分頁重畫：今日／明日卡片與月曆是同一個節點');
+    ok(r.fresh===0&&r.an===0,`行事曆分頁重畫：沒有新的動畫（${r.fresh}／${r.an}）`);
+    await p.click(`#tabbar .tab[data-tab="${sec0}"]`);await p.waitForTimeout(900);}
 
   /* 2. 捲動到中間後重畫：scrollTop 不變（手機寬） */
   {const q=await mk(412,700,'dark',true);await q.evaluate(HOOK);
