@@ -5,7 +5,7 @@
 const Wallet=(()=>{
   const WU0=60,WH0=196,WG0=10,WDRAG=140;
   function make(o){
-    const WU=o.WU||WU0,WH=o.WH||WH0,WG=o.WG||WG0,ST=o.STEP==null?.05:o.STEP,BK=o.BK||2;   /* 間距、焦點卡高度、縮小幅度可由呼叫的人給（通知頁疊卡：每張完整露出不互蓋） */
+    const WU=WU0,WH=WH0,WG=WG0,ST=.05,BK=2;   /* 間距、焦點卡高度、縮小幅度（以前通知頁疊卡另給一組，2026-12-13 通知頁只剩清點後拿掉） */
     const W={f:0,p:0,v:0,d:null,raf:0,lock:false,lr:null,els:[],snd:false,nav:null};
     W.draw=()=>{
       const els=W.els,p=W.p,y0=WU*Math.max(0,Math.min(p,BK)),rf=Math.max(0,Math.min(els.length-1,Math.round(p)));
