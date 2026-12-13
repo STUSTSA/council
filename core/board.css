@@ -334,6 +334,17 @@ button.add-row:hover{color:var(--ink);transform:none;box-shadow:none}
 .cp-hold{display:block;min-width:0;pointer-events:none}
 .cp.drag{position:fixed;z-index:33;margin:0;cursor:grabbing;box-shadow:0 14px 34px rgba(0,0,0,.28)/* 例外：陰影黑 */;transition:background-color .22s var(--mo-out)}
 .cp.over{transform:scale(.96);box-shadow:inset 0 0 0 2px var(--acc2)}
+/* --- 這週的每週報告（weekly.js 的 wrLiveHTML；即時回報清單最上面一張，只給能編輯的人；2026-12-13，DievE：每週報告要好找） ---
+   平面色塊、圓角跟卡片一樣：第一排「這週的每週報告」＋狀態小膠囊（.wr-st，樣式在「每週報告」段），第二排一句話，右邊箭頭；點了到完成紀錄那一週 */
+.wr-live{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;width:100%;margin:0 0 14px;padding:14px 18px 14px 20px;border:0;border-radius:var(--r-lg);background:var(--blk);color:var(--ink);box-shadow:var(--blk-sh);text-align:left;font:inherit;transition:transform .24s var(--mo-spring),background-color var(--mo-base) var(--mo-out)}
+.wr-lt{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
+.wr-lt b{font-size:15px;font-weight:700;letter-spacing:.06em}
+.wr-ls{grid-column:1;font-size:13px;line-height:1.6;color:var(--muted)}
+.wr-go{grid-column:2;grid-row:1/3;display:grid;place-items:center;color:var(--muted)}
+@media (hover:hover){.wr-live:hover{transform:scale(1.015)}}
+.wr-live:active{transform:scale(.98)}
+.wr-live:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.wr-live:hover,.wr-live:active{transform:none}}
 /* --- 卡片外框（live.js 的 lcFrame；即時回報、完成紀錄共用） ---
    第一排：（全螢幕時）返回鍵、燈號、名稱、編輯次數的小膠囊；第二排：上一張／下一張（實心三角的外框膠囊）、報告；第三排：狀態、負責人、時間；
    內容、儲存回饋、底部工具列（編輯權限才有）。寬螢幕在右邊（.lc-pane，黏在上面、內容自己捲動）；其他全螢幕（.lc.full，在 #lcFull）。
@@ -1133,7 +1144,8 @@ a.link:active{transform:scale(.96)}
 
 /* ===== 每週報告（原「每週概述」；views.js 的 repHTML）=====
    2026-11-21 起畫在完成紀錄的週頁最上方（.wk-rep），不再是設定裡的一頁。每份報告是一張可展開的卡片（.week，details）；沒有報告的週顯示 .wk-rn 一行字；
-   生成、新增鈕在 .wk-rtools。展開的週疊卡裡面（.wks-bi）排在膠囊上方 */
+   「+ 新增」在 .wk-rtools。展開的週疊卡裡面（.wks-bi）排在膠囊上方。
+   2026-12-13（DievE）：最上面一排狀態（.wr-top／.wr-st）、這一輪固定攤開的「系統幫你整理好的」（.week.flat[data-week=sys]）、內容畫成兩個清單（.wr-lists）＋開關，樣式在本段最後 */
 .wk-rep{margin:0 0 14px}
 .wk-rt{font-size:15px;letter-spacing:.06em}
 .wk-rn{display:flex;align-items:baseline;gap:12px;margin:0 0 10px;padding:12px 20px;border-radius:999px;background:var(--surface);font-size:13px;color:var(--muted)}
@@ -1154,6 +1166,30 @@ a.link:active{transform:scale(.96)}
 .wk-rep .week[open]{border-radius:var(--r-lg)}
 .wk-rep .week :is(summary,.wk-hd){padding:10px 20px}
 .wk-auto{margin-left:auto;padding:2px 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--hair);font-size:12px;color:var(--muted);letter-spacing:.04em}   /* 這一週的報告由程式自動更新（views.js 的 repHTML） */
+/* 上面一排（.wr-top）：「每週報告」＋秘書處批閱狀態（weekly.js 的 wkStatus／wkStatusHTML；2026-12-13，DievE：上方顯示秘書處批閱狀態）。
+   狀態是一顆小膠囊：none＝還沒送出（灰）、wait＝秘書處還沒看（黃）、seen＝秘書處已閱（綠）；.wr-sts＝已閱的日期與誰看的 */
+.wr-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:0 4px 10px}
+.wr-st{flex:none;display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;background:var(--blk2);color:var(--muted);font-size:12.5px;letter-spacing:.04em}
+.wr-st::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.wr-st[data-st="wait"]{background:color-mix(in srgb,var(--st-go) 22%,transparent);color:var(--ink)}
+.wr-st[data-st="wait"]::before{background:var(--st-go)}
+.wr-st[data-st="seen"]{background:var(--done);color:var(--ok-ink)}
+.wr-sts{font-size:12px;color:var(--muted)}
+.wr-use{margin-left:auto;padding:2px 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--hair);font-size:12px;color:var(--muted);letter-spacing:.04em}   /* 「交給秘書處的是這份」 */
+/* 兩個清單（views.js 的 repHTML：這週做完的事、要在會議上說的事）：每一項一列，能編輯的人右邊有開關（.sw，元件在「開關」段），關掉的那一項變淡 */
+.wr-lists{display:grid;gap:14px;padding:4px 14px 16px}
+.wk-rep .week .wr-lists{padding:4px 20px 18px}
+.wr-h{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font-size:13px;font-weight:500;letter-spacing:.08em;color:var(--muted)}
+.wr-h .num{font-size:15px;color:var(--ink)}
+.wr-ul{margin:0;padding:0;list-style:none}
+.wr-li{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 0;border-top:1px solid var(--hair);transition:opacity var(--mo-base) var(--mo-out)}
+.wr-li:first-child{border-top:0}
+.wr-li.off{opacity:.45}
+.wr-t{flex:1;min-width:0;font-size:14.5px;line-height:1.6;word-break:break-word;-webkit-user-select:text;user-select:text}
+.wr-sub{display:block;font-size:12.5px;color:var(--muted)}
+.wr-none{margin:0;padding:6px 0;font-size:13px;color:var(--muted)}
+@media (min-width:980px){.week.flat .wr-lists{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 28px}}
+@media (max-width:640px){.wr-t{font-size:14px}}
 .week-text .wl{display:block}
 .week.new{animation:weekNew 1.2s var(--ease) both}
 [data-copyweek]{transition:background-color .2s,color .2s,transform .2s}
@@ -2007,8 +2043,25 @@ span.gd-srow{opacity:.45}
 /* 登入：未登入的樣子（圖示、「未登入」、登入鈕置中） */
 .gd-gate{margin:auto;display:grid;justify-items:center;gap:14px}
 .gd-gate .ico{font-size:44px}
-/* 每週報告（自動更新）：卡上的「自動更新」小字、剛勾進去的那幾行淡綠底 */
+/* 每週報告（2026-12-13 改版）：即時回報最上面那張卡（.gd-wrl）、狀態一排、系統整理好的兩個清單（每項右邊真的開關 .sw，關掉變淡）、你改過的版本那一排；
+   「交給秘書處的是這份」小字（.gd-autotag）。狀態小膠囊用真的 .wr-st（「每週報告」段） */
 .gd-autotag{color:var(--muted);font-size:11.5px;font-style:normal;letter-spacing:.1em}
+.gd-wrl{flex:none;grid-template-columns:minmax(0,1fr);gap:2px;min-height:0}
+.gd-wrh{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px}
+.gd-wtop{display:flex;margin:-4px 2px 0}
+.gd-own{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:0;padding:10px 14px}
+.gd-own button{margin-left:auto;height:30px;min-height:0;font-size:12.5px}
+.gd-wsys{display:grid;gap:2px;padding:10px 14px;border-radius:var(--r-md);background:var(--blk);box-shadow:var(--blk-sh);animation:gdIn var(--mo-base) var(--mo-out) both}
+.gd-wsh{display:flex;align-items:center;gap:8px}
+.gd-wsh .gd-autotag{margin-left:auto}
+.gd-wh{margin:6px 0 0;color:var(--muted);font-size:11.5px;font-weight:500;letter-spacing:.1em}
+.gd-wl{margin:0;padding:0;list-style:none}
+.gd-wli{display:flex;align-items:center;gap:10px;min-height:34px;font-size:13.5px;transition:opacity var(--mo-base) var(--mo-out)}
+.gd-wli+.gd-wli{border-top:1px solid var(--hair)}
+.gd-wli>span{flex:1;min-width:0;display:grid;line-height:1.35}
+.gd-wli b{font-weight:500}
+.gd-wli small{color:var(--muted);font-size:11.5px}
+.gd-wli.off{opacity:.45}
 .gd-rep .gd-autotag{grid-column:1/-1;margin-top:-6px}
 .gd-rtext .hl{border-radius:4px;background:color-mix(in srgb,var(--ok) 20%,transparent)}
 /* 秘書處會議資料：會議分頁的入口卡（第二行起橫跨整列）、白紙上一個部門一段、沒交的紅字 */
@@ -2922,6 +2975,9 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-miss{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--prog-lo)}   /* 沒交：紅點＋小字（以前整顆膠囊紅，太吵） */
 .ag-miss::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .ag-dp[aria-pressed="true"] .ag-miss{color:color-mix(in srgb,var(--prog-lo) 70%,var(--bg))}
+.ag-seen{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--done)}   /* 秘書處已閱：綠點＋小字，跟「未交」同一個樣子 */
+.ag-seen::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ag-dp[aria-pressed="true"] .ag-seen{color:color-mix(in srgb,var(--done) 70%,var(--bg))}
 .ag-grip{flex:none;width:8px;height:14px;fill:currentColor;opacity:.3;transition:opacity var(--mo-fast) var(--mo-out)}
 .ag-dp:hover .ag-grip,.ag-dp.is-drag .ag-grip{opacity:.6}
 .ag-dp.is-drag{position:relative;z-index:3;pointer-events:none;transition:none;cursor:grabbing}   /* 拖曳中：跟著指標走的一列；不加外陰影（陰影會被欄的邊緣切出直線） */
@@ -2963,6 +3019,12 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-rh .ag-pull{margin-left:auto;align-self:center}
 #agOv[data-mode="agenda"] .ag-note .ag-rbi{display:flex;flex-direction:column}
 .ag-tx{flex:1;min-height:200px;padding:2px 0;border:0;border-radius:0;font-size:14px;line-height:1.75}
+/* 秘書處已閱（meeting.js 的 agRevHTML／agSeen；2026-12-13，DievE）：議程模式右邊那一塊最上面一排，字＋小字（誰、什麼時候、之後有沒有更新）＋開關；只有秘書處與最高管理員能切（其他人 disabled） */
+.ag-rv{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid var(--hair)}
+.ag-rv-t{font-size:14px;font-weight:500}
+.ag-rv-s{flex:1;min-width:0;font-size:12px;color:var(--muted)}
+.ag-rv .sw{margin-left:auto}
+.ag-rv .sw:disabled{opacity:.5}
 .ag-tx:focus{outline:0}
 /* 封面的時間、地點、主席標籤（meeting.js 的 agTimeHTML／agTagHTML）：時間＝即時回報時間頁的膠囊（.te-pl／.sg，樣式在那一段），在紙上縮成跟字一樣高；
    地點、主席＝跟卡片上人員標籤（.lc-tag）同一種淡底膠囊，前面一個小圖示；還沒填的是虛線框「加上…」。列印時全部只剩文字。

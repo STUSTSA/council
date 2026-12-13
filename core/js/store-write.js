@@ -358,6 +358,19 @@ async function saveAgenda(cfg, date, agenda) {
   } catch (e) { throw e && e.code ? e : fail("error"); }
 }
 
+/* 週報的秘書處批閱（2026-12-13，規則 weekReviews：秘書處的編輯者、管理員與總管理員）：weekReviews/{部門}_{那一輪的週一}，整份覆寫。
+   seen＝已閱（取消＝false，規則不給刪）；sig＝看到的那份週報文字的摘要（weekly.js 的 wkSig）；name＝按的人的名字 */
+async function setWeekReview(cfg, dept, week, r) {
+  await authReady(cfg);
+  const f = fb(cfg);
+  db = f.db; me = f.auth.currentUser && f.auth.currentUser.uid;
+  if (!me) throw fail("permission-denied");
+  try {
+    await runTransaction(db, async tx => { tx.set(doc(db, "weekReviews", `${dept}_${week}`), { deptId: dept, week, seen: !!r.seen,
+      sig: String(r.sig || "").slice(0, 32), name: String(r.name || "").slice(0, 40), at: serverTimestamp(), by: me }); });
+  } catch (e) { throw e && e.code ? e : fail("error"); }
+}
+
 /* 依序裝進每一批（規則讀取 ≤ 20、同一份文件一批只寫一次），每一批一個交易 */
 async function run(units) {
   const batches = [];
@@ -389,5 +402,5 @@ async function run(units) {
   return { batches: committed };
 }
 
-window.BoardStoreWrite = { saveDept, saveMeeting, setMeetGrant, setFavorite, saveMinutes, saveAgenda };
+window.BoardStoreWrite = { saveDept, saveMeeting, setMeetGrant, setFavorite, saveMinutes, saveAgenda, setWeekReview };
 dispatchEvent(new Event("board-store-write-ready"));

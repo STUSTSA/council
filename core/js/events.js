@@ -6,20 +6,29 @@ document.addEventListener("click",async e=>{
   const jump=t.closest("[data-jump]");
   /* 進度卡片：點甘特圖的議題列換成該議題詳情，按返回回到甘特圖 */
   const wkf=t.closest("[data-wk]");if(wkf){e.preventDefault();Sfx.play("enter");wkPick(wkf.dataset.wk);return}   /* 完成紀錄：點週資料夾進去那一週（views.js） */
+  if(t.closest("[data-wrgo]")){e.preventDefault();Sfx.play("enter");const w=repWeek(),k=secOf("done");if(curSec!==k)setSection(k);doneWeekShow(w);return}   /* 即時回報最上面的「這週的每週報告」：到完成紀錄那一週（weekly.js 的 wrLiveHTML） */
   if(jump&&!t.closest("[data-marker]")){e.preventDefault();if(curSec!=="progress")setSection("progress",{instant:true});progShow(jump.dataset.jump);return}
   /* 單卡編輯（render.js 的 startEdit／cancelEdit）：卡片上的「編輯」、編輯中那張的「取消｜儲存」 */
   const edb=t.closest("[data-edit]");if(edb){e.preventDefault();e.stopPropagation();await startEdit(edb.dataset.edit);return}
   if(t.closest("[data-edcancel]")){cancelEdit();return}
   if(t.closest("[data-edsave]")){if(!fldCommitOpen())return;await saveFlow();return}   /* 還開著的那一欄先存回（填錯就停在原欄） */
-  if(t.closest("[data-copyweek]")){const bt=t.closest("[data-copyweek]"),wkEl=t.closest("[data-week]");const w=wkEl.hasAttribute("data-weekauto")&&canEdit()?weekLive():state.weeks.find(x=>x.id===wkEl.dataset.week);copyText(w.text);bt.classList.add("copied");bt.innerHTML="已複製"+ico("check","sm");clearTimeout(bt._t);bt._t=setTimeout(()=>{bt.classList.remove("copied");bt.textContent="複製文字"},1500);return}
+  /* 複製文字：一律是公文格式（秘書處行政會議的寫法）；系統整理好的那一張（data-week="sys"）複製當下整理的 */
+  if(t.closest("[data-copyweek]")){const bt=t.closest("[data-copyweek]"),wkEl=t.closest("[data-week]");const w=wkEl.dataset.week==="sys"?weekLive():state.weeks.find(x=>x.id===wkEl.dataset.week);if(!w)return;copyText(w.text);bt.classList.add("copied");bt.innerHTML="已複製"+ico("check","sm");clearTimeout(bt._t);bt._t=setTimeout(()=>{bt.classList.remove("copied");bt.textContent="複製文字"},1500);return}
   /* 每週報告（完成紀錄的週頁，views.js 的 repHTML）：登入就能新增、修改、刪除，按確定直接儲存（沒有編輯階段） */
-  if(t.closest("[data-addweek],[data-editweek],[data-delweek],[data-autoweek]")&&!canEdit())return;
-  /* 自動更新的每週報告（views.js 的 repHTML、weekly.js 的 weekAutoSync）：按「編輯」存檔＝改成照自己寫的（auto:false），「改回自動更新」＝變回自動 */
-  if(t.closest("[data-editweek]")&&t.closest("[data-weekauto]")){
-    const w=state.weeks.find(x=>x.id===t.closest("[data-week]").dataset.week);
-    const v=await ask("調整每週報告",[{name:"text",label:"內容",type:"textarea",value:weekLive().text}],{wide:true,note:"存了之後，這一週的報告就照這裡寫的，不再自動更新；想恢復可以按「改回自動更新」。"});
-    if(v&&v.text)await settingSave(()=>{if(w)Object.assign(w,{text:v.text,auto:false});else{const nw={id:uid("wauto"),date:repWeek(),text:v.text,auto:false};state.weeks.push(nw);(openWeeks=openWeeks||new Set()).add(nw.id)}},"已儲存每週報告");return}
-  if(t.closest("[data-autoweek]")){const mon=repWeek();await settingSave(()=>{state.weeks.forEach(x=>{if(x.date&&wkStart(x.date)===mon&&String(x.id).startsWith("wauto"))x.auto=true})},"已改回自動更新");return}
+  if(t.closest("[data-addweek],[data-editweek],[data-delweek],[data-wkown],[data-wksys],[data-wkskip],[data-wkrep]")&&!canEdit())return;
+  /* 系統整理好的那一張（2026-12-13）：「這週做完的事」的開關＝放不放進報告（weekly.js 的 wkToggleDone，記在這一輪系統版本的 skip）；
+     「要在會議上說的事」的開關＝那張卡片的「報告」標記（跟卡片上的「報告」鈕同一件事，不算更新、不改燈號） */
+  {const sk=t.closest("[data-wkskip]");if(sk){const k=sk.dataset.wkskip,on=sk.getAttribute("aria-checked")==="true";await settingSave(()=>wkToggleDone(k),on?"已從報告拿掉":"已放進報告");return}}
+  {const rp=t.closest("[data-wkrep]");if(rp){const ev=state.events.find(e=>e.id===rp.dataset.wkrep&&!e.doneAt);if(!ev)return;const on=reportOn(ev);
+    await settingSave(()=>{ev.report=!on;if(ev.report)ev.reportAt=nowTaipei();else delete ev.reportAt},on?"已從會議要說的事拿掉":"已加進會議要說的事");return}}
+  /* 自己改一份：照系統整理的公文格式起頭，存了交給秘書處的就是這份（auto:false），系統版本照樣在上面即時整理；「換回系統版本」＝變回 auto:true 重排（weekly.js 的 weekAutoSync） */
+  const ownAsk=v=>ask("自己改一份每週報告",[{name:"text",label:"內容",type:"textarea",value:v}],{wide:true,note:"存了之後，交給秘書處的就是這一份；想用回系統整理的，按「換回系統版本」。"});
+  if(t.closest("[data-wkown]")){const v=await ownAsk(weekLive().text);
+    if(v&&v.text)await settingSave(()=>{const w=wkSys();if(w)Object.assign(w,{text:v.text,auto:false});else state.weeks.push({id:uid("wauto"),date:repWeek(),text:v.text,auto:false})},"已存你改的版本");return}
+  {const eo=t.closest("[data-editweek]"),wd=eo&&eo.closest("[data-week]"),w=wd&&state.weeks.find(x=>x.id===wd.dataset.week);
+    if(w&&String(w.id).startsWith("wauto")&&w===wkSys()){const v=await ownAsk(w.text);if(v&&v.text)await settingSave(()=>{Object.assign(w,{text:v.text,auto:false})},"已存你改的版本");return}}
+  if(t.closest("[data-wksys]")){const w=wkSys();if(!w)return;const v=await ask("換回系統版本？",[],{note:"你改的內容會拿掉，交給秘書處的會換成系統整理好的版本。"});
+    if(v&&v!=="alt")await settingSave(()=>{w.auto=true},"已換回系統版本");return}
   if(t.closest("[data-delweek],[data-deldone],[data-delissue]")&&!fsDelOk())return;   /* firestore 模式：議題、週報只有部門管理員與總管理員能刪（規則要求同批寫刪除紀錄，02D D-d） */
   const aw=t.closest("[data-addweek]");
   if(aw){

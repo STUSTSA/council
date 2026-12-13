@@ -2,7 +2,7 @@ rules_version = '2';
 // 南臺科大學生會工作看板：Cloud Firestore Security Rules（階段 01B，02A、02B、02D、03、04 修正）
 // 設計依據：docs/architecture/permissions.md、invitations-roles-audit.md、booking.md、migration.md。
 // 原則：預設拒絕；授權一律在這裡判斷（前端只負責顯示）；角色每次請求都從 roles/{uid} 讀（撤權立刻生效）。
-// 測試：backend/tests/（權限矩陣、C-01～C-20、I-01～I-49、B-01～B-40、N-01～N-17、D-01～D-07、R-01～R-03、S-01～S-04、P-01～P-02、L-01～L-11、X-01～X-10、M-01～M-07、MT-01～MT-12（秘書處會議編輯）、遷移）。
+// 測試：backend/tests/（權限矩陣、C-01～C-20、I-01～I-49、B-01～B-40、N-01～N-17、D-01～D-07、R-01～R-03、S-01～S-04、P-01～P-02、L-01～L-11、X-01～X-10、M-01～M-07、MT-01～MT-12（秘書處會議編輯）、WR-01～WR-08（每週報告的秘書處已閱）、遷移）。
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -738,17 +738,42 @@ service cloud.firestore {
     }
     match /weeks/{id} {
       function shape() {
-        return d().keys().hasOnly(['deptId', 'date', 'text', 'auto', 'createdAt', 'updatedAt', 'updatedBy', 'importBatch'])
+        return d().keys().hasOnly(['deptId', 'date', 'text', 'auto', 'skip', 'createdAt', 'updatedAt', 'updatedBy', 'importBatch'])
           && d().deptId in deptIds() && d().text is string
           // 04：日期是 "YYYY-MM-DD" 或空字串；內容最多 50000 字；auto 是布林
           && (kept('date') || dayOrNone(d().get('date', '')))
           && (kept('text') || d().text.size() <= 50000)
-          && (kept('auto') || d().get('auto', false) is bool);
+          && (kept('auto') || d().get('auto', false) is bool)
+          // 2026-12-13：系統整理的週報裡，部門自己拿掉的「這週做完的事」（"i:議題ID"、"e:卡片ID"），字串陣列、最多 300 項
+          && (kept('skip') || textList(d().get('skip', []), 300, 40000));
       }
       allow get, list: if true;   // 06 對外公開
       allow create: if safeId(id) && shape() && deptWriter(d().deptId) && d().createdAt == request.time && stamped() && importTagOk();
       allow update: if shape() && deptWriter(resource.data.deptId) && unchanged(['deptId', 'createdAt', 'importBatch']) && stamped();
       allow delete: if delLogged('weeks', id) || importRollback('weeks');
+    }
+    // 週報的秘書處批閱（2026-12-13，DievE：每週報告要顯示秘書處批閱狀態）。一個部門一輪一份：weekReviews/{部門}_{那一輪的週一}。
+    // seen＝秘書處按了「已閱」（取消＝false，不刪）；sig＝當時看到的那份週報文字的摘要（部門畫面用來分辨「已閱之後又改過」）；name＝按的人的名字（顯示用）。
+    // 只有秘書處的編輯者、管理員與總管理員能寫；部門自己（與其他登入的人）只能讀；沒登入讀不到。不能刪。
+    match /weekReviews/{id} {
+      function reviewer() { return isEditor('secretariat') || isSuper(); }
+      // 讀：秘書處（任何角色，會議資料要看全部部門）與總管理員讀全部；部門只讀自己的（看文件 ID 開頭的部門，文件還不存在時也判斷得了）
+      function allReader() { return deptRole('secretariat') != null || isSuper(); }
+      function ownDept(dp) { return signedIn() && dp is string && dp in deptIds() && deptRole(dp) != null; }
+      function shape() {
+        return d().keys().hasOnly(['deptId', 'week', 'seen', 'sig', 'name', 'at', 'by'])
+          && d().keys().hasAll(['deptId', 'week', 'seen', 'at', 'by'])
+          && d().deptId in deptIds() && dayStr(d().week) && id == d().deptId + '_' + d().week
+          && d().seen is bool
+          && d().get('sig', '') is string && d().get('sig', '').matches('^[a-z0-9]{0,32}$')
+          && short(d().get('name', ''), 40)
+          && d().at == request.time && d().by == me();
+      }
+      allow get: if allReader() || ownDept(id.split('_')[0]);
+      allow list: if allReader() || ownDept(resource.data.deptId);
+      allow create: if reviewer() && shape();
+      allow update: if reviewer() && shape() && unchanged(['deptId', 'week']);
+      allow delete: if false;
     }
     match /labels/{id} {
       function shape() {

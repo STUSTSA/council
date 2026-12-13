@@ -22,7 +22,7 @@ if(!touch){   /* 電腦（2026-12-06）：左右兩欄——左邊是跟手機�
   const t0=await p.$eval('#doneRail .hm-wc',e=>e.textContent);ok(t0.includes('第 8 週')&&t0.includes('10/26 – 11/01')&&t0.includes('WEEK 8'),tag+'：週卡寫第幾週與日期：'+t0.slice(0,40));
   ok(await p.$$eval('#doneList .cp.done:not(.ck)',x=>x.length)===exp[weeks[0]]&&!!(await p.$('#doneRep .wk-rep')),tag+'：三欄：中間是焦點週的每週報告、右邊是該週所有卡片');
   ok(await p.evaluate(()=>{const a=document.querySelector('#doneRail').getBoundingClientRect(),m=document.querySelector('#doneRep').getBoundingClientRect(),b=document.querySelector('#doneMD').getBoundingClientRect();return a.right<=m.left&&m.right<=b.left&&m.width>b.width*0.9}),tag+'：三欄由左到右：週疊卡｜每週報告｜完成卡片');
-  ok(!(await p.$('#doneRep details'))&&!!(await p.$('#doneRep .week.flat .week-text, #doneRep .wk-rn')),tag+'：中間的報告直接攤開、沒有收合');
+  ok(!(await p.$('#doneRep details'))&&!!(await p.$('#doneRep .week.flat .week-text, #doneRep .week.flat .wr-lists, #doneRep .wk-rn')),tag+'：中間的報告直接攤開、沒有收合');
   ok(!(await homeUp(p))&&await p.evaluate(()=>Back.depth())===0,tag+'：只換焦點，左上角還是首頁鍵、沒登記 Back');
   await p.screenshot({path:`${dir}/dwk_${tag}_rail.png`});
   await p.click('#doneRail .hm-wc:nth-child(3)',{position:{x:60,y:18}});await p.waitForTimeout(1100);

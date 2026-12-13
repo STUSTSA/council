@@ -1,4 +1,4 @@
-/* 使用說明（設定 →「使用說明」，core/js/guide.js）：不用登入就看得到；十三項教學（即時回報卡片、進度與專案、看過期的事、看今天要處理的事、完成紀錄、每週報告（自動更新）、產生工作報告、清單與會議報告、行事曆、登入申請、秘書處會議資料、秘書處點名、活動專案）；
+/* 使用說明（設定 →「使用說明」，core/js/guide.js）：不用登入就看得到；十三項教學（即時回報卡片、進度與專案、看過期的事、看今天要處理的事、完成紀錄、每週報告、產生工作報告、清單與會議報告、行事曆、登入申請、秘書處會議資料、秘書處點名、活動專案）；
    示範會自己播（畫面會變、手指出現）；練習照題目做完顯示「練習完成」；練習的內容不進 state、不打 GitHub API；名稱輸入 HTML 不會變成節點。
    手機 412 與桌面 1366；截圖寫到 OUT（預設 /tmp/gd1）。準備：照 CLAUDE.md 開 8300，在 tools/tests/ 執行 node gd1.js */
 const c=require('./common.js'),fs=require('fs');const OUT=process.env.OUT||'/tmp/gd1';fs.mkdirSync(OUT,{recursive:true});
@@ -99,19 +99,23 @@ for(const [name,w,h,touch] of [['m',412,880,true],['d',1366,768,false]]){
   await p.screenshot({path:`${OUT}/${name}_done.png`});
   await p.goBack();await p.waitForTimeout(600);
 
-  /* 6 每週報告（自動更新）：沒有「生成」；勾一項報告就跟著變；編輯後不再自動更新；改回自動更新 */
+  /* 6 每週報告（2026-12-13 改版）：沒有「生成」；即時回報最上面一張「這週的每週報告」；勾一項報告就跟著變；兩個清單、每項一個開關；自己改一份、換回系統版本 */
   await p.click(host+' [data-gdl=weekly]');await p.waitForTimeout(400);await p.click('[data-gdmode=practice]');await p.waitForTimeout(400);
-  ok(await p.locator('.gd-in [data-gd=gen]').count()===0,name+' 每週報告：畫面上沒有「生成」');
+  ok(await p.locator('.gd-in [data-gd=gen]').count()===0&&await p.locator('.gd-in [data-gd=wr]').count()===1,name+' 每週報告：畫面上沒有「生成」，即時回報最上面有「這週的每週報告」');
   await tap('[data-gd=open]');await tap('.gd-ck >> nth=1');await tap('[data-gd=close]');
-  ok((await tip(p)).includes('練習 2／4'),name+' 每週報告：勾一項、回上一頁');
-  await tap('[data-gd=tab-done]');await tap('[data-gd=rep]');
-  ok(await p.locator('.gd-in .gd-autotag').count()===1&&(await p.locator('.gd-in .gd-rtext .hl').allTextContents()).join('').includes('發給各班代表'),name+' 每週報告：寫著自動更新，剛勾的已經列進去');
+  ok((await tip(p)).includes('練習 2／5'),name+' 每週報告：勾一項、回上一頁');
+  await tap('[data-gd=wr]');
+  ok(await p.locator('.gd-in .wr-st').count()===1&&(await p.locator('.gd-in .gd-wh').allTextContents()).join()==='這週做完的事,要在會議上說的事'&&(await p.locator('.gd-in [data-key=li-q]').textContent()).includes('發給各班代表')&&(await tip(p)).includes('練習 3／5'),name+' 每週報告：狀態、兩個清單，剛勾的已經在「這週做完的事」');
   await p.screenshot({path:`${OUT}/${name}_weekly.png`});
-  await tap('[data-gd=edit]');await p.fill('.gd-in [data-gdin=wtext]','<img src=x onerror=window.__y=1>自己寫的');await tap('[data-gd=e-ok]');
-  ok(await p.locator('.gd-in .gd-autotag').count()===0&&await p.locator('.gd-in [data-gd=auto]').count()===1&&await p.locator('.gd-in img').count()===0&&!(await p.evaluate(()=>window.__y)),name+' 每週報告：編輯存檔後不再寫自動更新、出現「改回自動更新」，HTML 只當文字');
+  await tap('[data-key=li-bus] .sw');
+  ok(await p.locator('.gd-in [data-key=li-bus].off').count()===1&&(await tip(p)).includes('練習 4／5'),name+' 每週報告：關掉一項的開關，那一項變淡');
+  await tap('[data-gd=edit]');
+  ok(!(await p.inputValue('.gd-in [data-gdin=wtext]')).includes('校車時刻調整'),name+' 每週報告：自己改一份的底稿不含關掉的那一項');
+  await p.fill('.gd-in [data-gdin=wtext]','<img src=x onerror=window.__y=1>自己寫的');await tap('[data-gd=e-ok]');
+  ok(await p.locator('.gd-in [data-key=own]').count()===1&&await p.locator('.gd-in [data-gd=auto]').count()===1&&await p.locator('.gd-in [data-gd=edit]').count()===0&&await p.locator('.gd-in img').count()===0&&!(await p.evaluate(()=>window.__y)),name+' 每週報告：存了出現「你改過的版本」與「換回系統版本」，HTML 只當文字');
   await p.screenshot({path:`${OUT}/${name}_weekly_man.png`});
   await tap('[data-gd=auto]');
-  ok(await p.locator('.gd-in .gd-autotag').count()===1&&(await tip(p)).includes('練習完成'),name+' 每週報告：改回自動更新，教學做完');
+  ok(await p.locator('.gd-in [data-key=own]').count()===0&&(await tip(p)).includes('練習完成'),name+' 每週報告：換回系統版本，教學做完');
   await p.goBack();await p.waitForTimeout(600);
 
   /* 7 工作報告 */
