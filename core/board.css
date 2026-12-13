@@ -1165,7 +1165,6 @@ a.link:active{transform:scale(.96)}
 .wk-rep details.week:not([open]),.wk-rep details.week:not([open]) summary{border-radius:999px}
 .wk-rep .week[open]{border-radius:var(--r-lg)}
 .wk-rep .week :is(summary,.wk-hd){padding:10px 20px}
-.wk-auto{margin-left:auto;padding:2px 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--hair);font-size:12px;color:var(--muted);letter-spacing:.04em}   /* 這一週的報告由程式自動更新（views.js 的 repHTML） */
 /* 上面一排（.wr-top）：「每週報告」＋秘書處批閱狀態（weekly.js 的 wkStatus／wkStatusHTML；2026-12-13，DievE：上方顯示秘書處批閱狀態）。
    狀態是一顆小膠囊：none＝還沒送出（灰）、wait＝秘書處還沒看（黃）、seen＝秘書處已閱（綠）；.wr-sts＝已閱的日期與誰看的 */
 .wr-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:0 4px 10px}
@@ -1195,7 +1194,6 @@ a.link:active{transform:scale(.96)}
 [data-copyweek]{transition:background-color .2s,color .2s,transform .2s}
 [data-copyweek].copied{background:var(--ok);border-color:var(--ok);color:var(--ok-ink);animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 .week:hover summary .num{letter-spacing:.04em}
-[data-genweek]{padding-left:12px;padding-right:20px}
 @media (prefers-reduced-motion:reduce){
   .week:hover{transform:none!important}
 }
@@ -2007,10 +2005,9 @@ span.gd-nc{opacity:.45}
 .gd-dn small{color:var(--muted);font-size:12px}
 .gd-dn.open{background:var(--blk2);box-shadow:none;color:var(--ink)}
 .gd-dnote{flex:0 0 100%;font-size:13px;white-space:normal;animation:gdIn var(--mo-base) var(--mo-out) both}
-/* 每週報告卡（點了展開全文） */
+/* 一張平面卡（每週報告教學的「這週的每週報告」「你改過的版本」、會議資料教學的入口卡） */
 .gd-rep{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-content:stretch;justify-items:start;gap:6px 10px;min-height:52px;padding:12px 16px;border:0;border-radius:var(--r-md);background:var(--blk);box-shadow:var(--blk-sh);color:var(--ink);text-align:left;white-space:normal}
 .gd-rep small{color:var(--muted);font-size:12px}
-.gd-rtext{grid-column:1/-1;display:grid;gap:1px;font-size:12.5px;line-height:1.6;animation:gdIn var(--mo-base) var(--mo-out) both}
 /* 工作報告：設定清單（只有「工作報告」能點）、期間、白紙預覽（紙的顏色在「工作報告」段的白紙例外那一條） */
 .gd-srow{gap:12px;border-radius:var(--r-md)}
 .gd-srow .ico{font-size:18px}
@@ -2062,8 +2059,6 @@ span.gd-srow{opacity:.45}
 .gd-wli b{font-weight:500}
 .gd-wli small{color:var(--muted);font-size:11.5px}
 .gd-wli.off{opacity:.45}
-.gd-rep .gd-autotag{grid-column:1/-1;margin-top:-6px}
-.gd-rtext .hl{border-radius:4px;background:color-mix(in srgb,var(--ok) 20%,transparent)}
 /* 秘書處會議資料：會議分頁的入口卡（第二行起橫跨整列）、白紙上一個部門一段、沒交的紅字 */
 .gd-wide{grid-column:1/-1}
 .gd-dim{opacity:.45;pointer-events:none}
@@ -2111,7 +2106,7 @@ span.gd-srow{opacity:.45}
 @keyframes gdIn{from{opacity:0;transform:translateY(10px)}}
 @keyframes gdFade{from{opacity:0}}
 @keyframes gdPop{from{opacity:0;transform:scale(.72)}}
-@media (prefers-reduced-motion:reduce){.gd-view,.gd-cp,.gd-fo,.gd-msg,.gd-ask,.gd-pc,.gd-today,.gd-today li,.gd-row,.gd-dnote,.gd-rtext,.gd-paper,.gd-pj,.gd-at.gd-drag .gd-atm{animation:none}.gd-zone,.gd-fab,.gd-pc,.gd-ck i,.gd-day>span,.gd-at,.gd-atm em{transition:none}}
+@media (prefers-reduced-motion:reduce){.gd-view,.gd-cp,.gd-fo,.gd-msg,.gd-ask,.gd-pc,.gd-today,.gd-today li,.gd-row,.gd-dnote,.gd-wsys,.gd-paper,.gd-pj,.gd-at.gd-drag .gd-atm{animation:none}.gd-zone,.gd-fab,.gd-pc,.gd-ck i,.gd-day>span,.gd-at,.gd-atm em,.gd-wli{transition:none}}
 
 /* ===== 外觀（設定 → 帳號 → 外觀；沒有帳號頁時是設定清單的「外觀」。nav.js 的 lookHTML，設定存取在 theme.js） =====
    淺色／深色＝液態分段切換（.lseg，樣式在「液態分段切換」段）；主題按鈕一格一格，每顆帶自己的 data-pal，
