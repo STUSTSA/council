@@ -450,6 +450,17 @@ async function projectApprove(id, seen) {
     tx.set(auditRef("projectGrants", id, grev), audit("projectGrants", id, grev, "approve", {}, {}, id));
   });
 }
+/* 主頁的新手引導（onboard.js）等待頁：自己送出的那一份申請即時監聽，被拒絕、撤回時畫面跟著變（核准看 onRoles／onProjectGrant）。
+   規則本來就讓本人讀自己的申請（roleRequests 的 get、projectRequests/{自己的 UID}）；讀不到＝null */
+function requestWatch(id, cb) {
+  if (!uid()) { cb(null); return () => {}; }
+  return onSnapshot(ref("roleRequests", id), s => cb(s.exists() ? plainReq(s) : null), () => cb(null));
+}
+function projectWatch(cb) {
+  const me = uid();
+  if (!me) { cb(null); return () => {}; }
+  return onSnapshot(ref("projectRequests", me), s => cb(s.exists() ? plainPReq(s) : null), () => cb(null));
+}
 async function projectRevoke(target) {
   await runTransaction(db, async tx => {
     const g = await tx.get(ref("projectGrants", target));
@@ -462,8 +473,8 @@ async function projectRevoke(target) {
 
 const api = { init, onUser, ensured, signIn, signOut, onRoles, setName, profiles, legacyList, roster, rosterFull, rosterSelf, rosterSync, deptRemove,
   inviteCreate, inviteRevoke, inviteRegen, inviteList, invitePreview, inviteRedeem, inviteWatch,
-  rolesList, usersList, roleWrite, requestCreate, requestsMine, requestsPending, requestsDept, requestDecide, requestApprove,
-  projectMine, onProjectGrant, projectRequestCreate, projectPending, projectHolders, projectDecide, projectApprove, projectRevoke,
+  rolesList, usersList, roleWrite, requestCreate, requestsMine, requestsPending, requestsDept, requestDecide, requestApprove, requestWatch,
+  projectMine, onProjectGrant, projectWatch, projectRequestCreate, projectPending, projectHolders, projectDecide, projectApprove, projectRevoke,
   auditList, auditChain, serverNow: () => serverNow() };
 window.BoardAccount = api;
 dispatchEvent(new Event("board-account-ready"));
