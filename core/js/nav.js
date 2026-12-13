@@ -116,7 +116,7 @@ function renderTabbar(){
   const g=tb.querySelector("#setBtn");g.classList.toggle("on",setOpen);g.setAttribute("aria-expanded",setOpen);
   Anim.toggle(g,!roView,{collapse:true});   /* 唯讀檢視（render.js 的 roView）：設定鍵不出現（DESIGN-next 第十四節）。沒有權限的單位照舊有設定鍵：要用它登入 */
   requestAnimationFrame(()=>lensTo(act));
-  fabSync();
+  fabSync();extSegSync();
 }
 /* ---------- 新增即時回報的浮動圓鈕（DESIGN-next 第六節「部門內」） ----------
    右下角 60 的圓鈕（主要動作色、加號）；手機在工具列上方。只在即時回報分頁、可以編輯（不是唯讀、不是唯讀檢視）、沒有卡片在編輯或打開、沒有在搜尋時出現。
@@ -226,6 +226,26 @@ document.addEventListener("keydown",e=>{
   else if(e.key==="Home")mv(0);else if(e.key==="End")mv(os.length-1);
 },true);
 addEventListener("resize",()=>tbMenuClose(true));
+/* ---------- 部門自己的頁上方的分段切換（2026-12-13，DievE：「秘書處的會議資料那邊介面怎麼沒了 跑去哪」「太不直覺了」） ----------
+   掛著部門自己的頁的那一格（config.js 的 EXT_HOST，秘書處＝完成紀錄）與那幾頁（EXT_SECS：會議資料、點名），每一頁最上面一排同一套的分段切換
+   （.lseg＋anim.js 的 LiquidSeg，跟行事曆模式、甘特圖範圍同一個元件）：完成紀錄｜會議資料｜點名，點一下或拖鏡片＝換到那一頁（setSection；設定與通知開著時這一排在底下看不到）。
+   長按工具列那一格的選單照舊。每一頁自己一排（跟著那一頁一起進出場），選到的＝那一頁自己；換進來時鏡片從上一頁的位置滑到這一頁（減少動態直接到位）。
+   無障礙：role="tablist"＋每顆 role="tab"／aria-selected（LiquidSeg 的寫法）。會議資料打開後的全螢幕文件（#agOv）蓋住這一排：
+   關閉（#agClose、Esc、系統返回）回到會議資料這一頁，切換鈕就在最上面。EXT_SECS 是空的部門（或掛的那一格不是分頁）不放 */
+const extSegItems=()=>EXT_SECS.length&&secTab(EXT_HOST)?[[EXT_HOST,(TABS().find(x=>x[0]===EXT_HOST)||[])[1]||""],...EXT_SECS.map(([k,t])=>[k,t])]:[];
+const extSegs={};let extSegAt="";
+function extSegSync(){
+  const items=extSegItems();if(!items.length)return;
+  items.forEach(([k],own)=>{
+    if(extSegs[k])return;const g=document.querySelector(`.layout>.sgroup[data-sec="${k}"]`);if(!g)return;
+    g.insertAdjacentHTML("afterbegin",`<div class="sx-seg"><div class="lseg" role="tablist" aria-label="${esc(items[0][1])}與部門自己的頁"><span class="lseg-lens" aria-hidden="true"></span>${items.map(([x,t])=>`<button type="button" role="tab" data-k="${esc(x)}" aria-selected="${x===k}">${esc(t)}</button>`).join("")}</div></div>`);
+    const s=new LiquidSeg(g.firstElementChild.firstElementChild,{onPick:x=>{if(x!==curSec)setSection(x)}});s.own=own;extSegs[k]=s;
+  });
+  /* 換進其中一頁：鏡片先放在上一頁那一格，等這一頁畫出來（兩格畫面，大小監聽先量完）再滑到自己 */
+  const prev=extSegAt,s=extSegs[curSec];extSegAt=curSec;if(!s||prev===curSec)return;
+  const from=items.findIndex(([x])=>x===prev);s.set(from<0?s.own:from,true);
+  if(from>=0&&from!==s.own)requestAnimationFrame(()=>requestAnimationFrame(()=>{if(curSec===items[s.own][0])s.set(s.own)}));
+}
 function tabGo(k){Sfx.play("tab");if(setOpen)closeSettings();if(notiOpen){closeNoti(false,k);return}setSection(k)}   /* 通知那一頁：按任一分頁＝離開這一頁、到那個分頁（notify.js） */
 function setupTabbar(tb){
   const main=tb.querySelector(".tb-main"),gear=tb.querySelector(".tb-gear"),lensEl=tb.querySelector(".tb-lens");
@@ -327,8 +347,10 @@ const devSec=()=>devShow()?setSec(devRow()):"";
    帳號、使用說明、安裝成 App、外觀在主頁的設定層（home.js）；這裡最後一列指過去，點了回主頁、打開設定層（home.html?set=1）。
    那幾頁的程式還是在這裡（SET_SHARED）：主頁點了會進你的部門看板、直接打開那一頁（app.js 的 ?set=、setShared），看完回主頁 */
 const homeSec=()=>setSec(`<a class="set-row set-home" href="home.html?set=1" data-set-home><span class="sr-ico">${ico("home","solo")}</span><b class="sr-t">帳號與共用設定在主頁</b>${SR_CHEV}</a>`);
-/* 「重看新手引導」：只給能編輯的人（引導教的是完成、刪除、編輯卡片）；按了關掉設定、回即時回報從頭再看一次（tour.js 的 tourReplay）。沒有下一層，所以沒有箭頭 */
-const tourSec=()=>setSec(`<button type="button" class="set-row" data-tour-replay><span class="sr-ico">${ico("eye","solo")}</span><b class="sr-t">重看新手引導</b></button>`);
+/* 「重看導覽」（2026-12-13）：看一遍工具列、鈴鐺、首頁鈕的導覽（tour.js 的 ntReplay），誰都能看；使用說明頁最上面也有一列（guide.js）。
+   「重看新手引導」：只給能編輯的人（引導教的是完成、刪除、編輯卡片）；按了關掉設定、回即時回報從頭再看一次（tour.js 的 tourReplay）。沒有下一層，所以沒有箭頭 */
+const navTourRow=()=>`<button type="button" class="set-row" data-navtour-replay><span class="sr-ico">${ico("eye","solo")}</span><b class="sr-t">重看導覽</b></button>`;
+const tourSec=()=>setSec(navTourRow()+`<button type="button" class="set-row" data-tour-replay><span class="sr-ico">${ico("eye","solo")}</span><b class="sr-t">重看新手引導</b></button>`);
 /* 設定清單（2026-11-06 整理）：不寫小標題，用間距分成幾塊；同類的功能合成一列（點了進合併頁，見下面 SET_HUBS），部長用不到的不列。
    登入前只有鎖頭（每週報告在完成紀錄的週頁裡，本來就公開看） */
 function settingsInner(){
