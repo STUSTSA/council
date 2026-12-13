@@ -4,7 +4,7 @@
    陰影（7px 位移＋16px 模糊＝外擴 23px）被捲動容器的邊切掉；設定層 .set-ov（z-index 38、底色 --bg）從標題列下緣開始蓋，標題列在它底下，圓鈕往下的陰影被底色蓋掉。
    修法：theme.css 的 --sh-pad（陰影外擴距離，只有柔光有值）＋ board.css「設定頁」段三個捲動容器左右多留內距、再用負邊距抵掉；設定開著時標題列疊在設定層上面。
    柔光淺色、深色 × 412、1300：
-   1. 設定清單、各面板（報告、人員、標籤、這台裝置、外觀；桌面右側面板、手機子頁）裡每個帶 --blk-sh 的色塊：
+   1. 設定清單、各面板（報告、人員、標籤、這台裝置；外觀 2026-12-13 起在主頁設定層；桌面右側面板、手機子頁）裡每個帶 --blk-sh 的色塊：
       陰影外擴矩形（box-shadow 的位移＋模糊＋擴散，先切到螢幕範圍）沒有超出任何會裁切的祖先（overflow 非 visible、clip-path、contain:paint）的範圍。
       裁切範圍＝祖先的框扣掉邊框（含捲軸槽：Chromium 實際畫到那裡；捲軸出現時捲軸本身蓋在那一條上）。被捲到容器外面的色塊不算
    2. 截圖：色塊左邊外 6px（亮的那一側陰影）跟底色不同；1300 面板打開時清單色塊右邊外 11px（暗的那一側）比底色暗——修改前這兩點被切掉、等於底色
@@ -103,7 +103,7 @@ const withOld=async(p,fn)=>{await p.evaluate(css=>{const s=document.createElemen
       await openSet();
       await shadowCheck(T,'設定清單');await headCheck(T+' 設定清單');if(touch)await sideCheck(T,'設定清單',false);
       await shot(`${w}-${mode}-list`);
-      for(const k of ['report','team','labels','device','look']){
+      for(const k of ['report','team','labels','device']){
         await openItem(k);await shadowCheck(T,`${k}（${touch?'子頁':'右側面板'}）`);
         if(k==='labels'){await headCheck(T+' 標籤'+(touch?'子頁':'面板'));if(!touch)await sideCheck(T,'標籤面板打開時',true);await shot(`${w}-${mode}-labels`)}
         await closeItem(k)}

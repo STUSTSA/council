@@ -75,7 +75,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const setText=p=>p.evaluate(()=>document.querySelector('#setOv .set-inner').innerText);
   const paneText=p=>p.evaluate(()=>{const e=document.querySelector('#setOv .set-pane');return e?e.innerText:''});
   /* ui-08：設定清單的列只寫「帳號」，信箱與角色畫在帳號頁最上面（.acct-me）；沒打開就先打開帳號頁 */
-  const meText=async p=>{if(await p.evaluate(()=>paneKey!=='acct'&&!!document.querySelector('#setOv [data-set="acct"]'))){await p.click('#setOv [data-set="acct"]');await p.waitForTimeout(800)}
+  const meText=async p=>{if(await p.evaluate(()=>paneKey!=='acct')){await p.evaluate(()=>{setShared('acct')});await p.waitForTimeout(800)}
     return p.evaluate(()=>{const e=document.querySelector('#setOv .set-pane .acct-me');return e?e.innerText:''})};
   const dlg=p=>p.waitForSelector('#dlg[open]',{timeout:8000}).then(()=>p.evaluate(()=>document.querySelector('#dlgForm b').textContent));
   const dlgSet=(p,o)=>p.evaluate(o=>{for(const [k,v] of Object.entries(o)){const i=document.querySelector(`#dlgForm [name="${k}"]`);i.value=v}},o);
@@ -95,11 +95,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   ok(await until(async()=>{const m=await read(`deptMembers/fruit__${U.edA}`);return m&&m.role==='editor'}),'名單：編輯者登入時補上自己那一份（含 role＝editor）');
   await until(async()=>!!(await read(`deptMembers/fruit__${U.edB}`)));
   await admin(d=>d.doc(`deptMembers/fruit__${U.edB}`).set({deptId:'fruit',uid:U.edB,at:TS.now()}));
-  /* 部門成員在「帳號」頁裡（hub 的一列 data-hub="members"）；沒打開帳號頁就先打開 */
-  const toAcct=async p=>{await openSet(p);if(await p.evaluate(()=>paneKey!=='acct'&&!!document.querySelector('#setOv [data-set="acct"]'))){await p.click('#setOv [data-set="acct"]');await p.waitForTimeout(800)}};
-  const setHas=async(p,k)=>{await toAcct(p);return p.evaluate(k=>!!document.querySelector(`#setOv [data-hub="${k}"]`),k)};
+  /* 部門成員：2026-12-13 起是部門設定自己一列（data-set="members"），不在帳號頁 */
+  const setHas=async(p,k)=>{await openSet(p);return p.evaluate(k=>!!document.querySelector(`#setOv [data-set="${k}"]`),k)};
   const members=async p=>{if(!await until(()=>setHas(p,'members'),4000))return false;
-    await p.click('#setOv [data-hub="members"]');await p.waitForTimeout(900);return true};
+    await p.click('#setOv [data-set="members"]');await p.waitForTimeout(900);return true};
 
   /* ---------- 1. 部門成員名單 ---------- */
   ok(await members(P.edA),'編輯者：設定有「部門成員」');

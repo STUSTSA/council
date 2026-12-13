@@ -68,10 +68,10 @@ const ESC=async(p,ms=360)=>{await p.keyboard.press('Escape');return take(p,ms)};
     await p.evaluate(()=>{delete document.hidden});
     /* 設定裡關掉音效 */
     await p.click('#hmSet');is(await take(p,500),['open'],'外觀那一層＝展開');
-    await p.click('#hmLook [data-look-snd]');is(await take(p),[],'關掉音效的那一下不響');
-    await p.click('#hmLook .hm-ly-x');is(await take(p,500),[],'音效關閉：關層不響');
-    await p.click('#hmSet');await p.waitForTimeout(500);await p.click('#hmLook [data-look-snd]');is(await take(p),['check'],'打開音效：開關的勾選音');
-    await p.click('#hmLook .hm-ly-x');is(await take(p,500),['back'],'關閉鈕關層＝返回（只一種）');
+    await p.click('#hmSetLy [data-look-snd]');is(await take(p),[],'關掉音效的那一下不響');
+    await p.click('#hmSetLy .hm-ly-x');is(await take(p,500),[],'音效關閉：關層不響');
+    await p.click('#hmSet');await p.waitForTimeout(500);await p.click('#hmSetLy [data-look-snd]');is(await take(p),['check'],'打開音效：開關的勾選音');
+    await p.click('#hmSetLy .hm-ly-x');is(await take(p,500),['back'],'關閉鈕關層＝返回（只一種）');
     /* 點關閉鈕→history.back→popstate 才真的關：popstate 晚到（超過 40ms 節流）也只響一次；連按兩下不多退一筆 */
     await p.evaluate(()=>{const ob=history.back.bind(history);window.__hb=0;history.back=()=>{window.__hb++;setTimeout(ob,150)}});
     await p.click('#hmPub');await take(p,500);

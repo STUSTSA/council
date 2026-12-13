@@ -8,9 +8,9 @@
    6. 編輯中按卡片上的按鈕（+ 一行、核取框）：按下那一下輸入欄不失焦，放開後照規則把游標移到新的一行／那一行
    7. 正在播的圖示動作不會被重畫打斷（同一個 Animation、時間接著走）
    8. 同一頁重畫時位置變了的滑到新位置（FLIP，同一個節點）、新的由下浮現、不見的留分身淡出
-   9. 設定清單、外觀合併頁、通知頁重畫：沒變的節點留著、外觀的分段切換不重建
+   9. 設定清單、通知頁重畫：沒變的節點留著
    10. 關掉動態（reduced-motion）時換分頁、開關設定、重畫都沒有動畫
-   11. 審查 P2-1：外觀的深淺色分段切換重畫兩次後仍有 .glass
+   11. 審查 P2-1：外觀的深淺色分段切換重畫兩次後仍有 .glass、換主題時原地更新（外觀在主頁，這裡掛暫時的盒子）
    12. 審查 P2-2：編輯中游標在一行，點 label 包著的核取框、「報告」鈕不會失焦（ui-05：專員、標籤膠囊不在卡片上，改測核取行與報告鈕；桌面、手機觸控 412）
    13. 審查 P2-3：照順序配對時含焦點的節點只有 data-* 一樣才沿用（[a,b(焦點)]→[z,a,b]）；MORPH_KEYS 有 evfk iffk kplb lblname
    14. 審查 P2-4：HTML 寫過、後來不寫的 style 拿掉；程式在執行時設的 style 保留
@@ -116,7 +116,7 @@ const HOOK=()=>{window.__an=[];const o=Element.prototype.animate;Element.prototy
     for(const s of seq){
       if(s[0]==='tab')await p.click(`#tabbar .tab[data-tab="${s[1]}"]`);
       if(s[0]==='set'){await p.click('#setBtn');await p.waitForTimeout(1200);setTopKept=await p.evaluate(()=>!document.querySelector('#setOv .set-top,#setOv .anim-top'))}   /* ui-08：設定頁沒有標題列（DESIGN-next 第十二節），改成確認標題列不存在 */
-      if(s[0]==='sub'){await p.click('#setOv [data-set="look"]')}
+      if(s[0]==='sub'){await p.click('#setOv [data-set="labels"]')}   /* 2026-12-13 起看板設定沒有外觀，用標籤 */
       if(s[0]==='unsub'){await p.evaluate(()=>paneClose())}
       if(s[0]==='unset'){setTopKept=setTopKept&&await p.evaluate(()=>!document.querySelector('#setOv .set-top,#setOv .anim-top'));await p.click('#setBtn')}
       if(s[0]==='noti')await p.click('#notiBtn');
@@ -129,7 +129,7 @@ const HOOK=()=>{window.__an=[];const o=Element.prototype.animate;Element.prototy
       const svg=window.__an.filter(x=>x.in&&(x.el instanceof SVGElement||x.el.closest('svg,.ico,.logo')));
       return {n:window.__an.filter(x=>x.in).length,top:hit.map(x=>x.el.className&&x.el.className.baseVal!==undefined?x.el.className.baseVal:x.el.className),svg:svg.map(x=>x.el.tagName+'.'+(x.el.getAttribute('class')||'')),cur:curSec}});
     ok(topSame,'換分頁、進出設定與通知：頁首一直是同一個節點');
-    ok(setTopKept,'設定頁沒有標題列（ui-08：沒有 logo 與關閉，進出都用設定鍵），進出外觀子頁時也沒有');
+    ok(setTopKept,'設定頁沒有標題列（ui-08：沒有 logo 與關閉，進出都用設定鍵），進出標籤子頁時也沒有');
     ok(r.n>0&&!r.top.length,`頁首與設定、通知的標題列不參加進場動畫（進場 ${r.n} 次，挑到標題列 ${r.top.length}：${r.top.join(',')}）`);
     ok(!r.svg.length,`進場動畫的目標裡沒有 SVG 或圖示零件（${r.svg.join(',')||'無'}）`);
     ok(r.cur==='live','回到即時回報');}
@@ -137,16 +137,11 @@ const HOOK=()=>{window.__an=[];const o=Element.prototype.animate;Element.prototy
   {const r=await p.evaluate(()=>{window.__an=[];return new Promise(res=>{openSettings().then(()=>setTimeout(()=>{const a=window.__an.filter(x=>x.in);closeSettings(true);res({n:a.length,svg:a.filter(x=>x.el instanceof SVGElement||x.el.closest('svg,.ico')).length,btn:a.filter(x=>x.el.closest('button')&&!x.el.matches('button')).length})},900))})});
     ok(r.n>0&&!r.svg&&!r.btn,`打開設定的進場：${r.n} 塊，沒有圖示零件、沒有按鈕裡面的東西`);}
 
-  /* 9. 設定清單、外觀合併頁、通知頁重畫 */
+  /* 9. 設定清單、通知頁重畫（外觀 2026-12-13 起在主頁設定層，原地更新改在第 11 段測） */
   {await p.click('#setBtn');await p.waitForTimeout(1100);
     let r=await p.evaluate(()=>{document.querySelectorAll('#setOv .set-row').forEach(el=>el.__m=1);renderSettings();return [...document.querySelectorAll('#setOv .set-inner .set-row')].every(el=>el.__m===1)});
     ok(r,'設定清單重畫：每一列是同一個節點');
-    await p.click('#setOv [data-set="look"]');await p.waitForTimeout(1000);
-    r=await p.evaluate(()=>{const sg=document.querySelector('#setOv .set-pane .look-mode'),pal=document.querySelector('#setOv .set-pane .look-pal');sg.__m=1;pal.__m=1;
-      const box=document.querySelector('#setOv .set-pane .set-hub');document.querySelector('#setOv .set-pane [data-look-pal="sage"]').click();
-      renderSettings();const sg2=document.querySelector('#setOv .set-pane .look-mode');return {same:sg2===sg&&!!sg._seg&&document.querySelector('#setOv .set-pane .look-pal').__m===1,pal:document.documentElement.dataset.pal}});
-    ok(r.same,'外觀合併頁：換主題、重畫後分段切換與主題按鈕是同一個節點');
-    await p.evaluate(()=>{UI.set({pal:'fin'})});await p.click('#setOv [data-set="labels"]');await p.waitForTimeout(1100);
+    await p.click('#setOv [data-set="labels"]');await p.waitForTimeout(1100);
     /* 標籤（對話框表單 #dlgForm 原位更新）：按 Enter 新增後輸入欄清空、游標留著，已有的列是同一個節點 */
     r=await p.evaluate(()=>{const f=document.getElementById('dlgForm');f.querySelector('[data-x="open"]')?.click();const inp=f.querySelector('[data-newlbl]');if(!inp)return null;f.querySelectorAll('.lbl-tag').forEach(el=>el.__m=1);   /* ui-09：點虛線「+」才有輸入框；已有的標籤是 .lbl-tag */inp.__m=1;inp.focus();return state.labels.length});
     if(r!==null){await p.keyboard.type('ui3標籤');await p.keyboard.press('Enter');await p.waitForTimeout(300);
@@ -184,14 +179,17 @@ const HOOK=()=>{window.__an=[];const o=Element.prototype.animate;Element.prototy
     ok(r.an===0&&r.run===0,`關掉動態：沒有 animate() 動畫（${r.an}）、沒有在跑的程式動畫（${r.run}）`);
     await ctx.close()}
 
-  /* 11. 審查 P2-1：外觀的深淺色分段切換重畫（合併頁 draw 的同一段 HTML）兩次後仍是平面色塊（.glass 寫在 HTML 裡，不靠執行時加） */
-  {await p.click('#setBtn');await p.waitForTimeout(1100);await p.click('#setOv [data-set="look"]');await p.waitForTimeout(1000);
-    const r=await p.evaluate(()=>{const box=document.querySelector('#setOv .set-pane .set-hub'),sg=box.querySelector('.look-mode'),g0=sg.classList.contains('glass');
-      for(let i=0;i<2;i++){morphTo(box,panelHead('外觀')+lookHTML(false));lookMount(box)}
-      const sg2=box.querySelector('.look-mode');
-      return {g0,same:sg2===sg,glass:sg2.classList.contains('glass')}});
+  /* 11. 審查 P2-1：外觀的深淺色分段切換重畫兩次後仍是平面色塊（.glass 寫在 HTML 裡，不靠執行時加）；換主題時外觀區原地更新（lookSync）。
+     外觀 2026-12-13 起畫在主頁設定層，這裡在看板上掛一塊暫時的盒子測同一段程式（theme.js 兩頁都載） */
+  {const r=await p.evaluate(()=>{const box=document.createElement('div');document.body.append(box);box.innerHTML=lookHTML(true);lookMount(box);
+      const sg=box.querySelector('.look-mode'),pal=box.querySelector('.look-pal'),g0=sg.classList.contains('glass');pal.__m=1;
+      box.querySelector('[data-look-pal="sage"]').click();
+      const synced=sg===box.querySelector('.look-mode')&&box.querySelector('.look-pal').__m===1&&box.querySelector('[data-look-pal="sage"]').getAttribute('aria-checked')==='true';
+      for(let i=0;i<2;i++){morphTo(box,lookHTML(true));lookMount(box)}
+      const sg2=box.querySelector('.look-mode');const o={g0,synced,same:sg2===sg,glass:sg2.classList.contains('glass'),pal:document.documentElement.dataset.pal};box.remove();UI.set({pal:'fin'});return o});
+    ok(r.synced&&r.pal==='sage','外觀區：換主題時原地更新（分段切換與主題按鈕是同一個節點）');
     ok(r.g0&&r.same&&r.glass,`外觀的分段切換重畫兩次後仍有 glass（重畫前 ${r.g0}、同一個節點 ${r.same}、重畫後 ${r.glass}）`);
-    await p.evaluate(()=>closeSettings(true));await p.waitForTimeout(400);}
+    await p.waitForTimeout(400);}
   /* 12. 審查 P2-2：編輯中游標在一行的文字欄，點 label 包著的核取框、「報告」鈕：焦點不掉（桌面滑鼠、手機觸控） */
   for(const [w,h,touch] of [[1300,900,false],[412,800,true]]){
     const s2=await c.setup(),q=await s2.mk(w,h,'light',touch);await s2.login(q);   /* 各自一份測試資料（第一頁登入時已經建了身分，同一份再登入一次的流程不同） */

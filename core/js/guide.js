@@ -1,4 +1,4 @@
-/* 核心｜使用說明（設定 →「使用說明」；DESIGN.md「設定頁」的「使用說明」）
+/* 核心｜使用說明（主頁設定層的「使用說明」，打開的是看板設定的同一頁，nav.js 的 setShared；DESIGN.md「設定頁」的「使用說明」）
    一項教學一頁：上面是一塊縮小的示範畫面（.gd-stage），先自動播一次操作（一顆手指點給你看），按「開始練習」後同一塊畫面換成自己動手。
    - 示範與練習是同一份假畫面、同一份假資料（每一項的 init()）：示範＝程式照 demo 的步驟去點、打字、拖曳；練習＝使用者自己來。
    - 假資料只活在這一頁的變數裡：不讀也不寫 state、Firestore、localStorage，離開這一頁就沒了。
@@ -216,7 +216,7 @@ const GUIDE=[
     steps:["到設定按「工作報告」（要有這個部門的編輯權限才有這一列）。","選期間的開始與結束，預設是開學日到今天。","出現白紙預覽：封面、目錄、各章都自動排好，紙上的字可以直接改，「＋ 章節」可以加一章。","按「存成 PDF」，在列印畫面選「另存為 PDF」。預覽裡改的字不會存回系統。"],
     init:()=>({view:"set",msg:"",did:{}}),
     html(s){
-      if(s.view==="set")return `<div class="gd-view" data-key="set">${gdBar("設定")}<div class="gd-cps">${[["doc","工作報告",1],["history","編輯紀錄"],["people","帳號"],["theme","外觀"]].map(([ic,t,hot])=>
+      if(s.view==="set")return `<div class="gd-view" data-key="set">${gdBar("設定")}<div class="gd-cps">${[["doc","工作報告",1],["history","編輯紀錄"],["tag","標籤"],["home","帳號與共用設定在主頁"]].map(([ic,t,hot])=>
         `<${hot?'button type="button" data-gd="rpt"':"span"} class="gd-cp gd-srow">${ico(ic,"solo")}<b>${t}</b></${hot?"button":"span"}>`).join("")}</div></div>`;
       if(s.view==="form")return `<div class="gd-view" data-key="form">${gdBar("匯出工作報告",{back:true})}<p class="gd-box"><small>期間開始</small><span class="num">${gdMD(-75)}</span></p><p class="gd-box"><small>期間結束</small><span class="num">${gdMD(0)}</span></p>
         <div class="gd-acts gd-end"><button type="button" class="primary" data-gd="go">確定</button></div></div>`;
@@ -300,7 +300,7 @@ const GUIDE=[
       if(s.view==="form")return `<div class="gd-view" data-key="form">${gdBar("申請編輯權限",{back:true})}<small class="gd-sub">部門</small>${pick("dept",this.depts)}<small class="gd-sub">位階</small>${pick("rank",this.ranks)}
         <div class="gd-acts gd-end"><button type="button" class="primary" data-gd="send">確定</button></div>${s.msg?`<p class="gd-msg" data-key="msg">${esc(s.msg)}</p>`:""}</div>`;
       return `<div class="gd-view" data-key="set">${gdBar("設定")}${s.sent?`<p class="gd-box" data-key="wait"><small>帳號</small>申請已送出，等待${esc(s.dept)}${s.rank==="部長"?"總管理員":"部長"}審核。審核完成後重新整理就能編輯。</p>`:""}
-        <div class="gd-cps">${[...(s.sent?[]:[["edit","申請編輯權限",1]]),["people","帳號"],["help","使用說明"],["theme","外觀"]].map(([ic,t,hot])=>`<${hot?'button type="button" data-gd="apply"':"span"} class="gd-cp gd-srow" data-key="r${ic}">${ico(ic,"solo")}<b>${t}</b></${hot?"button":"span"}>`).join("")}</div></div>`;
+        <div class="gd-cps">${[...(s.sent?[]:[["edit","申請編輯權限",1]]),["refresh","強制刷新"],["home","帳號與共用設定在主頁"]].map(([ic,t,hot])=>`<${hot?'button type="button" data-gd="apply"':"span"} class="gd-cp gd-srow" data-key="r${ic}">${ico(ic,"solo")}<b>${t}</b></${hot?"button":"span"}>`).join("")}</div></div>`;
     },
     act(s,a,el){
       s.msg="";
