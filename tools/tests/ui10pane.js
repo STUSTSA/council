@@ -66,7 +66,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     return (await p.waitForFunction(()=>acct.user&&acct.user.uid,null,{timeout:10000})).jsonValue()};
   const setSuper=uid=>admin(d=>d.doc(`roles/${uid}`).set({super:true,depts:{},rev:1,lastVia:'manual',lastRef:'bootstrap',updatedAt:TS.now(),updatedBy:uid}));
   const openSet=async p=>{if(!await p.evaluate(()=>setOpen))await p.click('#setBtn');await p.waitForTimeout(800)};
-  const row=async(p,k)=>{await p.click(`#setOv [data-set="${k}"]`);await p.waitForTimeout(900)};
+  const row=async(p,k)=>{if(['acct','guide','device'].includes(k))await p.evaluate(k=>{setShared(k)},k);else await p.click(`#setOv [data-set="${k}"]`);await p.waitForTimeout(900)};   /* 帳號、使用說明、安裝 2026-12-13 起列在主頁設定層，看板用 setShared 打開（主頁點進來時做的事） */
   const hubGo=async(p,k)=>{await p.click(`[data-hub="${k}"]`);await p.waitForTimeout(900)};
   const formOpen=async(p,sel,title)=>{await p.click(sel);await p.waitForSelector('#dlg[open]',{timeout:8000});await p.waitForTimeout(700);
     return p.evaluate(t=>{const b=document.querySelector('#dlgForm .sec-h,#dlgForm b');return !!b&&b.textContent===t},title)};

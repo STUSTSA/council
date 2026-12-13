@@ -3,7 +3,7 @@
    2. 登入前：.set-gate 裡只有標題（b）與按鈕，沒有說明句；定型版唯讀只有標題
    3. 每一列（設定清單、合併頁）：除了名稱（.sr-t，裡面沒有別的元素）沒有其他文字；沒有 small
    4. 相鄰的列留縫（下一列的上緣 > 上一列的下緣），每列四個角都是 14 的圓角、各自有底色
-   5. 八項功能都有入口、點得開：工作報告、編輯紀錄、人員、標籤、備份、這台裝置、網站管理、外觀
+   5. 八項都有入口：工作報告、編輯紀錄、人員、標籤、備份、這台裝置、網站管理點得開；最後一列「帳號與共用設定在主頁」連到 home.html?set=1（2026-12-13 起外觀在主頁）
    6. 1300：點了清單在左、面板在右；412：進全畫面子頁（上方只有「返回」），返回回到清單
    7. 設定頁、子頁裡沒有 title 屬性 */
 const {setup}=require('./common.js');
@@ -46,9 +46,9 @@ const gearSt=p=>p.evaluate(()=>{const g=$('#setBtn');return {open:setOpen,on:g.c
     ok(await p.evaluate(()=>!document.querySelector('#setOv .set-top,#setOv .anim-top')),'1300 設定頁沒有標題列');
     /* 2. 登入前 */
     const gate=await p.evaluate(()=>{const gt=$('#setOv .set-gate');return gt&&{kids:[...gt.children].map(x=>x.tagName+(x.className?'.'+x.className:'')),p:gt.querySelectorAll('p,small,.sub').length,b:gt.querySelector('b').textContent,
-      rows:[...document.querySelectorAll('#setOv .set-row')].map(r=>r.dataset.set)}});
+      rows:[...document.querySelectorAll('#setOv .set-row')].map(r=>r.dataset.set||(r.hasAttribute('data-set-home')?'home':''))}});
     ok(gate&&gate.p===0&&gate.kids.every(k=>/^(B|BUTTON)/.test(k))&&gate.b==='登入後才能使用設定','登入前只有標題與按鈕 '+JSON.stringify(gate));
-    ok(gate&&gate.rows.join()==='look','登入前清單：只有外觀 '+(gate&&gate.rows));
+    ok(gate&&gate.rows.join()==='home','登入前清單：只有「帳號與共用設定在主頁」 '+(gate&&gate.rows));
     let rc=await rowCheck(p);ok(rc.n>0&&!rc.bad.length&&!rc.gap.length&&!rc.rad.length,'登入前列：沒有小字、留縫、圓角 14 '+JSON.stringify(rc));
     /* 定型版（唯讀）：只有標題 */
     const lock=await p.evaluate(async()=>{state.locked=true;renderSettings();await new Promise(r=>setTimeout(r,50));const gt=$('#setOv .set-gate');const r={kids:[...gt.children].map(x=>x.tagName),t:gt.textContent.trim()};state.locked=false;renderSettings();return r});
@@ -62,8 +62,8 @@ const gearSt=p=>p.evaluate(()=>{const g=$('#setBtn');return {open:setOpen,on:g.c
     await login(p);
     await p.evaluate(()=>{localStorage.setItem('workboard:siteadmin','1')});
     await p.click('#setBtn');await W(900);
-    const rows=await p.evaluate(()=>[...document.querySelectorAll('#setOv .set-inner .set-row')].map(r=>r.dataset.set));
-    ok(['report','log','team','labels','backup','device','site','look'].every(k=>rows.includes(k)),'登入後清單有全部入口 '+rows);
+    const rows=await p.evaluate(()=>[...document.querySelectorAll('#setOv .set-inner .set-row')].map(r=>r.dataset.set||(r.hasAttribute('data-set-home')?'home':'')));
+    ok(['report','log','team','labels','backup','device','site','home'].every(k=>rows.includes(k))&&!rows.includes('look')&&!rows.includes('guide'),'登入後清單有全部入口、沒有外觀與使用說明 '+rows);
     rc=await rowCheck(p);ok(rc.n>=8&&!rc.bad.length&&!rc.gap.length&&!rc.rad.length,'登入後列：沒有小字、留縫、圓角 14 '+JSON.stringify(rc));
     /* 5. 八項功能（＋ 6. 兩欄） */
     const pane=()=>p.evaluate(()=>{const b=$('#setOv .set-body'),sc=b.querySelector('.set-scroll').getBoundingClientRect(),pn=b.querySelector('.set-pane'),pr=pn.getBoundingClientRect();
@@ -84,9 +84,8 @@ const gearSt=p=>p.evaluate(()=>{const g=$('#setBtn');return {open:setOpen,on:g.c
     s=await open('backup');seen['備份']=s.hub.includes('export')&&s.hub.includes('import');await shut('backup');
     s=await open('device');seen['這台裝置']=s.hub.includes('forget');await shut('device');
     s=await open('site');seen['網站管理']=s.hub.includes('cloud')&&!s.hub.includes('share');   /* ui-09 N：分享預覽入口拿掉（ui9og 另外檢查） */await shut('site');
-    s=await open('look');seen['外觀']=s.look;
+    seen['帳號與共用設定在主頁']=await p.evaluate(()=>$('#setOv [data-set-home]').getAttribute('href')==='home.html?set=1');
     c=await noChrome(p);ok(c.title===0,'設定頁沒有 title 屬性');
-    await shut('look');
     ok(Object.keys(seen).length===8&&Object.values(seen).every(Boolean),'八項功能都點得開（1300）'+JSON.stringify(seen));
     const back=await pane();ok(!back.split&&!back.paneShown,'再點一次選到的項目＝收起面板');
     ok(!p.errs.length,'1300 沒有錯誤 '+p.errs.join(' | '));
@@ -115,8 +114,8 @@ const gearSt=p=>p.evaluate(()=>{const g=$('#setBtn');return {open:setOpen,on:g.c
     s=await go('labels');seen['標籤']=s.dlg==='標籤';await leave();
     s=await go('backup');seen['備份']=s.hub.includes('export');await leave();
     s=await go('device');seen['這台裝置']=s.hub.includes('forget');await leave();
-    s=await go('look');seen['外觀']=s.look;
-    c=await noChrome(p);ok(c.title===0&&!c.logo&&!c.close,'412 子頁沒有 title、logo、關閉 '+JSON.stringify(c));
+    seen['帳號與共用設定在主頁']=await p.evaluate(()=>$('#setOv [data-set-home]').getAttribute('href')==='home.html?set=1');
+    s=await go('labels');c=await noChrome(p);ok(c.title===0&&!c.logo&&!c.close,'412 子頁沒有 title、logo、關閉 '+JSON.stringify(c));
     await leave();
     ok(Object.values(seen).every(Boolean)&&Object.keys(seen).length===7,'412 七項（網站管理只給後台管理員）都點得開 '+JSON.stringify(seen));
     /* 子頁開著時按設定鍵＝整個關掉 */

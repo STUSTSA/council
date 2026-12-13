@@ -106,7 +106,7 @@ function render(){
   try{
     document.body.classList.toggle("edit",editing);
     document.body.classList.toggle("locked",boardLocked());
-    renderHeader();renderTabbar();renderSections();renderSecEdit();renderGantt();renderEvents();renderCards();renderDone();renderDocs();renderFavList();renderMeet();renderGrant();renderBooking();renderAttendance();renderProposals();layoutAll();flowWatch();
+    renderHeader();renderTabbar();renderSections();renderSecEdit();renderGantt();renderEvents();renderCards();renderDone();renderDocs();renderMeet();renderGrant();renderBooking();renderCal();renderAttendance();renderProposals();layoutAll();flowWatch();
   }finally{rendering=false}
   kpFitAll();kpFocusSet(kf);
   Anim.play(flip);Anim.syncPings();
@@ -114,10 +114,12 @@ function render(){
 
 /* ---------- 區塊切換：工具列的分頁 ----------
    手機、桌面都一次只顯示一區（預設第一個分頁）；換分頁的動畫見下面的 setSection */
-const SECS=["live","progress","done",...EXT_TABS.map(t=>t[0])].filter(secTab);   /* 擴充套組的分頁（config.js 的 EXT_TABS）也是區塊，切換同一套 */
-let curSec=(SECS.includes(appStartSec)&&appStartSec)||(appStartSec==="ext"&&EXT_TABS.length&&EXT_TABS[0][0])||SECS[0]||"live",secTok=0;   /* appStartSec：app.js 留下的初始區塊（現在都是空的，從第一個區塊開始） */
+const SECS=["live","progress","done","cal",...EXT_SECS.map(t=>t[0])].filter(k=>secTab(k)||isExt(k));   /* 行事曆（notify.js 的 renderCal，各部門都有）、部門自己的頁（config.js 的 EXT_SECS，長按工具列浮出）也是區塊，切換同一套 */
+/* appStartSec：app.js 留下的初始區塊（網址的 ?tab=）。舊網址：?tab=ext＝部門自己的第一頁（會長室沒有了＝行事曆）；會長室的 ?tab=book（預約審核）＝行事曆、?tab=fav（收藏一覽）＝即時回報（2026-12-13 起這兩頁拆掉） */
+const SEC_OLD={ext:EXT_SECS.length?EXT_SECS[0][0]:CFG.follow?"cal":"",book:"cal",fav:"live"};
+let curSec=[appStartSec,SEC_OLD[appStartSec]].find(k=>k&&SECS.includes(k))||SECS[0]||"live",secTok=0;
 const isPhone=()=>matchMedia("(max-width:640px)").matches;
-/* 畫面上那一區：通知與行事曆（notify.js 的 notiOpen）開著時是它，不然是工具列選到的分頁 */
+/* 畫面上那一區：通知（notify.js 的 notiOpen）開著時是它，不然是工具列選到的分頁 */
 const secShown=()=>notiOpen?"noti":curSec;
 function renderSections(){const k=secShown();document.querySelectorAll(".layout>.sgroup").forEach(g=>g.classList.toggle("cur",g.dataset.sec===k))}
 let progOpen=null;   /* 進度：甘特圖／議題詳情切換（views.js 的 progShow）。即時回報、完成紀錄的左右兩欄在 live.js（lvWide） */
@@ -131,11 +133,12 @@ function secFxStop(groups){groups.forEach(g=>{g.getAnimations().forEach(a=>a.can
   if(g.classList.contains("sg-out")){g.classList.remove("sg-out");g.style.top=g.style.left=g.style.width="";g.inert=false}})}
 function setSection(k,{instant}={}){
   if(!SECS.includes(k)||k===curSec)return;
-  const prev=curSec,ord=SUITES().flat().map(t=>t[0]),dir=ord.indexOf(k)>=ord.indexOf(prev)?1:-1;
+  const prev=curSec,ord=TABS().map(t=>t[0]),at=x=>ord.indexOf(secOf(x)),dir=at(k)>=at(prev)?1:-1;   /* 部門自己的頁照它掛的那一格算 */
   curSec=k;if(doneWeek&&k!==secOf("done"))doneWeekShow(null,{instant:true});homeSync();if(HS.q)hsClear();hsBar();renderTabbar();   /* 換分頁：搜尋清掉（search.js） */
+  if(prev==="cal")calLeave();if(k==="cal")renderCal();   /* 行事曆分頁：進來才畫、才讀（notify.js） */
   secSwap(prev,k,dir,instant);
 }
-/* 從 prev 那一區換到 k 那一區（dir：1＝往工具列後面、-1＝往前；通知與行事曆 noti 也用這一套，notify.js 的 openNoti／closeNoti） */
+/* 從 prev 那一區換到 k 那一區（dir：1＝往工具列後面、-1＝往前；通知 noti 也用這一套，notify.js 的 openNoti／closeNoti） */
 function secSwap(prev,k,dir,instant){
   lvDrag.cancel();   /* 即時回報的卡片拖到一半就換頁（返回鍵、程式切換）：先收掉拖曳（live.js） */
   const tok=++secTok,lay=document.querySelector(".layout"),sc=pageSc();

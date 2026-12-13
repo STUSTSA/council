@@ -58,7 +58,7 @@ try{
    ok(r.ab<=r.vh&&r.ht>=0&&r.ts,`桌面 1366×768 寬版、內容很長：按鈕與標題都在畫面裡，文字在卡片裡自己捲（按鈕底 ${Math.round(r.ab)}／${r.vh}）`)}
   await p.evaluate(()=>$('#dlg').close('cancel'));await p.waitForTimeout(600);
   /* 設定頁面板裡的表單不套跳出視窗的外觀 */
-  await p.click('#setBtn');await p.waitForTimeout(900);await p.click('#setOv [data-set=look]');await p.waitForTimeout(900);   /* 選一個有右側面板的項目（外觀），面板開著時表單畫在面板裡 */
+  await p.evaluate(()=>{setShared('guide')});await p.waitForTimeout(1300);   /* 選一個有右側面板的項目（使用說明；沒登入的部門設定只剩指回主頁那一列，用主頁進來的方式打開），面板開著時表單畫在面板裡 */
   await open(p,`ask("學年",[{name:"n",label:"學年",type:"stepper",value:115}])`);
   const pn=await p.evaluate(()=>{const d=$('#dlg'),cs=getComputedStyle(d),a=getComputedStyle(d.querySelector('.dlg-actions'));return {pane:d.classList.contains('in-pane'),pos:cs.position,pad:cs.paddingTop,bg:cs.backgroundColor,sticky:a.position,cls:d.querySelector('#dlgForm>b').className}});
   ok(pn.pane&&pn.pos==='static'&&pn.pad==='0px'&&pn.sticky!=='sticky'&&pn.cls==='sec-h','設定頁面板裡的表單：照面板內容（不浮起、沒有內距、按鈕列不釘住） '+JSON.stringify(pn));

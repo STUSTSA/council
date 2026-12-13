@@ -37,6 +37,7 @@ let fail=0;const ok=(c,m)=>{console.log((c?'通過 ':'失敗 ')+m);if(!c)fail++}
     fwCache.set(dept.id,{at:Date.now(),data:nd,err:''});
     state.follows=[{id:'f1',dept:dept.id,kind:'issue',ref:'iX'},{id:'f2',dept:dept.id,kind:'done',ref:'iD'},
                    {id:'f3',dept:dept.id,kind:'live',ref:'eL'},{id:'f4"><img src=x onerror=window.__x=2>',dept:dept.id,kind:'done',ref:'eD'}];
+    FAVV.live=FAVV.progress=true;   /* 2026-12-13 起收藏自己一頁（長按工具列選「收藏」，follow.js 的 FAVV） */
     fvOpen=dept.id+'|live|eL';renderEvents();renderGantt();
     await new Promise(r=>setTimeout(r,1200));
     const box=document.createElement('div');box.innerHTML=document.querySelector('#events').innerHTML+document.querySelector('#gantt').innerHTML+document.querySelector('#evDetail').innerHTML;document.body.append(box);
