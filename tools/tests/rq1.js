@@ -74,7 +74,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const setText=p=>p.evaluate(()=>document.querySelector('#setOv .set-inner').innerText);
   const paneText=p=>p.evaluate(()=>{const e=document.querySelector('#setOv .set-pane');return e?e.innerText:''});
   /* ui-08：設定清單的列只寫「帳號」，信箱與角色畫在帳號頁最上面（.acct-me）；沒打開就先打開帳號頁 */
-  const meText=async p=>{if(await p.evaluate(()=>paneKey!=='acct'&&!!document.querySelector('#setOv [data-set="acct"]'))){await p.click('#setOv [data-set="acct"]');await p.waitForTimeout(800)}
+  const meText=async p=>{if(await p.evaluate(()=>paneKey!=='acct')){await p.evaluate(()=>{setShared('acct')});await p.waitForTimeout(800)}
     return p.evaluate(()=>{const e=document.querySelector('#setOv .set-pane .acct-me');return e?e.innerText:''})};
   const dlg=p=>p.waitForSelector('#dlg[open]',{timeout:8000}).then(()=>p.evaluate(()=>document.querySelector('#dlgForm b').textContent));
   const dlgSet=(p,o)=>p.evaluate(o=>{for(const [k,v] of Object.entries(o)){const i=document.querySelector(`#dlgForm [name="${k}"]`);i.value=v}},o);
@@ -114,7 +114,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   ok(q3&&q3.role==='admin'&&q3.rank==='minister','部長申請：role＝admin、rank＝minister');
 
   /* 2. 部長在成員頁審核 */
-  const members=async p=>{await hub(p);await p.click('#setOv [data-hub="members"]');await p.waitForTimeout(1200)};
+  const members=async p=>{await openSet(p);await p.click('#setOv [data-set="members"]');await p.waitForTimeout(1200)};   /* 2026-12-13 起部門成員是部門設定自己一列 */
   await members(P.adm);
   let txt=await paneText(P.adm);
   ok(txt.includes('待審的申請（3）')&&txt.includes('g1 同學・部員')&&txt.includes('g2 同學・次長'),`部長：成員頁看到待審申請（${txt.replace(/\n/g,' / ')}）`);

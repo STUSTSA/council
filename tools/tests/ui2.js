@@ -2,7 +2,7 @@
    - 十三組主題 × 淺深色：--bg、--pri、--acc（加上 --blk、--ink、--ok、--late）跟 docs/DESIGN-next.md 第二節的表一字不差
    - localStorage「stustsa-ui」：讀寫、壞值與不認得的值用預設（米黃、跟系統、音效開）
    - 沒選過深淺色時跟系統（Playwright 的 colorScheme 換了就跟著換）；選過就不跟
-   - 設定 → 外觀：點主題 data-pal 改變、存起來、重新整理仍保留；點深色／淺色；音效開關；每顆主題按鈕顯示自己那一組的顏色
+   - 主頁設定層的外觀（2026-12-13 起看板的設定不再有外觀）：點主題 data-pal 改變、存起來、重新整理仍保留；點深色／淺色；音效開關；每顆主題按鈕顯示自己那一組的顏色
    - 換主題時整頁淡過去（View Transitions）；關掉動態時不淡；淡的途中點別的主題，那一下照樣算數；淡的途中點工具列 SVG 圖示會換分頁、沒有錯誤；淡的途中拖曳不算點擊
    - 搜尋欄聚焦框十三組主題都看得到
    - 頁面上沒有 backdrop-filter、沒有 title 屬性；總覽 home.html 讀同一個設定
@@ -71,19 +71,19 @@ const sameColor=(a,b)=>hex(a)===hex(b);
     await p.evaluate(()=>UI.set({pal:'sun'}));await p.waitForTimeout(300);ok(await p.evaluate(()=>document.documentElement.dataset.pal)==='sun','localStorage 不能用：這次照樣能換主題');
     await ctx.close()}
 
-  /* 4. 設定 → 外觀（github 模式沒登入：設定清單最後一列「外觀」） */
+  /* 4. 主頁的設定層 → 外觀（2026-12-13 起外觀只在主頁；看板的設定換成一列「帳號與共用設定在主頁」） */
+  const hmSetOpen=async p=>{if(!await p.locator('#hmSetLy:not([hidden])').count())await p.click('#hmSet');await p.waitForTimeout(1100)};
   for(const o of [{w:1300,sc:'light'},{w:412,sc:'dark',touch:true}]){
-    const p=await mk({...o,init:o.sc==='dark'?'{"pal":"fin","mode":"dark"}':null});const tag=`${o.w}${o.sc}`;   /* 深色那一組：先選好深色（沒選過一律淺色，2026-11-29） */
-    await p.click('#setBtn');await p.waitForTimeout(900);
-    ok(await p.locator('#setOv [data-set="look"]').count()===1,`${tag} 沒登入時設定清單有「外觀」`);
-    await p.click('#setOv [data-set="look"]');await p.waitForTimeout(1100);
-    const host=o.w<900?'#setSub':'#setOv .set-pane';
+    const p=await mk({...o,init:o.sc==='dark'?'{"pal":"fin","mode":"dark"}':null,page:'home.html',wait:3200});const tag=`${o.w}${o.sc}`;   /* 深色那一組：先選好深色（沒選過一律淺色，2026-11-29） */
+    await hmSetOpen(p);
+    ok(await p.locator('#hmSetLy .look').count()===1,`${tag} 主頁設定層有「外觀」`);
+    const host='#hmSetLy';
     const look=await p.evaluate(h=>{const el=document.querySelector(h+' .look');if(!el)return null;
       return {modes:[...el.querySelectorAll('.look-mode [data-k]')].map(b=>b.textContent+(b.getAttribute('aria-selected')==='true'?'*':'')).join(),
         pals:[...el.querySelectorAll('[data-look-pal]')].map(b=>b.textContent+(b.getAttribute('aria-checked')==='true'?'*':'')).join(),
         snd:el.querySelector('[data-look-snd]')?.getAttribute('aria-checked'),txt:el.textContent.replace(/\s+/g,'')}},host);
     ok(look&&look.modes===(o.sc==='dark'?'淺色,深色*':'淺色*,深色')&&look.pals==='米黃*,白藍,黑白黃,灰綠,霧藍,爐火,粉彩,柔光,暖陽,櫻花,森林,海洋,紫藤'&&look.snd==='true',`${tag} 外觀：${JSON.stringify(look)}`);
-    ok(look&&look.txt==='淺色深色米黃白藍黑白黃灰綠霧藍爐火粉彩柔光暖陽櫻花森林海洋紫藤音效','不放說明小字：外觀裡只有選項與名稱');
+    ok(look&&look.txt==='外觀淺色深色米黃白藍黑白黃灰綠霧藍爐火粉彩柔光暖陽櫻花森林海洋紫藤音效','不放說明小字：外觀裡只有標題、選項與名稱');
     /* 每顆主題按鈕顯示自己那一組的顏色（三顆圓＝色塊、主要動作、選中；深淺跟著目前） */
     const sw=await p.evaluate(h=>[...document.querySelectorAll(h+' [data-look-pal]')].map(b=>{const i=b.querySelectorAll('.look-sw i'),c=e=>getComputedStyle(e).backgroundColor;return [b.dataset.lookPal,c(i[0]),c(i[1]),c(i[2]),getComputedStyle(b).backgroundColor]}),host);
     const rgb=h=>{h=hex(h);return `rgb(${parseInt(h.slice(0,2),16)}, ${parseInt(h.slice(2,4),16)}, ${parseInt(h.slice(4,6),16)})`};
@@ -106,8 +106,8 @@ const sameColor=(a,b)=>hex(a)===hex(b);
     /* 重新整理仍保留 */
     await p.reload();await p.waitForTimeout(1800);s=await st(p);
     ok(s.pal==='fire'&&s.theme===other&&sameColor(s.meta,SPEC[other].fire.bg),`${tag} 重新整理仍保留：${s.pal} ${s.theme} meta ${s.meta}`);
-    /* 頁面上沒有 backdrop-filter、沒有 title 屬性（看板、設定、外觀都開過） */
-    await p.click('#setBtn');await p.waitForTimeout(900);await p.click('#setOv [data-set="look"]');await p.waitForTimeout(900);
+    /* 頁面上沒有 backdrop-filter、沒有 title 屬性（主頁、設定層都開過；重新整理後設定層照紀錄自己打開） */
+    await hmSetOpen(p);
     const mat=await p.evaluate(()=>{const els=[...document.querySelectorAll('*')];return {bf:els.filter(e=>{const c=getComputedStyle(e);return (c.backdropFilter&&c.backdropFilter!=='none')||(c.webkitBackdropFilter&&c.webkitBackdropFilter!=='none')}).map(e=>e.tagName+'.'+e.className).slice(0,5),
       title:[...document.querySelectorAll('[title]')].map(e=>e.tagName+'.'+e.className).slice(0,5),glow:els.filter(e=>/rgba\(255, 255, 255, 0\.[3-9]/.test(getComputedStyle(e).boxShadow)).map(e=>e.tagName+'.'+e.className).slice(0,5)}});
     ok(!mat.bf.length,`${tag} 沒有 backdrop-filter ${mat.bf}`);ok(!mat.title.length,`${tag} 沒有 title 屬性 ${mat.title}`);ok(!mat.glow.length,`${tag} 沒有白色光暈 ${mat.glow}`);
@@ -116,13 +116,13 @@ const sameColor=(a,b)=>hex(a)===hex(b);
 
   /* 5. 換的時候整頁淡過去；關掉動態時不淡；淡的途中點別的主題照樣算數 */
   for(const rm of ['no-preference','reduce']){
-    const p=await mk({init:null,rm});
-    await p.click('#setBtn');await p.waitForTimeout(900);await p.click('#setOv [data-set="look"]');await p.waitForTimeout(1100);
+    const p=await mk({init:null,rm,page:'home.html',wait:3200});
+    await hmSetOpen(p);
     await p.evaluate(()=>{window.__vt=0;const o=document.startViewTransition&&document.startViewTransition.bind(document);if(o)document.startViewTransition=f=>{window.__vt++;return o(f)}});
-    await p.click('#setOv .set-pane [data-look-pal="neu"]');
+    await p.click('#hmSetLy [data-look-pal="neu"]');
     if(rm==='reduce'){await p.waitForTimeout(300);const v=await p.evaluate(()=>[window.__vt,document.documentElement.dataset.pal]);ok(v[0]===0&&v[1]==='neu',`關掉動態：直接換、沒有整頁淡過去 ${v}`)}
     else{await p.waitForTimeout(40);
-      const box=await (await p.$('#setOv .set-pane [data-look-pal="sun"]')).boundingBox();await p.mouse.click(box.x+box.width/2,box.y+box.height/2);await p.waitForTimeout(500);
+      const box=await (await p.$('#hmSetLy [data-look-pal="sun"]')).boundingBox();await p.mouse.click(box.x+box.width/2,box.y+box.height/2);await p.waitForTimeout(500);
       const v=await p.evaluate(()=>[window.__vt,document.documentElement.dataset.pal,JSON.parse(localStorage.getItem('stustsa-ui')).pal]);
       ok(v[0]>=1,`換主題時整頁淡過去（View Transition ${v[0]} 次）`);ok(v[1]==='sun'&&v[2]==='sun',`淡的途中點暖陽：那一下照樣算數 ${v}`);
       const d=await p.evaluate(()=>getComputedStyle(document.documentElement,'::view-transition-old(root)').animationDuration);

@@ -75,9 +75,9 @@ const file=f=>JSON.parse(fs.readFileSync(path.join(ROOT,f),'utf8'));
     ok(!m.err&&m.events===(rt.events||[]).length&&!m.ev.some(e=>e.name.startsWith('FS ')),'還在 GitHub 的活動部：讀資料檔');
     ok(await until(()=>p.evaluate(()=>termCfg().yearLabel==='FS 學年')),'學年設定：秘書處已切換＝讀 Firestore 的 org/config（FS 學年）');
     /* ui-06：通知的「全會」改成行事曆五類模式的「其他」（勾了才讀那個部門，同一個 fwLoad） */
-    const nn=await p.evaluate(async()=>{Object.assign(NOTI,{mode:'other',oth:['rights']});CAL_DATA.clear();calLoad(NOTI);
+    const nn=await p.evaluate(async()=>{Object.assign(DCAL,{mode:'other',oth:['rights']});CAL_DATA.clear();calLoad(DCAL);
       for(let i=0;i<100&&!(CAL_DATA.get('dept:rights')||{}).at;i++)await new Promise(r=>setTimeout(r,100));
-      return calItems(NOTI).xs.filter(x=>JSON.stringify(x).includes('FS 時間標記')).length});
+      return calItems(DCAL).xs.filter(x=>JSON.stringify(x).includes('FS 時間標記')).length});
     if(t0)ok(nn>0,'行事曆「其他」勾權益部：權益部（已切換）的時間標記用 Firestore 的名稱');
     ok(p.errs.length===0,`沒有頁面錯誤${p.errs.length?'：'+p.errs.join(' | '):''}`);
     await p.ctx.close();}

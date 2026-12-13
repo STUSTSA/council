@@ -108,21 +108,20 @@ function acctGateHTML(){
   return `<div class="set-gate"><button type="button" class="set-gate-ico" data-fb-login aria-label="用 Google 登入">${GATE_LOCK}</button>${t||"<b>未登入</b>"}<button type="button" class="primary" data-fb-login>用 Google 登入</button>${acct.err?`<p class="acct-err" role="alert">${esc(acct.err)}</p>`:""}</div>`;
 }
 function acctSettingsInner(){
-  if(!FB_ON)return lookSec();
-  if(!acct.ready)return `<div class="set-gate"><span class="set-gate-ico">${GATE_LOCK}</span></div>`+lookSec();
-  if(!acct.user)return acctGateHTML()+devSec()+refreshSec()+lookSec();   
-  /* 02D：有這個部門角色的人多報告、編輯紀錄（版本歷史，team.js 的 fsLoadLog）、標籤；備份（只有匯出）放在系統管理裡、只有總管理員看得到；學年與開學日（只有總管理員能寫 org/config）、人員（舊身分）不出現 */
-  const ed=fsWriter()?setSec(setRow("labels","tag","標籤")):"";
-  /* 「帳號」列只寫「帳號」：名稱、信箱、角色畫在帳號頁最上面（acctHub 的 head；ui-08 列下面不放小字） */
+  if(!FB_ON)return homeSec();
+  if(!acct.ready)return `<div class="set-gate"><span class="set-gate-ico">${GATE_LOCK}</span></div>`+homeSec();
+  if(!acct.user)return acctGateHTML()+refreshSec()+homeSec();   /* 登入留在這裡（部門的設定要先登入）；帳號頁本身在主頁（nav.js 的 homeSec） */
+  /* 02D：有這個部門角色的人多報告、編輯紀錄（版本歷史，team.js 的 fsLoadLog）、部門成員、標籤；備份（只有匯出）放在系統管理裡、只有總管理員看得到；學年與開學日（只有總管理員能寫 org/config）、人員（舊身分）不出現。
+     2026-12-13 起只放這個部門自己的：帳號、使用說明、安裝、外觀搬到主頁的設定層（最後一列 homeSec 指過去）；部門成員從帳號頁拿出來自己一列 */
+  const ed=fsWriter()?setSec(setRow("members","people","部門成員")+setRow("labels","tag","標籤")):"";
   /* 06 登入了但還沒有任何部門角色：設定最上面一列「申請編輯權限」，點進帳號頁（有說明與申請）；看板內容照常可看，不強制跳頁 */
   const apply=!acctSuper()&&!Object.keys(acctDepts()).length?setSec(setRow("apply","edit","申請編輯權限")):"";
   return apply+(fsWriter()?setSec(setRow("report","doc","工作報告")+setRow("log","history","編輯紀錄")):"")
-    +setSec(setRow("acct","people","帳號"))+ed
+    +ed
     +(acctSuper()?setSec(setRow("council","flag","系統管理")):"")
-    +devSec()   /* 03 F4：有東西可以做（安裝、加入主畫面）才出現（nav.js） */
     +refreshSec()
     +(fsWriter()?tourSec():"")   /* 重看新手引導（nav.js、tour.js）：只給能編輯的人 */
-    +lookSec();   /* 外觀：獨立一列放最後（2026-11-22 起不再接在帳號頁下面） */
+    +homeSec();
 }
 /* 強制刷新（2026-11-23）：平常用這台裝置存的讀取結果（fs-cache.js）省讀取量；趕資料（催交、開會前）按一下就作廢本裝置的快取、立刻重讀目前這個部門。
    只立刻讀目前的部門（一次讀取量＝這個部門的文件數）；別的部門、行事曆、名單下次用到時才重讀。有未儲存的修改時不動，免得蓋掉。 */
@@ -143,6 +142,7 @@ async function acctRefresh(btn){
 /* 這些列在 firestore 模式下不用舊的看板登入（nav.js 的點擊處理看 ACCT_FLOWS） */
 const ACCT_FLOWS={
   acct:()=>acctHub(),
+  members:()=>membersPanel(),   /* 05：這個部門有編輯權限的人看得到名單；部長多了邀請、撤銷與審核申請（2026-12-13 起是部門設定自己一列，不在帳號頁） */
   apply:()=>acctHub(),
   council:()=>councilHub(),
 };
@@ -195,7 +195,7 @@ const acctErr=e=>({"permission-denied":"沒有權限","inactive":"已經處理�
 /* 帳號相關的寫入一律經過這裡：處理中防呆（busyRun）＋成功、失敗的提示 */
 async function acctTry(fn,ok){try{await busyRun(fn);if(ok)toast(ok);return true}catch(e){toast(acctErr(e));return false}}
 
-/* ---------- 帳號（自己）：最上面一張個人卡（名稱可就地改、信箱、角色）；申請編輯權限、我的申請、登出（外觀在設定清單自己一列，nav.js 的 SET_HUBS.look） ---------- */
+/* ---------- 帳號（自己）：最上面一張個人卡（名稱可就地改、信箱、角色）；申請編輯權限、我的申請、登出（2026-12-13 起從主頁設定層的「帳號」進來：nav.js 的 setShared） ---------- */
 async function acctHub(){
   const A=await acctLoad();
   let mine=[];try{mine=await A.requestsMine()}catch(_){}
@@ -210,7 +210,6 @@ async function acctHub(){
   const waitNote=()=>{if(acctSuper()||Object.keys(acctDepts()).length)return "";const q=pend()[0];
     return `<p class="set-p acct-empty">${q?`申請已送出，等待${esc(deptNameOf(q.deptId))}${q.role==="admin"?"總管理員":"部長"}審核。審核完成後重新整理就能編輯。`:"還沒有編輯權限。選擇部門與位階送出申請，部長審核後就能編輯。"}</p>`};
   return hubRun("帳號",()=>[
-    ...(fsWriter()?[{k:"members",ic:"people",t:"部門成員",flow:()=>membersPanel()}]:[]),   /* 05：這個部門有編輯權限的人看得到名單；部長多了邀請、撤銷與審核申請 */
     {k:"req",ic:"doc",t:"申請加入部門",flow:async()=>{if(await acctRequest(pend()))mine=await A.requestsMine().catch(()=>mine)}},
     /* 自己送出、還沒審的申請：名稱寫「部門・角色（待審）」，點了確認後撤回 */
     ...(projAsk&&!pmPend()?[{k:"preq",ic:"flag",t:"申請專案權限",flow:async()=>{if(await projectRequest())pm=await A.projectMine().catch(()=>pm)}}]:[]),

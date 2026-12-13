@@ -131,3 +131,5 @@ const PHONE_MQ=matchMedia("(max-width:640px)");
 const pageSc=()=>document.getElementById(PHONE_MQ.matches?"wrapSc":"pageMain");
 function dtopH(){if(PHONE_MQ.matches)return 0;   /* 手機：標題列在捲動層外面，不會蓋住內容，不用讓出 */
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dtop-h"))||0}
+/* 已安裝＝（pwa.js 的安裝選項、主頁設定層的「安裝成 App」一列共用）從主畫面／App 打開（manifest 是 fullscreen，所以三種顯示模式都算；iOS 看 navigator.standalone） */
+const pwaStandalone=()=>{try{return matchMedia("(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)").matches||navigator.standalone===true}catch(_){return false}};

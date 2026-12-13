@@ -5,7 +5,7 @@
 const Wallet=(()=>{
   const WU0=60,WH0=196,WG0=10,WDRAG=140;
   function make(o){
-    const WU=o.WU||WU0,WH=o.WH||WH0,WG=o.WG||WG0,ST=o.STEP==null?.05:o.STEP,BK=o.BK||2;   /* 間距、焦點卡高度、縮小幅度可由呼叫的人給（通知頁疊卡：每張完整露出不互蓋） */
+    const WU=WU0,WH=WH0,WG=WG0,ST=.05,BK=2;   /* 間距、焦點卡高度、縮小幅度（以前通知頁疊卡另給一組，2026-12-13 通知頁只剩清點後拿掉） */
     const W={f:0,p:0,v:0,d:null,raf:0,lock:false,lr:null,els:[],snd:false,nav:null};
     W.draw=()=>{
       const els=W.els,p=W.p,y0=WU*Math.max(0,Math.min(p,BK)),rf=Math.max(0,Math.min(els.length-1,Math.round(p)));
@@ -45,14 +45,14 @@ const Wallet=(()=>{
   return {make,WH:WH0,WU:WU0,WG:WG0};
 })();
 
-/* 捲動縮疊（手機，通知頁的日期卡 .cal-ev）：原本的手指捲動不變，卡片捲到上方固定區下面時不被切掉，停在固定區下緣、縮小疊起來——
+/* 捲動縮疊（手機，行事曆分頁的日期卡 .cal-ev）：原本的手指捲動不變，卡片捲到上方固定區下面時不被切掉，停在固定區下緣、縮小疊起來——
    跟完成紀錄的週疊卡同一個視覺：新的在前面、舊的縮小（每層 .05，最多三層）露一條在上面。
-   「釘在固定區下緣」交給瀏覽器的 position:sticky（board.css「手機通知頁卡片捲動縮疊」，跟著原生捲動在合成層上跑，不會落後半拍而抖動）；
+   「釘在固定區下緣」交給瀏覽器的 position:sticky（board.css「手機行事曆卡片捲動縮疊」，跟著原生捲動在合成層上跑，不會落後半拍而抖動）；
    這裡只算縮小與露出的那一條（translate／scale 獨立屬性，不碰 transform，勾選、點擊、原位更新照舊）。
    每次捲動只量固定區與卡片所在清單的位置，各張的排版位置算好存起來（只在張數或尺寸變了才重算，不逐張量、沒有強制重排），只寫有變的幾張；
    看不到的清單（別的分頁）整個略過。減少動態、641px 以上不套用並還原。 */
 const Pile=(()=>{
-  const LAY=3,PEEK=7,STEP=.05,PAD=14,HOST="#notiPage .cal-list",ITEM=".cal-ev";
+  const LAY=3,PEEK=7,STEP=.05,PAD=14,HOST="#calPage .cal-list",ITEM=".cal-ev";
   let raf=0,dirty=true,ro=null,PT=0,hosts=[];
   const on=()=>matchMedia("(max-width:640px)").matches&&!reduceMotion();
   function put(el,ty,s){const k=ty.toFixed(1)+"|"+s.toFixed(3);if(el._pk===k)return;el._pk=k;
@@ -70,7 +70,7 @@ const Pile=(()=>{
       [...g.children].forEach(k=>{const h=k.offsetHeight;if(k.matches(ITEM))g._pn.push([k,y,h]);y+=h+gap})})
   }
   function run(sc){
-    if(typeof notiOpen==="undefined"||!notiOpen)return;   /* 通知頁沒開：不做事（別的分頁捲動時零成本） */
+    if(typeof secShown==="undefined"||secShown()!=="cal")return;   /* 不在行事曆分頁：不做事（別的分頁捲動時零成本） */
     if(dirty||!hosts.length||hosts.some(g=>!g.isConnected||g._pc!==g.childElementCount||!(g._pn[0]&&g._pn[0][0].isConnected)))measure(sc);
     if(!hosts.length)return;
     const st=sc.scrollTop,live=on();

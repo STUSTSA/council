@@ -94,7 +94,7 @@ await p.click('[data-tourskip]');await p.waitForTimeout(1000);
 ok(await p.evaluate(b=>!editing&&!lvOpen&&JSON.stringify(state)===b,before)&&!(await st()).on,tag+' 中途按「結束」：卡片收起、資料換回開始前');
 ok(net.commits.length===puts0,tag+' 中途結束也沒有寫入');
 /* 使用說明頁最上面「跟著做一次」 */
-await p.click('#setBtn');await p.waitForTimeout(900);await p.click('#setOv [data-set=guide]');await p.waitForTimeout(900);
+await p.evaluate(()=>{setShared('guide')});await p.waitForTimeout(1300);   /* 使用說明在主頁設定層；主頁點了進看板直接打開這一頁 */
 ok(await p.locator('.gd-go [data-tour-replay]').count()===1,tag+' 使用說明最上面有「跟著做一次」');
 if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_使用說明.png`});
 await p.click('.gd-go [data-tour-replay]');await p.waitForTimeout(1300);

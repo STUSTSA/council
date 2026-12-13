@@ -57,7 +57,7 @@ const XSS='<img src=x onerror="window.__xss=1">';
     pages.push(p);return p};
   const setRole=(uid,depts,sup=false)=>admin(d=>d.doc(`roles/${uid}`).set({super:sup,depts,rev:1,lastVia:'manual',lastRef:'bootstrap',updatedAt:TS.now(),updatedBy:'su'}));
   const uidOf=p=>p.evaluate(()=>acct.user.uid);
-  const ext=async p=>{await p.evaluate(()=>setSection('book'));await p.waitForTimeout(900)};
+  const ext=async p=>{await p.evaluate(()=>setSection('cal'));await p.waitForTimeout(900)};
   const read=async p=>{let v;await admin(async d=>{v=(await d.doc(p).get()).data()});return v};
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date());
 
@@ -77,12 +77,12 @@ const XSS='<img src=x onerror="window.__xss=1">';
   const bkOpen=async p=>{await ext(p);await until(()=>p.evaluate(()=>!BK.loading&&BK.cal!==undefined),10000);await p.waitForTimeout(400)};
   const vis=p=>p.evaluate(()=>!$('#bkPanel').hidden&&!!$('#bkPanel [data-bk]'));   /* 卡片人人看得到（2026-11-21）；vis＝卡裡有可以按的預約／管理按鈕 */
   const say=p=>p.evaluate(()=>$('#bkPanel').hidden?'':$('#bkBody').textContent);
-  /* 同學的畫面：打開通知頁、行事曆切到「會長室」、跳到時段那一天 */
-  const calOpen=async p=>{await p.evaluate(()=>{if(!notiOpen)NOTI.mode='pres'});await p.evaluate(()=>{if(!notiOpen)openNoti()});await p.waitForFunction(()=>notiOpen,null,{timeout:8000});
-    await until(()=>p.evaluate(()=>!BK.loading&&BK.cal!==undefined));await p.evaluate(d=>calJump(NOTI,d),day);await p.waitForTimeout(600)};
-  const calSay=p=>p.evaluate(()=>$('#notiPage .cal').textContent);
+  /* 同學的畫面：打開工具列的「行事曆」分頁（2026-12-13 從通知頁拆出來）、切到「會長室」、跳到時段那一天 */
+  const calOpen=async p=>{await p.evaluate(()=>{if(curSec!=='cal'){DCAL.mode='pres';DCAL.find=false;setSection('cal')}});await p.waitForFunction(()=>curSec==='cal'&&!notiOpen,null,{timeout:8000});
+    await until(()=>p.evaluate(()=>!BK.loading&&BK.cal!==undefined));await p.evaluate(d=>calJump(DCAL,d),day);await p.waitForTimeout(600)};
+  const calSay=p=>p.evaluate(()=>$('#calPage .cal').textContent);
   const reload=async p=>{await p.evaluate(()=>{BK.key='';render()});await until(()=>p.evaluate(()=>!BK.loading&&BK.cal!==undefined),10000);await p.waitForTimeout(300)};
-  const fillReq=async(p,s,n,topic)=>{await p.click('#notiPage [data-bk=req]');await p.waitForSelector('#dlgForm [name=s]',{state:'attached'});
+  const fillReq=async(p,s,n,topic)=>{await p.click('#calPage [data-bk=req]');await p.waitForSelector('#dlgForm [name=s]',{state:'attached'});
     await p.evaluate(([s,n,t])=>{const f=document.querySelector('#dlgForm');f.querySelector('[name=s]').value=s;f.querySelector('[name=n]').value=n;f.querySelector('[name=topic]').value=t},[String(base+s),String(n),topic]);
     await p.click('#dlgForm [data-act=ok]');await p.waitForTimeout(400)};
   const bks=async()=>{let v=[];await admin(async d=>{v=(await d.collection('bookings').get()).docs.map(s=>({id:s.id,...s.data()}))});return v};
@@ -103,14 +103,14 @@ const XSS='<img src=x onerror="window.__xss=1">';
   ok(!(await vis(nb))&&/到你的部門看板/.test(await say(nb)),'沒有部門角色的登入者：會長室頁沒有按鈕，只有一行指路');
   for(const p of [s1,s2])await calOpen(p);
   ok(await s1.evaluate(()=>!$('#bkPanel')||$('#bkPanel').hidden||!$('#bkPanel [data-bk]')),'同學：各部門看板沒有預約卡的按鈕，預約在行事曆');
-  ok(await s1.evaluate(()=>/還有 8 格/.test($('#notiPage .cal-list').textContent)&&!!$('#notiPage .cal-ev.bk [data-bk=req]')&&!$('#notiPage [data-bk=wadd]')&&!$('#notiPage [data-bk=ok]')&&!!$('#notiPage .pc-d.has')),'同學：行事曆會長室模式看到可預約時段（還有 8 格）、月曆有標記，沒有管理按鈕');
-  ok(await s1.evaluate(()=>/下一個可預約時段/.test($('#notiPage .cal-bk').textContent)&&/最多 3 筆待審/.test($('#notiPage .cal-bk').textContent)),'月曆下面一小塊：下一個可預約時段與規則提醒');
-  ok(await s1.evaluate(()=>!!$('#notiPage .cal-top .cal-bk [data-bk=book].primary')&&!$('#notiPage .cal-bk [data-bk=goext]')),'同學：卡片上有實心「預約會長時間」，沒有管理員的處理鈕');
+  ok(await s1.evaluate(()=>/還有 8 格/.test($('#calPage .cal-list').textContent)&&!!$('#calPage .cal-ev.bk [data-bk=req]')&&!$('#calPage [data-bk=wadd]')&&!$('#calPage [data-bk=ok]')&&!!$('#calPage .pc-d.has')),'同學：行事曆會長室模式看到可預約時段（還有 8 格）、月曆有標記，沒有管理按鈕');
+  ok(await s1.evaluate(()=>/下一個可預約時段/.test($('#calPage .cal-bk').textContent)&&/最多 3 筆待審/.test($('#calPage .cal-bk').textContent)),'月曆下面一小塊：下一個可預約時段與規則提醒');
+  ok(await s1.evaluate(()=>!!$('#calPage .cal-top .cal-bk [data-bk=book].primary')&&!$('#calPage .cal-bk [data-bk=goext]')),'同學：卡片上有實心「預約會長時間」，沒有管理員的處理鈕');
   await calOpen(mg);
-  ok(await mg.evaluate(()=>{const c=$('#notiPage .cal-bk');return !!c&&/待審 \d+ 筆/.test(c.textContent)&&!!c.querySelector('[data-bk=goext]')&&!c.querySelector('[data-bk=book]')===(!acct.roles||!Object.keys(acct.roles.depts||{}).length)}),'會長室管理員：同一張卡有「待審 N 筆」；有部門角色才有預約鈕');
-  await s1.evaluate(()=>{NOTI.mode='mine';calPaint(NOTI)});await s1.waitForTimeout(800);   /* 舊清單的淡出分身要等它走完 */
-  ok(await s1.evaluate(()=>!document.querySelector('#notiPage [data-bk]')&&!document.querySelector('#notiPage .cal-bk')),'切到「本部門」模式：預約的東西不出現');
-  await s1.evaluate(()=>{NOTI.mode='pres';calPaint(NOTI)});
+  ok(await mg.evaluate(()=>{const c=$('#calPage .cal-bk');return !!c&&/待審 \d+ 筆/.test(c.textContent)&&!!c.querySelector('[data-bk=goext]')&&!c.querySelector('[data-bk=book]')===(!acct.roles||!Object.keys(acct.roles.depts||{}).length)}),'會長室管理員：同一張卡有「待審 N 筆」；有部門角色才有預約鈕');
+  await s1.evaluate(()=>{DCAL.mode='mine';calPaint(DCAL)});await s1.waitForTimeout(800);   /* 舊清單的淡出分身要等它走完 */
+  ok(await s1.evaluate(()=>!document.querySelector('#calPage [data-bk]')&&!document.querySelector('#calPage .cal-bk')),'切到「本部門」模式：預約的東西不出現');
+  await s1.evaluate(()=>{DCAL.mode='pres';calPaint(DCAL)});
 
   /* ---------- 2. 表單檢查 ---------- */
   await fillReq(s1,0,2,'');
@@ -125,7 +125,7 @@ const XSS='<img src=x onerror="window.__xss=1">';
   await until(()=>s1.evaluate(()=>!BK.busy&&BK.mine.length===1));
   const bk=await bks(),q1=await read(`bookingQuota/${O}_${s1U}`),a1=await read(`auditLogs/bookings_${bk[0]&&bk[0].id}_1`);
   ok(bk.length===1&&bk[0].status==='pending'&&bk[0].rev===1&&bk[0].requester===s1U&&bk[0].startSlot===base+2&&bk[0].slotCount===2&&(await slotsN())===2&&q1.pending===1&&a1&&a1.action==='request','送出：pending、rev 1、兩格鎖、額度 1、稽核 request');
-  ok(await s1.evaluate(()=>/等會長確認/.test($('#notiPage .cal-list').textContent)&&/還有 6 格/.test($('#notiPage .cal-list').textContent)&&window.__xss!==1&&!document.querySelector('#notiPage img')),'畫面：我的預約出現、剩 6 格、事由帶 HTML 照字面顯示');
+  ok(await s1.evaluate(()=>/等會長確認/.test($('#calPage .cal-list').textContent)&&/還有 6 格/.test($('#calPage .cal-list').textContent)&&window.__xss!==1&&!document.querySelector('#calPage img')),'畫面：我的預約出現、剩 6 格、事由帶 HTML 照字面顯示');
   await reload(mg);await until(()=>mg.evaluate(()=>BK.pend.length===1));
   ok(await mg.evaluate(()=>window.__xss!==1&&!document.querySelector('#bkBody img')&&/預算 <img/.test($('#bkBody').textContent)),'會長室管理員的畫面：也照字面顯示');
 
@@ -149,7 +149,7 @@ const XSS='<img src=x onerror="window.__xss=1">';
   ok(out==='permission-denied','不在開放時段內的申請（繞過畫面）：被規則拒絕');
 
   /* ---------- 6. 取消 ---------- */
-  await s1.click(`#notiPage [data-bk=cancel][data-id="${bk[0].id}"]`);await s1.waitForSelector('#dlgForm [data-act=delete]');await s1.click('#dlgForm [data-act=delete]');
+  await s1.click(`#calPage [data-bk=cancel][data-id="${bk[0].id}"]`);await s1.waitForSelector('#dlgForm [data-act=delete]');await s1.click('#dlgForm [data-act=delete]');
   await until(()=>s1.evaluate(()=>!BK.busy&&BK.mine.length===2));
   const c1=await read(`bookings/${bk[0].id}`),a2=await read(`auditLogs/bookings_${bk[0].id}_2`);let left=-1;await admin(async d=>{left=(await d.collection('slots').where('ref','==',bk[0].id).get()).size});
   ok(c1.status==='cancelled'&&c1.rev===2&&left===0&&(await read(`bookingQuota/${O}_${s1U}`)).pending===2&&a2&&a2.action==='cancelled','取消：cancelled、鎖全部刪掉、額度減 1、稽核');
@@ -159,9 +159,9 @@ const XSS='<img src=x onerror="window.__xss=1">';
   if(process.env.SHOTS){await reload(s2);await calOpen(s2);
     for(const [n,w,h,cs] of [['cal_mob',390,844,'light'],['cal_dark',390,844,'dark'],['cal_desk',1366,900,'light']]){
       await s2.setViewportSize({width:w,height:h});await s2.evaluate(m=>UI.set({mode:m}),cs);await s2.waitForTimeout(600);
-      await s2.evaluate(()=>document.querySelector('#notiPage .cal').scrollIntoView());await s2.waitForTimeout(300);
+      await s2.evaluate(()=>document.querySelector('#calPage .cal').scrollIntoView());await s2.waitForTimeout(300);
       await s2.screenshot({path:path.join(process.env.SHOTS,`bk_${n}.png`),fullPage:false})}
-    await s2.setViewportSize({width:390,height:844});await s2.click('#notiPage [data-bk=req]');await s2.waitForTimeout(600);
+    await s2.setViewportSize({width:390,height:844});await s2.click('#calPage [data-bk=req]');await s2.waitForTimeout(600);
     await s2.screenshot({path:path.join(process.env.SHOTS,'bk_req_form.png')})}
   ok([nb,s1,s2,mg].every(p=>!p.errs.length),'沒有頁面錯誤：'+[nb,s1,s2,mg].flatMap(p=>p.errs).join('|'));
   for(const p of pages)await p.context().close().catch(()=>{});

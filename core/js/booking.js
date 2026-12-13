@@ -1,11 +1,11 @@
 /* 核心｜會長預約（06，docs/architecture/booking.md；firestore 模式）
-   同學申請的畫面在各部門看板「通知」頁的行事曆（2026-11-21 使用者）：行事曆切到「會長室」模式就出現預約——
+   同學申請的畫面在各部門看板的行事曆分頁（2026-11-21 使用者；2026-12-13 起行事曆是工具列的分頁，不在通知頁）：行事曆切到「會長室」模式就出現預約——
    - 開放時段（還有空格的）與我的預約（待審、已核准）當作這個模式裡的事（bkItems，notify.js 的 calItems 併進去）：月曆上標點，點日期看清單，清單的列右邊有「預約」「取消」；
      月曆下面一小塊（bkNoteHTML）寫狀態：沒登入、還沒開放、沒有部門角色、讀取中、最近的開放時段（點了跳到那一天）、規則提醒。
    - 預約表單（開始時間、時長 30 分鐘～2 小時、事由）與送出、取消沿用原本的流程；看到哪些時段、誰約了哪一格由規則與 booking-fs.js 決定，這裡不顯示別人的事由。
-   會長室看板擴充套組「預約審核」頁的 #bkPanel 只給管理者（calendars/president 的 managers）與總管理員：待審申請（核准／拒絕）、已核准的預約（可退回）、開放時段（新增、刪除）；
+   會長室看板行事曆分頁左欄（今日／明日下面，shell.js 搬進去；2026-12-13 以前是擴充套組的「預約審核」頁）的 #bkPanel 只給管理者（calendars/president 的 managers）與總管理員：待審申請（核准／拒絕）、已核准的預約（可退回）、開放時段（新增、刪除）；
    還沒啟用時總管理員在這裡按「啟用」（管理者名單＝目前會長室的管理員）。其他人在那張卡只看到一行指路。
-   首頁下排的「預約會長」鈕（home.js）進你的部門看板、直接打開行事曆的會長室模式（網址 ?noti=pres，notify.js 的 notiAutoGo）。
+   首頁下排的「預約會長」鈕（home.js）進你的部門看板、直接到行事曆分頁的會長室模式（網址 ?tab=cal&cal=pres；app.js 與 notify.js 讀網址）。
    資料讀寫在 booking-fs.js（ES module，用到才載入）；授權由 Security Rules 判斷，這裡只管顯示。畫面插入的文字一律 esc。 */
 const BK={key:"",cal:undefined,wins:[],pend:[],appr:[],taken:new Set(),mine:[],busy:false,loading:false,err:"",html:null};
 const BK_OWNER="president";
@@ -61,11 +61,11 @@ function bkNoteHTML(){
   if(!bkMe())return card("要先登入才能預約會長。","");
   if(BK.err)return card(esc(BK.err),"");
   if(BK.cal===undefined)return card("讀取預約中…","");
-  if(!BK.cal)return card(bkSuper()?"預約功能還沒啟用。你是總管理員：到會長室的「預約審核」頁按「啟用會長預約」。":"會長預約還沒開放，開放後這裡就能預約。",bkSuper()?btn("goext","到會長室啟用","primary"):"");
+  if(!BK.cal)return card(bkSuper()?"預約功能還沒啟用。你是總管理員：到會長室的行事曆按「啟用會長預約」。":"會長預約還沒開放，開放後這裡就能預約。",bkSuper()?btn("goext","到會長室啟用","primary"):"");
   const pend=mg?btn("goext",`待審 ${BK.pend.length} 筆<span class="bk-go">　到會長室處理</span>`):"";
   if(!mg&&!bkCanReq())return card(acct.roles?"預約只開放給各部門的成員（部長、次長、部員）。請先申請加入你的部門，通過後這裡就能預約。":"讀取預約中…","");
   const w=bkFreeWins()[0];
-  if(!w)return card(mg?"會長還沒開放時段。到會長室的「預約審核」頁按「+ 新增開放時段」，同學才約得到。":"會長還沒開放時段，開放後這裡就能預約。",mg?btn("goext","到會長室新增時段","primary")+pend:"");
+  if(!w)return card(mg?"會長還沒開放時段。到會長室的行事曆按「+ 新增開放時段」，同學才約得到。":"會長還沒開放時段，開放後這裡就能預約。",mg?btn("goext","到會長室新增時段","primary")+pend:"");
   if(!bkCanReq())return card("你的帳號還沒有部門身分，沒辦法用自己名義預約；同學可以預約。",pend);
   return card(`下一個可預約時段　${esc(bkFmt(w.start,w.end))}`,btn("book","預約會長時間","primary")+pend,"送出後會先佔住時段，等會長確認；一次最多 3 筆待審，每次最長 2 小時。");
 }
@@ -75,7 +75,7 @@ function bkHTML(){
   if(BK.cal===undefined)return `<p class="sub bk-st">讀取中…</p>`;
   if(!BK.cal)return bkSuper()?`<p class="sub bk-st">還沒啟用。啟用後，會長室的管理員（${esc(CFG.dept.adminTitle||"管理員")}）可以開放時段、處理預約。</p><button type="button" class="primary" data-bk="enable"${BK.busy?" disabled":""}>啟用會長預約</button>`
     :`<p class="sub bk-st">會長預約還沒開放。會長室啟用、開出時段後，到你的部門行事曆的「會長室」模式就能預約。</p>`;
-  if(!bkMgr())return `<p class="sub bk-st">要預約會長，到你的部門頁面：右上角鈴鐺 → 行事曆 → 切到「會長室」。</p>`;
+  if(!bkMgr())return `<p class="sub bk-st">要預約會長，到你的部門頁面：工具列的「行事曆」→ 切到「會長室」。</p>`;
   const sec=(h,n,body,empty)=>`<h3 class="bk-h">${h}<span class="num">${n}</span></h3>${n?body:`<p class="sub bk-none">${empty}</p>`}`;
   const b=BK.busy?" disabled":"";
   return sec("待審申請",BK.pend.length,BK.pend.map(x=>bkRow(bkFmt(x.start,x.end),`${bkName(x.requester)}：${x.topic}`,
@@ -86,16 +86,16 @@ function bkHTML(){
     +`<div class="bk-foot"><button type="button" class="icon" data-bk="wadd"${b}>+ 新增開放時段</button></div>`;
 }
 /* 畫面：沒變就不重畫（render() 很常被呼叫）。登入者或總管理員身分變了就重新讀（角色比登入晚到：總管理員要在角色讀到後才讀得了預約）。
-   讀的時機：會長室看板的 #bkPanel 在畫面上，或通知頁的行事曆在「會長室」模式（bkEnsure）。讀完／處理完（force）順便重畫行事曆 */
+   讀的時機：會長室看板的 #bkPanel 在畫面上，或行事曆分頁在「會長室」模式（bkEnsure）。讀完／處理完（force）順便重畫行事曆 */
 const bkKey=()=>`${bkMe()}|${bkSuper()}|${bkCanReq()}`;
-const bkCal=()=>typeof notiOpen!=="undefined"&&notiOpen&&NOTI.mode==="pres"&&!NOTI.find;
+const bkCal=()=>typeof secShown!=="undefined"&&secShown()==="cal"&&DCAL.mode==="pres"&&!DCAL.find;
 function bkEnsure(){if(fsMode()&&bkMe()&&BK.key!==bkKey()&&!BK.loading){BK.key=bkKey();BK.cal=undefined;bkLoad()}}
 function renderBooking(force){
   const box=$("#bkPanel"),p=box&&CFG.follow&&fsMode()?box:null;   /* 這張卡只在會長室看板（follow）、新資料庫模式出現 */
   if(box&&!p)box.hidden=true;
   if(!(p||bkCal()))return;
   if(p)p.hidden=false;
-  const paint=h=>{if(p&&(h!==BK.html||force)){BK.html=h;$("#bkBody").innerHTML=h}if(force&&bkCal())calPaint(NOTI)};
+  const paint=h=>{if(p&&(h!==BK.html||force)){BK.html=h;$("#bkBody").innerHTML=h}if(force&&bkCal())calPaint(DCAL)};
   if(!bkMe())return paint(`<p class="sub bk-st">要先登入才能預約。按工具列的設定鈕，用 Google 登入。</p>`);
   if(BK.key!==bkKey()&&!BK.loading){bkEnsure();return}
   paint(bkHTML());
@@ -156,7 +156,8 @@ document.addEventListener("click",async ev=>{
   if(k==="wadd")return bkAddWindow();
   if(k==="req")return bkRequest(id);
   if(k==="book")return bkBook();
-  if(k==="goext"){location.href="index.html?d=president&tab=book";return}
+  /* 到會長室處理：在會長室看板＝切到行事曆分頁、捲到預約那張卡；別的看板＝到會長室看板的行事曆分頁 */
+  if(k==="goext"){if(CFG.follow){const p=$("#bkPanel");if(secShown()!=="cal")tabGo("cal");setTimeout(()=>p&&p.scrollIntoView({behavior:reduceMotion()?"auto":"smooth",block:"start"}),reduceMotion()?0:MO.base)}else location.href="index.html?d=president&tab=cal";return}
   if(k==="cancel"){if(await ask("取消這筆預約？",[],{note:"時段會釋放給別人預約。",danger:"取消預約"})!=="delete")return;
     return bkRun(async()=>(await B()).cancel(CFG.firebase,id),"已取消")}
   if(k==="wdel"){if(await ask("刪除這個開放時段？",[],{danger:"刪除"})!=="delete")return;

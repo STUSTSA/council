@@ -34,7 +34,7 @@ for(const [w,h,tc] of [[412,860,true],[1300,900,false]]){c.q='';const {b,mk,logi
  for(let i=0;i<6&&await p.evaluate(()=>setOpen);i++)await up();
  let s=await st();A(!s.up&&s.l==='首頁'&&!s.set,w+' 退回主頁：變回首頁');
  /* 通知 */
- await p.click('#notiBtn');await p.waitForTimeout(1100);await chk('通知與行事曆','noti');await up();s=await st();A(!s.up,w+' 通知退回：首頁');
+ await p.click('#notiBtn');await p.waitForTimeout(1100);await chk('通知','noti');await up();s=await st();A(!s.up,w+' 通知退回：首頁');
  /* 進度議題詳情 */
  await p.evaluate(()=>setSection('progress',{instant:true}));await p.waitForTimeout(700);
  await p.evaluate(()=>progShow(state.issues[0].id));await p.waitForTimeout(1000);await chk('進度議題詳情','prog');await up();s=await st();A(!s.up,w+' 議題詳情退回：首頁');

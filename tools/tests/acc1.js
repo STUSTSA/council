@@ -75,8 +75,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const openSet=async p=>{if(!await p.evaluate(()=>setOpen))await p.click('#setBtn');await p.waitForTimeout(700)};
   const setText=p=>p.evaluate(()=>document.querySelector('#setOv .set-inner').innerText);
   const paneText=p=>p.evaluate(()=>{const e=document.querySelector('#setOv .set-pane');return e?e.innerText:''});
-  /* ui-08：設定清單的列只寫「帳號」，信箱與角色畫在帳號頁最上面（.acct-me）；沒打開就先打開帳號頁 */
-  const meText=async p=>{if(await p.evaluate(()=>paneKey!=='acct'&&!!document.querySelector('#setOv [data-set="acct"]'))){await p.click('#setOv [data-set="acct"]');await p.waitForTimeout(800)}
+  /* ui-08：信箱與角色畫在帳號頁最上面（.acct-me）；沒打開就先打開帳號頁（2026-12-13 起帳號頁的入口在主頁設定層，這裡直接用 nav.js 的 setShared 打開同一頁） */
+  const meText=async p=>{if(await p.evaluate(()=>paneKey!=='acct')){await p.evaluate(()=>{setShared('acct')});await p.waitForTimeout(800)}
     return p.evaluate(()=>{const e=document.querySelector('#setOv .set-pane .acct-me');return e?e.innerText:''})};
   const dlg=p=>p.waitForSelector('#dlg[open]',{timeout:8000}).then(()=>p.evaluate(()=>document.querySelector('#dlgForm b').textContent));
   const dlgSet=(p,o)=>p.evaluate(o=>{for(const [k,v] of Object.entries(o)){const i=document.querySelector(`#dlgForm [name="${k}"]`);i.value=v}},o);
@@ -206,7 +206,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
   /* ---------- 5. 申請 → 核准；撤權；紀錄；登出 ---------- */
   const u2=await open(`${BASE}/index.html?d=fruit`);await signIn(u2,'u2');const u2Uid=await uidOf(u2);
-  await openSet(u2);await u2.click('[data-set="acct"]');await u2.waitForTimeout(800);
+  await openSet(u2);await u2.evaluate(()=>{setShared('acct')});await u2.waitForTimeout(800);
   await u2.click('[data-hub="req"]');ok((await dlg(u2))==='申請編輯權限','申請：表單');
   await dlgSet(u2,{dept:'pr',rank:'member',note:'公關部新幹部'});await dlgAct(u2,'ok');
   ok(await toastHas(u2,'已送出申請'),'申請：送出');
