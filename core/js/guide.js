@@ -312,9 +312,9 @@ const GUIDE=[
     },
     tasks:[["按「用 Google 登入」（練習不會真的登入）",s=>s.did.login],["按「申請編輯權限」",s=>s.did.apply],["選一個部門和一個位階",s=>s.did.pick],["按「確定」送出",s=>s.did.send]],
     demo:[{do:"tap",on:"[data-gd=login]",say:"設定裡按「用 Google 登入」"},{do:"tap",on:"[data-gd=apply]",say:"登入後按「申請編輯權限」"},{do:"tap",on:"[data-gd=dept]",say:"選部門"},{do:"tap",on:"[data-gd=rank]",say:"選位階"},{do:"tap",on:"[data-gd=send]",say:"按「確定」送出"},{do:"wait",ms:2000,say:"等部長審核，通過後重新整理就能編輯"}]},
-  /* 11 秘書處會議資料：長按工具列的完成紀錄 →「會議資料」→ 打開就帶好各部門這一輪的週報；編輯欄的「刷新」再帶一次、存成 PDF、儲存 */
+  /* 11 秘書處會議資料：長按工具列的完成紀錄或點完成紀錄頁最上面的切換鈕 →「會議資料」→ 打開就帶好各部門這一輪的週報；編輯欄的「刷新」再帶一次、存成 PDF、儲存 */
   {k:"agenda",ic:"doc",t:"秘書處會議資料",
-    steps:["秘書處看板長按工具列的「完成紀錄」，選「會議資料」，按「打開會議資料」打開這次行政會議的文件（要有秘書處的編輯權限）。","打開時，各部門這一輪的每週報告已經放進文件，不用自己貼；還沒交的部門，紙上會寫紅字「本週週報還沒交」。","部門後來才交或改了報告，按編輯欄上的「刷新」再帶一次最新的；已經改過字的部門會先問要不要換成最新的，選取消就保留你改的。紙上的字可以直接點著改。","按「存成 PDF」，在列印畫面選「另存為 PDF」就下載好了；文件改完記得按「儲存」。"],
+    steps:["秘書處看板長按工具列的「完成紀錄」選「會議資料」，或到完成紀錄頁點最上面切換鈕的「會議資料」，再按「打開會議資料」打開這次行政會議的文件（要有秘書處的編輯權限）。","打開時，各部門這一輪的每週報告已經放進文件，不用自己貼；還沒交的部門，紙上會寫紅字「本週週報還沒交」。","部門後來才交或改了報告，按編輯欄上的「刷新」再帶一次最新的；已經改過字的部門會先問要不要換成最新的，選取消就保留你改的。紙上的字可以直接點著改。","按「存成 PDF」，在列印畫面選「另存為 PDF」就下載好了；文件改完記得按「儲存」。"],
     init:()=>({view:"tab",late:["財務部","公關部"],msg:"",did:{}}),
     secs:[["權益部",["（一）完成事項","1. 迎新茶會","（二）週例行政工作回報","1. 社團博覽會場地"]],["財務部",["（一）完成事項","1. 請款進度"]],["公關部",[]]],
     html(s){
@@ -340,7 +340,7 @@ const GUIDE=[
 
   /* 12 秘書處點名：點一下＝出席；長按跳出「出席｜請假｜缺席」滑過去放開；匯出 PDF 時才打標題；管理 → 名冊 → 上傳試算表 */
   {k:"attend",ic:"people",t:"秘書處點名",
-    steps:["秘書處看板長按工具列的「完成紀錄」，選「點名」，打開就是今天的點名，不用先設定第幾次會議（只有秘書處的編輯者看得到）。","點一下名字＝出席，再點一下取消；長按名字會跳出「出席｜請假｜缺席」，手指滑到要的那一格再放開。","最上面是出席人數、請假、缺席。按「匯出 PDF」才在紙上打標題，再按「存成 PDF」。","右上「管理」：名冊可以上傳試算表（三欄：部門、職稱、姓名，匯入前會先預覽），也看得到出席統計與之前的點名。"],
+    steps:["秘書處看板長按工具列的「完成紀錄」選「點名」，或到完成紀錄頁點最上面切換鈕的「點名」，打開就是今天的點名，不用先設定第幾次會議（只有秘書處的編輯者看得到）。","點一下名字＝出席，再點一下取消；長按名字會跳出「出席｜請假｜缺席」，手指滑到要的那一格再放開。","最上面是出席人數、請假、缺席。按「匯出 PDF」才在紙上打標題，再按「存成 PDF」。","右上「管理」：名冊可以上傳試算表（三欄：部門、職稱、姓名，匯入前會先預覽），也看得到出席統計與之前的點名。"],
     ppl:[["林昱辰","部長"],["陳柏叡","次長"],["張品妤","部員"],["黃苡安","部員"],["吳承恩","部員"]],
     lb:{present:"出席",leave:"請假",absent:"缺席"},
     init:()=>({view:"list",st:{},title:"",msg:"",did:{}}),
@@ -444,7 +444,7 @@ function guideOpen(){
     const stageDraw=focus=>{const el=inner();if(!el)return;morphTo(el,L.html(S));tip();
       if(focus&&mode==="practice"){const f=el.querySelector(`[data-gdin="${focus}"]`);if(f)f.focus()}};
     function draw(){
-      if(!L){p.html=`${p.head()}<div class="set-list gd-go">${canEdit()&&secTab("live")?setRow("go","live","跟著做一次（在真的畫面上練習）",false,"tour-replay"):""}${setRow("intro","eye","重看歡迎介紹",false,"gd-intro")}</div><div class="set-list">${GUIDE.map(l=>setRow(l.k,l.ic,l.t,false,"gdl")).join("")}</div>`;return}   /* 能編輯的人：最上面一列直接開始新手引導（tour.js，在真的畫面上一步步做） */
+      if(!L){p.html=`${p.head()}<div class="set-list gd-go">${canEdit()&&secTab("live")?setRow("go","live","跟著做一次（在真的畫面上練習）",false,"tour-replay"):""}${setRow("nav","eye","重看導覽",false,"navtour-replay")}${setRow("intro","eye","重看歡迎介紹",false,"gd-intro")}</div><div class="set-list">${GUIDE.map(l=>setRow(l.k,l.ic,l.t,false,"gdl")).join("")}</div>`;return}   /* 能編輯的人：最上面一列直接開始新手引導（tour.js，在真的畫面上一步步做）；「重看導覽」誰都有（tour.js 的 ntReplay，看一遍工具列、鈴鐺、首頁鈕） */
       p.html=`<div class="gd-lesson">${panelHead(L.t)}
         <div class="gd-stage${mode==="demo"?" gd-auto":""}"><div class="gd-in">${L.html(S)}</div><i class="gd-finger" aria-hidden="true" hidden></i></div>
         <div class="gd-side"><p class="gd-tip" role="status">${tipHTML()}</p>

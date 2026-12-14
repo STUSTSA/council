@@ -124,17 +124,108 @@ function tourAsk(on){
   b.hidden=false;tourPlace($("#addEvent"));
 }
 function tourSync(on){
-  TR.on=on;clearTimeout(TR.at);
-  if(TR.i>=0)return;
-  if(!on||tourDone()){tourAsk(false);return}
-  TR.at=setTimeout(()=>{if(TR.on&&!tourDone()&&TR.i<0)tourAsk(true)},700);
+  TR.on=on;clearTimeout(TR.at);ntSync();
+  if(TR.i>=0||NT.i>=0)return;
+  if(!on||tourDone()||ntHold()){tourAsk(false);return}   /* 看一遍的導覽（下面的 NT）還沒看、或這次開頁剛跑過：先不問 */
+  TR.at=setTimeout(()=>{if(TR.on&&!tourDone()&&!ntHold()&&TR.i<0&&NT.i<0)tourAsk(true)},700);
 }
-/* 設定「重看新手引導」、使用說明頁「跟著做一次」：直接開始 */
-function tourReplay(){tourMark(false);const was=setOpen;if(was)closeSettings();setTimeout(tourStart,was?450:0)}
+/* 設定「重看新手引導」、使用說明頁「跟著做一次」：直接開始（看一遍的導覽正在跑就先收掉） */
+function tourReplay(){tourMark(false);if(NT.i>=0)ntEnd(false);const was=setOpen;if(was)closeSettings();setTimeout(tourStart,was?450:0)}
 document.addEventListener("click",e=>{
   const t=e.target;if(!t.closest)return;
+  if(t.closest("[data-navtour-replay]")){ntReplay();return}
   if(t.closest("[data-tour-replay]")){tourReplay();return}
-  if(t.closest("[data-tourskip]")){if(TR.i>=0)tourEnd(false);else{tourMark(true);tourAsk(false)}return}
-  if(t.closest("[data-tournext]")){if(TR.i<0)tourStart();else tourGo(TR.i+1);return}
+  if(t.closest("[data-tourskip]")){if(NT.i>=0)ntEnd(false);else if(TR.i>=0)tourEnd(false);else{tourMark(true);tourAsk(false)}return}
+  if(t.closest("[data-tournext]")){if(NT.i>=0)ntGo(NT.i+1);else if(TR.i<0)tourStart();else tourGo(TR.i+1);return}
 });
-addEventListener("resize",()=>{if(TR.i>=0)tourDraw();else if(TR.ask)tourPlace($("#addEvent"))});
+addEventListener("resize",()=>{if(NT.i>=0)ntDraw();else if(TR.i>=0)tourDraw();else if(TR.ask)tourPlace($("#addEvent"))});
+
+/* ---------- 看一遍的導覽（2026-12-13，DievE：「你最好給每個第一次用這邊的帳號都來個叫學」） ----------
+   只要看：同一個氣泡（#tour）與外框（.tour-hl）依序指著底部工具列每一格、上方鈴鐺、有長按選單的那一格、左上首頁鈕，各一句白話；
+   只有「下一步」（最後一步是「完成」）與「略過」，隨時 Esc 也是略過，不用真的去按那些東西。
+   步驟依部門自動增減：工具列有哪幾格照 nav.js 的 TABS（專案頁沒有進度）、鈴鐺看得到才講（唯讀的單位沒有鈴鐺）、
+   長按選單只講有的（秘書處 CFG.meeting：完成紀錄＝會議資料、點名，也可以點完成紀錄頁上面的切換鈕；會長室 CFG.follow：前三格＝自己、收藏）。
+   - 什麼時候自動跑：這個帳號（acct.user.uid；沒登入＝"guest"）在這台裝置第一次進任何部門看板時跑一次。等登入狀態讀到（account.js 的 acctKnown，最多 5 秒）、
+     開場畫面收掉，而且沒有全螢幕的東西開著（設定、通知、打開的卡片、對話框、會議資料、工作報告、編輯紀錄、主頁新用戶引導的那一層）、沒在搜尋或編輯時才跑；
+     被擋住就過一下再看（每 1.5 秒）。導覽中打開了這些東西，氣泡先藏起來，關掉再出現。
+   - 看完或略過都記在這台裝置（localStorage「workboard:tour-nav1:帳號」），不上傳、不碰 Firestore。同一次開頁已經跑過（例如沒登入時看完、接著登入）
+     就直接記到新帳號，不連跑兩次。
+   - 跟「跟著做一次」（上面的 TR）不同時出現：導覽還沒看過時先不問；這次開頁跑過導覽就不再問。能編輯的人最後一步多一句「想練習新增卡片，設定裡按『重看新手引導』」，
+     看完（不是略過）就當作問過了；略過的人下次開頁照舊問。
+   - 重看：部門設定的「重看導覽」（nav.js 的 tourSec）、使用說明頁最上面「重看導覽」（guide.js），都是 data-navtour-replay。
+   - 自動化測試（navigator.webdriver）不自動跑，導覽的測試 vs1.js 把旗標蓋掉。減少動態時氣泡不滑、不淡入（board.css 與 reduceMotion）。文字一律經過 esc */
+const NT_PRE="workboard:tour-nav1:";
+const ntKey=()=>NT_PRE+((acct&&acct.user&&acct.user.uid)||"guest");
+const ntSeen=k=>{try{return localStorage.getItem(k)==="1"}catch(_){return true}};
+const ntMark=k=>{try{localStorage.setItem(k,"1")}catch(_){}};
+const NT={i:-1,steps:[],tm:0,wait:0,ready:false,ran:false,key:"",practice:false};
+const ntDue=()=>!navigator.webdriver&&!ntSeen(ntKey());
+const ntHold=()=>NT.ran||ntDue();   /* 「跟著做一次」先不問 */
+/* 擋住導覽的東西：開場畫面、全螢幕的層、搜尋、編輯、另一個引導、長按選單或＋鈕選單開著 */
+const ntBlocked=()=>document.hidden||!$("#tabbar")||!!$("#splash")||document.body.classList.contains("intro")||setOpen||notiOpen||editing||TR.i>=0||tbm.on||fabOn
+  ||liveCardOpen()||!!dnOpen||!!HS.mode||!!HS.q||!!($("#dlg")&&$("#dlg").open)||[...document.querySelectorAll("#agOv,#rptOv,#logOv,#obLayer")].some(x=>!x.hidden);
+const NT_TAB={
+  live:()=>"「即時回報」：正在做的事一件一張卡，進度隨時改，大家都看得到",
+  done:()=>"「完成紀錄」：做完的事照週排好，每週報告也在這裡",
+  progress:()=>ISS==="專案"?"「專案」：每個活動專案的階段、日期都在這裡":"「進度」：每個議題從開始到結束的時程，一張圖看完",
+  cal:()=>"「行事曆」：約時間、看撞期都在這裡；能編輯的人點一天，按「+ 新增行程」就能加行程",
+};
+function ntSteps(){
+  const tab=k=>()=>$(`#tabbar .tab[data-tab="${k}"]`),name=k=>(TABS().find(x=>x[0]===k)||[])[1]||"",S=[];
+  TABS().forEach(([k])=>{if(NT_TAB[k])S.push({txt:NT_TAB[k](),at:tab(k)})});
+  S.push({txt:"上方的鈴鐺只放待清點的事，要你確認的才會出現在這裡",at:()=>$("#notiBtn"),skip:()=>{const b=$("#notiBtn");return !b||b.hidden||!b.getClientRects().length}});
+  const hosts=TABS().map(t=>t[0]).filter(k=>tbMenuItems(k).length);
+  if(EXT_SECS.length&&hosts.includes(EXT_HOST))S.push({txt:`「${name(EXT_HOST)}」右下角有小弧＝可以長按：長按它選${EXT_SECS.map(x=>"「"+x[1]+"」").join("或")}，也可以點${name(EXT_HOST)}頁最上面的切換鈕`,at:tab(EXT_HOST)});
+  else if(CFG.follow&&hosts.length)S.push({txt:`${hosts.map(k=>"「"+name(k)+"」").join("、")}右下角有小弧＝可以長按：長按切換看「自己」或「收藏」`,at:tab(hosts[0])});
+  S.push({txt:"左上角的首頁鈕回到主頁；帳號、使用說明、外觀這些共用設定都在主頁",at:()=>$(".dhead .dh-home")});
+  NT.practice=canEdit()&&secTab("live");
+  if(NT.practice)S[S.length-1]={...S[S.length-1],txt:S[S.length-1].txt+"。想練習新增卡片，設定裡按「重看新手引導」跟著做一次"};
+  return S;
+}
+function ntDraw(){
+  const b=tourBox(),s=NT.steps[NT.i];if(!s)return;
+  if(ntBlocked()){if(!b.hidden){b.hidden=true;document.querySelectorAll(".tour-hl").forEach(x=>x.classList.remove("tour-hl"))}return}
+  const was=b.hidden,last=NT.i===NT.steps.length-1;
+  if(b.dataset.nt!==String(NT.i)){   /* 換步才換字（role=status：同樣的字不重念） */
+    b.dataset.nt=NT.i;
+    b.querySelector(".tour-t").innerHTML=esc(s.txt);
+    b.querySelector(".tour-n").innerHTML=esc(`導覽 ${NT.i+1}／${NT.steps.length}`);
+    const sk=b.querySelector("[data-tourskip]"),go=b.querySelector("[data-tournext]");
+    sk.innerHTML=esc("略過");sk.hidden=last;go.hidden=false;go.innerHTML=esc(last?"完成":"下一步");
+  }
+  b.hidden=false;b.classList.add("tour-run");tourPlace(s.at());
+  if(was&&!reduceMotion())b.animate([{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],{duration:MO.base,easing:MO.out});
+}
+function ntGo(i){
+  while(i<NT.steps.length&&NT.steps[i].skip&&NT.steps[i].skip())i++;
+  if(i>=NT.steps.length){ntEnd(true);return}
+  if(NT.i>=0&&i>0)Sfx.play&&Sfx.play("move");
+  NT.i=i;ntDraw();
+}
+function ntStart(){
+  if(NT.i>=0||TR.i>=0)return;
+  NT.steps=ntSteps();if(!NT.steps.length)return;
+  tourAsk(false);NT.key=ntKey();const b=tourBox();delete b.dataset.nt;b.hidden=true;
+  NT.i=-1;ntGo(0);if(NT.i<0)return;
+  clearInterval(NT.tm);NT.tm=setInterval(ntDraw,300);   /* 每 300ms 對一次位置（鏡片、字型、版面變了）與「有沒有被擋住」 */
+}
+/* 結束：看完（all）或略過都記下這個帳號（開始時是誰、現在是誰都記） */
+function ntEnd(all){
+  if(NT.i<0)return;
+  clearInterval(NT.tm);NT.tm=0;NT.i=-1;NT.ran=true;ntMark(NT.key);ntMark(ntKey());
+  if(all&&NT.practice)tourMark(true);   /* 最後一步已經說了在哪裡練習：不再另外問 */
+  const b=$("#tour");if(b){b.hidden=true;b.classList.remove("tour-run");delete b.dataset.nt;b.querySelector("[data-tourskip]").hidden=false}
+  document.querySelectorAll(".tour-hl").forEach(x=>x.classList.remove("tour-hl"));
+}
+/* 每次工具列重畫（tourSync）與登入狀態讀到時看一次：該跑、沒被擋住就跑（等 0.9 秒，讓第一屏先定下來） */
+function ntSync(){
+  if(!NT.ready||NT.i>=0)return;
+  if(NT.ran){const k=ntKey();if(!ntSeen(k))ntMark(k);return}
+  if(!ntDue())return;
+  clearTimeout(NT.wait);
+  NT.wait=setTimeout(()=>{if(NT.i>=0||NT.ran||!ntDue())return;if(ntBlocked()){ntSync();return}ntStart()},ntBlocked()?1500:900);
+}
+/* 設定、使用說明的「重看導覽」：關掉設定再從頭看（不管看過沒） */
+function ntReplay(){if(NT.i>=0||TR.i>=0)return;const was=setOpen;if(was)closeSettings();setTimeout(()=>{NT.ready=true;ntStart()},was?450:0)}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&NT.i>=0&&!ntBlocked()){e.preventDefault();e.stopPropagation();ntEnd(false)}},true);
+Promise.race([acctKnown,new Promise(r=>setTimeout(r,5000))]).then(()=>{NT.ready=true;ntSync()});

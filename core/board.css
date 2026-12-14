@@ -666,6 +666,11 @@ body:not(.authed) .ev-edrow,body.edit .ev-edrow{display:none}
 .sgroup-x>.panel{margin:0}
 .sgroup-x>.sx-empty{display:none}
 .sgroup-x:not(:has(>.panel:not([hidden])))>.sx-empty{display:block}
+/* 這幾頁與掛著它們的那一格（秘書處的完成紀錄）最上面一排分段切換（2026-12-13，nav.js 的 extSegSync；外觀就是共用的 .lseg，這裡只排位置）：
+   完成紀錄｜會議資料｜點名，靠左、不換行，跟下面的面板隔 .sgroup 的 gap。
+   手機的完成紀錄週疊卡高度固定一屏（.wks-wal），多了這一排就少這一排的高（--sx-h＝鈕高 40＋gap 16），疊卡底邊才不會被推出畫面 */
+.sx-seg{display:flex;min-width:0}
+@media (max-width:640px){.sgroup:has(>.sx-seg){--sx-h:56px}}
 /* ===== 會長室的自己／收藏（follow.js 的 FAVV；2026-12-13） =====
    即時回報、進度、完成紀錄各自切到「收藏」時（區塊或面板加 .fav-v）：只留收藏清單，會長室自己才用的東西藏起來
    （即時回報的會議結論、文件、秘書處會議開關；進度的 + 議題、編輯、時間軸範圍；完成紀錄的週疊卡與每週報告）。
@@ -1426,6 +1431,10 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 /* 本週每週報告還沒產出（週五起，weekly.js 的 weekDotSync）：完成紀錄分頁鈕右上角一顆紅點 */
 .tb-due{position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg);opacity:0;transform:scale(0);pointer-events:none;transition:opacity var(--mo-base) var(--mo-out),transform var(--mo-slow) var(--mo-spring)}
 #tabbar .tab.due .tb-due{opacity:1;transform:none}
+/* 有長按選單的那一格（aria-haspopup，nav.js 的 tbMenuItems：秘書處的完成紀錄、會長室的前三格）：圖示右下角一道小弧，提示這一格可以長按（2026-12-13，DievE：「太不直覺了」）。
+   跟著圖示的顏色（鏡片底下那一格是 --pri-ink）與位移走，半透明、不動畫；右上角留給完成紀錄的紅點（.tb-due）。桌面的圖示格只有圖示大小，位置在下面桌面那段換 */
+.tabbar .tab[aria-haspopup] .tab-ind{position:relative}
+.tabbar .tab[aria-haspopup] .tab-ind::after{content:"";position:absolute;right:var(--hint-r,10px);bottom:var(--hint-b,3px);width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;border-bottom-right-radius:4px;opacity:.55;pointer-events:none}
 /* 設定鍵選取＝跟鏡片一樣的實心（--pri） */
 #tabbar .tb-gear.on{background:var(--pri);color:var(--pri-ink)}
 #tabbar .tb-gear.on .ico{stroke-width:2}
@@ -1458,6 +1467,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
   .tb-tabs{flex-direction:column;gap:0}
   .tabbar .tab{width:50px;height:48px;padding:0;border-radius:999px;color:var(--tb-muted)}
   .tab-ind{width:auto;height:auto;color:var(--tb-muted)}
+  .tabbar .tab[aria-haspopup]{--hint-r:-7px;--hint-b:-5px}   /* 長按提示的小弧：圖示格只有圖示大小，弧放到圖示外的右下角 */
   /* 分頁名稱：平常看不到；按下、點到、鍵盤停在那一格時（.tip，nav.js 的 tabTip，約 1.4 秒）在右邊浮出一顆深色小膠囊（跟提示訊息 .toast 同色） */
   .tabbar .tab .tab-l{position:absolute;left:calc(100% + 18px);top:50%;padding:7px 13px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:500;letter-spacing:.06em;line-height:1.2;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-8px,-50%) scale(.92);transform-origin:0 50%}
   .tabbar .tab:is(.tip,:focus-visible) .tab-l{opacity:1;transform:translate(0,-50%)}
@@ -1473,7 +1483,8 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 
 /* ===== 跟著做一次的新手引導（tour.js；DievE 2026-11-24，2026-12-06 改成一步步帶著做）=====
    #tour 氣泡＝主要動作色的實心圓角塊（跟＋鈕同色），指著這一步要按的地方（位置由 tour.js 量：下面放不下就上面，小尖角 --ax 對準那個東西；沒有東西可指＝畫面下方中間、沒有尖角）；
-   被指著的東西加 .tour-hl 外框。層級 49：引導中卡片全螢幕（.lc-host 46）、＋鈕選單（48）打開時都要看得到。第一次用時同一個氣泡在＋鈕上面問「要不要跟著做一次」 */
+   被指著的東西加 .tour-hl 外框。層級 49：引導中卡片全螢幕（.lc-host 46）、＋鈕選單（48）打開時都要看得到。第一次用時同一個氣泡在＋鈕上面問「要不要跟著做一次」。
+   看一遍的導覽（2026-12-13，tour.js 的 NT）也用同一個氣泡與外框：指著工具列各格、鈴鐺、首頁鈕，只有「略過」「下一步」 */
 .tour{position:fixed;z-index:49;width:min(300px,calc(100vw - 32px));padding:14px 16px 12px;border-radius:20px;background:var(--pri);color:var(--pri-ink);box-shadow:0 12px 28px -8px var(--stack-sh);font-size:14px;line-height:1.5;transition:left var(--mo-base) var(--mo-out),top var(--mo-base) var(--mo-out)}
 .tour[hidden]{display:none}
 .tour::before{content:"";position:absolute;left:var(--ax,30px);width:14px;height:14px;background:var(--pri);transform:rotate(45deg);border-radius:3px}
@@ -1486,7 +1497,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 .tour-skip,.tour-go{flex:none;height:32px;min-height:32px;padding:0 14px;border:0;border-radius:999px;font-size:13px;line-height:1;color:inherit}
 .tour-skip{background:none;opacity:.75}
 .tour-go{background:var(--pri-ink);color:var(--pri)}
-.tour-go[hidden]{display:none}
+.tour-skip[hidden],.tour-go[hidden]{display:none}   /* 導覽的最後一步只留「完成」 */
 .tour-hl{outline:3px solid var(--acc);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.tour{transition:none}}
 @media print{.tour{display:none}}
@@ -1558,7 +1569,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 .hm-wc,.wks-c{background:var(--blk);box-shadow:0 -14px 30px -6px var(--wal-sh);color:var(--ink)}   /* 卡片堆的共用外觀（主頁手機部門卡片、完成紀錄週疊卡）：底色、往上的陰影；圓角各自 --r-lg */
 .hm-wc{position:absolute;left:0;right:0;top:0;display:block;height:196px;padding:20px 22px;border-radius:var(--r-lg);text-decoration:none;transform-origin:50% 0;will-change:transform;-webkit-user-drag:none}
 .hm-wc:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.wks-wal{--wal-bt:calc(20px + var(--bar-in) + var(--fab-in) + var(--sa-bottom));flex:none;height:calc(100dvh - var(--wal-top,290px) + var(--wal-bt));min-height:380px;margin:6px 0 calc(-1*var(--wal-bt));overflow:clip;overflow-clip-margin:36px}   /* 完成紀錄的週卡堆（沿用 .hm-wal／.hm-wc，高度固定一屏，不跟頁面一起捲）；overflow:clip 裁掉往下排出畫面的卡，clip-margin 留出卡片陰影往上、往左右散開的範圍（不裁成硬邊；clip 不產生捲動範圍）。--wal-bt＝.wrap 的底內距：往下抵掉它，疊卡一路延伸到螢幕最底（含手勢橫條的安全區），不在橫條上方切一條直線 */
+.wks-wal{--wal-bt:calc(20px + var(--bar-in) + var(--fab-in) + var(--sa-bottom));flex:none;height:calc(100dvh - var(--wal-top,290px) - var(--sx-h,0px) + var(--wal-bt));min-height:380px;margin:6px 0 calc(-1*var(--wal-bt));overflow:clip;overflow-clip-margin:36px}   /* 完成紀錄的週卡堆（沿用 .hm-wal／.hm-wc，高度固定一屏，不跟頁面一起捲；上面有部門自己的頁的切換鈕時扣掉 --sx-h）；overflow:clip 裁掉往下排出畫面的卡，clip-margin 留出卡片陰影往上、往左右散開的範圍（不裁成硬邊；clip 不產生捲動範圍）。--wal-bt＝.wrap 的底內距：往下抵掉它，疊卡一路延伸到螢幕最底（含手勢橫條的安全區），不在橫條上方切一條直線 */
 button.hm-wc{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;border:0;font:inherit;text-align:left}   /* 週卡是 button（主頁部門卡是 a）：button 的內容預設垂直置中，改成從左上開始 */
 .hm-wc .wks-r{display:block}
 .hm-wc .hm-nm{font-size:20px}
