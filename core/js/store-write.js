@@ -6,7 +6,7 @@
    - 時間標記（events）一定列在卡片的 timeIds；換到別張卡片的時間標記（完成這一段）用新的 ID 重建。
    - 永久刪除：開始（purging＋刪除紀錄，亂數 nonce）→ 時間標記每批 3 個 → 版本由新往舊每批 3 個 → 最後一批刪卡片。
    - 議題、週報、標籤的刪除：部門管理員或總管理員，同一批寫刪除紀錄 auditLogs/{集合}_{ID}_delete_{被刪那一版 updatedAt 的毫秒}（02D D-d）。
-   - 部門設定：rev +1＋同一批稽核紀錄 auditLogs/deptSettings_{部門}_{rev}；只有部門管理員與總管理員寫（編輯者的畫面不改週報基準，weekly.js 的 snapshotBase）。
+   - 部門設定：rev +1＋同一批稽核紀錄 auditLogs/deptSettings_{部門}_{rev}；只有部門管理員與總管理員寫（週報基準 reportBase 是舊欄位，2026-12-14 起畫面不再寫）。
    - 上次中斷的永久刪除（卡片停在 purging）：先查哪些時間標記與版本還在，用自己的一輪寫入接著清（失敗不擋這次的儲存）。
    - 前面的批已寫入、後面失敗：e.committed＞0，並帶 e.draft（換過 ID 的畫面資料）與 e.intended（這次要寫的文件）。store.js 重新讀一次後，
      用 opt.only＝e.intended、opt.prev＝上次讀到的原始文件再呼叫一次，只補寫還沒寫進去的；期間被別人改過的文件不寫（e.blocked）。

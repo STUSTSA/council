@@ -100,23 +100,21 @@ for(const [name,w,h,touch] of [['m',412,880,true],['d',1366,768,false]]){
   await p.screenshot({path:`${OUT}/${name}_done.png`});
   await p.goBack();await p.waitForTimeout(600);
 
-  /* 6 每週報告（2026-12-13 改版）：沒有「生成」；即時回報最上面一張「這週的每週報告」；勾一項報告就跟著變；兩個清單、每項一個開關；自己改一份、換回系統版本 */
+  /* 6 每週報告（2026-12-14 重做）：沒有「生成」、沒有「自己改一份」；即時回報最上面一張「這週的每週報告」；勾一項報告就跟著變；寫明哪天開會用、收哪天到哪天；兩個清單、每項一個開關；點一項打開那張卡 */
   await p.click(host+' [data-gdl=weekly]');await p.waitForTimeout(400);await p.click('[data-gdmode=practice]');await p.waitForTimeout(400);
   ok(await p.locator('.gd-in [data-gd=gen]').count()===0&&await p.locator('.gd-in [data-gd=wr]').count()===1,name+' 每週報告：畫面上沒有「生成」，即時回報最上面有「這週的每週報告」');
   await tap('[data-gd=open]');await tap('.gd-ck >> nth=1');await tap('[data-gd=close]');
-  ok((await tip(p)).includes('練習 2／5'),name+' 每週報告：勾一項、回上一頁');
+  ok((await tip(p)).includes('練習 2／4'),name+' 每週報告：勾一項、回上一頁');
   await tap('[data-gd=wr]');
-  ok(await p.locator('.gd-in .wr-st').count()===1&&(await p.locator('.gd-in .gd-wh').allTextContents()).join()==='這週做完的事,要在會議上說的事'&&(await p.locator('.gd-in [data-key=li-q]').textContent()).includes('發給各班代表')&&(await tip(p)).includes('練習 3／5'),name+' 每週報告：狀態、兩個清單，剛勾的已經在「這週做完的事」');
+  ok(await p.locator('.gd-in .wr-st').count()===1&&(await p.locator('.gd-in .gd-wh').allTextContents()).join()==='這週完成的事,這週還在推動的事,沒有更新的卡片'&&/10:00/.test(await p.locator('.gd-in [data-key=range]').textContent())&&(await p.locator('.gd-in [data-key=li-q]').textContent()).includes('發給各班代表')&&await p.locator('.gd-in [data-key=li-qp]').count()===1&&(await tip(p)).includes('練習 3／4'),name+' 每週報告：狀態、收錄範圍、三段清單，剛勾的已經在「這週完成的事」，那張卡在「還在推動」');
   await p.screenshot({path:`${OUT}/${name}_weekly.png`});
   await tap('[data-key=li-bus] .sw');
-  ok(await p.locator('.gd-in [data-key=li-bus].off').count()===1&&(await tip(p)).includes('練習 4／5'),name+' 每週報告：關掉一項的開關，那一項變淡');
-  await tap('[data-gd=edit]');
-  ok(!(await p.inputValue('.gd-in [data-gdin=wtext]')).includes('校車時刻調整'),name+' 每週報告：自己改一份的底稿不含關掉的那一項');
-  await p.fill('.gd-in [data-gdin=wtext]','<img src=x onerror=window.__y=1>自己寫的');await tap('[data-gd=e-ok]');
-  ok(await p.locator('.gd-in [data-key=own]').count()===1&&await p.locator('.gd-in [data-gd=auto]').count()===1&&await p.locator('.gd-in [data-gd=edit]').count()===0&&await p.locator('.gd-in img').count()===0&&!(await p.evaluate(()=>window.__y)),name+' 每週報告：存了出現「你改過的版本」與「換回系統版本」，HTML 只當文字');
-  await p.screenshot({path:`${OUT}/${name}_weekly_man.png`});
-  await tap('[data-gd=auto]');
-  ok(await p.locator('.gd-in [data-key=own]').count()===0&&(await tip(p)).includes('練習完成'),name+' 每週報告：換回系統版本，教學做完');
+  ok(await p.locator('.gd-in [data-key=li-bus].off').count()===1&&(await tip(p)).includes('練習 4／4'),name+' 每週報告：關掉一項的開關，那一項變淡');
+  ok(await p.locator('.gd-in [data-gd=edit]').count()===0,name+' 每週報告：沒有「自己改一份」');
+  await tap('[data-key=li-q] [data-gd=go]');
+  ok(await p.locator('.gd-in [data-key=card]').count()===1&&(await tip(p)).includes('練習完成'),name+' 每週報告：點一項就打開那張卡，教學做完');
+  await tap('[data-gd=close]');
+  ok(await p.locator('.gd-in [data-key=week]').count()===1,name+' 每週報告：從報告打開的卡，按上一頁回到報告');
   await p.goBack();await p.waitForTimeout(600);
 
   /* 7 工作報告 */

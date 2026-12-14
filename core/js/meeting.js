@@ -39,7 +39,9 @@ const mtWho=()=>(fsMode()&&typeof acct!=="undefined"&&acct.user&&acct.user.name)
    2026-11-06 使用者：秘書處看起來依然很臃腫，不要直接粗暴地條列——每一筆收成跟即時回報同一種膠囊（<details class="ev">，motion.js 的展開收合動畫），
    收合只看燈號、名稱、狀態，點了才展開說明、時間、連結；哪幾筆開著記在 MTS.open，重畫後照舊 */
 const MTS={sel:"",open:new Set()};
-const mtEvs=m=>m&&m.data?m.data.events.filter(e=>!e.doneAt&&reportOn(e)):[];
+/* 要報告的卡片＝部門每週報告「這週還在推動的事」那幾張（weekly.js 的 wkProg：這一輪有更新的、按了「報告」的，扣掉部門關掉的；2026-12-14 以前只看「報告」標記）。
+   哪一輪＝這一週的週一（週一 10:00 截止、這週開會用的那一份），不是正在收的下一份 */
+const mtEvs=m=>m&&m.data?wkProg(m.data,wkStart(today())).filter(x=>x.on).map(x=>x.e):[];
 /* 一張報告事項卡（要在 withState(那個部門的資料) 裡呼叫）：ed＝逐欄編輯；tail＝卡片展開後最後面多放的 HTML（會議紀錄的結論欄）；open＝一開始是否展開 */
 function mtEvHTML(e,ed,open,tail){
   const st=evStatus(e),par=parentOf(e);
@@ -288,22 +290,23 @@ function agItems(){
 /* 一鍵生成（2026-12-06，DievE：秘書處一鍵生成會議資料）：把每個部門「這場會議那一輪」的週報一次放進文件。
    哪一輪：跟每週報告的紅點同一個算法（weekly.js 的 weekDue）——會議日期往前最近的週五起算七天，日期落在裡面的最新一份（週五到週日提前生成、歸在下週一的，與週一到會議前補交的都算）。
    沒交的部門不放舊週報：紙上那一段寫紅字、左邊膠囊照舊亮紅。秘書手動打的文字不會被蓋掉；文字跟最新週報不一樣（改過，或部門重新生成）先問要不要換。只動文件上的文字，不改部門資料。 */
-const agCycle=date=>addDays(date,-((pd(date).getDay()-WEEK_DUE_DAY+7)%7));
+/* 2026-12-14（DievE：每週一 10:00 到下週一 10:00 是下次會議回報的範圍）起：會議那一週的週一就是那一輪（weekly.js 的 rpKey／wkKey 同一個名字），
+   收的是上週一 10:00 到那個週一 10:00 的進度 */
+const agRound=date=>wkStart(date);
 /* 這一輪部門還沒有週報（部門編輯者這週還沒存過東西，自動週報沒建起來）、但有要報告的卡片或完成事項：用部門自己的資料當場排一份同格式的週報
    （weekly.js 的 weeklyText，跟部門的「每週報告」同一個產生器），所以每個部門在紙上都是「（一）完成事項，（二）週例行政工作回報、說明、編號」，
    不會有的部門變成卡片清單加狀態小字（2026-12-07，DievE：秘書處的格式跟權益部不同）。只用在這一輪或之後的會議；過去的會議不補。 */
 function agWeekOf(dept,date){
-  const d=mnData(dept),from=agCycle(date),to=addDays(from,7);if(!d)return null;
-  const w=d.weeks?wkSent(d.weeks.filter(w=>w.date>=from&&w.date<to)):null;   /* 一輪裡交哪一份跟部門畫面同一個挑法（weekly.js 的 wkSent：部門自己改的優先，再來日期新的） */
+  const d=mnData(dept),k=agRound(date);if(!d)return null;
+  const w=d.weeks?wkSent(d.weeks.filter(w=>w.date&&wkKey(w)===k)):null;   /* 一輪裡交哪一份跟部門畫面同一個挑法（weekly.js 的 wkSent：部門自己改的優先，再來日期新的） */
   if(w)return {...w,text:agWkOrder(String(w.text)),raw:String(w.text)};   /* raw：部門存的原文（按「已閱」時記它的摘要，部門畫面拿同一份比對） */
-  if(typeof weeklyText!=="function"||(from!==agCycle(today())&&date<today()))return null;
-  const name=((window.BOARD_DEPTS||[]).find(x=>x.id===dept)||{}).name||"",sys=(d.weeks||[]).find(x=>String(x.id).startsWith("wauto")&&x.date>=from&&x.date<to),r=weeklyText(d,name,null,null,sys&&sys.skip);
+  if(typeof weeklyText!=="function"||(k<repWeek()&&date<today()))return null;
+  const name=((window.BOARD_DEPTS||[]).find(x=>x.id===dept)||{}).name||"",r=weeklyText(d,name,null,null,null,k);
   return r.n?{date:today(),text:r.text,auto:true,raw:r.text}:null;
 }
 /* 週報的秘書處批閱（2026-12-13，DievE：每週報告要顯示秘書處批閱狀態；秘書處在會議資料各部門那一段按「已閱」）。
-   那一輪＝會議日往前最近的週五（agCycle）之後的週一，跟部門「每週報告」的 repWeek 同一週（weekReviews/{部門}_{週一}）。
+   那一輪＝會議那一週的週一（agRound），跟部門「每週報告」的 repWeek 同一個名字（weekReviews/{部門}_{週一}）。
    一輪所有部門的一次讀（store-firestore.js 的 reviewsOf，2 分鐘內不重讀；換會議日期就換一輪）；讀到了重畫。只有 firestore 模式 */
-const agRound=date=>addDays(agCycle(date),3);
 const AGR={week:"",map:null,at:0,busy:false};
 function agRevs(){
   if(!fsMode()||typeof storeReviewsOf!=="function"||!AG.doc)return null;
@@ -384,7 +387,7 @@ const agDraftOf=date=>{const a=(state.agendas||[]).find(x=>x.date===date);return
 const agSaved=()=>!!AG.doc&&(state.agendas||[]).some(a=>a.date===AG.doc.date);
 const agItemOf=dept=>AG.doc.items.find(i=>i.dept===dept);
 /* 這個部門現在要報告的卡片（會議要報告、還沒完成） */
-function agEvs(dept){const d=mnData(dept);return d?d.events.filter(e=>!e.doneAt&&reportOn(e)):[]}
+function agEvs(dept){const d=mnData(dept);return d?wkProg(d,agRound(AG.doc?AG.doc.date:today())).filter(x=>x.on).map(x=>x.e):[]}
 const agEmpty=it=>!String(it.text||"").trim()&&!String(it.rec||"").trim()&&!agEvs(it.dept).length;   /* 沒交報告：什麼都沒有 */
 const agWritten=i=>String(i.text||"").trim()||String(i.rec||"").trim()||String(i.decision||"").trim()||Object.values(i.notes||{}).some(v=>String(v).trim())||Object.keys(i.cards||{}).length||(i.extra||[]).some(x=>x.title||x.note);   /* 秘書在文件上寫過東西 */
 const agKeep=i=>agEvs(i.dept).length||agWritten(i);

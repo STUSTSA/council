@@ -167,61 +167,55 @@ const GUIDE=[
     tasks:[["按下面第二個分頁（完成紀錄）",s=>s.did.tab],["點最上面那一週的卡",s=>s.did.week],["點一項，看當時記了什麼",s=>s.did.item]],
     demo:[{do:"tap",on:"[data-gd=tab-done]",say:"按第二個分頁"},{do:"tap",on:"[data-gd=week]",say:"一週一張卡，點最上面那一週"},{do:"tap",on:".gd-dn:nth-child(1)",say:"點一項看當時的內容"},{do:"tap",on:".gd-dn:nth-child(3)",say:"議題結案也記在這裡"}]},
 
-  /* 6 每週報告（2026-12-13 起，DievE：「智障都看的懂的介面」）：即時回報最上面一張卡、系統整理好的兩個清單（這週做完的事、要在會議上說的事）＋每一項的開關、
-     「自己改一份」（存了就交這份）、「換回系統版本」；上面一顆秘書處批閱狀態（還沒送出／秘書處還沒看／秘書處已閱） */
+  /* 6 每週報告（2026-12-13 起，DievE：「智障都看的懂的介面」；2026-12-14 重做：寫明收哪天到哪天、全部從卡片自動帶、不能手打、點一項打開那張卡）：
+     即時回報最上面一張卡、報告上面大字「哪天的會議用」＋收錄範圍；兩個清單（這週完成的事、這週還在推動的事）＋每一項的開關；沒更新的卡片收在最下面；上面一顆秘書處批閱狀態 */
   {k:"weekly",ic:"doc",t:"每週報告",
-    steps:["每週報告是系統幫你整理好的，不用自己寫：即時回報最上面那張「這週的每週報告」，一句話告訴你好了沒；點它就看到這週的報告。","報告分兩個清單：「這週做完的事」（完成的卡片、這週勾起來的清單項目）和「要在會議上說的事」（按了「報告」的卡片）。每一項右邊有開關，關掉就不放進報告，不用回卡片裡改。","想自己改字：按「自己改一份」，改完按「儲存」，秘書處拿到的就是你改的這份；想回到系統整理的，按「換回系統版本」。","最上面寫著秘書處看過了沒：「還沒送出」「秘書處還沒看」「秘書處已閱」。秘書處開會時會自動拿到這份報告，「複製文字」可以貼到別處。"],
-    init:()=>({view:"board",items:[["題目定稿",false],["發給各班代表",false]],skip:{},rep:true,draft:"",man:"",msg:"",did:{}}),
-    /* 交給秘書處的正式格式（「複製文字」、自己改一份的底稿）：照目前的假資料當場排 */
+    steps:["每週報告不用自己寫：即時回報最上面那張「這週的每週報告」，點它就看到這週的報告。","報告最上面寫著是哪天開會用的，收哪天到哪天：每週一 10:00 截止，之後的進度算下一份。","報告分兩個清單：「這週完成的事」（完成的卡片、這週勾起來的項目）和「這週還在推動的事」（這週有更新、還沒完成的卡片）。每一項右邊有開關，關掉就不放進報告。","要改字就點那一項，會打開那張卡，改卡片報告就跟著變。秘書處看過了沒，寫在最上面。"],
+    init:()=>({view:"board",from:"board",items:[["題目定稿",false],["發給各班代表",false]],skip:{},more:false,msg:"",did:{}}),
+    /* 交給秘書處的正式格式（「複製文字」）：照目前的假資料當場排 */
     text(s){const t=s.items.filter(x=>x[1]).map(x=>x[0]),q=t.length===1?[["3. 期中問卷："+t[0],1]]:t.length?[["3. 期中問卷",1],...t.map((x,i)=>[`　(${i+1}) ${x}`,1])]:[];
-      const done=[["1. 迎新茶會"],...(s.skip.bus?[]:[["2. 校車時刻調整"]]),...q];
-      return [["權益部"],["（一）完成事項"],...done,...(s.rep?[["（二）週例行政工作回報"],["說 明：本週行政工作相關執行狀況如下："],["1. 社團博覽會場地"]]:[])]},
+      const done=[...(s.skip.tea?[]:[["1. 迎新茶會"]]),...(s.skip.bus?[]:[["2. 校車時刻調整"]]),...q];
+      const prog=[...(s.skip.expo?[]:["社團博覽會場地"]),...(t.length&&!s.skip.qp?["期中問卷"]:[]),...(s.more?["宿舍網路報修"]:[])];
+      return [["權益部"],["（一）完成事項"],...done,["（二）週例行政工作回報"],["說 明：本週行政工作相關執行狀況如下："],...prog.map((x,i)=>[`${i+1}. ${x}`])]},
     html(s){
       const msg=s.msg?`<p class="gd-msg" data-key="msg">${esc(s.msg)}</p>`:"";
       const st=`<span class="wr-st" data-st="wait">秘書處還沒看</span>`;
       if(s.view==="board")return `<div class="gd-view" data-key="board">${gdBar("即時回報")}
         <button type="button" class="gd-rep gd-wrl" data-gd="wr" data-key="wr"><span class="gd-wrh"><b>這週的每週報告</b>${st}</span><small>整理好了，秘書處開會時會自動拿到</small></button>
-        <div class="gd-cps">${[["a","社團博覽會場地","ok",1],["b","校車時刻調整","stall"],["c","期中問卷","ok"]].map(([id,t,st,rep])=>
-        `<${id==="c"?'button type="button" data-gd="open"':"span"} class="gd-cp" data-key="${id}" data-st="${st}"><i class="gd-dot"></i><b>${esc(t)}</b>${rep?`<em class="gd-rpt">報告</em>`:""}</${id==="c"?"button":"span"}>`).join("")}</div>${msg}</div>`;
+        <div class="gd-cps">${[["a","社團博覽會場地","ok"],["b","宿舍網路報修","stall"],["c","期中問卷","ok"]].map(([id,t,st])=>
+        `<${id==="c"?'button type="button" data-gd="open"':"span"} class="gd-cp" data-key="${id}" data-st="${st}"><i class="gd-dot"></i><b>${esc(t)}</b></${id==="c"?"button":"span"}>`).join("")}</div>${msg}</div>`;
       if(s.view==="card")return `<div class="gd-view gd-card" data-key="card"><div class="gd-bar"><button type="button" class="gd-ib" data-gd="close" aria-label="上一頁">${ico("back","solo")}</button><b>期中問卷</b></div>
         <div class="gd-chk">${s.items.map(([t,on],i)=>`<button type="button" class="gd-ck${on?" on":""}" data-gd="tick" data-n="${i}" data-key="k${i}" aria-pressed="${on}"><i aria-hidden="true">${ico("check","solo")}</i><span>${esc(t)}</span></button>`).join("")}</div>${msg}</div>`;
-      if(s.view==="edit")return `<div class="gd-view gd-card" data-key="edit"><div class="gd-bar"><b>自己改一份每週報告</b></div>
-        <textarea class="gd-note" data-gdin="wtext" rows="9" maxlength="600" aria-label="內容">${esc(s.draft)}</textarea>
-        <div class="gd-acts gd-end"><button type="button" data-gd="e-no">取消</button><button type="button" class="primary" data-gd="e-ok">儲存</button></div></div>`;
-      /* 一項＝名稱（勾起來的行接在下面小字）＋右邊開關；關掉的變淡 */
+      /* 一項＝名稱（點了打開那張卡；勾起來的行、日期接在下面小字）＋右邊開關；關掉的變淡 */
       const sw=(k,on)=>`<button type="button" class="sw${on?" on":""}" role="switch" aria-checked="${on}" data-gd="sw" data-n="${k}"><i></i></button>`;
-      const li=(k,t,sub,on)=>`<li class="gd-wli${on?"":" off"}" data-key="li-${k}"><span><b>${esc(t)}</b>${sub?`<small>${esc(sub)}</small>`:""}</span>${sw(k,on)}</li>`;
+      const li=(k,t,sub,on,go)=>`<li class="gd-wli${on?"":" off"}" data-key="li-${k}"><${go?'button type="button" class="gd-wgo" data-gd="go"':"span"}><b>${esc(t)}</b>${sub?`<small>${esc(sub)}</small>`:""}</${go?"button":"span"}>${sw(k,on)}</li>`;
       const tk=s.items.filter(x=>x[1]).map(x=>x[0]);
-      const done=[li("tea","迎新茶會","",!s.skip.tea),li("bus","校車時刻調整","",!s.skip.bus),...(tk.length?[li("q","期中問卷",tk.join("、"),!s.skip.q)]:[])];
-      const use=`<em class="gd-autotag">交給秘書處的是這份</em>`;
+      const done=[li("tea","迎新茶會","完成 12/15",!s.skip.tea),li("bus","校車時刻調整","完成 12/16",!s.skip.bus),...(tk.length?[li("q","期中問卷",tk.join("、"),!s.skip.q,1)]:[])];
+      const prog=[li("expo","社團博覽會場地","更新 12/16",!s.skip.expo),...(tk.length?[li("qp","期中問卷","更新 12/17",!s.skip.qp,1)]:[])];
       return `<div class="gd-view" data-key="week">${gdBar("每週報告",{back:true})}<div class="gd-wtop" data-key="st">${st}</div>
-        ${s.man?`<div class="gd-rep gd-own" data-key="own"><b>你改過的版本</b>${use}<button type="button" class="icon" data-gd="auto">換回系統版本</button></div>`:""}
-        <div class="gd-wsys" data-key="sys"><div class="gd-wsh"><b>系統幫你整理好的</b>${s.man?"":use}</div>
-          <h4 class="gd-wh">這週做完的事</h4><ul class="gd-wl">${done.join("")}</ul>
-          <h4 class="gd-wh">要在會議上說的事</h4><ul class="gd-wl">${li("expo","社團博覽會場地","",s.rep)}</ul></div>
-        <div class="gd-acts" data-key="ra"><button type="button" class="icon" data-gd="copy">複製文字</button>${s.man?"":`<button type="button" class="icon" data-gd="edit">${ico("edit")}自己改一份</button>`}</div>
+        <div class="gd-wsys" data-key="sys"><div class="gd-wsh"><b>12/21（一）的會議用</b></div><small class="gd-wrange" data-key="range">從 12/14（一）10:00 到 12/21（一）10:00</small>
+          <h4 class="gd-wh">這週完成的事</h4><ul class="gd-wl">${done.join("")}</ul>
+          <h4 class="gd-wh">這週還在推動的事</h4><ul class="gd-wl">${prog.join("")}</ul>
+          <h4 class="gd-wh">沒有更新的卡片</h4><ul class="gd-wl">${li("more","宿舍網路報修","這週沒更新",s.more)}</ul></div>
+        <div class="gd-acts" data-key="ra"><button type="button" class="icon" data-gd="copy">複製文字</button></div>
         ${msg}</div>`;
     },
     act(s,a,el){
       s.msg="";
-      if(a==="open"){s.view="card"}
+      if(a==="open"){s.view="card";s.from="board"}
+      else if(a==="go"){s.view="card";s.from="week";s.did.go=true}
       else if(a==="tick"){const it=s.items[+el.dataset.n];if(!it)return;it[1]=!it[1];if(it[1]){s.did.tick=true;s.msg="勾好了，每週報告已經跟著更新"}}
-      else if(a==="close"){s.view="board";if(s.did.tick)s.did.back=true}
+      else if(a==="close"){s.view=s.from;if(s.did.tick)s.did.back=true}
       else if(a==="wr"){s.view="week";if(s.did.tick)s.did.see=true}
       else if(a==="back"){s.view="board"}
-      else if(a==="sw"){const k=el.dataset.n;if(k==="expo"){s.rep=!s.rep;s.msg=s.rep?"放回報告了":"這一項不在會議上說"}else{s.skip[k]=!s.skip[k];s.msg=s.skip[k]?"這一項不放進報告":"放回報告了";if(k==="bus"&&s.skip.bus)s.did.skip=true}}
+      else if(a==="sw"){const k=el.dataset.n;if(k==="more"){s.more=!s.more;s.msg=s.more?"沒更新的卡片也放進報告了":"拿掉了"}else{s.skip[k]=!s.skip[k];s.msg=s.skip[k]?"這一項不放進報告":"放回報告了";if(k==="bus"&&s.skip.bus)s.did.skip=true}}
       else if(a==="copy")s.msg="已複製（練習不會真的複製）";
-      else if(a==="edit"){s.draft=this.text(s).map(x=>x[0]).join("\n");s.view="edit";return "wtext"}
-      else if(a==="e-no")s.view="week";
-      else if(a==="e-ok"){s.man=s.draft.trim()?s.draft:"（空白）";s.view="week";s.did.edit=true;s.msg="已儲存，秘書處拿到的是你改的這份"}
-      else if(a==="auto"){s.man="";s.did.auto=true;s.msg="換回系統版本了"}
     },
-    input(s,k,v){if(k==="wtext")s.draft=v},
-    tasks:[["點「期中問卷」，勾一個項目，再按上一頁",s=>s.did.back],["點最上面那張「這週的每週報告」：剛勾的已經在「這週做完的事」",s=>s.did.see],["把「校車時刻調整」右邊的開關關掉",s=>s.did.skip],["按「自己改一份」，改一個字再按「儲存」",s=>s.did.edit],["按「換回系統版本」",s=>s.did.auto]],
+    tasks:[["點「期中問卷」，勾一個項目，再按上一頁",s=>s.did.back],["點最上面那張「這週的每週報告」：剛勾的已經在「這週完成的事」",s=>s.did.see],["把「校車時刻調整」右邊的開關關掉",s=>s.did.skip],["點報告裡的「期中問卷」，直接打開那張卡",s=>s.did.go]],
     demo:[{do:"tap",on:".gd-cp:nth-child(3)",say:"點一張有清單的卡片"},{do:"tap",on:".gd-ck:nth-child(1)",say:"做完一項就勾一項"},{do:"tap",on:"[data-gd=close]",say:"按上一頁"},
-      {do:"tap",on:"[data-gd=wr]",say:"最上面這張就是這週的每週報告"},{do:"wait",ms:2000,say:"剛勾的已經在「這週做完的事」，不用自己寫"},
-      {do:"tap",on:"[data-key=li-bus] .sw",say:"不想放進報告：把開關關掉"},{do:"wait",ms:1200,say:"上面寫著秘書處看過了沒"},
-      {do:"tap",on:"[data-gd=edit]",say:"想自己改字：按「自己改一份」"},{do:"type",on:"[data-gdin=wtext]",text:"\n3. 補充：下週發放",say:"直接加字"},{do:"tap",on:"[data-gd=e-ok]",say:"按「儲存」，秘書處拿到的就是這份"},{do:"tap",on:"[data-gd=auto]",say:"想回到系統整理的，按「換回系統版本」"}]},
+      {do:"tap",on:"[data-gd=wr]",say:"最上面這張就是這週的每週報告"},{do:"wait",ms:2000,say:"上面寫著哪天開會用、收哪天到哪天：每週一 10:00 截止"},
+      {do:"wait",ms:1800,say:"剛勾的已經在「這週完成的事」，卡片也在「還在推動的事」，不用自己寫"},
+      {do:"tap",on:"[data-key=li-bus] .sw",say:"不想放進報告：把開關關掉"},{do:"tap",on:"[data-key=li-q] [data-gd=go]",say:"要改字：點那一項，直接打開那張卡"},{do:"tap",on:"[data-gd=close]",say:"改完回來，報告就跟著變"}]},
 
   /* 7 工作報告：設定 → 工作報告 → 選期間 → 預覽 → 存成 PDF */
   {k:"report",ic:"download",t:"產生工作報告",

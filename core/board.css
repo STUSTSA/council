@@ -1156,14 +1156,11 @@ a.link:active{transform:scale(.96)}
 @keyframes tick{0%{transform:scale(0) rotate(-45deg)}100%{transform:none}}
 
 /* ===== 每週報告（原「每週概述」；views.js 的 repHTML）=====
-   2026-11-21 起畫在完成紀錄的週頁最上方（.wk-rep），不再是設定裡的一頁。每份報告是一張可展開的卡片（.week，details）；沒有報告的週顯示 .wk-rn 一行字；
-   「+ 新增」在 .wk-rtools。展開的週疊卡裡面（.wks-bi）排在膠囊上方。
+   2026-11-21 起畫在完成紀錄的週頁最上方（.wk-rep），不再是設定裡的一頁。每份報告是一張可展開的卡片（.week，details）；2026-12-14 起整份是一張 .wr-card（樣式在本段最後），以前手動新增的版本才是 .week（.wr-old）。
+  展開的週疊卡裡面（.wks-bi）排在膠囊上方。
    2026-12-13（DievE）：最上面一排狀態（.wr-top／.wr-st）、這一輪固定攤開的「系統幫你整理好的」（.week.flat[data-week=sys]）、內容畫成兩個清單（.wr-lists）＋開關，樣式在本段最後 */
 .wk-rep{margin:0 0 14px}
 .wk-rt{font-size:15px;letter-spacing:.06em}
-.wk-rn{display:flex;align-items:baseline;gap:12px;margin:0 0 10px;padding:12px 20px;border-radius:999px;background:var(--surface);font-size:13px;color:var(--muted)}
-.wk-rn b{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:.06em}
-.wk-rtools{display:flex;gap:8px;flex-wrap:wrap}
 .week{margin-bottom:10px;background:var(--surface);border-radius:var(--r-lg);transition:transform .22s var(--ease),box-shadow .22s var(--ease),background-color .2s,opacity .2s;position:relative}   /* 平面色塊（--blk），週與週之間留 10px 縫，沒有細框 */
 .week summary,.week .wk-hd{cursor:pointer;padding:8px 12px;display:flex;align-items:center;gap:8px;list-style:none}
 .week .wk-hd{cursor:default}   /* 攤開版（.flat，電腦版三欄的中間）：標題列不能點、沒有箭頭 */
@@ -1187,7 +1184,6 @@ a.link:active{transform:scale(.96)}
 .wr-st[data-st="wait"]::before{background:var(--st-go)}
 .wr-st[data-st="seen"]{background:var(--done);color:var(--ok-ink)}
 .wr-sts{font-size:12px;color:var(--muted)}
-.wr-use{margin-left:auto;padding:2px 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--hair);font-size:12px;color:var(--muted);letter-spacing:.04em}   /* 「交給秘書處的是這份」 */
 /* 兩個清單（views.js 的 repHTML：這週做完的事、要在會議上說的事）：每一項一列，能編輯的人右邊有開關（.sw，元件在「開關」段），關掉的那一項變淡 */
 .wr-lists{display:grid;gap:14px;padding:4px 14px 16px}
 .wk-rep .week .wr-lists{padding:4px 20px 18px}
@@ -1202,6 +1198,44 @@ a.link:active{transform:scale(.96)}
 .wr-none{margin:0;padding:6px 0;font-size:13px;color:var(--muted)}
 @media (min-width:980px){.week.flat .wr-lists{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 28px}}
 @media (max-width:640px){.wr-t{font-size:14px}}
+/* 2026-12-14 重做（DievE：每週回報介面醜又不直覺、大家不知道收哪天到哪天；views.js 的 repHTML）：整份是一張卡（.wr-card）。
+   上半部（.wr-hd）：狀態一排、大字「12/21（一）的會議用」（.wr-for）、收錄範圍「從…到…」夾一條時間條（.wr-span／.wr-bar，這一輪走到哪）、一句還剩多久（.wr-left）。
+   下半部兩個清單，每項是一顆能點的按鈕（button.wr-t，點了打開那張卡）＋小字（.wr-meta：完成／更新日期）＋開關；沒更新的卡片收在 .wr-more；最下面一句說明＋複製文字（.wr-ft）。
+   只用主題的變數（--surface、--blk2、--ink、--muted、--hair），不另加顏色 */
+.wr-card{margin:0 0 10px;padding:18px 20px 12px;border-radius:var(--r-lg);background:var(--surface)}
+.wr-hd{display:grid;gap:8px;padding-bottom:16px;border-bottom:1px solid var(--hair)}
+.wr-card .wr-top{margin:0}
+.wr-for{margin:4px 0 0;font-size:22px;font-weight:700;line-height:1.3;letter-spacing:.04em}
+.wr-span{display:grid;grid-template-columns:auto minmax(32px,1fr) auto;align-items:end;gap:12px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.wr-end{display:flex;flex-direction:column;gap:1px;line-height:1.35;white-space:nowrap}
+.wr-end small{font-size:11.5px;letter-spacing:.08em;color:var(--muted)}
+.wr-end:last-child{align-items:flex-end;text-align:right}
+.wr-bar{position:relative;align-self:center;height:6px;margin-top:14px;border-radius:999px;background:var(--blk2);overflow:hidden}
+.wr-bar i{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:var(--ink)}
+.wr-bar.done i{background:var(--muted)}
+.wr-left{margin:0;font-size:12.5px;color:var(--muted)}
+.wr-card .wr-lists{gap:20px;padding:16px 0 6px}
+button.wr-t{display:block;min-height:0;margin:0;padding:6px 0;border:0;border-radius:var(--r-sm);background:none;text-align:left;color:inherit;font:inherit;-webkit-user-select:none;user-select:none}
+button.wr-t:hover,button.wr-t:active{transform:none;box-shadow:none}
+.wr-t b{font-weight:500}
+@media (hover:hover){button.wr-t:hover b{text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:4px}}
+.wr-meta{display:block;margin-top:1px;font-size:12px;color:var(--muted)}
+.wr-more{margin-top:6px;border-top:1px solid var(--hair)}
+.wr-more summary{display:flex;align-items:baseline;gap:8px;padding:10px 0 6px;list-style:none;cursor:pointer;font-size:13px;letter-spacing:.06em;color:var(--muted)}
+.wr-more summary::-webkit-details-marker{display:none}
+.wr-more summary .num{font-size:14px;color:var(--ink)}
+.wr-more summary::after{content:"展開";margin-left:auto;font-size:12px}
+.wr-more[open] summary::after{content:"收起"}
+.wr-more>.wr-none{padding:0 0 4px;font-size:12.5px}
+.wr-ft{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid var(--hair)}
+.wr-hint{flex:1;margin:0;font-size:12.5px;line-height:1.6;color:var(--muted)}
+.wr-own{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:16px 0 0;padding:10px 14px;border-radius:var(--r-md);background:var(--blk2);font-size:13px;line-height:1.6}
+.wr-own p{flex:1;min-width:12em;margin:0}
+.wr-empty{padding:18px 0}
+.wr-card .week-text{padding:14px 0 10px}
+.wk-rep .wr-old{margin-top:0}
+@media (min-width:980px){.wk-rep.flat .wr-card .wr-lists{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 28px}}
+@media (max-width:640px){.wr-card{padding:16px 16px 10px}.wr-for{font-size:20px}.wr-span{font-size:12.5px;gap:8px}}
 .week-text .wl{display:block}
 .week.new{animation:weekNew 1.2s var(--ease) both}
 [data-copyweek]{transition:background-color .2s,color .2s,transform .2s}
@@ -2161,7 +2195,10 @@ span.gd-srow{opacity:.45}
 .gd-wl{margin:0;padding:0;list-style:none}
 .gd-wli{display:flex;align-items:center;gap:10px;min-height:34px;font-size:13.5px;transition:opacity var(--mo-base) var(--mo-out)}
 .gd-wli+.gd-wli{border-top:1px solid var(--hair)}
-.gd-wli>span{flex:1;min-width:0;display:grid;line-height:1.35}
+.gd-wli>:is(span,.gd-wgo){flex:1;min-width:0;display:grid;line-height:1.35}
+.gd-wgo{min-height:0;padding:2px 0;border:0;border-radius:8px;background:none;text-align:left;color:inherit;font:inherit}
+.gd-wgo:hover,.gd-wgo:active{transform:none}
+.gd-wrange{display:block;margin:2px 0 2px;color:var(--muted);font-size:11.5px;letter-spacing:.04em}   /* 2026-12-14：每週報告練習裡的收錄範圍 */
 .gd-wli b{font-weight:500}
 .gd-wli small{color:var(--muted);font-size:11.5px}
 .gd-wli.off{opacity:.45}

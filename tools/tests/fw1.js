@@ -153,10 +153,10 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   await ed.evaluate(async()=>{const i=state.issues[state.issues.length-1];i.title='FW 新議題';ifFld=null;dirty=true;await saveFlow()});await settled(ed);
   const iid=await ed.evaluate(()=>(state.issues.find(i=>i.title==='FW 新議題')||{}).id);
   const is=iid&&await read(`issues/${DEPT}__${iid}`);ok(is&&is.rev===1&&is.updatedBy===edUid,'新增議題：issues 文件（rev 1）');
-  /* g. 新增週報 */
-  await ed.evaluate(()=>{setSection('done',{instant:true});doneWeekShow(wkStart(today()),{instant:true})});await ed.waitForTimeout(700);   /* 每週報告在完成紀錄的週頁最上方 */
-  await ed.click('[data-addweek]');await dlg(ed);await dlgSet(ed,{text:'FW 週報內容'});await dlgAct(ed,'ok');await settled(ed);
-  const wid=await ed.evaluate(()=>(state.weeks.find(w=>w.text==='FW 週報內容')||{}).id);
+  /* g. 週報：2026-12-14 起不能手打，儲存時自動存這一輪的系統版本（weekly.js 的 weekAutoSync）；打開一張卡的開關（等於按「報告」）讓報告有內容 */
+  await ed.evaluate(()=>{setSection('done',{instant:true});doneWeekShow(addDays(repWeek(),-7),{instant:true})});await ed.waitForTimeout(700);   /* 每週報告在完成紀錄的週頁最上方 */
+  await ed.evaluate(async()=>{const e=state.events.find(x=>!x.doneAt);await settingSave(()=>wkToggleProg(e.id),'已放進報告')});await settled(ed);
+  const wid=await ed.evaluate(()=>(state.weeks.find(w=>String(w.id).startsWith('wauto')&&w.date===repWeek())||{}).id);
   const wk=wid&&await read(`weeks/${DEPT}__${wid}`);ok(wk&&wk.createdAt&&wk.updatedBy===edUid,'新增週報：weeks 文件');
   ok((await read(`deptSettings/${DEPT}`)).rev===1,'新增週報：編輯者不寫部門設定（週報基準）');
   /* h. 新增標籤（設定頁 → 標籤） */

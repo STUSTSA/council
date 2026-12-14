@@ -1,5 +1,5 @@
 /* 核心｜整體重繪＋區塊切換 */
-let openWeeks=null,newWeekId=null,prevDone=null,doneWeek=null,editing=false,dirty=false,snapshot="",keepIds=new Set();
+let openWeeks=null,prevDone=null,doneWeek=null,editing=false,dirty=false,snapshot="",keepIds=new Set();
 
 /* ---------- timeline math ---------- */
 /* 甘特圖看的範圍（2026-11-05）：「全部」＝設定的時間軸（state.range）；「上學期」＝8 月～隔年 1 月；「下學期」＝2 月～7 月。
