@@ -8,7 +8,7 @@ const c=require('./common');const OUT=process.env.SHOTS||'.';
 (async()=>{let bad=0;const ok=(x,m)=>{console.log((x?'OK  ':'FAIL')+' '+m);if(!x)bad++};
 for(const [w,h,sc,tag] of [[412,880,'light','m'],[1366,800,'light','d'],[412,880,'dark','mdark']]){
 const {b,mk,login,st:net}=await c.setup();const p=await mk(w,h,sc,w<500);const phone=w<500;
-await p.context().addInitScript(()=>Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false}));
+await p.context().addInitScript(()=>{Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false});localStorage.setItem('workboard:tour-nav1:guest','1')});   /* 看一遍的導覽（2026-12-13，vs1.js 測）先當看過，這支只測跟著做一次 */
 await p.reload();await p.waitForTimeout(1800);
 await p.waitForFunction(()=>!document.body.classList.contains('intro'));await p.waitForTimeout(1500);
 const st=()=>p.evaluate(()=>{const t=document.querySelector('#tour');return {on:!!t&&!t.hidden,txt:t?t.querySelector('.tour-t').textContent:'',n:t?t.querySelector('.tour-n').textContent:'',go:t&&!t.querySelector('[data-tournext]').hidden?t.querySelector('[data-tournext]').textContent:'',hl:document.querySelectorAll('.tour-hl').length,mark:localStorage.getItem('workboard:tour-live3')}});
