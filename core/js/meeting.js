@@ -274,7 +274,7 @@ document.addEventListener("click",e=>{
    - 報告的卡片：點開是完整卡片（唯讀；直接改部門卡片要會長室開放當天、走「會議報告事項」那張卡，這裡不寫）；每張底下「這項的結論」、段落尾端「＋ 臨時項目」與「整體決議」（下次議程最前面的「上次決議追蹤」讀這一欄）。
    - 儲存：還沒存過的是草稿（記憶體裡），按「儲存」存成這一天的議程（一天一份）；存過的之後每改一處就自動存。上面一排「今天」「11/13」…可以切到以前的會議。複製文字＝議程＋會議紀錄。
    存在哪：GitHub 模式存進秘書處自己的資料檔（state.agendas）；firestore 模式存 meetingMinutes/{日期} 的 agenda 欄位（秘書處與總管理員讀寫，其他人讀不到）。
-   資料：agendas[]＝{id,date,title,by,at,prev,items:[{dept,deptName,weekDate,text,decision,notes{卡片id:結論},extra[{id,title,note}]}]}。畫面插入的文字一律 esc。 */
+   資料：agendas[]＝{id,date,title,by,at,prev,items:[{dept,deptName,weekDate,text,auto（文字是自動帶入的週報，會跟著更新）,decision,notes{卡片id:結論},extra[{id,title,note}]}]}。畫面插入的文字一律 esc。 */
 const AG={mode:"agenda",card:"",doc:null,busy:false,t:0,ed:null,again:false,sel:""};   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
 /* 各部門最新一份週報（有內容的）：fresh＝這週產出的 */
 function agItems(){
@@ -319,7 +319,7 @@ async function agPull(){
   const cur=r=>String(r.it.text||"").trim(),diff=rows.filter(r=>r.w&&cur(r)&&r.it.text!==r.tx);   /* 已經有字、跟最新週報不一樣的 */
   let over=false;
   if(diff.length){const v=await ask("換成最新週報？",[],{note:`${diff.map(r=>r.it.deptName).join("、")}文件上的文字跟部門最新的週報不一樣（可能是你改過，或部門重新生成）。\n確定＝換成最新週報；取消＝這幾個部門保留現在的文字。`});over=!!v&&v!=="alt"}
-  let n=0;rows.forEach(r=>{if(!r.w||r.it.text===r.tx||(cur(r)&&!over))return;r.it.text=r.tx;r.it.weekDate=r.w.date;n++});
+  let n=0;rows.forEach(r=>{if(!r.w||r.it.text===r.tx||(cur(r)&&!over))return;r.it.text=r.tx;r.it.weekDate=r.w.date;r.it.auto=true;n++});
   const miss=rows.filter(r=>agLate(r.it)).map(r=>r.it.deptName);
   if(!AG.doc.attend&&typeof atSummary==="function")try{const a=await atSummary(date);if(a&&a.line){AG.doc.attend=agCut(a.line,200);n=n||0;agChanged()}}catch(_){}   /* 封面「出席人員」還空著：帶入當天點名的統計（attendance.js；沒有點名就不動） */
   if(n)agChanged();renderAgenda();
@@ -582,11 +582,18 @@ function renderAgenda(){
   $("#agSt").textContent=AG.busy?"儲存中…":agSaved()?`已存（${(AG.doc.at||"").slice(5,16)}${AG.doc.by?"　"+AG.doc.by:""}）；之後每改一處會自動存。`:"草稿：還沒存。點文字就地修改，按「儲存」存成這一天的議程。";
 }
 /* ---- 就地編輯 ---- */
-/* 預設把所有部門都放進文件（順序可以在左邊長按拖曳改）：有要報告的卡片就印卡片，什麼都沒有的整塊紅色警示；資料晚到的部門之後自動補上 */
+/* 預設把所有部門都放進文件（順序可以在左邊長按拖曳改）：有要報告的卡片就印卡片，什麼都沒有的整塊紅色警示；資料晚到的部門之後自動補上。
+   每個部門的報告文字跟著這一輪的週報自動更新（2026-12-15，DievE：秘書處存過會議資料後，部門之後才交的報告沒出現，跟其他帳號看到的不一樣）：
+   還沒存過的草稿、今天或之後的會議，文字是空的或是自動帶入的（it.auto）就換成部門最新那份；秘書處自己打過字的（打字時拿掉 auto）不動，要換按「刷新」。
+   只改畫面上這一份，下次儲存（或任何一處修改自動存）才寫回。已經開過的會議（存過、日期在今天以前）照舊不自動改。 */
 function agFill(){
-  const have=new Set(AG.doc.items.map(i=>i.dept));
-  const fresh=!agSaved();   /* 還沒存過的草稿：部門一放進文件就先帶這一輪的週報（打開就是整理好的，不用再按）；存過的議程不自動改，要更新按「一鍵生成」 */
-  agItems().forEach(x=>{if(have.has(x.dept))return;const w=fresh?agWeekOf(x.dept,AG.doc.date):null;AG.doc.items.push({dept:x.dept,deptName:x.name,weekDate:w?w.date:"",text:w?agCut(String(w.text),6000):""})});
+  const have=new Set(AG.doc.items.map(i=>i.dept)),live=!agSaved()||AG.doc.date>=today();
+  AG.doc.items.forEach(it=>{
+    if(!live||!(it.auto||!String(it.text||"").trim()))return;
+    const w=agWeekOf(it.dept,AG.doc.date);if(!w)return;
+    const tx=agCut(String(w.text),6000);if(it.text!==tx){it.text=tx;it.weekDate=w.date}it.auto=true;
+  });
+  agItems().forEach(x=>{if(have.has(x.dept))return;const w=live?agWeekOf(x.dept,AG.doc.date):null;AG.doc.items.push({dept:x.dept,deptName:x.name,weekDate:w?w.date:"",text:w?agCut(String(w.text),6000):"",...(w?{auto:true}:{})})});
 }
 /* 每種欄位：目前的值、寫回、輸入元件（title／date／xt／dec 是單行，其餘多行） */
 const AGF={
@@ -824,7 +831,7 @@ document.addEventListener("input",async e=>{
   const it=agItemOf(ta.dataset.agd);if(!it)return;
   if(!(await agLogin()))return;
   const id=ta.dataset.ev;
-  if(ta.id==="agTx")it.text=agCut(ta.value,6000);
+  if(ta.id==="agTx"){it.text=agCut(ta.value,6000);delete it.auto}   /* 自己打過字：之後不再跟著週報自動換（agFill） */
   else if(ta.id==="agRec")it.rec=agCut(ta.value,2000);
   else if(ta.id==="agCc")it.notes={...(it.notes||{}),[id]:agCut(ta.value,1000)};
   else if(ta.dataset.agx){const y=(it.extra||[])[+ta.dataset.j];if(!y)return;y[ta.dataset.agx]=agCut(ta.value,ta.dataset.agx==="title"?100:1000)}
