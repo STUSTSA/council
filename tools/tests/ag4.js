@@ -10,6 +10,7 @@ const WT='二、公關部\n    （一）週例行政工作回報\n    說 明：
 st.puts[API+'data-marketing.json']={schemaVersion:11,id:'board-marketing',members:[],issues:[],events:[],weeks:[wk('w1',T,WT),wk('w0',OLD,'舊的公關週報')]};
 st.puts[API+'data-finance.json']={schemaVersion:11,id:'board-finance',members:[],issues:[],events:[ev('f1','請款進度')],weeks:[wk('w9',OLD,'上一輪的財務週報')]};
 st.puts[API+'data-works.json']={schemaVersion:11,id:'board-works',members:[],issues:[],events:[],weeks:[wk('w5',T,'工務部\n    （一）週例行政工作回報\n        1. 器材盤點')]};
+st.puts[API+'data-events.json']={schemaVersion:11,id:'board-events',members:[],events:[],weeks:[],issues:[{id:'p2',title:'會內迎新',start:'2026-12-20'},{id:'p1',title:'招募面試',start:'2026-12-01'},{id:'p0',title:'已結案的專案',doneAt:'2026-12-01'}]};   /* 活動專案（參、專案追蹤） */
 st.puts[API+'data-secretariat.json']={schemaVersion:14,id:'board-secretariat',members:[],issues:[],events:[],weeks:[],savedAt:'2026-11-14 10:00',agendas:[]};
 for(const [w,h,sc,touch,tag] of [[1366,820,'light',false,'1366'],[412,860,'light',true,'mob']]){
 const p=await mk(w,h,sc,touch);
@@ -53,6 +54,16 @@ A(await p.evaluate(()=>agSaved()),tag+'：議程存好了');
 st.puts[API+'data-works.json'].weeks[0].text='工務部\n    （一）週例行政工作回報\n        1. 存檔後才交的';
 await p.evaluate(async()=>{MT.at=0;await mtLoadAll(true);renderAgenda()});await p.waitForTimeout(800);
 A(await p.evaluate(()=>agItemOf('works').text.includes('存檔後才交的')&&agItemOf('marketing').text.includes('再一項')&&agItemOf('events').text==='活動部手動打的文字'),tag+'：存過的議程也自動帶入部門新交的週報，秘書打的字不動');
+/* 參、專案追蹤（2026-12-15）：自動列活動部進行中的專案（照開始日期、已結案的不列）；秘書處在編輯框改了照他寫的，清空改回自動 */
+const pj=await p.evaluate(()=>{const s=document.querySelector('#agDoc [data-md=_trk]');return {txt:s?s.textContent:'',h:[...document.querySelectorAll('#agDoc .ag-h2')].map(x=>x.textContent.replace(/\s/g,'')),toc:document.querySelector('#agDoc .ag-toc').textContent}});
+A(/1\.招募面試/.test(pj.txt.replace(/\s/g,''))&&/2\.會內迎新/.test(pj.txt.replace(/\s/g,''))&&!pj.txt.includes('已結案')&&pj.h.join('|').includes('參、專案追蹤|肆、臨時動議|伍、散會')&&pj.toc.includes('（三）專案追蹤'),tag+'：參、專案追蹤自動列活動部進行中的專案 '+pj.h.join('|'));
+if(tag==='1366')await p.click('#agLeft [data-ag-trk]');else await p.evaluate(()=>document.querySelector('#agDoc [data-md=_trk]').click());await p.waitForTimeout(500);   /* 手機左欄收起來：點紙上那一段 */
+await p.fill('#agTrk','        1. 社團評鑑\n        2. 師生座談會');await p.waitForTimeout(1800);
+A(await p.evaluate(()=>{const s=document.querySelector('#agDoc [data-md=_trk]').textContent;return AG.doc.track.includes('社團評鑑')&&s.includes('師生座談會')&&!s.includes('招募面試')&&$('#agNoteD').textContent==='專案追蹤'&&document.querySelector('#agLeft [data-ag-trk]').getAttribute('aria-pressed')==='true'}),tag+'：秘書處在編輯框改專案追蹤，紙上照他寫的');
+await p.waitForTimeout(1200);A(await p.evaluate(()=>((state.agendas||[]).find(a=>a.date===AG.doc.date)||{}).track===AG.doc.track),tag+'：改的專案追蹤有自動存進議程');
+await p.fill('#agTrk','');await p.waitForTimeout(800);
+A(await p.evaluate(()=>AG.doc.track==null&&document.querySelector('#agDoc [data-md=_trk]').textContent.includes('招募面試')),tag+'：清空改回自動');
+if(tag==='1366'){await p.evaluate(()=>{AG.doc.track='        1. 社團評鑑\n        2. 師生座談會';renderAgenda();document.querySelector('#agDoc [data-md=_trk]').scrollIntoView({block:'center'})});await p.waitForTimeout(500);await p.screenshot({path:`${OUT}/ag4_trk.png`})}
 /* 列印：只印白紙 */
 await p.emulateMedia({media:'print'});
 const pr=await p.evaluate(()=>{const v=s=>{const e=document.querySelector(s);return !!e&&getComputedStyle(e).display!=='none'&&e.getClientRects().length>0};return {top:v('#agOv>.anim-top'),left:v('#agLeft'),right:v('#agRight'),more:v('#agMore'),paper:v('#agDoc'),other:[...document.body.children].filter(e=>e.id!=='agOv'&&getComputedStyle(e).display!=='none'&&e.getClientRects().length).map(e=>e.id||e.className)}});

@@ -45,7 +45,7 @@ await p.click('#agLeft [data-md-sel=marketing]');await p.waitForTimeout(700);
 const rt=await p.evaluate(()=>{const n=document.querySelector('#agNoteBody');return {btn:[...document.querySelectorAll('#agRight button')].filter(x=>x.getClientRects().length).map(x=>x.textContent.trim()),ta:n.querySelectorAll('textarea').length,other:n.querySelectorAll('button,input,label,p').length,v:(n.querySelector('#agTx')||{}).value||''}});
 A(rt.btn.join()==='刷新'&&rt.ta===1&&rt.other===0&&/衛生棉/.test(rt.v),tag+'：右邊只有「刷新」和這個部門的編輯框 '+JSON.stringify(rt.btn));
 /* 左欄：每列有序號，沒交的有「未交」 */
-const lf=await p.evaluate(()=>[...document.querySelectorAll('#agLeft .ag-dp')].map(x=>x.querySelector('.ag-no').textContent+x.querySelector('.ag-dn').textContent+(x.querySelector('.ag-miss')?'*':'')));
+const lf=await p.evaluate(()=>[...document.querySelectorAll('#agLeft .ag-dp[data-md-sel]')].map(x=>x.querySelector('.ag-no').textContent+x.querySelector('.ag-dn').textContent+(x.querySelector('.ag-miss')?'*':'')));
 A(lf[0].startsWith('1')&&lf.some(x=>x.endsWith('*'))&&lf.some(x=>/行銷部$/.test(x)),tag+'：左欄每列有序號、沒交的有紅點 '+lf.join(' '));
 /* 左欄沒有裁切痕跡（2026-12-07 DievE）：列上沒有原生提示泡泡、「報告順序｜拖曳調整」左右分開、選到的那列反白、會長室那列不包框；電腦版整欄放得下不用捲 */
 const lc=await p.evaluate(()=>{const l=document.querySelector('#agLeft'),ol=l.querySelector('.ag-ol'),pr=l.querySelector('.ag-pres'),cs=getComputedStyle(pr),sel=l.querySelector('.ag-dp[aria-pressed="true"]');
