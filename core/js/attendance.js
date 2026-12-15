@@ -1,4 +1,6 @@
-/* 核心｜點名，秘書處端（07，docs/architecture/data-model.md 第 5 節；設定檔 meeting:true 的秘書處看板、firestore 模式）
+/* 核心｜點名（07，docs/architecture/data-model.md 第 5 節；設定檔 meeting:true 的秘書處看板與 follow:true 的會長室看板、firestore 模式）
+   會長室（2026-12-15，DievE：會長室要能看點名、在會長室直接用）：同一張卡、同一套點法、匯出、統計、之前的點名；名冊只能看（atRosterOk 為假：
+   沒有上傳、貼上、+ 成員，點人不開編輯），規則也只讓秘書處改名冊。
    「會議」分頁的一張卡片 #attPanel。2026-12-06 重排（DievE：太亂、功能太多；不要先設定是第幾次會議，打開就能點，匯出 PDF 時才打標題）：
    - 點名頁（AT.page 空）：一行人數（出席／應到、請假、缺席）→ 一個部門一段、每人一顆按鈕 →「其餘 N 人都出席」（先確認）→「匯出 PDF」。
      畫面上沒有「場次」：打開就是今天的點名；第一次點人時才在背後建一筆今天的紀錄（attendanceSessions，名稱固定「點名」、日期＝今天）。
@@ -13,14 +15,16 @@
    - 統計頁（stats）：最近幾次有點名的紀錄裡，每個人出席、請假、缺席各幾次與出席率（出席 ÷ 已點名的次數），可下載 CSV（每人每次一格）。
    - 之前的點名（past）：最近 40 次，點一筆回去看或改；「再開一次新的點名」＝同一天要點第二次時用。
    - 給會議資料用的介面：atSummary(日期) → 那一天的點名結果（人數、名單、一行摘要），沒有就是 null。
-   - 只有秘書處編輯者以上與總管理員看得到整張卡（個人出缺席資料不公開；規則同樣擋，這裡只管顯示）。
+   - 只有這個看板（秘書處、會長室）的編輯者以上與總管理員看得到整張卡（個人出缺席資料不公開；規則同樣擋，這裡只管顯示）。
    資料讀寫在 attendance-fs.js（ES module，用到才載入）。畫面插入的文字一律 esc。 */
 const AT={key:"",members:undefined,sessions:[],sel:"",recs:{},loading:false,err:"",html:null,busy:false,page:"",all:null,mk:null};   /* sel：正在點的那一筆（空＝今天還沒開始點）；page：""＝點名｜menu｜roster｜stats｜past；all：統計用的各次結果 {場次ID:{成員ID:狀態}}（沒讀過＝null）；mk：正在背後建今天那一筆 */
 const AT_ST=["present","leave","absent"],AT_LB={present:"出席",leave:"請假",absent:"缺席"},AT_CL={present:"on",leave:"lv",absent:"ab"};
 const AT_ERR={"permission-denied":"沒有權限，沒有變更",unavailable:"沒有連上網路，沒有變更"};
 const atMod=()=>storeModLoad("attendance-fs.js","board-attendance-ready","BoardAttendance");
 const atMe=()=>acct.user&&acct.user.uid||"";
-const atSee=()=>CFG.meeting&&fsMode()&&!!atMe()&&((typeof acctSuper==="function"&&acctSuper())||fsWriter());
+const atOn=()=>(CFG.meeting||CFG.follow)&&fsMode();   /* 有點名的看板：秘書處、會長室 */
+const atRosterOk=()=>!!CFG.meeting;                  /* 名冊由秘書處維護；會長室只看 */
+const atSee=()=>atOn()&&!!atMe()&&((typeof acctSuper==="function"&&acctSuper())||fsWriter());
 /* 職位高低（2026-12-13 DievE：點名沒照職位跟部門分清楚，會長那些也要算）：會長 → 副會長 → 秘書長、處長、部長 → 副處長、副部長 → 次長 → 組長 → 特助、顧問 → 其他（部員、專員…）。
    前面的「學生會」不算（「學生會會長」＝會長）。會議資料選主席也用這個順序（meeting.js） */
 const AT_RANKS=[/^會長$/,/^副會長$/,/^(秘書長|處長|部長|主任|總召)$/,/^副(秘書長|處長|部長|主任|總召)$/,/(次長|執行長)$/,/組長$/,/(特助|顧問)$/];
@@ -55,7 +59,8 @@ function atHTML(){
   if(AT.page==="stats")return atStatsHTML();
   if(AT.page==="past")return atPastHTML();
   const act=atSorted();
-  if(!act.length)return `<p class="sub at-st">還沒有名冊。上傳試算表（三欄：部門、職稱、姓名），或貼上名單、一筆一筆新增。</p><div class="at-bar">${atAddBtns}</div>`;
+  if(!act.length)return atRosterOk()?`<p class="sub at-st">還沒有名冊。上傳試算表（三欄：部門、職稱、姓名），或貼上名單、一筆一筆新增。</p><div class="at-bar">${atAddBtns}</div>`
+    :`<p class="sub at-st">還沒有名冊。名冊由秘書處上傳，上傳後這裡就能點名。</p>`;
   const s=atSess(),md=d=>esc(d.slice(5).replace("-","/"));
   return (s&&s.date!==today()?`<button type="button" class="at-row at-back" data-at="today">正在看 ${md(s.date)} 的點名<small>回今天 ›</small></button>`:"")
     +atTopHTML(act)+atGroups(act).map(g=>`<section class="at-g" data-d="${esc(g.dept)}">${atGroupHead(g)}${atTiers(g.ms,atTileHTML)}</section>`).join("")+atFootHTML(act);
@@ -105,7 +110,10 @@ function atPastHTML(){
 }
 /* 名冊頁：全部的人（含停用），點人編輯 */
 function atRosterHTML(){
-  return `<div class="at-bar">${atAddBtns}</div>`+atGroups(atSorted(true)).map(g=>atHead(g,g.ms.length)+atTiers(g.ms,m=>`<button type="button" class="at-m${m.active?"":" off"}" data-at="edit1" data-id="${esc(m.id)}" aria-label="編輯 ${esc(m.role)} ${esc(m.name)}"><span class="nm">${esc(m.name)}<small>${esc(m.role)}</small></span>${m.active?"":"<i>停用中</i>"}</button>`)).join("");
+  /* 會長室：只看（不放新增按鈕；一個人是不能按的方塊），名冊由秘書處維護 */
+  const ok=atRosterOk(),tile=m=>ok?`<button type="button" class="at-m${m.active?"":" off"}" data-at="edit1" data-id="${esc(m.id)}" aria-label="編輯 ${esc(m.role)} ${esc(m.name)}"><span class="nm">${esc(m.name)}<small>${esc(m.role)}</small></span>${m.active?"":"<i>停用中</i>"}</button>`
+    :`<div class="at-m ro${m.active?"":" off"}"><span class="nm">${esc(m.name)}<small>${esc(m.role)}</small></span>${m.active?"":"<i>停用中</i>"}</div>`;
+  return (ok?`<div class="at-bar">${atAddBtns}</div>`:`<p class="sub at-st">名冊由秘書處維護</p>`)+atGroups(atSorted(true)).map(g=>atHead(g,g.ms.length)+atTiers(g.ms,tile)).join("");
 }
 /* 還沒點的人：「其餘都出席」的對象 */
 const atRest=()=>atSorted().filter(m=>!AT.recs[m.id]);
@@ -134,7 +142,7 @@ function atCSV(){
 const atKey=()=>`${atMe()}|${atSee()}`;
 function renderAttendance(force){
   const p=$("#attPanel");if(!p)return;
-  if(!CFG.meeting||!fsMode()||!atMe()){p.hidden=true;return}
+  if(!atOn()||!atMe()){p.hidden=true;return}
   if(AT.key!==atKey()&&!AT.loading){AT.key=atKey();if(atSee()){AT.members=undefined;atLoad()}else{p.hidden=true}return}
   p.hidden=!atSee();if(p.hidden)return;
   const h=atHTML();if(h!==AT.html||force){AT.html=h;$("#attBody").innerHTML=h}
@@ -328,6 +336,7 @@ document.addEventListener("click",async ev=>{
   if(k==="today"){AT.sel="";return atLoad()}
   if(k==="newsess")return atNewSession();
   if(k==="pdf")return atPdf();
+  if((k==="import"||k==="upload"||k==="add"||k==="edit1")&&!atRosterOk())return;   /* 會長室不改名冊（畫面上也沒有這幾顆） */
   if(k==="import")return atImport();
   if(k==="upload")return atUpload();
   if(k==="csv")return saveJsonFile(`點名統計_${today()}.csv`,atCSV(),"點名統計",{mime:"text/csv",ext:".csv",desc:"CSV"});

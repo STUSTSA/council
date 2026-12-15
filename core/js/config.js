@@ -21,9 +21,10 @@ const CFG=(()=>{
 })();
 /* 部門自己的頁（2026-12-06 起是工具列的第二組；2026-12-13 DievE：「放棄智慧堆疊的呈現」，改成長按工具列那一格往上浮出選項，nav.js 的 tbMenu）。
    秘書處：長按「完成紀錄」＝「會議資料」「點名」，各自一頁（shell.js 把面板搬進 .sgroup-x[data-sec=代號]），不是工具列的分頁（secTab 為假），
-   鏡片停在「完成紀錄」那一格（secOf）。會長室沒有自己的頁了：預約審核併進行事曆分頁、收藏拆到前三格的「收藏」（follow.js 的 favOn）。
+   鏡片停在「完成紀錄」那一格（secOf）。會長室：預約審核併進行事曆分頁、收藏拆到前三格的「收藏」（follow.js 的 favOn）；
+   2026-12-15（DievE：會長室要能看點名、在會長室直接用）長按「完成紀錄」多一項「點名」（同一個點名元件 attendance.js；名冊仍由秘書處維護）。
    [代號, 名稱, 圖示]；舊網址 ?tab=ext、?tab=book、?tab=fav 見 render.js 的 curSec */
-const EXT_SECS=CFG.meeting?[["agenda","會議資料","doc"],["attend","點名","people"]]:[];
+const EXT_SECS=CFG.meeting?[["agenda","會議資料","doc"],["attend","點名","people"]]:CFG.follow?[["attend","點名","people"]]:[];
 const EXT_HOST="done";   /* 這幾頁掛在哪一格（長按那一格浮出、鏡片停在那一格） */
 const isExt=k=>EXT_SECS.some(t=>t[0]===k);
 const secOn=k=>k==="progress"?(CFG.sections.timeline||CFG.sections.cards):isExt(k)||CFG.sections[k]!==false;

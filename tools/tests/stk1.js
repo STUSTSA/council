@@ -64,9 +64,11 @@ const pick=async(p,t)=>{await p.evaluate(t=>[...document.querySelectorAll('#tbMe
 {const p=await open('president',390,844,true);
  ok(await tabs(p)==='live,done,progress,cal','會長室：四格（即時回報、完成紀錄、進度、行事曆）');
  ok(await p.evaluate(()=>['live','done','progress'].every(k=>document.querySelector(`#tabbar .tab[data-tab=${k}]`).getAttribute('aria-haspopup')==='menu')&&!document.querySelector('#tabbar .tab[data-tab=cal]').hasAttribute('aria-haspopup')),'前三格有選項，行事曆沒有');
- ok(await p.evaluate(()=>!!document.querySelector('#calPage .calp-l #bkPanel')&&!document.querySelector('.sgroup-x')),'預約審核在行事曆分頁左欄；沒有自己的頁');
+ ok(await p.evaluate(()=>!!document.querySelector('#calPage .calp-l #bkPanel')&&[...document.querySelectorAll('.sgroup-x')].map(g=>g.dataset.sec).join()==='attend'),'預約審核在行事曆分頁左欄；自己的頁只有點名（2026-12-15）');
  await hold(p,'live');const m=await menu(p);
  ok(m&&m.items.join()==='自己,收藏'&&m.roles.every(r=>r==='menuitemradio')&&m.checked.join()==='true,false','長按即時回報：「自己」「收藏」，自己勾著');
+ await pick(p,'自己');await hold(p,'done');{const d=await menu(p);ok(d&&d.items.join()==='自己,收藏,點名','長按完成紀錄：多一項「點名」（2026-12-15）');}await pick(p,'點名');
+ ok(await p.evaluate(()=>curSec==='attend'),'選點名：到點名頁');await p.click('#tabbar .tab[data-tab=live]');await p.waitForTimeout(600);await hold(p,'live');
  if(out)await p.screenshot({path:out+'/會長室_手機_長按即時回報.png'});
  await pick(p,'收藏');
  ok(await p.evaluate(()=>favOn('live')&&$('#evH').textContent==='收藏的即時回報'&&document.querySelector('.sgroup[data-sec=live]').classList.contains('fav-v')),'選收藏：即時回報換成收藏（標題跟著換）');

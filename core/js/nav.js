@@ -165,14 +165,16 @@ function fabClose(now,fromBack){
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&fabOn){e.preventDefault();e.stopPropagation();fabClose()}},true);
 /* ---------- 工具列長按浮出的選項（2026-12-13 DievE：取代智慧堆疊的翻面） ----------
-   秘書處長按「完成紀錄」＝會議資料、點名（config.js 的 EXT_SECS，掛在完成紀錄底下）；會長室長按即時回報、完成紀錄、進度＝自己、收藏（follow.js 的 favPick）。
+   秘書處長按「完成紀錄」＝會議資料、點名（config.js 的 EXT_SECS，掛在完成紀錄底下）；會長室長按即時回報、完成紀錄、進度＝自己、收藏（follow.js 的 favPick），
+   「完成紀錄」再多一項點名（2026-12-15，EXT_SECS）。在點名頁時標的是點名，自己／收藏都不標；在別格時照舊標那一格看的是自己或收藏。
    跟圓鈕的選項同一套樣子與動畫（背景淡暗＋膠囊從那一格往外依序浮出，board.css「工具列長按選單」）。
    role="menu"：上下鍵移動、Home／End、Enter 或空白選、Esc／Tab／點背景／系統返回收起，收起後焦點回到那一格 */
 function tbMenuItems(k){
-  if(EXT_SECS.length&&k===EXT_HOST)return EXT_SECS.map(([s,t,ic])=>({t,ic,on:curSec===s,go:()=>tabGo(s)}));
-  if(CFG.follow&&k in FAVV&&secTab(k)){const ic=(TABS().find(x=>x[0]===k)||[])[2]||k;
-    return [{t:"自己",ic,on:!favOn(k),radio:true,go:()=>favPick(k,false)},{t:"收藏",ic:"bookmark",on:favOn(k),radio:true,go:()=>favPick(k,true)}]}
-  return [];
+  const out=[];
+  if(CFG.follow&&k in FAVV&&secTab(k)){const ic=(TABS().find(x=>x[0]===k)||[])[2]||k,here=!(isExt(curSec)&&secOf(curSec)===k);
+    out.push({t:"自己",ic,on:here&&!favOn(k),radio:true,go:()=>favPick(k,false)},{t:"收藏",ic:"bookmark",on:here&&favOn(k),radio:true,go:()=>favPick(k,true)})}
+  if(EXT_SECS.length&&k===EXT_HOST)out.push(...EXT_SECS.map(([s,t,ic])=>({t,ic,on:curSec===s,go:()=>tabGo(s)})));
+  return out;
 }
 const tbm={on:false,k:"",items:[]};let tbNoClick=0;
 function tbMenuOpen(k,kbd){
