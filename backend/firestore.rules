@@ -16,7 +16,7 @@ service cloud.firestore {
     function hasRole()      { return signedIn() && exists(doc('roles', me())); }
     function role()         { return get(doc('roles', me())).data; }
     // L1 內部看板（02A 定案，取代 01A-R 的已授權檢視者）：任何已登入的 Google 帳號都能唯讀，不需審核。
-    // 秘書處點名名單（attendance*、meetingMinutes）與會長私人行程（busyBlocks、bookings）不適用，各自另有限制。
+    // 秘書處點名名單（attendance*，會長室編輯者也能讀、點名）、meetingMinutes 與會長私人行程（busyBlocks、bookings）不適用，各自另有限制。
     function internalReader() { return signedIn(); }
     function isSuper()      { return hasRole() && role().get('super', false) == true; }
     function deptRole(d)    { return hasRole() ? role().get('depts', {}).get(d, null) : null; }
@@ -852,16 +852,21 @@ service cloud.firestore {
       allow read, create, update: if isEditor('secretariat') || isSuper();
       allow delete: if isSuper();
     }
+    // 點名（2026-12-15 DievE：會長室要能看、能直接點名）：會長室編輯者以上可以讀三個集合、開一次新的點名、點人；
+    // 名冊（attendanceMembers）的新增與修改、改既有那一次點名（attendanceSessions update）仍只限秘書處編輯者以上與總管理員。
+    function attendTaker() { return isEditor('secretariat') || isEditor('president') || isSuper(); }
     match /attendanceMembers/{id} {
-      allow read, create, update: if isEditor('secretariat') || isSuper();
+      allow read: if attendTaker();
+      allow create, update: if isEditor('secretariat') || isSuper();
       allow delete: if isSuper();
     }
     match /attendanceSessions/{id} {
-      allow read, create, update: if isEditor('secretariat') || isSuper();
+      allow read, create: if attendTaker();
+      allow update: if isEditor('secretariat') || isSuper();
       allow delete: if isSuper();
     }
     match /attendanceRecords/{id} {
-      allow read, create, update: if isEditor('secretariat') || isSuper();
+      allow read, create, update: if attendTaker();
       allow delete: if isSuper();
     }
 

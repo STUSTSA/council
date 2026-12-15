@@ -6,6 +6,7 @@
    5. 切換場次：每場各自的結果；重新整理後還在；四個數字對得上
    6. 寫入失敗（沒有權限）：畫面換回原狀並提示
    7. 整理名冊（名冊鈕進整理模式）：一筆一筆新增（驗證、同名擋下、職稱預設部員）、編輯職稱／姓名／部門、「在名冊中」取消＝停用（不刪、紀錄還在、不再出現在點名）、勾回來＝恢復；部門膠囊只看一個部門；複製結果文字；別部門被規則拒絕
+   8. 會長室（2026-12-15）：編輯者看得到點名、長按完成紀錄有「點名」、能點人；名冊只看；一般成員看不到；直接改名冊被規則拒絕
    執行（會自己開模擬器與網站）：cd backend && npm run test:web */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
 const {createRequire}=require('module');
@@ -317,6 +318,27 @@ const upload=async(p,name,buffer)=>{const [fc]=await Promise.all([p.waitForEvent
   pe.toasts.length=0;await upload(pe,'壞掉.xlsx',Buffer.from('PK\u0003\u0004這不是試算表'));await pe.waitForTimeout(600);
   ok(pe.toasts.some(m=>/讀不了這個檔案/.test(m))&&!(await pe.evaluate(()=>$('#dlg').open)),'壞掉的檔案：提示、不開預覽');
   await go(pe,'');
+
+  /* ---------- 8. 會長室（2026-12-15）：編輯者看得到、能點名；名冊只看；會長室一般成員看不到 ---------- */
+  const pp=await open('president','presed');const pUid=await uidOf(pp);await setRole(pUid,{president:'editor'});
+  const pm=await open('president','presmem');await setRole(await uidOf(pm),{president:'member'});
+  await until(()=>pp.evaluate(()=>fsRole()==='editor'));await attOpen(pp);await attOpen(pm);
+  ok(await vis(pp)&&!(await vis(pm)),'會長室：編輯者看得到「點名」，一般成員看不到');
+  ok(await pp.evaluate(()=>EXT_SECS.map(x=>x[0]).join()==='attend'&&tbMenuItems('done').map(o=>o.t).join()==='自己,收藏,點名'&&tbMenuItems('live').map(o=>o.t).join()==='自己,收藏'),'會長室：長按「完成紀錄」＝自己、收藏、點名；即時回報照舊');
+  ok(await pp.evaluate(()=>curSec==='attend'&&tbMenuItems('done').find(o=>o.t==='點名').on&&!tbMenuItems('done').find(o=>o.t==='自己').on),'在點名頁時：選單標的是「點名」');
+  ok(await pp.evaluate(()=>AT.members.length>0&&!$('#attPanel [data-at=upload]')&&!$('#attPanel [data-at=import]')&&!$('#attPanel [data-at=add]')),'會長室點名頁：有名單、沒有上傳／貼上／新增');
+  const pid=await pp.evaluate(()=>atSorted()[0].id);await tap(pp,pid);
+  await until(async()=>{const r=(await list('attendanceRecords')).find(x=>x.memberId===pid&&x.updatedBy===pUid);return r&&r.status==='present'});
+  const pr=(await list('attendanceRecords')).find(x=>x.memberId===pid&&x.updatedBy===pUid);
+  ok(!!pr&&pr.status==='present','會長室點一下＝出席，寫進點名紀錄（記錄是誰點的）');
+  await go(pp,'roster');
+  ok(await pp.evaluate(()=>!$('#attPanel [data-at=edit1]')&&!!$('#attPanel .at-m.ro')&&/秘書處維護/.test($('#attBody').textContent)),'會長室名冊頁：只看，沒有編輯');
+  await go(pp,'stats');await until(()=>pp.evaluate(()=>!!document.querySelector('#attPanel .at-r')));
+  ok(await pp.evaluate(()=>!!document.querySelector('#attPanel .at-r')),'會長室看得到出席統計');
+  await go(pp,'');
+  const pden=await pp.evaluate(async()=>{try{await (await atMod()).addMembers(CFG.firebase,[{name:'偷加',dept:'權益部',role:'部員'}]);return 'ok'}catch(e){return e.code||e.message}});
+  ok(pden==='permission-denied','會長室直接新增名冊：被規則拒絕');
+  ok(![pp,pm].some(p=>p.errs.length),'會長室沒有頁面錯誤：'+[pp,pm].flatMap(p=>p.errs).join('|'));
 
   ok(![ps,pe,po,pv].some(p=>p.errs.length),'沒有頁面錯誤：'+[ps,pe,po,pv].flatMap(p=>p.errs).join('|'));
   if(process.env.SHOTS){   /* 截圖：換成一份像樣的假名冊（六個部門 24 人）、點到一半 */

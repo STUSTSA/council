@@ -2,7 +2,7 @@
    nav.js 的 extSegSync（.sx-seg 裡的 .lseg＋LiquidSeg）、board.css 的 .tab[aria-haspopup] .tab-ind::after、tour.js 的 NT（看一遍的導覽）。固定 8300 埠，github 模式（沒登入＝guest）。
    1. 秘書處手機：完成紀錄、會議資料、點名三頁最上面都有同一排「完成紀錄｜會議資料｜點名」（role=tablist／tab），選到的是那一頁；點一下換頁；長按選單照舊
    2. 有長按選單的那一格（完成紀錄）圖示右下有小弧，別格沒有；會長室前三格有、行事曆沒有
-   3. 導覽：第一次進看板自動出現（自動化旗標蓋掉）、依序指著工具列各格、鈴鐺（看得到才講）、長按的那一格（秘書處講切換鈕、會長室講自己／收藏、權益部不講）、首頁鈕；
+   3. 導覽：第一次進看板自動出現（自動化旗標蓋掉）、依序指著工具列各格、鈴鐺（看得到才講）、長按的那一格（秘書處講切換鈕、會長室講自己／收藏與點名、權益部不講）、首頁鈕；
       看完記在 localStorage「workboard:tour-nav1:guest」，重新整理不再出現；略過、Esc 也記下；自動化瀏覽器（webdriver）不自動跑；設定裡的使用說明「重看導覽」從頭再看
    4. 同一次開頁看完導覽後登入：不連跑、這次不問「跟著做一次」，重新整理後照舊問
    5. 減少動態：氣泡沒有動畫；沒有 console 錯誤
@@ -109,7 +109,7 @@ const hint=(p,k)=>p.evaluate(k=>{const i=document.querySelector(`#tabbar .tab[da
  const all=await walk(p),long=all.find(x=>/長按/.test(x.txt));
  ok(long&&/自己/.test(long.txt)&&/收藏/.test(long.txt)&&long.hl.join()==='live'&&!/切換鈕/.test(long.txt),'會長室：長按那一步講自己／收藏、指著即時回報 '+(long&&long.txt));
  ok((await hint(p,'live'))&&(await hint(p,'done'))&&(await hint(p,'progress'))&&!(await hint(p,'cal')),'會長室：前三格有小弧、行事曆沒有');
- ok(await p.evaluate(()=>!document.querySelector('.sx-seg')),'會長室：沒有切換鈕');
+ ok(await p.evaluate(()=>[...document.querySelectorAll('.sx-seg')].every(x=>[...x.querySelectorAll('[role=tab]')].map(b=>b.textContent).join()==='完成紀錄,點名')&&!!document.querySelector('.sgroup[data-sec=done] .sx-seg')),'會長室：完成紀錄頁上方切換鈕＝完成紀錄｜點名（2026-12-15）');
  await p.click('#tour [data-tournext]');await p.waitForTimeout(300);
  ok(p.errs.length===0,'會長室沒有錯誤 '+p.errs.join('|'));await p.close()}
 
