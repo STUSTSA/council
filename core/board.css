@@ -3066,7 +3066,13 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
    螢幕上用 --pt（白紙寬度÷595.32，手機最小 0.8px）把整張紙等比例縮放，所以預覽的排版就是 PDF 的排版；列印時 --pt＝1pt。
    版面：上 64pt、下 56pt、左右 42pt（跟 @page agenda 一樣）；頁首（機密文件章、單位｜會議名稱 會議資料、民國日期）與頁尾（頁碼、左下學生會標誌）
    螢幕上畫在每張紙裡（.ag-hd、.ag-ft），列印時改用紙張邊界（meeting.js 的 agPageCss 產生 @page 邊界框，每一頁都有），封面只有左下大標誌。 */
-.ag-paper{max-width:210mm;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;container-type:inline-size;--pt:max(calc(100cqw / 595.32),.8px);color:var(--ink);--blk2:#f1f1f4;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+/* 標楷體（2026-12-15，DievE：會議資料求你用個標楷體，全部；取代 12/7 改黑體）：有標楷體的電腦（Windows DFKai-SB／標楷體、Mac BiauKai）直接用系統的，
+   沒有的裝置（Android、iPhone、Linux）用網站自帶的全字庫正楷體（core/fonts/，常用字、次常用字兩個檔，紙上用到才下載）。都是一般 TrueType，存 PDF 會照一般文字嵌入；
+   標楷體沒有粗體，不讓瀏覽器自己加粗（font-synthesis-weight:none）——合成粗體存 PDF 會變成 Type 3（一個字一個圖形），iPhone 上會閃（同一天 #376）；用描邊假裝粗體也一樣會變 Type 3，所以紙上不加粗、標題靠字級區分 */
+@font-face{font-family:"TW-Kai Web";src:url("fonts/tw-kai-common.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"TW-Kai Web 2";src:url("fonts/tw-kai-more.woff2") format("woff2");font-display:swap}
+.ag-paper{max-width:210mm;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;container-type:inline-size;--pt:max(calc(100cqw / 595.32),.8px);color:var(--ink);--blk2:#f1f1f4;font-family:"DFKai-SB","標楷體","BiauKai","TW-Kai Web","TW-Kai Web 2",serif;font-synthesis-weight:none}
+.ag-paper .num{font-family:inherit}   /* 數字也是標楷體（.num 平常是 DM Sans） */
 .ag-sheet{position:relative;box-sizing:border-box;min-height:calc(841.92 * var(--pt));padding:calc(26 * var(--pt)) calc(42 * var(--pt)) calc(56 * var(--pt));font-size:calc(11 * var(--pt));line-height:1.65;border-radius:4px;background:var(--blk);box-shadow:0 3px 14px rgba(0,0,0,.12)/* 例外：陰影黑 */}   /* 陰影淡、短（2026-12-08）：整個落在白紙那一欄的內距（上 10px、左右 16px）裡，欄的邊緣才不會把陰影切出一個灰框；單欄時紙張正上方就是部門列，也不會在兩塊之間卡一條灰帶 */
 .ag-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 calc(22 * var(--pt));line-height:1.4}
 .ag-stamp{flex:none;padding:0 calc(4 * var(--pt));border:calc(.75 * var(--pt)) solid var(--prog-lo);border-radius:calc(2 * var(--pt));color:var(--prog-lo);font-size:calc(8.5 * var(--pt));font-weight:500;letter-spacing:.08em;line-height:calc(14 * var(--pt))}
