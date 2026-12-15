@@ -3189,7 +3189,8 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
   .ag-scroll{display:block;overflow:visible;padding:0}
   .ag-wrap{display:block;margin:0}
   .ag-center{overflow:visible;padding:0}
-  .ag-paper{page:agenda;display:block;width:auto;max-width:none;margin:0;container-type:normal;--pt:1pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .ag-paper{page:agenda;display:block;width:auto;max-width:none;margin:0;container-type:normal;--pt:1pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans CJK TC",sans-serif}
+  .ag-paper .num{font-family:inherit}   /* 列印改用裝置內建的黑體（2026-12-15，DievE：PDF 在 iPhone 上文字會閃）：網站載入的 Noto Sans TC、DM Sans 是可變字型，Chrome 存 PDF 時整套變成 Type 3（一個字一個圖形），iPhone 內建檢視器畫得慢、會閃；內建字型照一般文字嵌入。螢幕上照舊用 Noto Sans TC */
   .ag-sheet{min-height:0;padding:1px 0 0;border-radius:0;box-shadow:none;break-before:page}   /* 上面留 1px：前一頁最後一行才不會被切到這一頁 */
   .ag-sheet:first-child{break-before:auto}
   .ag-cover{height:calc(721.92pt - 1px)}   /* A4 高 841.92pt 扣掉上下邊界：封面撐滿一頁 */
