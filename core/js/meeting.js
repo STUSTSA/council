@@ -489,7 +489,7 @@ function agDocHTML(){
 }
 /* 列印的頁首頁尾（2026-12-06）：@page agenda 的邊界框每一頁都會印，內容有會議名稱與日期，所以在這裡產生（文字用 CSS 字串跳脫、換行換成空白；用 textContent 放進 <style>）。
    左上「機密文件」章、左下標誌用 SVG 圖（data URL；邊界框不能放 HTML）。封面（:first）只放左下大標誌。紙張大小與邊界在 board.css 的 @page agenda */
-const AG_FONT='"Microsoft JhengHei","PingFang TC","Noto Sans CJK TC",sans-serif';   /* 只用在列印的頁首頁尾（@page 邊界框）與機密章：跟 board.css 列印段 .ag-paper 同一串（2026-12-15 起列印用裝置內建黑體，不用網站的可變字型，見 board.css） */
+const AG_FONT='"DFKai-SB","標楷體","BiauKai","TW-Kai Web","TW-Kai Web 2",serif';   /* 只用在列印的頁首頁尾（@page 邊界框）與機密章：跟 board.css 的 .ag-paper 同一串（2026-12-15 起標楷體，見 board.css） */
 const agCss=v=>`"${String(v).replace(/[\\"]/g,"\\$&").replace(/[\r\n]+/g," ")}"`;
 const agSvgUrl=svg=>`url("data:image/svg+xml,${encodeURIComponent(svg).replace(/[()'"]/g,c=>"%"+c.charCodeAt(0).toString(16))}")`;
 function agPageCss(line,date){
