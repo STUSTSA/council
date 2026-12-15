@@ -32,7 +32,7 @@ A(tw.w>w*0.7&&tw.l>=15&&tw.r<=w-15&&tw.h<70,w+'：長提示寬度用到畫面寬
 if(w===412)await p.screenshot({path:`${OUT}/agm1_${w}.png`});
 /* 紙面字型（2026-12-15 改回標楷體）：紙與封面欄位都用標楷體；封面欄位在紙上原地編輯（同字型同大小、沒有框） */
 const ft=await p.evaluate(()=>getComputedStyle(document.querySelector('.ag-paper')).fontFamily);
-A(/^"?DFKai-SB"?,\s*"?標楷體"?,\s*"?BiauKai"?,\s*"TW-Kai Web"/.test(ft)&&!/Noto|JhengHei/.test(ft),w+'：紙面是標楷體（系統的優先，沒有就用網站自帶的全字庫正楷體） '+ft);
+A(/^"?TW-Kai Web"?,\s*"?TW-Kai Web 2"?,\s*"?DFKai-SB"?/.test(ft)&&!/Noto|JhengHei/.test(ft),w+'：紙面是標楷體（網站自帶的全字庫正楷體優先，每台裝置一樣、有真的粗體） '+ft);
 await p.evaluate(()=>document.querySelector('[data-ed=term]').scrollIntoView({block:'center'}));await p.waitForTimeout(300);
 await p.click('[data-ed=term]');await p.waitForTimeout(400);
 const ie=await p.evaluate(()=>{const i=document.querySelector('.ag-paper .md-in'),c=getComputedStyle(i),pc=getComputedStyle(i.parentElement.parentElement);return {fam:c.fontFamily===pc.fontFamily,size:c.fontSize===pc.fontSize,bd:c.borderTopWidth,bg:c.backgroundColor,ol:c.outlineStyle}});
