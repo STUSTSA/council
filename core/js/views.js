@@ -511,7 +511,7 @@ function wkStack(host,wks,at){
   if(wkSig===sig&&wkWal&&wkWal.nav&&host.contains(wkWal.nav))return false;
   if(!wkWal)wkWal=Wallet.make({onShow:rf=>{const x=wkWeeks[rf];if(!x)return;wkFocW=x[0];if(!WKPHONE.matches)wkFocLater()},onEnter:i=>{const x=wkWeeks[i];if(x&&WKPHONE.matches)doneWeekShow(x[0])}});
   cancelAnimationFrame(wkWal.raf);wkWal.raf=0;
-  host.innerHTML=`<nav class="hm-wal wks-wal" id="wksWal" data-own-gesture aria-label="完成紀錄的週">${wks.map(([w,a],i)=>`<button type="button" class="hm-wc" data-i="${i}" data-week="${esc(w)}" tabindex="-1" aria-label="${esc(wkLabel(w))}（${esc(wkRange(w))}），完成 ${a.length} 張"><span class="hm-tt"><i class="hm-en">${esc(wkEn(w))}</i><b class="hm-nm num">${esc(wkLabel(w))}</b><span class="wks-r num">${esc(wkRange(w))}</span></span><b class="hm-n num">${a.length}</b></button>`).join("")}</nav>`;
+  host.innerHTML=`<nav class="hm-wal wks-wal" id="wksWal" data-own-gesture aria-label="完成紀錄的週">${wks.map(([w,a],i)=>`<button type="button" class="hm-wc" data-i="${i}" data-week="${esc(w)}" tabindex="-1" aria-label="${esc(wkLabel(w))}（${esc(wkRange(w))}），完成 ${a.length} 張"><span class="hm-tt"><i class="hm-en">${esc(wkEn(w))}</i><b class="hm-nm num">${esc(wkLabel(w))}</b><span class="wks-r num">${esc(wkRange(w))}</span></span><b class="hm-n num">${a.length}<small>張完成</small></b></button>`).join("")}</nav>`;
   wkWal.bind(host.firstChild,at);wkSig=sig;return true;
 }
 function wkWalOff(){if(wkWal){cancelAnimationFrame(wkWal.raf);wkWal.raf=0;wkWal.d=null}wkSig=""}

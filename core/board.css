@@ -1126,9 +1126,9 @@ a.link:active{transform:scale(.96)}
 .wks-rail[hidden]{display:none}
 @media (min-width:641px){
   .wks-cols{display:grid;grid-template-columns:clamp(240px,34%,320px) minmax(0,1fr);gap:28px;align-items:start}
-  .wks-rail{position:sticky;top:18px}
+  .wks-rail{position:sticky;top:calc(var(--dtop-h,150px) + 12px)}   /* 黏在固定頂部區（標題列＋搜尋列，--dtop-h）下面，同 .lc-pane；以前 top:18px 黏在搜尋列底下被蓋住半張（2026-12-15，DievE） */
   /* 疊卡排到視窗底（--wal-top＝疊卡上緣到視窗頂的距離 224px＋下面留給裁切留白的 36px，頁面不會因此多出一段可捲），最下面一段淡進頁面底色：不在半空中切一條直線（2026-12-06，DievE：有裁切） */
-  .wks-rail .wks-wal{--wal-top:260px;--wal-bt:0px;margin:0;touch-action:auto}
+  .wks-rail .wks-wal{--wal-top:260px;--wal-bt:0px;--wal-shadow:0 -6px 14px -6px var(--wal-sh);margin:0;touch-action:auto}   /* 陰影收小（--wal-shadow）：30px 的大模糊在電腦 Chrome 換週時每次卡一格約 0.28 秒（125% 縮放實測），也在焦點卡下緣疊出一條灰色漸層（2026-12-15，DievE：會卡、有奇怪陰影） */
   .wks-rail .wks-wal::after{content:"";position:absolute;z-index:999;left:-36px;right:-36px;bottom:0;height:96px;background:linear-gradient(transparent,var(--bg) 80%);box-shadow:0 36px 0 var(--bg);pointer-events:none}   /* 往下的陰影蓋住裁切留白（overflow-clip-margin）裡露出的卡片；陰影不算捲動範圍，頁面不會多出一段可捲 */
   /* 三欄（2026-12-06，DievE：左週卡片、中間週報文字、右邊完成的卡片；整塊寬到即時回報分欄的門檻 980 才分，live.js 的 lvWide）：
      週疊卡｜每週報告攤開（.wks-rep，拿剩下的寬）｜完成膠囊＋勾選項目（#doneMD，一欄膠囊）。打開一張卡片（.open）中間那欄讓出來，#doneMD 跨兩欄照即時回報那套分成膠囊｜詳情卡 */
@@ -1636,7 +1636,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 /* 手機（640px 以下）：錢包式卡片堆（.hm-wal；位置、縮放、淡出都由 wallet.js 的 Wallet 引擎寫 transform／opacity；主頁部門與完成紀錄的週共用）。
    卡片疊在一起，用一層柔和的陰影分出前後（陰影只給浮在內容上面的東西：手機卡片堆、主頁下排；--wal-sh 在 core/theme.css） */
 .hm-wal{position:relative;flex:1;min-height:0;margin-top:22px;touch-action:none}
-.hm-wc,.wks-c{background:var(--blk);box-shadow:0 -14px 30px -6px var(--wal-sh);color:var(--ink)}   /* 卡片堆的共用外觀（主頁手機部門卡片、完成紀錄週疊卡）：底色、往上的陰影；圓角各自 --r-lg */
+.hm-wc,.wks-c{background:var(--blk);box-shadow:var(--wal-shadow,0 -14px 30px -6px var(--wal-sh));color:var(--ink)}   /* 卡片堆的共用外觀（主頁手機部門卡片、完成紀錄週疊卡）：底色、往上的陰影（電腦版完成紀錄的週疊卡用 --wal-shadow 換成小一號，見「完成紀錄」段）；圓角各自 --r-lg */
 .hm-wc{position:absolute;left:0;right:0;top:0;display:block;height:196px;padding:20px 22px;border-radius:var(--r-lg);text-decoration:none;transform-origin:50% 0;will-change:transform;-webkit-user-drag:none}
 .hm-wc:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .wks-wal{--wal-bt:calc(20px + var(--bar-in) + var(--fab-in) + var(--sa-bottom));flex:none;height:calc(100dvh - var(--wal-top,290px) - var(--sx-h,0px) + var(--wal-bt));min-height:380px;margin:6px 0 calc(-1*var(--wal-bt));overflow:clip;overflow-clip-margin:36px}   /* 完成紀錄的週卡堆（沿用 .hm-wal／.hm-wc，高度固定一屏，不跟頁面一起捲；上面有部門自己的頁的切換鈕時扣掉 --sx-h）；overflow:clip 裁掉往下排出畫面的卡，clip-margin 留出卡片陰影往上、往左右散開的範圍（不裁成硬邊；clip 不產生捲動範圍）。--wal-bt＝.wrap 的底內距：往下抵掉它，疊卡一路延伸到螢幕最底（含手勢橫條的安全區），不在橫條上方切一條直線 */
@@ -3066,12 +3066,14 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
    螢幕上用 --pt（白紙寬度÷595.32，手機最小 0.8px）把整張紙等比例縮放，所以預覽的排版就是 PDF 的排版；列印時 --pt＝1pt。
    版面：上 64pt、下 56pt、左右 42pt（跟 @page agenda 一樣）；頁首（機密文件章、單位｜會議名稱 會議資料、民國日期）與頁尾（頁碼、左下學生會標誌）
    螢幕上畫在每張紙裡（.ag-hd、.ag-ft），列印時改用紙張邊界（meeting.js 的 agPageCss 產生 @page 邊界框，每一頁都有），封面只有左下大標誌。 */
-/* 標楷體（2026-12-15，DievE：會議資料求你用個標楷體，全部；取代 12/7 改黑體）：有標楷體的電腦（Windows DFKai-SB／標楷體、Mac BiauKai）直接用系統的，
-   沒有的裝置（Android、iPhone、Linux）用網站自帶的全字庫正楷體（core/fonts/，常用字、次常用字兩個檔，紙上用到才下載）。都是一般 TrueType，存 PDF 會照一般文字嵌入；
-   標楷體沒有粗體，不讓瀏覽器自己加粗（font-synthesis-weight:none）——合成粗體存 PDF 會變成 Type 3（一個字一個圖形），iPhone 上會閃（同一天 #376）；用描邊假裝粗體也一樣會變 Type 3，所以紙上不加粗、標題靠字級區分 */
-@font-face{font-family:"TW-Kai Web";src:url("fonts/tw-kai-common.woff2") format("woff2");font-display:swap}
+/* 標楷體（2026-12-15，DievE：會議資料求你用個標楷體，全部；取代 12/7 改黑體；同一天又要「粗體標楷」）：一律先用網站自帶的全字庫正楷體（core/fonts/，
+   常用字、次常用字兩個檔，紙上用到才下載），每台裝置、每份 PDF 長得一樣；常用字另有一個粗體檔（tools/fonts/mk-kai-bold.py 把筆畫加粗做出來的真字型），
+   標題 font-weight 600 以上就用它。次常用字沒有粗體檔，那些字在標題裡照一般字重。系統標楷體（DFKai-SB／標楷體、BiauKai）只補兩個檔都沒有的字。
+   不讓瀏覽器自己加粗（font-synthesis-weight:none）：合成粗體（含系統標楷體）存 PDF 會變成 Type 3（一個字一個圖形），iPhone 上會閃（同一天 #376）；真的粗體字檔照一般文字嵌入 */
+@font-face{font-family:"TW-Kai Web";src:url("fonts/tw-kai-common.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"TW-Kai Web";src:url("fonts/tw-kai-common-bold.woff2") format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:"TW-Kai Web 2";src:url("fonts/tw-kai-more.woff2") format("woff2");font-display:swap}
-.ag-paper{max-width:210mm;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;container-type:inline-size;--pt:max(calc(100cqw / 595.32),.8px);color:var(--ink);--blk2:#f1f1f4;font-family:"DFKai-SB","標楷體","BiauKai","TW-Kai Web","TW-Kai Web 2",serif;font-synthesis-weight:none}
+.ag-paper{max-width:210mm;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;container-type:inline-size;--pt:max(calc(100cqw / 595.32),.8px);color:var(--ink);--blk2:#f1f1f4;font-family:"TW-Kai Web","TW-Kai Web 2","DFKai-SB","標楷體","BiauKai",serif;font-synthesis-weight:none}
 .ag-paper .num{font-family:inherit}   /* 數字也是標楷體（.num 平常是 DM Sans） */
 .ag-sheet{position:relative;box-sizing:border-box;min-height:calc(841.92 * var(--pt));padding:calc(26 * var(--pt)) calc(42 * var(--pt)) calc(56 * var(--pt));font-size:calc(11 * var(--pt));line-height:1.65;border-radius:4px;background:var(--blk);box-shadow:0 3px 14px rgba(0,0,0,.12)/* 例外：陰影黑 */}   /* 陰影淡、短（2026-12-08）：整個落在白紙那一欄的內距（上 10px、左右 16px）裡，欄的邊緣才不會把陰影切出一個灰框；單欄時紙張正上方就是部門列，也不會在兩塊之間卡一條灰帶 */
 .ag-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 calc(22 * var(--pt));line-height:1.4}
@@ -3091,7 +3093,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-cv-h{margin:calc(14 * var(--pt)) 0 calc(48 * var(--pt));text-align:center;font-size:calc(26 * var(--pt));font-weight:700;letter-spacing:.04em;line-height:1.3}
 .ag-cv-f{display:grid;grid-template-columns:calc(84 * var(--pt)) minmax(0,1fr);gap:0 calc(10 * var(--pt));margin:0 0 calc(8 * var(--pt));font-size:calc(11.5 * var(--pt));line-height:1.6}
 .ag-cv-f b{font-weight:500;font-size:calc(10 * var(--pt));letter-spacing:.06em;color:var(--muted);line-height:calc(11.5 * 1.6 * var(--pt))}
-.ag-cv-f .md-e{padding:0 2px}
+.ag-cv-f .md-e{padding:0 2px;margin-left:-2px}   /* 封面四欄的值左緣對齊（2026-12-15，DievE：對齊）：可點的文字用負邊距抵掉內距，字貼齊右欄左緣；地點、主席的膠囊外框也從右欄左緣起（列印時膠囊沒有內距，字一樣貼齊） */
 .ag-cv-f .md-date+.md-date{margin-left:.6em}
 .ag-cv-h .md-title{display:inline-block;margin:0;font-size:inherit;font-weight:inherit;padding:0 4px}
 .ag-cv-h .md-in{text-align:center}
@@ -3207,7 +3209,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-tdash{color:var(--muted)}
 .ag-cv-f .te-cx{top:calc(-5 * var(--pt));right:calc(-5 * var(--pt));width:calc(10 * var(--pt));height:calc(10 * var(--pt));min-height:0;box-shadow:0 0 0 calc(1 * var(--pt)) var(--blk)}   /* 紙上的清除鈕跟著紙縮小（手機上一直看得到，不能蓋住數字） */
 .ag-cv-f .te-cx .ico{width:calc(6 * var(--pt));height:calc(6 * var(--pt))}
-.ag-tag{display:inline-flex;align-items:center;gap:calc(4 * var(--pt));margin-left:calc(-2 * var(--pt));border:0;border-radius:999px;background:var(--blk2);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--mo-fast) var(--mo-out),box-shadow var(--mo-fast) var(--mo-out)}
+.ag-tag{display:inline-flex;align-items:center;gap:calc(4 * var(--pt));border:0;border-radius:999px;background:var(--blk2);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--mo-fast) var(--mo-out),box-shadow var(--mo-fast) var(--mo-out)}
 .ag-tag .ico{width:calc(10 * var(--pt));height:calc(10 * var(--pt));flex:none;color:var(--muted)}
 .ag-tag:hover,.ag-tag.is-on{box-shadow:inset 0 0 0 1px var(--ink)}
 .ag-tag.dsh,.ag-cv-f button.te-pl.dsh{border:calc(1 * var(--pt)) dashed var(--rest);background:transparent;box-shadow:none;color:var(--muted)}   /* 還沒填：虛線框（時間的「結束」也一樣） */
