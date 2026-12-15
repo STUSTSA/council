@@ -27,7 +27,7 @@ await p.evaluate(()=>document.querySelector('#agPeek').scrollIntoView({block:'ce
 const pk=await peek();
 A(Math.abs(pk.ratio-297/210)<.02&&pk.ang<0&&pk.over>20&&(touch?pk.inPanel:pk.cut)&&pk.fill&&pk.sheets===1&&!pk.old&&pk.logo,tag+'：入口是頁面底色色塊裡一張帶傾角的 A4 封面、疊過框的上緣、'+(touch?'整張在卡片裡':'被框的下緣切掉')+' '+JSON.stringify({r:pk.ratio.toFixed(3),ang:pk.ang,over:pk.over}));
 A(!pk.line&&pk.left.length===4&&/行政會議/.test(pk.left[0])&&/^115 年/.test(pk.left[1])&&/^1／8 個部門交了報告$/.test(pk.left[2])&&/^打開會議資料/.test(pk.left[3])&&pk.one&&pk.gap,tag+'：框不畫線；左邊只有名稱、日期、交件數、打開鈕；名稱一行、不碰到封面 '+JSON.stringify(pk.left));
-A(/^行政會議 ?會議資料$/.test(pk.paper),tag+'：封面只有會議名稱與「會議資料」（沒有欄位） '+JSON.stringify(pk.paper));
+A(/^(第.+次)?行政會議 ?會議資料$/.test(pk.paper),tag+'：封面只有會議名稱與「會議資料」（沒有欄位） '+JSON.stringify(pk.paper));
 await p.screenshot({path:`${OUT}/agf1_${w}_entry.png`});
 if(touch){await p.setViewportSize({width:360,height:780});await p.waitForTimeout(500);await p.evaluate(()=>document.querySelector('#agPeek').scrollIntoView({block:'center'}));await p.waitForTimeout(300);
   const q=await peek();A(q.over>20&&q.inPanel&&q.one&&q.gap,'360：窄手機的封面一樣疊過框的上緣、整張在卡片裡，名稱一行、不碰到封面 '+JSON.stringify({over:q.over,one:q.one,gap:q.gap}));

@@ -582,7 +582,7 @@ function agFocus(rb){const r=$("#agRight");if(r&&rb&&r.dataset.focus!==rb)r.data
 function agPeekHTML(){
   const d=AG.doc,L=agList(d),n=L.filter(i=>!agEmpty(i)).length,t=esc(agTitle(d)),when=[agRoc(d.date),d.time,d.place].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("");
   return `<span class="ag-pk-st"><span class="ag-pk-p ag-pk-cv"><span class="ag-pk-in"><span class="ag-pk-t">${t}<small>會議資料</small></span><span class="ag-pk-logo">${suLogoColor("南臺科大學生會")}</span></span></span></span>
-    <span class="ag-pk-i"><b class="ag-pk-h">${t}</b><span class="ag-pk-d num">${when}</span>
+    <span class="ag-pk-i"><b class="ag-pk-h" style="--n:${cssNum([...agTitle(d)].length,4)}">${t}</b><span class="ag-pk-d num">${when}</span>
       <span class="ag-pk-s"><b class="num">${n}</b>／${L.length} 個部門交了報告</span>
       <span class="ag-pk-go">打開會議資料<span aria-hidden="true">→</span></span></span>`;
 }
