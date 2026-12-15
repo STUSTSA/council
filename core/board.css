@@ -3139,6 +3139,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-grip{flex:none;width:8px;height:14px;fill:currentColor;opacity:.3;transition:opacity var(--mo-fast) var(--mo-out)}
 .ag-dp:hover .ag-grip,.ag-dp.is-drag .ag-grip{opacity:.6}
 .ag-dp.is-drag{position:relative;z-index:3;pointer-events:none;transition:none;cursor:grabbing}   /* 拖曳中：跟著指標走的一列；不加外陰影（陰影會被欄的邊緣切出直線） */
+.ag-dp.ag-trk{margin-top:8px;cursor:pointer}   /* 專案追蹤（2026-12-15）：部門列下面一列，不能拖、不編號；右邊小字寫「自動」或「已手動改」 */
 .ag-left.is-dragging{overflow:hidden;cursor:grabbing}
 .ag-pres{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;margin-top:8px;padding:0 4px 0 0}   /* 會長室報告：一列開關，不包框，字跟「會議」「報告順序」對齊（.sw，樣式在「秘書處會議編輯的授權」段），預設關 */
 .ag-pres-t{font-size:13px;line-height:1.35;white-space:nowrap;color:var(--muted);transition:color var(--mo-fast) var(--mo-out)}
@@ -3210,7 +3211,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-tops{display:grid;gap:2px}
 .ag-top{cursor:pointer;min-height:34px;padding:0 10px}
 .ag-tr{flex:none;font-size:11.5px;color:var(--muted)}
-.ag-dp.ag-top[aria-pressed="true"] .ag-tr{color:inherit;opacity:.7}
+.ag-dp.ag-top[aria-pressed="true"] .ag-tr,.ag-dp.ag-trk[aria-pressed="true"] .ag-tr{color:inherit;opacity:.7}
 .ag-tpop .sub{margin:0;font-size:12px}
 .md-item{margin:0 -6px;padding:0 6px;border-radius:4px;cursor:pointer;transition:background-color var(--mo-base) var(--mo-out),box-shadow var(--mo-base) var(--mo-out)}   /* 文件裡一張報告卡：只是排好版的文字，點了選到那一張 */
 .md-item:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
