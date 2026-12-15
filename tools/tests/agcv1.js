@@ -15,5 +15,9 @@ for(const md of ['screen','print']){if(md==='print'){await p.evaluate(()=>docume
 await p.waitForTimeout(300);const m=await meas();const xs=m.filter(Boolean).map(o=>o.x);
 A(m.length===4&&xs.length===4&&Math.max(...xs)-Math.min(...xs)<=0.5,`${w} ${md}：四欄值左緣對齊 `+JSON.stringify(m));
 await p.screenshot({path:`${OUT}/agcv1_${w}_${md}.png`,clip:await p.evaluate(()=>{const r=document.querySelector('#agDoc .ag-cv-mid').getBoundingClientRect();return {x:r.left,y:r.top,width:r.width,height:r.height}})});}
-await p.emulateMedia({media:'screen'});await p.context().close();}
+await p.emulateMedia({media:'screen'});
+/* 週報空白行用 &nbsp; 撐高：正楷體字檔的 U+00A0 原本畫成方框（2026-12-15，DievE：空白行出現□），一般、粗體都要畫不出任何墨跡 */
+if(w>600){const ink=await p.evaluate(async()=>{const r=[];for(const wt of [400,700]){const f=`${wt} 40px "TW-Kai Web"`;await document.fonts.load(f,'\u00a0永');const cv=document.createElement('canvas');cv.width=cv.height=60;const x=cv.getContext('2d');x.font=f;x.textBaseline='top';x.fillText('\u00a0',5,5);const d=x.getImageData(0,0,60,60).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i])n++;r.push(n)}return r});
+A(ink.every(n=>n===0),'不換行空白（&nbsp;）在正楷體一般、粗體都不畫出方框 '+JSON.stringify(ink));}
+await p.context().close();}
 await b.close();process.exit(bad?1:0)})();
