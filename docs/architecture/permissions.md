@@ -8,7 +8,7 @@
 | L1 內部 | **任何已登入的 Google 帳號，不需審核**（02A 定案，取代 01A-R 的已授權檢視者，見第 2.1 節） | 看板內容：`deptSettings`、`cards`（`open`／`done`）、`cards/{id}/versions`（只限 `open`／`done` 的卡片）、`issues`、`weeks`、`labels`、`events`（全部非公開的）、`profiles`、`legacyIdentities`、`grants`、`calendars`、`openWindows`、`slots`（只有忙／閒） |
 | 本人 | 登入者自己 | `users/{自己}`、`roles/{自己}`、自己的 `roleRequests`、自己的 `bookings`、`bookingQuota` |
 | L2 部門 | 該部門管理員／編輯者 | 該部門**刪除中**的卡片（`state == 'purging'`）與它的版本，只給前端接續清除用（02A 修正：沒有「已刪除、可復原」的卡片了，見第 5.1 節） |
-| L3 秘書處授權 | 秘書處管理員／編輯者、總管理員 | `meetingMinutes`、`attendance*` |
+| L3 秘書處授權 | 秘書處管理員／編輯者、總管理員（`attendance*` 另有會長室管理員／編輯者：讀、開新的點名、點人，2026-12-15） | `meetingMinutes`、`attendance*` |
 | L4 會長室 | 總管理員 | 全部 `roles`、`roleRequests`、`invitations`、`auditLogs`、`migrations`、`users` |
 | 預約管理者 | `calendars/{ownerId}.managers` 列出的 UID | 該行事曆的 `bookings`、`busyBlocks`（私人標題）。**會長私人行程不在 L1 開放範圍**（02A），總管理員與會長室部門角色也讀不到 |
 
@@ -69,7 +69,7 @@ R＝讀、C＝新增、U＝修改、D＝硬刪；「部門」＝文件的 `deptI
 | `events` | R（`public`） | R | RCU（部門）；屬於卡片的 D（隨永久刪除，或同批從卡片 `timeIds` 拿掉） | 同左 | RCUD | 全會範圍、公開見第 2 節 |
 | `grants/meetingEdit` | | R | R | R | RCU | |
 | `meetingMinutes` | | | 秘書處 RCU | 秘書處 RCU | RCUD | |
-| `attendance*` | | | 秘書處 RCU | 秘書處 RCU | RCUD | 07 定稿 |
+| `attendance*` | | | 秘書處 RCU；會長室 R＋點名紀錄 CU＋場次 C | 秘書處 RCU；會長室 R＋點名紀錄 CU＋場次 C | RCUD | 07 定稿；2026-12-15 會長室可點名（名冊 `attendanceMembers` 只讀、既有場次不能改） |
 | `calendars`、`openWindows` | | R | R | R | RCU | 管理者 CU |
 | `slots` | | R（02A 修正：一般登入者不能申請預約，所以沒有 C、D） | R；隨自己的預約 C；預約批次後已拒絕／取消時 D | 同左 | R | 管理者隨私人忙碌 C；**任何人都不能單獨刪除有效預約或私人忙碌的鎖**；任何人都不能 U（[booking.md](booking.md) 第 4 節） |
 | `bookings` | | —（D6：有部門角色才能申請） | 本人 RC、本人取消 | 同左 | 不是管理者就讀不到（02A 修正：原本誤寫 R；規則與 N-12 都是讀不到） | 管理者 RU；會長私人行程不在 L1 開放範圍 |
@@ -202,7 +202,8 @@ match /cards/{cid}/versions/{v} {
 | N-08 | 重放已核銷的 QR：同一人、別人、被撤權後再掃 | 拒絕 |
 | N-09 | 過期 1 秒的 QR；核銷時把期限改長；總管理員事後延長期限；建立 10 分 1 秒的邀請 | 拒絕 |
 | N-10 | 重新產生：同一批撤銷舊邀請＋建立新邀請；非總管理員重新產生 | 總管理員允許，舊 QR 失效、新 QR 可用；其他人拒絕 |
-| N-11 | 一般登入者、各部門編輯者／管理員（含會長室）讀寫秘書處點名名單與會議紀錄 | 拒絕；秘書處、總管理員允許 |
+| N-11 | 一般登入者、各部門編輯者／管理員讀寫秘書處點名名單與會議紀錄；會長室讀會議紀錄 | 拒絕；秘書處、總管理員允許 |
+| N-11b | 會長室編輯者以上改名冊、改既有場次、刪除點名資料；會長室一般成員、其他部門部長讀或點名 | 拒絕；會長室編輯者以上讀、開新的點名、點人允許（2026-12-15） |
 | N-12 | 一般登入者、會長室部門管理員、總管理員讀會長私人行程（`busyBlocks`）與別人的預約 | 拒絕；只看得到 `slots` 的忙／閒；行事曆管理者與申請人本人允許 |
 | N-13 | 永久刪除（5 個時間事件、3 個版本；小卡片兩批；總管理員） | 卡片、全部版本、全部時間事件都不存在 |
 | N-14 | 留下版本或時間標記的刪法：直接刪卡片、拿掉 `timeIds` 卻不刪事件、一批拿掉超過 3 個、刪除時加新標記、還有事件或版本時刪卡片、版本跳著刪 | 全部拒絕 |
@@ -424,7 +425,8 @@ match /events/{id} {
 | `users/{uid}` | `uid == me()`；`email == request.auth.token.email`；之後只能改 `lastLoginAt` |
 | `profiles/{uid}` | `uid == me()`；`displayName` 是 1～40 字的字串；`photoURL` 是 null 或 https 網址（04，第 5.1i 節） |
 | `grants/meetingEdit` | 只有 `isSuper()`；`until` 不超過現在＋7 天；`rev` 加 1 且要有稽核紀錄（見 [invitations-roles-audit.md](invitations-roles-audit.md) 第 3 節） |
-| `meetingMinutes`、`attendance*` | `isEditor('secretariat') \|\| isSuper()` |
+| `meetingMinutes` | `isEditor('secretariat') \|\| isSuper()` |
+| `attendance*` | 讀：`attendTaker()`＝`isEditor('secretariat') \|\| isEditor('president') \|\| isSuper()`；`attendanceRecords` 寫、`attendanceSessions` 建立：`attendTaker()`；名冊寫入、場次修改：秘書處或總管理員；刪除：總管理員 |
 | 其他沒列到的路徑 | 預設拒絕：`match /{document=**} { allow read, write: if false; }` |
 
 ## 6. 規則做不到、需要 Cloud Functions（Blaze）或人工的事

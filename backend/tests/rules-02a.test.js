@@ -221,13 +221,42 @@ describe('N-11～N-12 不在登入可讀範圍內的資料', () => {
       await d.doc('meetingMinutes/2026-11-11').set({ date: '2026-11-11', items: [] });
     });
     const paths = ['attendanceMembers/m1', 'attendanceSessions/s1', 'attendanceRecords/s1_m1', 'meetingMinutes/2026-11-11'];
-    for (const u of ['gen', 'nobody', 'ed', 'adm', 'pres']) {
+    await assertFails(db('pres').doc('meetingMinutes/2026-11-11').get());   // 會長室能點名（N-11b），會議紀錄仍讀不到
+    for (const u of ['gen', 'nobody', 'ed', 'adm']) {
       for (const p of paths) await assertFails(db(u).doc(p).get());
       for (const c of ['attendanceMembers', 'attendanceSessions', 'attendanceRecords', 'meetingMinutes']) await assertFails(db(u).collection(c).get());
       await assertFails(db(u).doc('attendanceRecords/s1_m2').set({ sessionId: 's1', memberId: 'm2', status: 'present' }));
     }
     for (const p of paths) await assertFails(anon(t).doc(p).get());
     for (const u of ['sec', 'boss']) for (const p of paths) await assertSucceeds(db(u).doc(p).get());
+  });
+  it('N-11b 會長室編輯者以上：能讀名冊、開新的點名、點人；不能改名冊、改既有那一次點名、刪除；會長室一般成員與其他部門部長不行', async () => {
+    await seed(t, async d => {
+      await d.doc('attendanceMembers/m1').set({ name: '某人', dept: '權益部', role: '部員', active: true });
+      await d.doc('attendanceSessions/s1').set({ title: '點名', date: '2026-11-11' });
+      await d.doc('attendanceRecords/s1_m1').set({ sessionId: 's1', memberId: 'm1', status: 'present' });
+    });
+    await seedRole(t, 'pred', { depts: { president: 'editor' } });
+    await seedRole(t, 'prem', { depts: { president: 'member' } });
+    await seedRole(t, 'xadm', { depts: { secretariat: 'member', marketing: 'admin' } });
+    for (const u of ['pres', 'pred']) {
+      for (const c of ['attendanceMembers', 'attendanceSessions', 'attendanceRecords']) await assertSucceeds(db(u).collection(c).get());
+      await assertSucceeds(db(u).doc(`attendanceSessions/s_${u}`).set({ title: '點名', date: '2026-12-15' }));
+      await assertSucceeds(db(u).doc('attendanceRecords/s1_m1').set({ sessionId: 's1', memberId: 'm1', status: 'leave' }));
+      await assertSucceeds(db(u).doc(`attendanceRecords/s_${u}_m1`).set({ sessionId: `s_${u}`, memberId: 'm1', status: 'present' }));
+      await assertFails(db(u).doc('attendanceMembers/m2').set({ name: '新人', dept: '權益部', role: '部員', active: true }));
+      await assertFails(db(u).doc('attendanceMembers/m1').update({ active: false }));
+      await assertFails(db(u).doc('attendanceSessions/s1').update({ title: '改掉' }));
+      await assertFails(db(u).doc('attendanceRecords/s1_m1').delete());
+      await assertFails(db(u).doc('attendanceSessions/s1').delete());
+    }
+    for (const u of ['prem', 'xadm']) {
+      for (const c of ['attendanceMembers', 'attendanceSessions', 'attendanceRecords']) await assertFails(db(u).collection(c).get());
+      await assertFails(db(u).doc('attendanceRecords/s1_m1').set({ sessionId: 's1', memberId: 'm1', status: 'absent' }));
+      await assertFails(db(u).doc('attendanceSessions/s9').set({ title: '點名', date: '2026-12-15' }));
+    }
+    await assertSucceeds(db('sec').doc('attendanceMembers/m1').update({ active: false }));
+    await assertSucceeds(db('sec').doc('attendanceSessions/s1').update({ title: '第一次' }));
   });
   it('N-12 一般登入者、會長室部門管理員（不是行事曆管理者）讀會長私人行程與別人的預約：拒絕；只看得到忙／閒', async () => {
     await seed(t, async d => {

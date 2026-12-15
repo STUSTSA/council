@@ -116,7 +116,7 @@ function render(){
    手機、桌面都一次只顯示一區（預設第一個分頁）；換分頁的動畫見下面的 setSection */
 const SECS=["live","progress","done","cal",...EXT_SECS.map(t=>t[0])].filter(k=>secTab(k)||isExt(k));   /* 行事曆（notify.js 的 renderCal，各部門都有）、部門自己的頁（config.js 的 EXT_SECS，長按工具列浮出）也是區塊，切換同一套 */
 /* appStartSec：app.js 留下的初始區塊（網址的 ?tab=）。舊網址：?tab=ext＝部門自己的第一頁（會長室沒有了＝行事曆）；會長室的 ?tab=book（預約審核）＝行事曆、?tab=fav（收藏一覽）＝即時回報（2026-12-13 起這兩頁拆掉） */
-const SEC_OLD={ext:EXT_SECS.length?EXT_SECS[0][0]:CFG.follow?"cal":"",book:"cal",fav:"live"};
+const SEC_OLD={ext:CFG.follow?"cal":EXT_SECS.length?EXT_SECS[0][0]:"",book:"cal",fav:"live"};
 let curSec=[appStartSec,SEC_OLD[appStartSec]].find(k=>k&&SECS.includes(k))||SECS[0]||"live",secTok=0;
 const isPhone=()=>matchMedia("(max-width:640px)").matches;
 /* 畫面上那一區：通知（notify.js 的 notiOpen）開著時是它，不然是工具列選到的分頁 */

@@ -175,8 +175,9 @@ function ntSteps(){
   TABS().forEach(([k])=>{if(NT_TAB[k])S.push({txt:NT_TAB[k](),at:tab(k)})});
   S.push({txt:"上方的鈴鐺只放待清點的事，要你確認的才會出現在這裡",at:()=>$("#notiBtn"),skip:()=>{const b=$("#notiBtn");return !b||b.hidden||!b.getClientRects().length}});
   const hosts=TABS().map(t=>t[0]).filter(k=>tbMenuItems(k).length);
-  if(EXT_SECS.length&&hosts.includes(EXT_HOST))S.push({txt:`「${name(EXT_HOST)}」右下角有小弧＝可以長按：長按它選${EXT_SECS.map(x=>"「"+x[1]+"」").join("或")}，也可以點${name(EXT_HOST)}頁最上面的切換鈕`,at:tab(EXT_HOST)});
-  else if(CFG.follow&&hosts.length)S.push({txt:`${hosts.map(k=>"「"+name(k)+"」").join("、")}右下角有小弧＝可以長按：長按切換看「自己」或「收藏」`,at:tab(hosts[0])});
+  const ext=EXT_SECS.length&&hosts.includes(EXT_HOST);
+  if(CFG.follow&&hosts.length)S.push({txt:`${hosts.map(k=>"「"+name(k)+"」").join("、")}右下角有小弧＝可以長按：長按切換看「自己」或「收藏」`+(ext?`；「${name(EXT_HOST)}」長按還能選${EXT_SECS.map(x=>"「"+x[1]+"」").join("或")}`:""),at:tab(hosts[0])});
+  else if(ext)S.push({txt:`「${name(EXT_HOST)}」右下角有小弧＝可以長按：長按它選${EXT_SECS.map(x=>"「"+x[1]+"」").join("或")}，也可以點${name(EXT_HOST)}頁最上面的切換鈕`,at:tab(EXT_HOST)});
   S.push({txt:"左上角的首頁鈕回到主頁；帳號、使用說明、外觀這些共用設定都在主頁",at:()=>$(".dhead .dh-home")});
   NT.practice=canEdit()&&secTab("live");
   if(NT.practice)S[S.length-1]={...S[S.length-1],txt:S[S.length-1].txt+"。想練習新增卡片，設定裡按「重看新手引導」跟著做一次"};

@@ -43,7 +43,7 @@ const SHELL_HTML=`<div class="pager" id="pager">
       <section class="panel grant-panel" id="grantPanel" hidden>
         <div class="grant-row"><span class="grant-l" id="grH">秘書處會議編輯</span><button type="button" class="sw" id="grantSw" role="switch" aria-checked="false" aria-labelledby="grH"><i aria-hidden="true"></i></button><p class="sub grant-st" id="grantSt"></p></div>
       </section>
-      <!-- 秘書處：點名（07，attendance.js）：選場次、點人；其餘在「管理」（標題列唯一一顆按鈕）；只有秘書處編輯者以上與總管理員看得到 -->
+      <!-- 秘書處、會長室：點名（07，attendance.js）：點人；其餘在「管理」（標題列唯一一顆按鈕）；只有這兩個看板的編輯者以上與總管理員看得到（會長室不能改名冊） -->
       <section class="panel at-panel" id="attPanel" aria-labelledby="atH" hidden>
         <div class="panel-head"><h2 class="sec-h" id="atH" data-en="ATTENDANCE">點名</h2><button type="button" class="icon" data-at="nav" disabled>管理</button></div>
         <div id="attBody"></div>
@@ -159,7 +159,7 @@ function suLogoColor(label){
   /* 完成紀錄併進即時回報（CFG.mergeDone，見 dept/config.js） */
   const lay=document.querySelector(".layout");
   if(lay&&CFG.mergeDone){const g=lay.querySelector('.sgroup[data-sec="done"]'),l=lay.querySelector('.sgroup[data-sec="live"]');if(g&&l){while(g.firstChild)l.append(g.firstChild);g.remove()}}
-  /* 部門自己的頁（config.js 的 EXT_SECS；秘書處長按「完成紀錄」浮出的會議資料、點名）：每一頁自己一個區塊（.sgroup.sgroup-x[data-sec=代號]），面板搬進去。
+  /* 部門自己的頁（config.js 的 EXT_SECS；秘書處長按「完成紀錄」浮出的會議資料、點名，會長室的點名）：每一頁自己一個區塊（.sgroup.sgroup-x[data-sec=代號]），面板搬進去。
      會長室的面板（2026-12-13 起沒有自己的頁）：預約審核（#bkPanel）搬進行事曆分頁左欄今日／明日下面；文件（#docsPanel）、秘書處會議開關（#grantPanel）搬到即時回報那一區（「自己」才看得到，board.css「會長室的自己／收藏」）。
      別的部門用不到的面板拿掉（各面板的 render 找不到自己就不畫：follow.js renderDocs、meeting.js renderGrant／renderAgenda、booking.js、attendance.js） */
   const PAGES={attend:["#attPanel"],agenda:["#agEntry"]},PRES=["#bkPanel","#docsPanel","#grantPanel"];
