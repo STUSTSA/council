@@ -3184,6 +3184,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
   body.ag-open{overflow:visible}
   body.ag-open>:not(#agOv),#agOv>.anim-top,.ag-left,.ag-right,.ag-st,.ag-hd,.ag-ft,.ag-paper .md-ph,.md-hint,.md-sec::before,.ag-tadd,.ag-tag.dsh,.ag-cv-f .te-cx,.ag-tag .ico,.ag-tpop{display:none}
   .ag-cv-f .te-pl,.ag-tag,.ag-cv-f .sg{padding:0;border:0;background:none;box-shadow:none;color:inherit}   /* 封面的時間、地點、主席：只印文字 */
+  :root:has(body.ag-open){color-scheme:light}   /* 紙張邊界是瀏覽器照 color-scheme 畫的：深色主題也要白（2026-12-15，DievE：深色主題存出來的 PDF 四周是深色；工作報告同一招，見「列印：只印報告」） */
   body.ag-open #agOv{position:static;display:block;padding:0;background:#fff}   /* 例外：白紙（列印） */
   .ag-scroll{display:block;overflow:visible;padding:0}
   .ag-wrap{display:block;margin:0}
