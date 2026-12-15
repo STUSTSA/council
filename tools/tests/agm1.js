@@ -40,6 +40,10 @@ A(ie.fam&&ie.size&&ie.bd==='0px'&&ie.bg==='rgba(0, 0, 0, 0)'&&ie.ol==='none',w+'
 await p.keyboard.press('Escape');await p.waitForTimeout(400);
 await p.waitForTimeout(2500);
 /* 存成 PDF：App 走 CouncilApp.print，檔名照正式檔命名 */
+/* 會議名稱自動寫第幾次（2026-12-15）：沒改過＝開學第幾週（開學 9/7，10/27＝第八次、12/15＝第十五次）；手動改過照寫，改成跟自動一樣＝留預設 */
+A(await p.evaluate(()=>{const o=termCfg().termStart;const r=[agTitle({date:'2026-10-27',title:'行政會議'}),agTitle({date:'2026-12-15'}),agTitle({date:'2026-12-15',title:'臨時會議'}),agFileName({date:'2026-10-27',title:'行政會議'})];
+  const d0=AG.doc.date;AG.doc.date='2026-10-27';AGF.title.set('第八次行政會議');const keep=AG.doc.title;AGF.title.set('期末行政會議');const own=AG.doc.title;AG.doc.date=d0;AG.doc.title='行政會議';
+  return (termCfg().termStart||CFG.term.start)==='2026-09-07'&&r[0]==='第八次行政會議'&&r[1]==='第十五次行政會議'&&r[2]==='臨時會議'&&r[3]==='【第八次行政會議｜會議資料】 南臺科大學生會 STUSTSA'&&keep==='行政會議'&&own==='期末行政會議'}),w+'：會議名稱沒改過自動寫第幾次（照開學第幾週），檔名跟著；手動改過照寫');
 const pn=await p.evaluate(async()=>{AG.doc.title='第八次行政會議';const t0=document.title;window.CouncilApp={print:n=>{window.__pn=n;window.__tt=document.title}};document.querySelector('#agPdf').click();await new Promise(r=>setTimeout(r,50));dispatchEvent(new Event('afterprint'));return {n:window.__pn,tt:window.__tt,back:document.title===t0}});
 A(pn.n==='【第八次行政會議｜會議資料】 南臺科大學生會 STUSTSA'&&pn.tt===pn.n&&pn.back,w+'：App 裡存成 PDF 叫 CouncilApp.print、檔名照正式檔 '+JSON.stringify(pn));
 const old=await p.evaluate(async()=>{window.CouncilApp={login(){}};let pr=0;const wp=window.print;window.print=()=>{pr++};document.querySelector('#agPdf').click();await new Promise(r=>setTimeout(r,300));window.print=wp;return {pr,t:document.querySelector('#toast').textContent}});

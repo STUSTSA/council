@@ -327,7 +327,15 @@ async function agPull(){
 }
 /* 存成 PDF：用 util.js 的 printDoc（瀏覽器列印另存；App 走系統列印），列印樣式在 board.css「行政會議資料」段。
    檔名照秘書處正式檔的命名（DievE 2026-12-07 給的範例）：【第八次行政會議｜會議資料】 南臺科大學生會 STUSTSA；會議名稱就是封面上的標題（沒改過＝行政會議） */
-const agFileName=d=>`【${String(d.title||"行政會議").replace(/[\\/:*?"<>|]/g," ").trim()||"行政會議"}｜會議資料】 南臺科大學生會 STUSTSA`;
+const agFileName=d=>`【${agTitle(d).replace(/[\\/:*?"<>|]/g," ").trim()||"行政會議"}｜會議資料】 南臺科大學生會 STUSTSA`;
+/* 會議名稱（2026-12-15，DievE：上面沒寫第幾次會議，可以從第幾週抓）：沒改過（空的或預設的「行政會議」）＝依會議日期是開學第幾週，寫「第○次行政會議」
+   （週次跟完成紀錄同一個算法 views.js 的 wkNo，開學日在設定頁；正式檔 10/27＝第八次，開學 9/7 起算正好第 8 週）；算不出來（沒設開學日、超出範圍）就寫「行政會議」。
+   秘書處在封面點名稱改過就照他寫的；改成跟自動算的一樣＝存回預設，之後換日期照樣跟著週次 */
+function agTitle(d){
+  const t=String(d&&d.title||"").trim();if(t&&t!=="行政會議")return t;
+  const n=d&&/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")&&typeof wkNo==="function"?wkNo(wkStart(d.date)):0;
+  return n?`第${agCn(n-1)}次行政會議`:"行政會議";
+}
 /* 存 PDF 前等網頁字型（Noto Sans TC，Google Fonts）都到了才印，不然 PDF 會是別的字型。最多等 8 秒 */
 async function agPrint(){
   try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,8000))])}catch(_){}
@@ -372,7 +380,7 @@ const agPresOn=a=>a.pres!=null?!!a.pres:a.items.some(i=>i.dept===AG_PRES&&agWrit
 const agList=a=>agPresOn(a)?a.items:a.items.filter(i=>i.dept!==AG_PRES);
 /* 複製的文字：議程＋會議紀錄（結論、臨時項目、決議） */
 function agDocText(a){
-  const L=[agText(a.date,[],agPrev(a.date),a.title,agWhen(a))],mn=[];
+  const L=[agText(a.date,[],agPrev(a.date),agTitle(a),agWhen(a))],mn=[];
   const list=agList(a);
   list.forEach(it=>{   /* 各部門工作報告：週報文字，再接要報告的卡片（編號、名稱、說明）；會議資料有週報文字時不另接卡片（週報已列，跟紙上一樣不重複） */
     const tx=String(it.text||"").trim(),rows=(tx&&AG.mode!=="minutes"?[]:agEvs(it.dept)).map((e,i)=>{const c=agCardView(it,e),meta=[c.par?"母議題："+c.par:"",c.times,c.staff?"專員："+c.staff:"",c.labels?"標籤："+c.labels:"",c.links?"連結："+c.links.replace(/\n/g,"、"):""].filter(Boolean);return `${i+1}. ${c.name}（${c.st}）`+[c.desc,...meta].filter(x=>String(x).trim()).map(x=>"\n   "+String(x).trim().replace(/\n/g,"\n   ")).join("")});
@@ -450,7 +458,7 @@ function agTimeHTML(v){
 const AG_TAG={place:{ico:"pin",ph:"加上地點",max:40,l:"地點"},chair:{ico:"user",ph:"加上主席",max:40,l:"主席"}};
 const agTagHTML=(k,v)=>`<button type="button" class="ag-tag${v?"":" dsh"}" data-agtag="${k}" aria-haspopup="dialog">${ico(AG_TAG[k].ico,"solo")}<span>${v?esc(v):AG_TAG[k].ph}</span></button>`;
 function agDocHTML(){
-  const d=AG.doc,its=agItems(),prev=agPrev(d.date),ag=AG.mode!=="minutes",trk=ag?agTrk():"",secs=agList(d).map(i=>its.find(x=>x.dept===i.dept)).filter(Boolean),org="南臺科技大學學生會",title=d.title||"行政會議";
+  const d=AG.doc,its=agItems(),prev=agPrev(d.date),ag=AG.mode!=="minutes",trk=ag?agTrk():"",secs=agList(d).map(i=>its.find(x=>x.dept===i.dept)).filter(Boolean),org="南臺科技大學學生會",title=agTitle(d);
   const hdt=`${org}${d.term?" "+d.term:""} | ${title} 會議資料`;
   const hd=`<header class="ag-hd"><span class="ag-stamp">機密文件</span><span class="ag-hdt"><b>${esc(hdt)}</b><span class="num">${esc(agRoc(d.date,true))}</span></span></header>`;
   const ft=n=>`<footer class="ag-ft"><span class="ag-pn">- ${n} -</span><span class="ag-logo">${suLogoColor("南臺科大學生會")}</span></footer>`;
@@ -572,9 +580,9 @@ function agFocus(rb){const r=$("#agRight");if(r&&rb&&r.dataset.focus!==rb)r.data
    日期、時間、地點各包一小段，放不下時整段換行。
    整塊可點，滑過時封面浮起；點了 openAgenda 把封面放大蓋滿畫面打開（agZoom）。哪些部門沒交在編輯頁左欄（紅點） */
 function agPeekHTML(){
-  const d=AG.doc,L=agList(d),n=L.filter(i=>!agEmpty(i)).length,t=esc(d.title||"行政會議"),when=[agRoc(d.date),d.time,d.place].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("");
+  const d=AG.doc,L=agList(d),n=L.filter(i=>!agEmpty(i)).length,t=esc(agTitle(d)),when=[agRoc(d.date),d.time,d.place].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("");
   return `<span class="ag-pk-st"><span class="ag-pk-p ag-pk-cv"><span class="ag-pk-in"><span class="ag-pk-t">${t}<small>會議資料</small></span><span class="ag-pk-logo">${suLogoColor("南臺科大學生會")}</span></span></span></span>
-    <span class="ag-pk-i"><b class="ag-pk-h">${t}</b><span class="ag-pk-d num">${when}</span>
+    <span class="ag-pk-i"><b class="ag-pk-h" style="--n:${cssNum([...agTitle(d)].length,4)}">${t}</b><span class="ag-pk-d num">${when}</span>
       <span class="ag-pk-s"><b class="num">${n}</b>／${L.length} 個部門交了報告</span>
       <span class="ag-pk-go">打開會議資料<span aria-hidden="true">→</span></span></span>`;
 }
@@ -608,7 +616,7 @@ function agFill(){
 }
 /* 每種欄位：目前的值、寫回、輸入元件（title／date／xt／dec 是單行，其餘多行） */
 const AGF={
-  title:{get:()=>AG.doc.title||"",set:v=>{AG.doc.title=agCut(v,30)||"行政會議"},one:true,max:30},
+  title:{get:()=>agTitle(AG.doc),set:v=>{const t=agCut(v,30).trim();AG.doc.title=!t||t===agTitle({date:AG.doc.date})?"行政會議":t},one:true,max:30},   /* 跟自動算的一樣＝留預設（換日期照樣跟著週次） */
   date:{get:()=>AG.doc.date,set:v=>{if(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==AG.doc.date){const had=(state.agendas||[]).find(a=>a.date===v);if(had)AG.doc=JSON.parse(JSON.stringify(had));else{AG.doc.date=v;delete AG.doc.id;delete AG.doc.at;delete AG.doc.by;delete AG.doc.prev}}},type:"date",one:true},
   time:{get:()=>AG.doc.time||"",set:v=>{AG.doc.time=agCut(v,20).trim()},one:true,max:20},
   place:{get:()=>AG.doc.place||"",set:v=>{AG.doc.place=agCut(v,40).trim()},one:true,max:40},
