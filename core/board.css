@@ -2587,7 +2587,7 @@ input.lbl-add{width:9em;font-size:13.5px;text-align:center}   /* 新增中：虛
 .rpt-ov,.ag-ov{position:fixed;inset:0;z-index:90;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:10px;padding:calc(14px + var(--sa-top)) max(clamp(14px,3vw,40px),var(--sa-right)) 0 max(clamp(14px,3vw,40px),var(--sa-left))}
 .ag-ov[hidden]{display:none}
 body.ag-open{overflow:hidden}
-.rpt-scroll,.ag-scroll{flex:1;overflow:auto;overflow-anchor:none;scrollbar-gutter:stable;padding:6px 0 calc(48px + var(--sa-bottom))}
+.rpt-scroll{flex:1;overflow:auto;overflow-anchor:none;scrollbar-gutter:stable;padding:6px 0 calc(48px + var(--sa-bottom))}   /* 會議資料的 .ag-scroll 在「行政會議資料」段 */
 /* 紙張：不管深淺色模式都是白紙黑字，列印也一樣。2026-11-06 改版：封面、目錄、每一章各一張紙（A4 比例），
    版面參考使用者給的極簡白紙範例：大標題靠左、上下小字、細線分隔、細體大數字（DM Sans 200）當章節號、右上角章節索引 */
 /* 例外：工作報告的白紙（紙上的顏色只在這一條定義，下面的紙張元件一律引用這些變數） */
@@ -2971,7 +2971,10 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 /* 打開（meeting.js 的 agZoom）：蓋在整個畫面上的一層，裡面一張封面從入口的位置轉正、等比例放大到蓋滿畫面（不翻面、不變形）；紙的顏色途中換成頁面底色 */
 .ag-zoom{position:fixed;inset:0;z-index:95;display:grid;place-items:center;overflow:hidden;pointer-events:none}
 .ag-zoom>.ag-pk-p{position:relative;left:auto;top:auto;transform-origin:50% 50%;transition:none;will-change:transform}
-.ag-wrap{display:grid;grid-template-columns:minmax(112px,150px) minmax(0,1fr) minmax(0,1fr);gap:16px;height:max(520px,calc(100dvh - 150px - var(--sa-top)));margin-bottom:8px}
+/* 電腦（1000px 以上）：外層 .ag-scroll 不捲，三欄填滿剩下的高度、各自捲（2026-12-15，DievE：捲動時只有文件會動，其他東西不需要移動）；
+   以前三欄是固定高度（視窗高－150px，最少 520px），加上底下的儲存狀態超出視窗，整頁會跟著捲一段。手機（999px 以下）照舊整頁一起捲，見下面 */
+.ag-scroll{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;overflow-anchor:none;padding:6px 0 calc(14px + var(--sa-bottom))}
+.ag-wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(112px,150px) minmax(0,1fr) minmax(0,1fr);gap:16px}
 .ag-center{min-width:0;min-height:0;overflow:auto;padding:10px 16px 24px}
 /* 紙面（2026-12-07 第六版，DievE：改成黑體，排版照 Claude 的想法排乾淨，架構不變）：封面、目錄、內文（壹 主席致詞、貳 各部門工作報告「一、 部門」、參 臨時動議、肆 散會）照舊，
    字型改黑體、留白加大、字級分三層（標題粗、內文 11pt、說明與頁首頁尾 9～10.5pt 灰），左右邊界 42pt（15mm）。
@@ -3138,7 +3141,8 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .md-wl.is-tx{padding-left:calc(46 * var(--pt))}
 #agOv .anim-ctl{flex-wrap:wrap;justify-content:flex-end}   /* 頁首按鈕多（一鍵生成、存成 PDF、複製文字、儲存、關閉）：放不下就換行；手機見下面 640px 那段 */
 @media (max-width:999px){
-  .ag-wrap{grid-template-columns:minmax(0,1fr);gap:10px;height:auto}
+  .ag-scroll{display:block;overflow:auto;scrollbar-gutter:stable;padding-bottom:calc(48px + var(--sa-bottom))}
+  .ag-wrap{grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:8px}
   .ag-left{order:1}.ag-center{order:2;overflow:visible;padding:0}.ag-right{order:3;padding-top:0}
   .ag-tools{overflow:visible;padding:10px 12px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--hair);-webkit-mask-image:none;mask-image:none}
   .ag-dp,.ag-pres{min-height:40px}   /* 手指點的高度 */
@@ -3171,7 +3175,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .md-ph{color:var(--muted)}
 .md-lab{display:block;margin:10px 0 2px;font-size:12px;color:var(--muted);letter-spacing:.06em}
 .md-in{width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.7;color:var(--ink)}
-.ag-st{margin:12px 0 0;font-size:12.5px}
+.ag-st{flex:none;margin:12px 0 0;font-size:12.5px}
 /* 列印（存成 PDF，meeting.js 的 agPrint）：只印白紙，A4；左右工具、頁首按鈕都不印。封面一頁、目錄一頁、內文接著排；選到那一段的標示與「加上…」的提示字不印，沒交的紅字照印。
    紙張邊界上 64pt、左右 42pt、下 56pt（2026-12-07 第六版），跟螢幕上的紙一樣。頁首、頁碼、標誌放在邊界框裡，每一頁都有：
    內容有會議名稱、日期，所以 @page 的邊界框由 meeting.js 的 agPageCss 產生（<style id="agPageCss">），這裡只放紙張大小與邊界。紙張與 html／body 的列印設定跟「工作報告」段共用 */
@@ -3181,8 +3185,8 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
   body.ag-open>:not(#agOv),#agOv>.anim-top,.ag-left,.ag-right,.ag-st,.ag-hd,.ag-ft,.ag-paper .md-ph,.md-hint,.md-sec::before,.ag-tadd,.ag-tag.dsh,.ag-cv-f .te-cx,.ag-tag .ico,.ag-tpop{display:none}
   .ag-cv-f .te-pl,.ag-tag,.ag-cv-f .sg{padding:0;border:0;background:none;box-shadow:none;color:inherit}   /* 封面的時間、地點、主席：只印文字 */
   body.ag-open #agOv{position:static;display:block;padding:0;background:#fff}   /* 例外：白紙（列印） */
-  .ag-scroll{overflow:visible;padding:0}
-  .ag-wrap{display:block;height:auto;margin:0}
+  .ag-scroll{display:block;overflow:visible;padding:0}
+  .ag-wrap{display:block;margin:0}
   .ag-center{overflow:visible;padding:0}
   .ag-paper{page:agenda;display:block;width:auto;max-width:none;margin:0;container-type:normal;--pt:1pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .ag-sheet{min-height:0;padding:1px 0 0;border-radius:0;box-shadow:none;break-before:page}   /* 上面留 1px：前一頁最後一行才不會被切到這一頁 */
