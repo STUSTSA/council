@@ -19,7 +19,7 @@ async function mtLoadAll(force){
   const cc=cloudCfg(),tok=ghToken();
   await Promise.all((window.BOARD_DEPTS||[]).filter(d=>d.id!==CFG.deptId).map(async d=>{
     let data=null,sha=null,err="",fsr=null;
-    if(deptSourceOf(d.id)==="firestore"){try{const r=await storeDeptFull(d.id);data=r.data;fsr={src:r.src,orig:r.orig}}catch(e){fsReadErr("讀部門 "+d.id,e);err=STORE_XERR(e)}}   /* 02D D-b：已切到新資料庫的部門讀 Firestore；src／orig 留著給 firestore 模式的會議編輯寫回 */
+    if(deptSourceOf(d.id)==="firestore"){try{const r=await storeDeptFull(d.id,force);data=r.data;fsr={src:r.src,orig:r.orig}}catch(e){fsReadErr("讀部門 "+d.id,e);err=STORE_XERR(e)}}   /* 02D D-b：已切到新資料庫的部門讀 Firestore；src／orig 留著給 firestore 模式的會議編輯寫回。force（按「刷新」）＝不用這台裝置的快取、一定重讀（2026-12-15：部門剛更新，秘書處按刷新還是舊的） */
     else try{
       if(cc.owner&&cc.repo&&tok){const r=await fetch(apiURL({...cc,path:d.path})+`?ref=${encodeURIComponent(cc.branch)}&t=${Date.now()}`,{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+tok},cache:"no-store"});
         if(r.ok){const j=await r.json();sha=j.sha;data=JSON.parse(b64dec(j.content))}else if(r.status===404)err="還沒有資料"}
