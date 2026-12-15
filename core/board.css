@@ -3050,7 +3050,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
   .ag-pk-st{position:absolute;top:-56px;right:0;bottom:0;width:50%;margin:0;overflow:visible;border-radius:0;--w:clamp(100px,40.5cqw,170px)}
   .ag-pk-cv{left:auto;right:1.7cqw;top:36px}   /* 紙的左上角（傾斜後最左邊的點）停在名稱右邊；右下角最多超出框的右緣約 7px（還在卡片的內距裡） */
   .ag-pk-i{max-width:54%;min-height:250px;box-sizing:border-box;padding:24px 0 22px 20px}
-  .ag-pk-h{font-size:clamp(16px,6cqw,24px)}
+  .ag-pk-h{white-space:nowrap;font-size:min(clamp(16px,6cqw,24px),calc((54cqw - 28px) / (max(var(--n,4),4) * 1.04)))}   /* 名稱一行：字數多（「第十五次行政會議」，2026-12-15 起自動寫第幾次）就照字數縮小，不碰到封面；--n＝字數（meeting.js agPeekHTML） */
   .ag-pk-d{font-size:clamp(12px,3.95cqw,14px)}
 }
 /* 打開（meeting.js 的 agZoom）：蓋在整個畫面上的一層，裡面一張封面從入口的位置轉正、等比例放大到蓋滿畫面（不翻面、不變形）；紙的顏色途中換成頁面底色 */
