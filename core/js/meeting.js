@@ -276,8 +276,10 @@ document.addEventListener("click",e=>{
    - 報告的卡片：點開是完整卡片（唯讀；直接改部門卡片要會長室開放當天、走「會議報告事項」那張卡，這裡不寫）；每張底下「這項的結論」、段落尾端「＋ 臨時項目」與「整體決議」（下次議程最前面的「上次決議追蹤」讀這一欄）。
    - 儲存：還沒存過的是草稿（記憶體裡），按「儲存」存成這一天的議程（一天一份）；存過的之後每改一處就自動存。上面一排「今天」「11/13」…可以切到以前的會議。複製文字＝議程＋會議紀錄。
    存在哪：GitHub 模式存進秘書處自己的資料檔（state.agendas）；firestore 模式存 meetingMinutes/{日期} 的 agenda 欄位（秘書處與總管理員讀寫，其他人讀不到）。
+   多人同時編輯（2026-12-16，DievE：我要可以同時編輯的功能）：firestore 模式打開會議資料頁時即時監聽那一天（agWatchSync），別人存的改動逐欄併進畫面；
+   存的時候也在交易裡跟伺服器上最新的逐欄合併（agMerge3），兩個人改不同部門、不同欄位都留著，只有同一欄兩人都改才是後存的為準。誰也在編輯寫在狀態列（live 欄位，agLive）。
    資料：agendas[]＝{id,date,title,by,at,prev,items:[{dept,deptName,weekDate,text,auto（文字是自動帶入的週報，會跟著更新）,decision,notes{卡片id:結論},extra[{id,title,note}]}]}。畫面插入的文字一律 esc。 */
-const AG={mode:"agenda",card:"",doc:null,busy:false,t:0,ed:null,again:false,sel:""};   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
+const AG={mode:"agenda",card:"",doc:null,busy:false,t:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false};   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
 /* 各部門最新一份週報（有內容的）：fresh＝這週產出的 */
 function agItems(){
   const last=d=>(d&&d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()).sort((a,b)=>b.date.localeCompare(a.date))[0]:null)||null;
@@ -598,7 +600,7 @@ function agRenderTools(){
 function agSelect(dept,scroll){
   if(!dept)return;const same=dept===AG.sel;AG.sel=dept;if(!same)AG.card="";
   document.querySelectorAll("#agDoc .md-sec[data-md]").forEach(x=>x.classList.toggle("is-sel",x.dataset.md===dept));
-  if(!same){agRenderTools();if(dept!==AG_TRK&&MTS.sel!==dept){MTS.sel=dept;renderMeet()}}   /* 下面的「會議報告事項」跟著換部門 */
+  if(!same){agRenderTools();agLiveBeat();if(dept!==AG_TRK&&MTS.sel!==dept){MTS.sel=dept;renderMeet()}}   /* 下面的「會議報告事項」跟著換部門；告訴別人自己換到哪一段 */
   if(scroll){const el=$(`#agDoc [data-md="${CSS.escape(dept)}"]`);if(el)el.scrollIntoView({behavior:reduceMotion()?"auto":"smooth",block:"start"})}
 }
 /* 點紙上的某一項：選到那一部門那一張，編輯欄的「卡片編輯」放大；點紙上別處＝回到那個部門的文字備註 */
@@ -629,6 +631,7 @@ function renderAgenda(){
   if(!AG.doc)AG.doc=agDraftOf(today());
   agFill();
   $("#agPeek").innerHTML=agPeekHTML();
+  agWatchSync();
   if($("#agOv").hidden)return;   /* 還沒打開文件頁：只更新入口縮圖 */
   if(AG.ed)return;   /* 就地編輯中不重畫（游標才不會跳） */
   {const mn=AG.mode==="minutes",ov=$("#agOv");ov.dataset.mode=AG.mode;$("#agTitle").textContent=mn?"會議記錄":"行政會議資料";$("#agTitle").dataset.en=mn?"MINUTES":"AGENDA";
@@ -636,7 +639,13 @@ function renderAgenda(){
   const y=$("#agDoc"),top=$("#agOv .ag-scroll").scrollTop;y.innerHTML=agDocHTML();$("#agOv .ag-scroll").scrollTop=top;agRenderTools();
   const ok=agList(AG.doc).some(agKeep);
   $("#agGo").disabled=AG.busy||!ok;$("#agCopy").disabled=!ok;$("#agPdf").disabled=!ok;{const d=$("#agDrive");d.hidden=!driveReady();d.disabled=!ok}
-  $("#agSt").textContent=AG.busy?"儲存中…":agSaved()?`已存（${(AG.doc.at||"").slice(5,16)}${AG.doc.by?"　"+AG.doc.by:""}）；之後每改一處會自動存。`:"草稿：還沒存。點文字就地修改，按「儲存」存成這一天的議程。";
+  agStatus();
+}
+/* 狀態列：存了沒、誰最後存的；別人也開著同一天的會議資料就接「○○（學權部）也在編輯」 */
+function agStatus(){
+  const st=$("#agSt");if(!st)return;
+  const who=agLiveNames();
+  st.textContent=(AG.busy?"儲存中…":agSaved()?`已存（${(AG.doc.at||"").slice(5,16)}${AG.doc.by?"　"+AG.doc.by:""}）；之後每改一處會自動存。`:"草稿：還沒存。點文字就地修改，按「儲存」存成這一天的議程。")+(who?`　${who} 也在編輯`:"");
 }
 /* ---- 就地編輯 ---- */
 /* 預設把所有部門都放進文件（順序可以在左邊長按拖曳改）：有要報告的卡片就印卡片，什麼都沒有的整塊紅色警示；資料晚到的部門之後自動補上。
@@ -738,28 +747,104 @@ async function agTagPop(btn){
 function agChanged(){if(agSaved()){clearTimeout(AG.t);AG.t=setTimeout(()=>agSaveDoc(true),900)}}
 async function agSaveDoc(quiet){
   if(AG.busy){AG.again=true;return}
-  const d=AG.doc,items=d.items.filter(agKeep);if(!items.length)return;
+  const d=AG.doc,items=d.items;if(!items.some(agKeep))return;   /* 空的部門也存（2026-12-16）：報告順序才完整留著，多人同時編輯時各台的順序一致 */
   if(!(await ensureLogin())){if(fsMode())toast("需要秘書處的編輯權限才能儲存");return}
   const had=(state.agendas||[]).find(a=>a.date===d.date);
   const a={...d,id:d.id||(had&&had.id)||uid("ag"),title:d.title||"行政會議",by:mtWho()||"",at:nowStr(),items:items.map(i=>({...i}))},pv=agPrev(a.date);
   if(pv)a.prev=pv;else delete a.prev;
-  const ok=await agSave(a,quiet?"":"已儲存","儲存失敗，請稍後再試","沒有權限，沒有儲存");
-  if(ok){AG.doc={...a,items:AG.doc.items};AG.doc.at=a.at;AG.doc.by=a.by;AG.doc.id=a.id}
+  const base=AG.base,fin=await agSave(a,quiet?"":"已儲存","儲存失敗，請稍後再試","沒有權限，沒有儲存",cur=>agMerge3(agBase(base,a),a,cur));
+  if(fin&&AG.doc.date===a.date){   /* 存的時候已併進別人的改動（fin）；等待期間這台又改的（AG.doc 跟送出的 a 不同的地方）留著 */
+    const now={...AG.doc,id:a.id,title:a.title,by:a.by,at:a.at};if(a.prev)now.prev=a.prev;else delete now.prev;
+    AG.doc=agMerge3(a,now,fin);AG.base=agCopy(fin)}
   if(AG.again){AG.again=false;agChanged()}
   renderAgenda();
 }
 /* 存一份議程：GitHub 模式進秘書處資料檔，firestore 模式進 meetingMinutes/{日期} 的 agenda 欄位 */
-async function agSave(a,okMsg,failMsg,denyMsg){
-  AG.busy=true;
-  const put=()=>{state.agendas=(state.agendas||[]).filter(x=>x.date!==a.date).concat(JSON.parse(JSON.stringify(a)))};
+/* merge：firestore 模式交易裡拿伺服器上現在那一份併成要寫的（別人剛存的不會被整份蓋掉）；回傳實際存進去的那一份，失敗回 null */
+async function agSave(a,okMsg,failMsg,denyMsg,merge){
+  AG.busy=true;let fin=a;
+  const put=()=>agPut(fin);
   try{
-    if(fsMode()){const put1=async()=>{const W=await storeWriteGet();await W.saveAgenda(CFG.firebase,a.date,a)};await (okMsg?busyRun(put1,"儲存中…"):put1());put();   /* 自動存（沒有 okMsg）不蓋「處理中」，狀態寫在 #agSt */
+    if(fsMode()){const put1=async()=>{const W=await storeWriteGet();fin=await W.saveAgenda(CFG.firebase,a.date,a,merge)||a};await (okMsg?busyRun(put1,"儲存中…"):put1());put();   /* 自動存（沒有 okMsg）不蓋「處理中」，狀態寫在 #agSt */
       render();if(okMsg)toast(okMsg)}
     else await settingSave(put,okMsg);
-    AG.busy=false;return true
+    AG.busy=false;return fin
   }catch(e){console.error(e);toast(e&&e.code==="permission-denied"?denyMsg:failMsg)}
-  AG.busy=false;return false
+  AG.busy=false;return null
 }
+const agCopy=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+const agPut=a=>{state.agendas=(state.agendas||[]).filter(x=>x.date!==a.date).concat(agCopy(a))};
+/* ---- 多人同時編輯（2026-12-16） ---- */
+/* 三方合併：b＝兩邊共同的上一版、m＝這台的、t＝伺服器上（別人存的）。只有一邊改過的欄位用改過的那邊；兩邊都改：物件（各部門的 notes、cards…）再往下一層比，
+   文字等其他值用這台的（後存的為準）。有 dept 或 id 的陣列（items 各部門、extra 臨時項目）逐個比；這台沒換順序就照伺服器的順序（別人拖過報告順序）。
+   一邊刪掉、另一邊沒動＝刪掉；一邊刪掉、另一邊改過＝留著改過的 */
+function agMerge3(b,m,t){
+  const J=v=>JSON.stringify(sortKeys(v)),obj=v=>v&&typeof v==="object"&&!Array.isArray(v);
+  if(J(m)===J(b))return agCopy(t);
+  if(J(t)===J(b)||J(t)===J(m))return agCopy(m);
+  if(obj(m)&&obj(t)){const B=obj(b)?b:{},o={};new Set([...Object.keys(m),...Object.keys(t)]).forEach(k=>{const v=agMerge3(B[k],m[k],t[k]);if(v!==undefined)o[k]=v});return o}
+  const key=x=>obj(x)?(x.dept!=null?"d:"+x.dept:x.id!=null?"i:"+x.id:null):null;
+  if(Array.isArray(m)&&Array.isArray(t)&&[...m,...t].every(key)){
+    const bb=Array.isArray(b)?b:[],B=new Map(bb.map(x=>[key(x),x])),M=new Map(m.map(x=>[key(x),x])),T=new Map(t.map(x=>[key(x),x]));
+    const lead=J(m.map(key))===J(bb.map(key))?t:m,ks=lead.map(key);   /* 另一邊才有的插在它原本前一個的後面，不會全部掉到最後 */
+    [m,t].forEach(arr=>{let at=-1;arr.map(key).forEach(k=>{const i=ks.indexOf(k);if(i>=0)at=i;else ks.splice(++at,0,k)})});
+    return ks.map(k=>agMerge3(B.get(k),M.get(k),T.get(k))).filter(v=>v!==undefined);
+  }
+  return agCopy(m);
+}
+/* 合併用的基準再補上「不是人改的」：畫面自己放進來的部門（空的、或自動帶入週報的 agFill）與自動換成最新週報的文字，當成兩邊本來就一樣，
+   別人在那一段打的字才不會被這台的空白或自動文字蓋掉。補進來的部門照畫面上的位置排（這台沒換過順序時），不影響「誰換了順序」的判斷 */
+function agBase(b,doc){
+  if(!b||!doc||!Array.isArray(b.items))return b;
+  const o=agCopy(b),have=new Map(o.items.map(i=>[i.dept,i])),add=[];
+  doc.items.forEach(i=>{const x=have.get(i.dept);
+    if(!x){if(i.auto||!agKeep(i))add.push(i.dept)}
+    else if(i.auto){x.text=i.text;x.weekDate=i.weekDate;x.auto=true}});
+  if(!add.length)return o;
+  const same=JSON.stringify(doc.items.map(i=>i.dept).filter(d=>have.has(d)))===JSON.stringify(o.items.map(i=>i.dept));
+  if(same)o.items=doc.items.filter(i=>have.has(i.dept)||add.includes(i.dept)).map(i=>have.get(i.dept)||agCopy(i));
+  else o.items.push(...doc.items.filter(i=>add.includes(i.dept)).map(agCopy));
+  return o;
+}
+/* 監聽現在打開的那一天：文件頁打開、firestore 模式才聽；換日期就換一天聽（同時把合併基準換成那一天存過的那一份，草稿就是現在的草稿），關掉文件頁就停 */
+function agWatchSync(){
+  const want=fsMode()&&$("#agOv")&&!$("#agOv").hidden&&AG.doc?AG.doc.date:"";
+  if(want===AG.wDate)return;
+  if(AG.off){AG.off();AG.off=null;agLiveSet(AG.wDate,null)}
+  clearInterval(AG.beat);clearTimeout(AG.liveT);AG.wDate=want;AG.live={};AG.liveSec="";AG.liveNo=false;
+  if(!want)return;
+  const had=(state.agendas||[]).find(a=>a.date===want);AG.base=agCopy(had||AG.doc);
+  storeWriteGet().then(W=>{if(AG.wDate!==want||AG.off)return;
+    AG.off=W.watchAgenda(CFG.firebase,want,r=>{if(AG.wDate===want)agRemote(r)});
+    agLiveBeat(true);AG.beat=setInterval(()=>agLiveBeat(true),60000);
+  },()=>{});
+}
+/* 伺服器上那一天變了（別人存的）：跟畫面上的逐欄合併，畫面上還沒存的改動留著。存檔途中也併（不併的話，別人剛好在這時存的會漏掉；
+   存完時 agSaveDoc 再拿存進去的那一份併一次，兩邊一樣的欄位不會互相蓋） */
+function agRemote(r){
+  AG.me=r.me||"";AG.live=r.live||{};
+  const a=r.agenda,J=v=>JSON.stringify(sortKeys(v));
+  if(a&&AG.doc&&AG.doc.date===a.date&&J(a)!==J(AG.base)){
+    AG.doc=agMerge3(agBase(AG.base,AG.doc),AG.doc,a);AG.base=agCopy(a);agPut(a);
+    renderAgenda();return}
+  agStatus();
+}
+/* 別人：兩分半內有心跳的才算還開著；名字後面括號是他正在看的那一段 */
+function agLiveNames(){
+  const now=Date.now(),secName=id=>id===AG_TRK?"專案追蹤":(((window.BOARD_DEPTS||[]).find(d=>d.id===id)||{}).name||"");
+  return Object.entries(AG.live||{}).filter(([k,v])=>k!==AG.me&&v.n&&(!v.at||now-v.at<150000)).map(([,v])=>{const s=secName(v.sec);return v.n+(s?`（${s}）`:"")}).join("、");
+}
+/* 告訴別人「我在這一天、看哪一段」：打開時、每分鐘、換段落時寫一次（換段落停 1.5 秒才寫，連續點不會一直寫）；沒有權限的人寫一次失敗後就不再寫 */
+function agLiveBeat(now){
+  if(!AG.wDate||AG.liveNo)return;
+  if(!now&&AG.sel===AG.liveSec)return;
+  clearTimeout(AG.liveT);AG.liveT=setTimeout(()=>{AG.liveSec=AG.sel||"";agLiveSet(AG.wDate,{n:mtWho()||"",sec:AG.liveSec})},now?0:1500);
+}
+function agLiveSet(date,info){
+  if(!date||AG.liveNo||!fsMode()||typeof acct==="undefined"||!acct.user)return;
+  storeWriteGet().then(W=>W.setAgendaLive(CFG.firebase,date,info)).catch(e=>{if(e&&e.code==="permission-denied")AG.liveNo=true});
+}
+addEventListener("pagehide",()=>{if(AG.wDate)agLiveSet(AG.wDate,null)});
 document.addEventListener("click",async e=>{
   const t=e.target;if(!t.closest)return;
   if(t.closest("#agPeek")){openAgenda("agenda");return}

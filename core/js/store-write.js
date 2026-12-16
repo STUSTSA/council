@@ -14,7 +14,7 @@
      跟上次讀到的不同就整批不寫（conflict），不會蓋掉別人剛存的內容。
    錯誤一律丟出帶 code 的 Error（conflict、permission-denied、unavailable、badtime…）；e.committed＝失敗前已經寫入的批數。 */
 import { fb, authReady } from "./fb-app.js";
-import { doc, collection, query, where, getDocs, runTransaction, serverTimestamp, Timestamp }
+import { doc, collection, query, where, getDocs, runTransaction, serverTimestamp, Timestamp, onSnapshot, setDoc, deleteField }
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const MAX_READS = 20;
@@ -348,13 +348,47 @@ async function saveMinutes(cfg, date, items) {
     await runTransaction(db, async tx => { tx.set(doc(db, "meetingMinutes", date), { date, items: JSON.parse(JSON.stringify(items)), deptId: "secretariat" }, { merge: true }); });   /* merge：同一天的 agenda（行政會議議程定版）要留著 */
   } catch (e) { throw e && e.code ? e : fail("error"); }
 }
-/* 行政會議議程定版（2026-11-21）：存在 meetingMinutes/{日期} 的 agenda 欄位，同一天重新定版就取代；規則同 meetingMinutes（秘書處與總管理員） */
-async function saveAgenda(cfg, date, agenda) {
+/* 行政會議議程定版（2026-11-21）：存在 meetingMinutes/{日期} 的 agenda 欄位；規則同 meetingMinutes（秘書處與總管理員）。
+   多人同時編輯（2026-12-16）：交易裡先讀伺服器上現在的 agenda，有的話交給 merge(現在的) 併成要寫的那一份（meeting.js 的 agMerge3：別人改的欄位留著、這台改的蓋上去），
+   沒傳 merge 或伺服器上還沒有就整份寫。agenda 欄位整個換掉（mergeFields，拿掉的欄位才真的拿掉）；同一份文件的 items（會議紀錄）、live（誰在編輯）不動。回傳實際寫進去的那一份 */
+async function saveAgenda(cfg, date, agenda, merge) {
   await authReady(cfg);
   const f = fb(cfg);
   db = f.db;
   try {
-    await runTransaction(db, async tx => { tx.set(doc(db, "meetingMinutes", date), { date, deptId: "secretariat", agenda: JSON.parse(JSON.stringify(agenda)) }, { merge: true }); });
+    return await runTransaction(db, async tx => {
+      const r = doc(db, "meetingMinutes", date), s = await tx.get(r), cur = s.exists() ? s.data().agenda : null;
+      const out = JSON.parse(JSON.stringify(merge && cur && typeof cur === "object" && Array.isArray(cur.items) ? merge(cur) : agenda));
+      tx.set(r, { date, deptId: "secretariat", agenda: out }, { mergeFields: ["date", "deptId", "agenda"] });
+      return out;
+    });
+  } catch (e) { throw e && e.code ? e : fail("error"); }
+}
+/* 即時監聽一天的議程（2026-12-16 多人同時編輯）：別人存了就 cb({agenda,live,me})；自己還沒送到伺服器的寫入（hasPendingWrites）不回報。
+   live＝{uid:{n 名字,sec 正在看的段落,at 伺服器時間毫秒}}。讀不到（沒有權限）就安靜不回報。回傳取消監聽的函式 */
+function watchAgenda(cfg, date, cb) {
+  let off = () => {}, dead = false;
+  authReady(cfg).then(() => {
+    if (dead) return;
+    const f = fb(cfg), me = f.auth.currentUser && f.auth.currentUser.uid;
+    off = onSnapshot(doc(f.db, "meetingMinutes", date), s => {
+      if (s.metadata.hasPendingWrites) return;
+      const d = s.exists() ? s.data() : {}, live = {};
+      Object.entries(d.live && typeof d.live === "object" ? d.live : {}).forEach(([k, v]) => {
+        if (v && typeof v === "object") live[k] = { n: String(v.n || ""), sec: String(v.sec || ""), at: v.at && v.at.toMillis ? v.at.toMillis() : 0 };
+      });
+      cb({ agenda: d.agenda && typeof d.agenda === "object" && Array.isArray(d.agenda.items) ? JSON.parse(JSON.stringify(d.agenda)) : null, live, me });
+    }, () => {});
+  }, () => {});
+  return () => { dead = true; off(); };
+}
+/* 「誰正在編輯」：live.{自己的 uid}＝{n,sec,at}；info＝null 拿掉自己。只寫自己那一格，不碰 agenda */
+async function setAgendaLive(cfg, date, info) {
+  await authReady(cfg);
+  const f = fb(cfg), me = f.auth.currentUser && f.auth.currentUser.uid;
+  if (!me) throw fail("permission-denied");
+  try {
+    await setDoc(doc(f.db, "meetingMinutes", date), { live: { [me]: info ? { n: String(info.n || "").slice(0, 40), sec: String(info.sec || "").slice(0, 40), at: serverTimestamp() } : deleteField() } }, { merge: true });
   } catch (e) { throw e && e.code ? e : fail("error"); }
 }
 
@@ -402,5 +436,5 @@ async function run(units) {
   return { batches: committed };
 }
 
-window.BoardStoreWrite = { saveDept, saveMeeting, setMeetGrant, setFavorite, saveMinutes, saveAgenda, setWeekReview };
+window.BoardStoreWrite = { saveDept, saveMeeting, setMeetGrant, setFavorite, saveMinutes, saveAgenda, setWeekReview, watchAgenda, setAgendaLive };
 dispatchEvent(new Event("board-store-write-ready"));

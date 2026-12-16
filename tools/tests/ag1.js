@@ -30,9 +30,10 @@ if(!await p.$('#agDoc .md-title input')){await p.click('#agDoc .md-title');await
 await p.fill('#agDoc .md-title input','第十二次行政會議');await p.keyboard.press('Enter');await p.waitForTimeout(400);
 A(await p.evaluate(()=>/第十二次/.test(document.querySelector('#agDoc .md-title').textContent)),'名稱：點一下改、Enter 收回');
 await p.screenshot({path:'ag1_mobile.png'});
+const ord=await p.evaluate(()=>AG.doc.items.map(i=>i.dept).join());
 await p.click('#agGo');await p.waitForTimeout(3500);
 const sc=remote();
-A(sc&&sc.agendas&&sc.agendas.length===1&&sc.agendas[0].date===T&&sc.agendas[0].title==='第十二次行政會議'&&sc.agendas[0].items.length===2,'儲存寫進秘書處資料：'+JSON.stringify(sc&&sc.agendas&&sc.agendas.map(a=>[a.date,a.title,a.items.map(i=>i.dept)])));
+A(sc&&sc.agendas&&sc.agendas.length===1&&sc.agendas[0].date===T&&sc.agendas[0].title==='第十二次行政會議'&&sc.agendas[0].items.filter(i=>String(i.text||'').trim()).length===2&&sc.agendas[0].items.map(i=>i.dept).join()===ord,'儲存寫進秘書處資料（2026-12-16 起空的部門也存：有內容的兩段在、報告順序完整）：'+JSON.stringify(sc&&sc.agendas&&sc.agendas.map(a=>[a.date,a.title,a.items.map(i=>i.dept)])));
 A(sc.agendas[0].items.find(i=>i.dept==='events').text.includes('改過的內容'),'改過的文字有存進去');
 A(!st.puts[API+'data-marketing.json'].agendas&&st.commits.every(m=>!/marketing/.test(m)),'沒有改動各部門的資料');
 /* 存過的：之後每改一處自動存 */
