@@ -367,6 +367,7 @@ D1 時規則沒有改（02D 審查加了文件 ID 限制，第 5.1e 節）；網
 | 改報告卡片 | 秘書處編輯者以上（總管理員走 `editorEdit`） | 卡片的 `title`、`blocks`、`version` +1＋同批新建那一版 | `meetingEdit()`：`report == true`、`until` 未到、卡片 open／done、只改 `title`／`blocks`（**這次拿掉 `timeIds`**） |
 | 改它的時間 | 同上 | 已有時間事件的 `label`、`start`、`end`、`startRaw`、`endRaw`、`allDay`、`place`、`toIssue`，`rev` +1 | `meetingEditOfReportedCard()`（沒改）；新建、刪除時間事件要 `deptWriter`，秘書處不行 |
 | 記會議紀錄 | 同上 | `meetingMinutes/{日期}`＝`{date, items, deptId: 'secretariat'}`（跟遷移的寫法一樣） | `meetingMinutes`：秘書處與總管理員讀寫、只有總管理員刪（沒改） |
+| 會議資料多人同時編輯（2026-12-16） | 同上 | 同一份 `meetingMinutes/{日期}`：`agenda` 用交易先讀再寫（伺服器上那一份跟這台的逐欄三方合併，`mergeFields` 整個換掉 `agenda`）；`live.{uid}`＝`{n 名字, sec 正在看的段落, at 伺服器時間}`，開著會議資料頁時每分鐘寫一次、關掉時刪掉自己那格 | 規則沒改（`meetingMinutes` 本來就允許秘書處編輯者與總管理員寫任何欄位）；別部門與一般登入者讀不到也寫不了 |
 
 - **規則 diff**：只有 `meetingEdit()` 的可改欄位拿掉 `timeIds`（連帶拿掉 `droppedGone()`），加上檔頭的測試清單。原因：秘書處本來就不能新建、刪除時間事件，能改 `timeIds` 只會讓別的部門、別張卡片的事件 ID 被塞進報告卡片（MT-06，修改前會成功），那張卡片之後永久刪除時清不掉那個事件，就刪不掉。SHA-256：`32208b52…`（930 行）→ `76e470cb864729efecfd1976a67553da03a6382749029900da67c2e53b1af6ac`（931 行）。
 - **跟 GitHub 模式的差別**：GitHub 模式的會議編輯還能改母議題、專員、標籤、超連結、新增或刪掉時間標記（整份資料檔寫回，沒有欄位層級的權限）；firestore 模式照規則只開放名稱、說明、已有時間的內容。母議題的處理紀錄（`syncLink` 依時間標記更新的）秘書處寫不了議題，firestore 模式不寫，部門下次編輯那張卡片時同步。秘書處改的不算部門的「更新」（`touched`／`touchedAt` 不寫，燈號不因為會議上的修改變綠）。
