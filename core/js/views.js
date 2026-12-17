@@ -101,7 +101,8 @@ function repHTML(w,flat){
     const progRow=x=>row({t:x.e.name,meta:x.auto?"更新 "+md(String(x.e.touchedAt||x.e.createdAt||"").replace("T"," ")):x.pin?"這週沒更新，手動放進來":"這週沒更新",go:"live:"+x.e.id,sw:ed?{on:x.on,a:`data-wkprog="${esc(x.e.id)}"`}:null});
     const doneRows=(ed?r.all:r.done).map(doneRow),progRows=(ed?inP:inP.filter(x=>x.on)).map(progRow);
     const fold=ed&&rest.length?`<details class="wr-more"><summary>沒有更新的卡片<span class="num">${rest.length}</span></summary><p class="wr-none">這一輪沒動過的卡片。要在會議上提，打開開關就放進報告。</p><ul class="wr-ul">${rest.map(progRow).join("")}</ul></details>`:"";
-    body=`<div class="wr-lists">${sec("這週完成的事",doneRows,r.done.length,"這一輪還沒有完成的事")}${sec("這週還在推動的事",progRows,r.rep.length,"這一輪還沒有更新的卡片",fold)}</div>`;
+    const cnt=(on,all)=>on===all?on:`${on}／${all}`;   /* 有關掉的項目：寫「放進報告的／列出的」，跟清單對得上（2026-12-16 每日檢查發現數字只算開著的） */
+    body=`<div class="wr-lists">${sec("這週完成的事",doneRows,cnt(r.done.length,doneRows.length),"這一輪還沒有完成的事")}${sec("這週還在推動的事",progRows,cnt(r.rep.length,progRows.length),"這一輪還沒有更新的卡片",fold)}</div>`;
   }else{
     const x=own||sent;
     if(x){const P=wkParse(x.text);

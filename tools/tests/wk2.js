@@ -39,6 +39,7 @@ for(const [w,h,touch,tag] of [[390,780,true,'mob'],[1366,800,false,'desk']]){
  const K=await p.$eval(SYS+' [data-wkskip]',e=>e.dataset.wkskip);
  await p.click(`${SYS} [data-wkskip="${K}"]`);await p.waitForTimeout(1500);
  ok(await p.evaluate(K=>{const w=state.weeks.find(x=>x.date==='2026-11-02'),b=document.querySelector(`[data-week="sys"] [data-wkskip="${K}"]`);return (w.skip||[]).includes(K)&&b.getAttribute('aria-checked')==='false'&&b.closest('.wr-li').classList.contains('off')},K),tag+'：關掉一項完成的事：記進 skip、變淡');
+ ok(await p.evaluate(()=>{const h=document.querySelector('[data-week="sys"] .wr-h .num'),n=document.querySelectorAll('[data-week="sys"] .wr-sec:first-child .wr-li').length;return h.textContent===`${n-1}／${n}`}),tag+'：關掉一項後標題數字寫「放進報告的／列出的」，跟清單對得上');
  await p.click(`${SYS} [data-wkskip="${K}"]`);await p.waitForTimeout(1500);
  ok(await p.evaluate(()=>!(state.weeks.find(x=>x.date==='2026-11-02').skip||[]).length),tag+'：再開回來：skip 拿掉');
  /* 還在推動：有更新的關掉＝skip；沒更新的打開＝按「報告」 */
