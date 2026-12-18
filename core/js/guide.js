@@ -167,10 +167,10 @@ const GUIDE=[
     tasks:[["按下面第二個分頁（完成紀錄）",s=>s.did.tab],["點最上面那一週的卡",s=>s.did.week],["點一項，看當時記了什麼",s=>s.did.item]],
     demo:[{do:"tap",on:"[data-gd=tab-done]",say:"按第二個分頁"},{do:"tap",on:"[data-gd=week]",say:"一週一張卡，點最上面那一週"},{do:"tap",on:".gd-dn:nth-child(1)",say:"點一項看當時的內容"},{do:"tap",on:".gd-dn:nth-child(3)",say:"議題結案也記在這裡"}]},
 
-  /* 6 每週報告：自動更新（2026-12-06 起不用按生成）；勾一項就跟著變、「編輯」改成自己寫的、「改回自動更新」 */
+  /* 6 每週報告：自動更新（2026-12-06 起不用按生成；2026-12-19 起不能手動編輯）；勾一項就跟著變 */
   {k:"weekly",ic:"doc",t:"每週報告（自動更新）",
-    steps:["每週報告會自己寫好，不用按生成：到完成紀錄點最上面那一週，「每週報告」旁邊寫著「自動更新」。","內容兩段：標了「報告」的即時回報、這七天完成的事（還沒完成的卡片裡，這七天勾起來的清單項目也算）。你新增、完成、勾選，報告就跟著變。","想自己改：打開報告按「編輯」，改完按「儲存」，這一週就照你寫的、不再自動更新；想恢復，按下面的「改回自動更新」。","按「複製文字」可以貼到別處。週五起，下一週的卡會先出現在最上面，報告歸在開會那一週；秘書處的會議資料會直接帶入這份報告。"],
-    init:()=>({view:"board",items:[["題目定稿",false],["發給各班代表",false]],open:false,draft:"",man:"",msg:"",did:{}}),
+    steps:["每週報告會自己寫好，不用按生成：到完成紀錄點最上面那一週，「每週報告」旁邊寫著「自動更新」。","內容兩段：標了「報告」的即時回報、這七天完成的事（還沒完成的卡片裡，這七天勾起來的清單項目也算）。你新增、完成、勾選，報告就跟著變。","按「複製文字」可以貼到別處。週五起，下一週的卡會先出現在最上面，報告歸在開會那一週；秘書處的會議資料會直接帶入這份報告。"],
+    init:()=>({view:"board",items:[["題目定稿",false],["發給各班代表",false]],open:false,msg:"",did:{}}),
     /* 自動更新的報告：照目前的假資料當場排（跟真的週報同一個格式） */
     text(s){const t=s.items.filter(x=>x[1]).map(x=>x[0]),q=t.length===1?[["3. 期中問卷："+t[0],1]]:t.length?[["3. 期中問卷",1],...t.map((x,i)=>[`　(${i+1}) ${x}`,1])]:[];
       return [["權益部"],["（一）完成事項"],["1. 迎新茶會"],["2. 校車時刻調整"],...q,["（二）週例行政工作回報"],["說 明：本週行政工作相關執行狀況如下："],["1. 社團博覽會場地"]]},
@@ -180,15 +180,10 @@ const GUIDE=[
         `<${id==="c"?'button type="button" data-gd="open"':"span"} class="gd-cp" data-key="${id}" data-st="${st}"><i class="gd-dot"></i><b>${esc(t)}</b>${rep?`<em class="gd-rpt">報告</em>`:""}</${id==="c"?"button":"span"}>`).join("")}</div>${msg}${gdTabs("live","done")}</div>`;
       if(s.view==="card")return `<div class="gd-view gd-card" data-key="card"><div class="gd-bar"><button type="button" class="gd-ib" data-gd="close" aria-label="上一頁">${ico("back","solo")}</button><b>期中問卷</b></div>
         <div class="gd-chk">${s.items.map(([t,on],i)=>`<button type="button" class="gd-ck${on?" on":""}" data-gd="tick" data-n="${i}" data-key="k${i}" aria-pressed="${on}"><i aria-hidden="true">${ico("check","solo")}</i><span>${esc(t)}</span></button>`).join("")}</div>${msg}</div>`;
-      if(s.view==="edit")return `<div class="gd-view gd-card" data-key="edit"><div class="gd-bar"><b>調整每週報告</b></div>
-        <textarea class="gd-note" data-gdin="wtext" rows="9" maxlength="600" aria-label="內容">${esc(s.draft)}</textarea>
-        <small class="gd-sub">存了之後，這一週就照這裡寫的，不再自動更新</small>
-        <div class="gd-acts gd-end"><button type="button" data-gd="e-no">取消</button><button type="button" class="primary" data-gd="e-ok">儲存</button></div></div>`;
-      const lines=s.man?s.man.split("\n").map(t=>[t]):this.text(s);
+      const lines=this.text(s);
       return `<div class="gd-view" data-key="week">${gdBar("第 14 週")}
-        <button type="button" class="gd-rep${s.open?" open":""}" data-gd="rep" data-key="rep"><b>每週報告</b><small class="num">${gdMD(0)}</small>${s.man?"":`<em class="gd-autotag">自動更新</em>`}${s.open?`<span class="gd-rtext" data-key="rt">${lines.map(([t,hl])=>`<span${hl&&!s.man?' class="hl"':""}>${t.trim()?esc(t):"&nbsp;"}</span>`).join("")}</span>`:""}</button>
-        ${s.open?`<div class="gd-acts" data-key="ra"><button type="button" class="icon" data-gd="copy">複製文字</button><button type="button" class="icon" data-gd="edit">${ico("edit")}編輯</button></div>`:""}
-        ${s.man?`<div class="gd-acts" data-key="back"><button type="button" data-gd="auto">改回自動更新</button></div>`:""}
+        <button type="button" class="gd-rep${s.open?" open":""}" data-gd="rep" data-key="rep"><b>每週報告</b><small class="num">${gdMD(0)}</small><em class="gd-autotag">自動更新</em>${s.open?`<span class="gd-rtext" data-key="rt">${lines.map(([t,hl])=>`<span${hl?' class="hl"':""}>${t.trim()?esc(t):"&nbsp;"}</span>`).join("")}</span>`:""}</button>
+        ${s.open?`<div class="gd-acts" data-key="ra"><button type="button" class="icon" data-gd="copy">複製文字</button></div>`:""}
         ${msg}${s.open||s.msg?"":gdTabs("done","live")}</div>`;
     },
     act(s,a,el){
@@ -200,16 +195,10 @@ const GUIDE=[
       else if(a==="tab-live"){s.view="board";s.open=false}
       else if(a==="rep"){s.open=!s.open;if(s.open&&s.did.tick)s.did.see=true}
       else if(a==="copy")s.msg="已複製（練習不會真的複製）";
-      else if(a==="edit"){s.draft=s.man||this.text(s).map(x=>x[0]).join("\n");s.view="edit";return "wtext"}
-      else if(a==="e-no")s.view="week";
-      else if(a==="e-ok"){s.man=s.draft.trim()?s.draft:"（空白）";s.view="week";s.did.edit=true;s.msg="已儲存，這一週照你寫的"}
-      else if(a==="auto"){s.man="";s.did.auto=true;s.msg="已改回自動更新"}
     },
-    input(s,k,v){if(k==="wtext")s.draft=v},
-    tasks:[["點「期中問卷」，勾一個項目，再按上一頁",s=>s.did.back],["按下面第二個分頁，點開「每週報告」：剛勾的已經在裡面",s=>s.did.see],["按「編輯」改一個字，再按「儲存」",s=>s.did.edit],["按「改回自動更新」",s=>s.did.auto]],
+    tasks:[["點「期中問卷」，勾一個項目，再按上一頁",s=>s.did.back],["按下面第二個分頁，點開「每週報告」：剛勾的已經在裡面",s=>s.did.see]],
     demo:[{do:"tap",on:".gd-cp:nth-child(3)",say:"點一張有清單的卡片"},{do:"tap",on:".gd-ck:nth-child(1)",say:"做完一項就勾一項"},{do:"tap",on:"[data-gd=close]",say:"按上一頁"},
-      {do:"tap",on:"[data-gd=tab-done]",say:"到完成紀錄"},{do:"tap",on:"[data-gd=rep]",say:"每週報告已經自動更新"},{do:"wait",ms:2000,say:"剛勾的項目已經列進完成事項，不用按生成"},
-      {do:"tap",on:"[data-gd=edit]",say:"想自己改：按「編輯」"},{do:"type",on:"[data-gdin=wtext]",text:"\n3. 補充：下週發放",say:"直接加字"},{do:"tap",on:"[data-gd=e-ok]",say:"按「儲存」，這一週就照你寫的"},{do:"tap",on:"[data-gd=auto]",say:"想恢復，按「改回自動更新」"}]},
+      {do:"tap",on:"[data-gd=tab-done]",say:"到完成紀錄"},{do:"tap",on:"[data-gd=rep]",say:"每週報告已經自動更新"},{do:"wait",ms:2000,say:"剛勾的項目已經列進完成事項，不用按生成"}]},
 
   /* 7 工作報告：設定 → 工作報告 → 選期間 → 預覽 → 存成 PDF */
   {k:"report",ic:"download",t:"產生工作報告",

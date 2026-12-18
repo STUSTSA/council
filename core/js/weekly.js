@@ -55,13 +55,6 @@ function evTimeText(t){
 }
 const evTimesSorted=ev=>[...(ev.times||[])].sort((a,b)=>a.start.localeCompare(b.start));
 /* ---------- weekly report generator ---------- */
-/* 週報基準（下一份週報從哪天算起）存在部門設定；firestore 模式只有部門管理員以上能寫部門設定（規則），編輯者產出週報時不改基準，
-   免得畫面上看起來更新了、存檔時卻沒寫進去（02D 審查） */
-function snapshotBase(date){
-  if(fsMode()&&!fsAdmin())return;
-  const issues={};state.issues.forEach(i=>issues[i.id]={stage:i.tags[i.cur]||"",note:i.note||""});
-  state.reportBase={date,issues};
-}
 /* 這一刻生成的報告歸在哪一週（回傳那週的週一）：這一週做的事是下一週開會用的（2026-12-06，DievE），所以週五到週日生成的歸下一週，
    完成紀錄也從週五起先列出下一週那張卡（views.js 的 doneWeeks），「生成」就放在那張卡裡；週一到週四（補交）歸當週 */
 const WEEK_DUE_DAY=5;

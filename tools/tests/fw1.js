@@ -153,9 +153,9 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   await ed.evaluate(async()=>{const i=state.issues[state.issues.length-1];i.title='FW 新議題';ifFld=null;dirty=true;await saveFlow()});await settled(ed);
   const iid=await ed.evaluate(()=>(state.issues.find(i=>i.title==='FW 新議題')||{}).id);
   const is=iid&&await read(`issues/${DEPT}__${iid}`);ok(is&&is.rev===1&&is.updatedBy===edUid,'新增議題：issues 文件（rev 1）');
-  /* g. 新增週報 */
+  /* g. 新增週報（2026-12-19 起畫面沒有「新增」鈕，週報只走自動產生；這裡直接走同一條儲存路徑測 weeks 文件寫入） */
   await ed.evaluate(()=>{setSection('done',{instant:true});doneWeekShow(wkStart(today()),{instant:true})});await ed.waitForTimeout(700);   /* 每週報告在完成紀錄的週頁最上方 */
-  await ed.click('[data-addweek]');await dlg(ed);await dlgSet(ed,{text:'FW 週報內容'});await dlgAct(ed,'ok');await settled(ed);
+  await ed.evaluate(()=>settingSave(()=>{state.weeks.push({id:uid("w"),date:today(),text:'FW 週報內容'})},'已儲存'));await settled(ed);
   const wid=await ed.evaluate(()=>(state.weeks.find(w=>w.text==='FW 週報內容')||{}).id);
   const wk=wid&&await read(`weeks/${DEPT}__${wid}`);ok(wk&&wk.createdAt&&wk.updatedBy===edUid,'新增週報：weeks 文件');
   ok((await read(`deptSettings/${DEPT}`)).rev===1,'新增週報：編輯者不寫部門設定（週報基準）');

@@ -69,26 +69,25 @@ function renderHero(){
 }
 
 /* ---------- 每週報告（原「每週概述」，2026-11-21 搬進完成紀錄）：進到某一週時，最上方固定一張「每週報告」卡，點開就是那一週的報告；
-   一週裡有幾份就列幾份（報告的日期落在那一週）。沒有報告的週也看得到這一張：寫「這週還沒有報告」，登入後可以新增；「生成」只在一張卡上（weekly.js 的 repWeek：週一到週四＝當週，週五到週日＝提前出現的下一週那張，生成的報告日期填下週一）。
-   卡片本身沿用 .week（details：複製、編輯、刪除、展開動畫都在原處），按鈕事件在 events.js */
-function repHTML(w,flat){   /* flat＝電腦版三欄的中間那一欄（2026-12-06，DievE）：報告直接攤開，不是可收合的卡片（沒有箭頭；複製、編輯、刪除照舊） */
+   一週裡有幾份就列幾份（報告的日期落在那一週）。沒有報告的週也看得到這一張：寫「這週還沒有報告」；「生成」只在一張卡上（weekly.js 的 repWeek：週一到週四＝當週，週五到週日＝提前出現的下一週那張，生成的報告日期填下週一）。
+   卡片本身沿用 .week（details：複製、刪除、展開動畫都在原處），按鈕事件在 events.js */
+function repHTML(w,flat){   /* flat＝電腦版三欄的中間那一欄（2026-12-06，DievE）：報告直接攤開，不是可收合的卡片（沒有箭頭；複製、刪除照舊） */
   const rs=state.weeks.filter(x=>x.date&&wkStart(x.date)===w).sort((a,b)=>b.date.localeCompare(a.date)),cur=w===repWeek(),next=w>today();
   const lines=t=>String(t||"").split("\n").map(l=>`<span class="wl">${l.trim()?esc(l):"&nbsp;"}</span>`).join("");
-  const box=(x,a,head)=>flat?`<section class="week flat${x.id===newWeekId?" new":""}" ${a}><div class="wk-hd">${head}</div>`:`<details class="week ${x.id===newWeekId?"new":""}" ${a} ${openWeeks&&openWeeks.has(x.id)?"open":""}><summary>${head}</summary>`;
-  const tools=`<div class="week-tools"><button type="button" class="icon" data-copyweek>複製文字</button><button type="button" class="icon auth-only" data-editweek>${ico("edit")}編輯</button></div>`;
+  const box=(x,a,head)=>flat?`<section class="week flat" ${a}><div class="wk-hd">${head}</div>`:`<details class="week" ${a} ${openWeeks&&openWeeks.has(x.id)?"open":""}><summary>${head}</summary>`;
+  const tools=`<div class="week-tools"><button type="button" class="icon" data-copyweek>複製文字</button></div>`;   /* 2026-12-19（DievE）：拿掉手動「編輯」「+ 新增」，每週報告只走自動產生 */
   const card=x=>`${box(x,`data-week="${esc(x.id)}"`,`<b class="wk-rt">每週報告</b><span class="num">${esc(fmt(x.date).slice(5))}</span>${fsDelOk()?`<button type="button" class="icon danger auth-only week-del" data-delweek aria-label="刪除 ${esc(fmt(x.date))} 的每週報告">刪除</button>`:""}`)}
       ${tools}
       <div class="week-text">${lines(x.text)}</div></${flat?"section":"details"}>`;
   /* 這一輪那一週（cur）：報告自動更新（weekly.js 的 weekAutoSync）。一張「自動更新」卡：編輯者看到的是當下重排的內容，其他人看到存起來的那一份；
-     手動調整過（或這一週本來就有別的報告）＝照一般卡片畫，可以「改回自動更新」。其他週照舊可以「+ 新增」 */
+     以前手動調整過（或這一週本來就有別的報告）＝照一般卡片畫，可以「改回自動更新」。其他週只顯示已存的報告，不能手動新增 */
   const live=cur?rs.filter(wkLive):[],man=rs.filter(x=>!live.includes(x)),ed=cur&&canEdit();
   const auto=cur&&!man.length&&(live.length||ed)?{id:live[0]?live[0].id:"",date:live[0]?live[0].date:w,text:ed?weekLive().text:live[0].text}:null;
   const acard=x=>`${box(x,`data-week="${esc(x.id)}" data-weekauto`,`<b class="wk-rt">每週報告</b><span class="num">${esc(fmt(x.date).slice(5))}</span><span class="wk-auto">自動更新</span>`)}
       ${tools}
       <div class="week-text">${lines(x.text)}</div></${flat?"section":"details"}>`;
   const back=cur&&man.length&&man.every(x=>String(x.id).startsWith("wauto"))?`<button type="button" class="ghost auth-only" data-autoweek>改回自動更新</button>`:"";
-  const add=cur?back:`<button type="button" class="ghost auth-only" data-addweek="${esc(w)}">+ 新增</button>`;
-  return `<div class="wk-rep" aria-label="每週報告">${(auto?acard(auto):"")+man.map(card).join("")||`<p class="wk-rn"><b>每週報告</b><span>${next?"下週開會用的報告，有進度就會自動出現":"這週還沒有報告"}</span></p>`}${add?`<div class="wk-rtools">${add}</div>`:""}</div>`;
+  return `<div class="wk-rep" aria-label="每週報告">${(auto?acard(auto):"")+man.map(card).join("")||`<p class="wk-rn"><b>每週報告</b><span>${next?"下週開會用的報告，有進度就會自動出現":"這週還沒有報告"}</span></p>`}${back?`<div class="wk-rtools">${back}</div>`:""}</div>`;
 }
 
 /* 細刻度（會長室追蹤、工作報告的期間甘特圖用；看板的甘特圖從 ui-12 起改用滑桿式時程條 sliderHTML）：n 根細直線排滿整條；s～e＝議題期間（%），t＝今天（%；在範圍外就給 -1 或 101）。
