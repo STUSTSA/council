@@ -68,26 +68,53 @@ function renderHero(){
   weekDotSync();
 }
 
-/* ---------- 每週報告（原「每週概述」，2026-11-21 搬進完成紀錄）：進到某一週時，最上方固定一張「每週報告」卡，點開就是那一週的報告；
-   一週裡有幾份就列幾份（報告的日期落在那一週）。沒有報告的週也看得到這一張：寫「這週還沒有報告」；「生成」只在一張卡上（weekly.js 的 repWeek：週一到週四＝當週，週五到週日＝提前出現的下一週那張，生成的報告日期填下週一）。
-   卡片本身沿用 .week（details：複製、刪除、展開動畫都在原處），按鈕事件在 events.js */
-function repHTML(w,flat){   /* flat＝電腦版三欄的中間那一欄（2026-12-06，DievE）：報告直接攤開，不是可收合的卡片（沒有箭頭；複製、刪除照舊） */
-  const rs=state.weeks.filter(x=>x.date&&wkStart(x.date)===w).sort((a,b)=>b.date.localeCompare(a.date)),cur=w===repWeek(),next=w>today();
-  const lines=t=>String(t||"").split("\n").map(l=>`<span class="wl">${l.trim()?esc(l):"&nbsp;"}</span>`).join("");
-  const box=(x,a,head)=>flat?`<section class="week flat" ${a}><div class="wk-hd">${head}</div>`:`<details class="week" ${a} ${openWeeks&&openWeeks.has(x.id)?"open":""}><summary>${head}</summary>`;
-  const tools=`<div class="week-tools"><button type="button" class="icon" data-copyweek>複製文字</button></div>`;   /* 2026-12-19（DievE）：拿掉手動「編輯」「+ 新增」，每週報告只走自動產生 */
-  const card=x=>`${box(x,`data-week="${esc(x.id)}"`,`<b class="wk-rt">每週報告</b><span class="num">${esc(fmt(x.date).slice(5))}</span>${fsDelOk()?`<button type="button" class="icon danger auth-only week-del" data-delweek aria-label="刪除 ${esc(fmt(x.date))} 的每週報告">刪除</button>`:""}`)}
-      ${tools}
-      <div class="week-text">${lines(x.text)}</div></${flat?"section":"details"}>`;
-  /* 這一輪那一週（cur）：報告自動更新（weekly.js 的 weekAutoSync）。一張「自動更新」卡：編輯者看到的是當下重排的內容，其他人看到存起來的那一份；
-     以前手動調整過（或這一週本來就有別的報告）＝照一般卡片畫，可以「改回自動更新」。其他週只顯示已存的報告，不能手動新增 */
-  const live=cur?rs.filter(wkLive):[],man=rs.filter(x=>!live.includes(x)),ed=cur&&canEdit();
-  const auto=cur&&!man.length&&(live.length||ed)?{id:live[0]?live[0].id:"",date:live[0]?live[0].date:w,text:ed?weekLive().text:live[0].text}:null;
-  const acard=x=>`${box(x,`data-week="${esc(x.id)}" data-weekauto`,`<b class="wk-rt">每週報告</b><span class="num">${esc(fmt(x.date).slice(5))}</span><span class="wk-auto">自動更新</span>`)}
-      ${tools}
-      <div class="week-text">${lines(x.text)}</div></${flat?"section":"details"}>`;
-  const back=cur&&man.length&&man.every(x=>String(x.id).startsWith("wauto"))?`<button type="button" class="ghost auth-only" data-autoweek>改回自動更新</button>`:"";
-  return `<div class="wk-rep" aria-label="每週報告">${(auto?acard(auto):"")+man.map(card).join("")||`<p class="wk-rn"><b>每週報告</b><span>${next?"下週開會用的報告，有進度就會自動出現":"這週還沒有報告"}</span></p>`}${back?`<div class="wk-rtools">${back}</div>`:""}</div>`;
+/* ---------- 每週報告（原「每週概述」，2026-11-21 搬進完成紀錄）：完成紀錄每一週的最上方。
+   2026-12-14 重做（DievE：0 學習成本；大家不知道每週收哪天到哪天；卡片跟報告連動不夠深，都跑去手打；介面醜又不直覺）：
+   - 一週的頁面放的是「這一週做的事、下週一開會用」那一份：頁面週一 w → 那一輪 k＝w＋7（util.js 的 rpKey：上週一 10:00 到這個週一 10:00）。
+   - 一張卡（.wr-card）：最上面「每週報告」＋秘書處批閱狀態；大字「12/21（一）的會議用」；收錄範圍「從 12/14（一）10:00 到 12/21（一）10:00」中間一條時間條（這一輪走到哪了）；
+     一句還剩多久截止。下面兩個清單「這週完成的事」「這週還在推動的事」，全部從卡片自動帶（weekly.js 的 weeklyParts、wkProg），點一項就打開那張卡（data-wrcard，search.js 的 hsGo），
+     要改字就改卡片；能編輯的人每項右邊一個開關（放不放進報告）。這一輪沒更新的卡片收在最下面「沒有更新的卡片」，打開開關就放進去。
+   - 不能手打（拿掉「自己改一份」「編輯」「+ 新增」）。以前手打存的版本照樣顯示（這一輪有的話，交給秘書處的還是那份，可以「換回自動整理」）。
+   - 過去的週：存起來的那一份畫成同樣兩個清單（wkParse 認得的格式），認不得的照原文；只能看、複製。
+   - 公文格式只在「複製文字」（與秘書處的會議資料）。按鈕事件在 events.js */
+function repHTML(w,flat){
+  const k=addDays(w,7),W=rpWin(k),cur=k===repWeek(),ed=cur&&canEdit();
+  const rs=wkRound(k).sort((a,b)=>b.date.localeCompare(a.date)),sent=wkSent(rs),own=sent&&!wkLive(sent)?sent:null;
+  const md=d=>fmt(d).slice(5);
+  /* 一項：標題（點了打開那張卡）＋小字（勾起來的行、完成／更新日期）＋能編輯時右邊的開關 */
+  const row=(o)=>{const sw=o.sw,t=`<b>${esc(o.t)}</b>${o.sub&&o.sub.length?`<small class="wr-sub">${o.sub.map(esc).join("、")}</small>`:""}${o.meta?`<small class="wr-meta">${esc(o.meta)}</small>`:""}`;
+    return `<li class="wr-li${sw&&!sw.on?" off":""}">${o.go?`<button type="button" class="wr-t" data-wrcard="${esc(o.go)}" aria-label="打開「${esc(o.t)}」">${t}</button>`:`<span class="wr-t">${t}</span>`}${sw?`<button type="button" class="sw${sw.on?" on":""}" role="switch" aria-checked="${sw.on}" aria-label="${esc(o.t)}：${sw.on?"在報告裡":"不在報告裡"}" ${sw.a}><i></i></button>`:""}</li>`};
+  const sec=(h,rows,n,none,extra="")=>`<section class="wr-sec"><h4 class="wr-h">${h}<span class="num">${n}</span></h4>${rows.length?`<ul class="wr-ul">${rows.join("")}</ul>`:`<p class="wr-none">${none}</p>`}${extra}</section>`;
+  /* 上半部：會議日、收錄範圍、時間條 */
+  const now=nowTaipei(),ms=x=>new Date(x.replace(" ","T")+":00+08:00").getTime(),p=cur?clamp((Date.now()-ms(W.from))/(ms(W.to)-ms(W.from))*100):100;
+  let left="";if(cur){const m=Math.max(0,Math.round((ms(W.to)-Date.now())/6e4)),dd=Math.floor(m/1440),hh=Math.floor(m%1440/60);left=`還有 ${dd?dd+" 天 ":""}${dd||hh?hh+" 小時":Math.max(1,m%60)+" 分"}截止，之後的進度算下一份。`}
+  const head=`<header class="wr-hd"><div class="wr-top"><b class="wk-rt">每週報告</b>${wkStatusHTML(wkStatus(k))}</div>
+    <p class="wr-for">${esc(rpTxt(k).replace(/\s.*$/,""))}的會議用</p>
+    <div class="wr-span"><span class="wr-end"><small>從</small>${esc(rpTxt(W.from))}</span><span class="wr-bar${cur?"":" done"}" role="img" aria-label="${cur?`這一輪過了 ${Math.round(p)}%`:"已截止"}"><i style="width:${cssNum(p).toFixed(1)}%"></i></span><span class="wr-end"><small>到</small>${esc(rpTxt(W.to))}</span></div>
+    <p class="wr-left">${cur?esc(left):"已截止"}</p></header>`;
+  const copyB=`<button type="button" class="icon" data-copyweek>複製文字</button>`;
+  let body="";
+  if(cur&&!own){
+    const r=weekLive(),sk=new Set((wkSys(k)||{}).skip||[]);
+    const doneRow=x=>row({t:x.t,sub:x.sub,meta:x.kind==="issue"?"議題結案 "+md(x.d):x.kind==="live"?"還在進行，這幾項做完了":"完成 "+md(x.d),go:x.kind+":"+x.id,sw:ed?{on:!sk.has(x.k),a:`data-wkskip="${esc(x.k)}"`}:null});
+    const P=wkProg(state,k,{order:liveOrder()}),inP=P.filter(x=>x.auto||x.pin),rest=P.filter(x=>!x.auto&&!x.pin);
+    const progRow=x=>row({t:x.e.name,meta:x.auto?"更新 "+md(String(x.e.touchedAt||x.e.createdAt||"").replace("T"," ")):x.pin?"這週沒更新，手動放進來":"這週沒更新",go:"live:"+x.e.id,sw:ed?{on:x.on,a:`data-wkprog="${esc(x.e.id)}"`}:null});
+    const doneRows=(ed?r.all:r.done).map(doneRow),progRows=(ed?inP:inP.filter(x=>x.on)).map(progRow);
+    const fold=ed&&rest.length?`<details class="wr-more"><summary>沒有更新的卡片<span class="num">${rest.length}</span></summary><p class="wr-none">這一輪沒動過的卡片。要在會議上提，打開開關就放進報告。</p><ul class="wr-ul">${rest.map(progRow).join("")}</ul></details>`:"";
+    const cnt=(on,all)=>on===all?on:`${on}／${all}`;   /* 有關掉的項目：寫「放進報告的／列出的」，跟清單對得上（2026-12-16 每日檢查發現數字只算開著的） */
+    body=`<div class="wr-lists">${sec("這週完成的事",doneRows,cnt(r.done.length,doneRows.length),"這一輪還沒有完成的事")}${sec("這週還在推動的事",progRows,cnt(r.rep.length,progRows.length),"這一輪還沒有更新的卡片",fold)}</div>`;
+  }else{
+    const x=own||sent;
+    if(x){const P=wkParse(x.text);
+      body=P?`<div class="wr-lists">${sec("這週完成的事",P.done.map(y=>row({t:y.t,sub:y.sub})),P.done.length,"沒有完成的事")}${sec("這週還在推動的事",P.rep.map(y=>row({t:y.t})),P.rep.length,"沒有還在推動的事")}</div>`:`<div class="week-text">${String(x.text||"").split("\n").map(l=>`<span class="wl">${l.trim()?esc(l):"&nbsp;"}</span>`).join("")}</div>`;
+      if(own&&cur)body=`<div class="wr-own"><p>秘書處現在拿到的是你們之前手打的這一份，不會跟著卡片更新。</p>${canEdit()?`<button type="button" class="icon" data-wksys>換回自動整理</button>`:""}</div>`+body;
+    }else body=`<p class="wr-none wr-empty">${cur?"這一輪還沒有內容，卡片一有進度就會自動出現。":"這一輪沒有報告。"}</p>`;
+  }
+  const hint=cur?`<p class="wr-hint">${own?"":"全部從即時回報的卡片自動帶進來。要改字，點那一項去改卡片。"}</p>`:`<p class="wr-hint"></p>`;
+  /* 同一輪其他存起來的版本（以前手動新增的）：收起來，只能看、刪 */
+  const others=rs.filter(x=>x!==(own||sent)&&!(cur&&wkLive(x))&&String(x.text||"").trim());
+  const old=others.map(x=>`<details class="week wr-old" data-week="${esc(x.id)}"><summary><b class="wk-rt">其他版本</b><span class="num">${esc(md(x.date))}</span>${fsDelOk()&&!String(x.id).startsWith("wauto")?`<button type="button" class="icon danger auth-only week-del" data-delweek aria-label="刪除 ${esc(fmt(x.date))} 的每週報告">刪除</button>`:""}</summary><div class="week-text">${String(x.text).split("\n").map(l=>`<span class="wl">${l.trim()?esc(l):"&nbsp;"}</span>`).join("")}</div></details>`).join("");
+  return `<div class="wk-rep${flat?" flat":""}" aria-label="每週報告"><section class="wr-card" data-week="${cur&&!own?"sys":esc((own||sent||{}).id||"none")}">${head}${body}<footer class="wr-ft">${hint}${cur||sent?copyB:""}</footer></section>${old}</div>`;
 }
 
 /* 細刻度（會長室追蹤、工作報告的期間甘特圖用；看板的甘特圖從 ui-12 起改用滑桿式時程條 sliderHTML）：n 根細直線排滿整條；s～e＝議題期間（%），t＝今天（%；在範圍外就給 -1 或 101）。
@@ -464,8 +491,8 @@ const wkStart=d=>addDays(d,-((pd(d).getDay()+6)%7));
 const wkRange=s=>`${fmt(s).slice(5)} – ${fmt(addDays(s,6)).slice(5)}`;
 function wkNo(s){const t=termCfg().termStart||CFG.term.start;if(!t)return 0;const n=Math.round((pd(s)-pd(wkStart(t)))/6048e5)+1;return n>=1&&n<=40?n:0}
 const wkLabel=s=>wkNo(s)?`第 ${wkNo(s)} 週`:`${fmt(s).slice(5)} 當週`,wkEn=s=>wkNo(s)?`WEEK ${wkNo(s)}`:"WEEK";
-/* 列出的週：從開學那一週（第 1 週，開學日沒設或還沒到就不補）一路到這一週，每週一張（沒有完成紀錄也在，進去可以補每週報告）；加上有完成紀錄、有每週報告的週（開學前的也留著）；週五起再加下一週那張（repWeek：這一週做的事是下一週開會用的，報告先在那裡生成）。全在前端用既有資料算，不多讀 */
-function doneWeeks(items){const m=new Map();items.forEach(x=>{const w=wkStart(x.d);if(!m.has(w))m.set(w,[]);m.get(w).push(x)});const t=termCfg().termStart||CFG.term.start,cur=wkStart(today());for(let w=t&&t<=today()?wkStart(t):cur,n=0;w<=cur&&n<60;w=addDays(w,7),n++)if(!m.has(w))m.set(w,[]);[...state.weeks.map(x=>x.date).filter(Boolean),today(),repWeek()].forEach(d=>{const w=wkStart(d);if(!m.has(w))m.set(w,[])});return [...m].sort((a,b)=>b[0].localeCompare(a[0]))}
+/* 列出的週：從開學那一週（第 1 週，開學日沒設或還沒到就不補）一路到這一週，每週一張（沒有完成紀錄也在，進去可以補每週報告）；加上有完成紀錄、有每週報告的週（開學前的也留著）；再加正在收的那一份每週報告所在的週（repWeek 往前 7 天；2026-12-14 起報告放在「做事的那一週」，下週一開會用）。全在前端用既有資料算，不多讀 */
+function doneWeeks(items){const m=new Map();items.forEach(x=>{const w=wkStart(x.d);if(!m.has(w))m.set(w,[]);m.get(w).push(x)});const t=termCfg().termStart||CFG.term.start,cur=wkStart(today());for(let w=t&&t<=today()?wkStart(t):cur,n=0;w<=cur&&n<60;w=addDays(w,7),n++)if(!m.has(w))m.set(w,[]);[...state.weeks.filter(x=>x.date).map(x=>addDays(wkKey(x),-7)),today(),addDays(repWeek(),-7)].forEach(d=>{const w=wkStart(d);if(!m.has(w))m.set(w,[])});return [...m].sort((a,b)=>b[0].localeCompare(a[0]))}
 /* 進去／離開那一週（只改狀態與 Back 登記，不畫） */
 /* 手機（640px 以下，跟主頁同一條線）＝整寬疊卡，點焦點卡進那一週的獨立檢視（登記 Back）。
    電腦＝左右兩欄（2026-12-06，DievE：不要比照電腦版主頁的一排方塊，一起用卡片）：左邊 #doneRail 是同一套週疊卡（同一個引擎），右邊 #doneMD 是焦點那一週的每週報告與膠囊；

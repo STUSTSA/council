@@ -69,6 +69,7 @@ R＝讀、C＝新增、U＝修改、D＝硬刪；「部門」＝文件的 `deptI
 | `events` | R（`public`） | R | RCU（部門）；屬於卡片的 D（隨永久刪除，或同批從卡片 `timeIds` 拿掉） | 同左 | RCUD | 全會範圍、公開見第 2 節 |
 | `grants/meetingEdit` | | R | R | R | RCU | |
 | `meetingMinutes` | | | 秘書處 RCU | 秘書處 RCU | RCUD | |
+| `weekReviews`（2026-12-13） | | | R（部門自己的）；秘書處任何角色 R 全部；秘書處編輯者 CU | 同左 | RCU | 不能刪；第 5.1m 節 |
 | `attendance*` | | | 秘書處 RCU；會長室 R＋點名紀錄 CU＋場次 C | 秘書處 RCU；會長室 R＋點名紀錄 CU＋場次 C | RCUD | 07 定稿；2026-12-15 會長室可點名（名冊 `attendanceMembers` 只讀、既有場次不能改） |
 | `calendars`、`openWindows` | | R | R | R | RCU | 管理者 CU |
 | `slots` | | R（02A 修正：一般登入者不能申請預約，所以沒有 C、D） | R；隨自己的預約 C；預約批次後已拒絕／取消時 D | 同左 | R | 管理者隨私人忙碌 C；**任何人都不能單獨刪除有效預約或私人忙碌的鎖**；任何人都不能 U（[booking.md](booking.md) 第 4 節） |
@@ -340,7 +341,7 @@ D1 時規則沒有改（02D 審查加了文件 ID 限制，第 5.1e 節）；網
 | 集合 | 檢查 |
 |---|---|
 | `issues` | `title` ≤ 500 字；`start`／`end`＝日期或空字串；`doneAt`＝null 或時刻；`startAt`／`endAt`＝時間戳記或 null；`cur`、`order`＝數字；`note` ≤ 20000 字；`tags`（≤ 50 個、合計 ≤ 5000 字）、`labels`、`staff`（各 ≤ 100 個、合計 ≤ 15000 字）是字串陣列；`links` ≤ 50 個；`markers` ≤ 300 筆 |
-| `weeks` | `date`＝日期或空字串；`text` ≤ 50000 字；`auto`＝布林 |
+| `weeks` | `date`＝日期或空字串；`text` ≤ 50000 字；`auto`＝布林；`skip`（2026-12-13，選填）＝字串陣列 ≤ 300 個、合計 ≤ 40000 字（沒改的舊值放行） |
 | `labels` | `name` ≤ 200 字；`kind` ≤ 20 字 |
 | `events` | `startRaw`＝空字串或時刻；`endRaw`＝null、空字串或時刻；`label`、`place` ≤ 500 字；`toIssue`＝布林；`title` ≤ 500 字；`summary` ≤ 5000 字 |
 | `cards`（在版本的規則檢查，見下） | `staff`＋`labels`＋`timeIds` 都是字串陣列，合計 ≤ 250 個、≤ 30000 字；`touched`＝日期陣列（≤ 20）；`roundAt`、`touchedAt`＝沒有、null、空字串或時刻；`issueId`、`fromEv`＝null 或 ≤ 130 字；`order`、`round`＝數字；`doneAt`、`deletedAt`＝時間戳記或 null；`deletedBy`＝null 或 ≤ 130 字 |
@@ -462,3 +463,12 @@ DievE 決定：看板內容一律公開（第 5.1j 節之二）；登入的人�
 ### 5.1l 專案權限申請（`backend/tests/rules-08-project.test.js`，PJ-01～PJ-12）
 - 跟部門申請分開：任何登入的人送 `projectRequests/{自己的 UID}`；活動部部長或總管理員審（不能審自己）。核准＝同一批把 `projectGrants/{UID}` 寫成 `active: true`，撤銷＝同一份改 `active: false`（只有審核者）。兩個集合都有稽核連號（`auditLogs/{集合}_{UID}_{rev}`）。
 - 授權範圍：只有 `issues`（`deptId == 'events'`）的新增與修改；不能刪、不能改卡片、週報、標籤，也不改 `roles`。
+
+### 5.1m 週報的秘書處已閱（2026-12-13，`backend/tests/rules-week-review.test.js`，WR-01～WR-08）
+- 使用者（DievE 12/13）：「每周報告上方會有一個系統紀錄好的版本 然後會顯示秘書處批閱狀態」。秘書處在會議資料編輯欄按「已閱」，部門在每週報告上面看到「秘書處已閱」。
+- 新集合 `weekReviews/{部門}_{週一}`（欄位見 data-model.md）。另開一個集合、不寫在 `weeks` 裡：部門自己存週報（`weeks` 整份覆寫）不會蓋掉秘書處的已閱，秘書處也不必拿到改別部門週報的權限。
+- 寫：只有秘書處編輯者以上（`isEditor('secretariat')`）與總管理員能建、能改；文件 ID 一定是 `deptId + '_' + week`、`week` 是日期、`deptId` 在部門名單、`seen` 是布林、`sig` 小寫英數 ≤ 32、`name` ≤ 40、`at` 是伺服器時間、`by` 是自己、不能多欄位；改的時候 `deptId`、`week` 不能變；**不能刪**（取消已閱＝`seen: false`）。部門自己、秘書處部員、會長室、沒有角色的人都不能寫。
+- 讀：秘書處任何角色與總管理員讀全部（會議資料要一次看所有部門，用 `week ==` 單欄位查詢，不用新索引）；部門有角色的人只讀自己部門的（`get` 看文件 ID 開頭的部門，所以還沒有的那一份也讀得到「不存在」；`list` 要帶 `deptId ==` 自己的部門）；別的部門、沒有角色、沒登入都讀不到。
+- `weeks` 多收選填的 `skip`（見第 5.1i 節的表）。網頁存 `weeks` 是整份覆寫，關掉的全部開回來時欄位會真的拿掉。
+- **規則要使用者在 Firebase 主控台發布才生效**；沒發布前：秘書處按已閱會被拒（畫面換回去並跳錯誤訊息）、部門讀不到狀態（只顯示「秘書處還沒看」，不報錯）、部門關掉「這週做完的事」某一項存檔會被拒。
+

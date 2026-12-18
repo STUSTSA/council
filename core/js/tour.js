@@ -38,8 +38,8 @@ const TOUR_STEPS=[
    done:()=>!kp&&!editing&&!!tourEv(TR.mine)&&(!tourPhone()||!lvOpen)},
   {txt:()=>"這樣就存好了。每次編輯完、離開卡片，系統會自己儲存，不用按儲存（練習中不會真的存）",
    at:()=>tourPill(TR.mine),next:"下一步"},
-  /* 4 報告：這週開會要講的事標「報告」（每週報告會列進去，每週三自動失效） */
-  {txt:()=>lvOpen===TR.mine?"這週開會要報告的事，要標記「報告」：按框起來的「報告」":`這週開會要報告的事，要標記「報告」：先點開「${TOUR_NAME}」`,
+  /* 4 報告：這週有更新的卡片自動進每週報告（2026-12-14 起）；沒更新但開會想講的標「報告」（下週一 10:00 截止後自動失效） */
+  {txt:()=>lvOpen===TR.mine?"這週有更新的卡片會自動進每週報告。沒更新、開會也想講的，按框起來的「報告」":`這週有更新的卡片會自動進每週報告。沒更新、開會也想講的要標「報告」：先點開「${TOUR_NAME}」`,
    at:()=>lvOpen===TR.mine?$(".lc [data-evrep]")||tourPill(TR.mine):tourPill(TR.mine),
    done:()=>{const ev=tourEv(TR.mine);return !!ev&&reportOn(ev)}},
   {txt:()=>lvOpen&&tourPhone()?"標好了，右邊會出現紅字「報告」。先按左上角的返回，回到清單":`事情做完了：${tourCoarse()?"長按":"按住"}「${TOUR_NAME}」，拖到右上角＝完成`,
@@ -57,8 +57,8 @@ const TOUR_STEPS=[
    skip:()=>!WKPHONE.matches,
    at:()=>document.querySelector(`#doneList .hm-wc[data-week="${tourWeek()}"]`),
    done:()=>doneWeek===tourWeek()},
-  {txt:()=>"這一週完成的事都在這裡，剛剛那張也在。"+(repWeek()===tourWeek()?"這一週的每週報告也自動把它寫進去了，不用按生成":"它也自動寫進最上面那一週的每週報告（下週開會用），不用按生成"),
-   in:()=>{if(!WKPHONE.matches&&doneWeek!==tourWeek())doneWeekShow(tourWeek())},   /* 電腦：右邊換到這一週（週五起最上面是下一週） */
+  {txt:()=>"這一週完成的事都在這裡，剛剛那張也在。"+(addDays(repWeek(),-7)===tourWeek()?"上面的每週報告也自動把它寫進去了（下週一開會用），不用自己寫":"它也自動寫進每週報告了，不用自己寫"),
+   in:()=>{if(!WKPHONE.matches&&doneWeek!==tourWeek())doneWeekShow(tourWeek())},   /* 電腦：右邊換到這一週 */
    at:()=>document.querySelector(`#doneList [data-done="${CSS.escape(TR.mine)}"]`)||document.querySelector("#doneList .wk-rep"),next:"結束練習"},
 ];
 const tourBox=()=>{let t=$("#tour");if(!t){document.body.insertAdjacentHTML("beforeend",`<div class="tour" id="tour" role="status" hidden><p class="tour-t"></p><div class="tour-bar"><span class="tour-n num"></span><button type="button" class="tour-skip" data-tourskip></button><button type="button" class="tour-go" data-tournext></button></div></div>`);t=$("#tour")}return t};

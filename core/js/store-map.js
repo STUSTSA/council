@@ -37,6 +37,10 @@
   const fromStaff = (dept, s) => typeof s === "string" && s.startsWith(`legacy:${dept}__`) ? s.slice(`legacy:${dept}__`.length) : s;
   const clean = o => { Object.keys(o).forEach(k => o[k] === undefined && delete o[k]); return o; };
   const copy = v => v == null ? v : JSON.parse(JSON.stringify(v));
+  /* 週報的 skip（2026-12-13）：系統整理的週報裡部門拿掉的「這週做完的事」（"i:議題ID"／"e:卡片ID"，畫面上的 ID）。只收沒有換行的字串、最多 300 項（規則 weeks 的 textList）；
+     空的就不寫這個欄位（舊的週報文件照舊沒有） */
+  const skipOf = w => { const a = Array.isArray(w && w.skip) ? w.skip.filter(x => typeof x === "string" && x && !/[\r\n]/.test(x)).slice(0, 300) : [];
+    return a.length ? { skip: a } : {}; };
 
   /* ===== 日期、時刻與型別的整理（讀進畫面前的共同入口） =====
      日期只收 "YYYY-MM-DD"、月份只收 "YYYY-MM"、時刻只收 "YYYY-MM-DD" 或 "YYYY-MM-DD[T 空白]HH:MM[:SS]"（跟 parseTaipei 同一組格式；規則 firestore.rules 的 dayStr／whenStr 也是）。
@@ -52,7 +56,7 @@
     const text = (o, k) => { if (o[k] != null && typeof o[k] !== "string") o[k] = typeof o[k] === "number" ? String(o[k]) : ""; };
     const rows = (o, k) => { if (o[k] != null) o[k] = Array.isArray(o[k]) ? o[k].filter(x => x && typeof x === "object" && !Array.isArray(x)) : []; return o[k] || []; };
     const texts = (o, k) => { if (o[k] != null) o[k] = Array.isArray(o[k]) ? o[k].filter(x => typeof x === "string") : []; };
-    rows(s, "weeks").forEach(w => { fix(w, "date", isDay, ""); text(w, "text"); });
+    rows(s, "weeks").forEach(w => { fix(w, "date", isDay, ""); text(w, "text"); texts(w, "skip"); });
     rows(s, "issues").forEach(i => {
       text(i, "title"); text(i, "note"); fix(i, "start", isDay, ""); fix(i, "end", isDay, ""); fix(i, "doneAt", isWhen, null);
       fix(i, "cur", v => typeof v === "number" && Number.isFinite(v), 0);
@@ -193,7 +197,7 @@
     });
 
     (state.weeks || []).forEach(w => add("weeks", `weeks/${nid(dept, w.id)}`, {
-      deptId: dept, date: w.date || "", text: String(w.text || ""), auto: !!w.auto, createdAt: NOW, importBatch: B, ...stamp }));
+      deptId: dept, date: w.date || "", text: String(w.text || ""), auto: !!w.auto, ...skipOf(w), createdAt: NOW, importBatch: B, ...stamp }));
 
     (state.events || []).forEach((e, k) => {
       const id = nid(dept, e.id), desc = String(e.desc || "");
@@ -292,7 +296,7 @@
       note: i.note, tags: copy(arr(i.tags)), labels: arr(i.labels).map(x => oid(dept, x)), links: linksIn(i.links),
       staff: arr(i.staff).map(x => fromStaff(dept, x)), doneAt: i.doneAt || null,
       markers: objs(i.markers).map(m => clean({ ...copy(m), color: HEX.test(m.color) ? m.color : undefined, evId: m.evId ? oid(dept, m.evId) : m.evId, tmId: m.tmId ? oid(dept, m.tmId) : m.tmId })) }));
-    s.weeks = (src.weeks || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1)).map(w => clean({ id: oid(dept, w.id), date: w.date, text: w.text, auto: w.auto || undefined }));
+    s.weeks = (src.weeks || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1)).map(w => clean({ id: oid(dept, w.id), date: w.date, text: w.text, auto: w.auto || undefined, skip: skipOf(w).skip }));
     const evByCard = {};
     (src.events || []).forEach(e => { if (e.cardId) (evByCard[e.cardId] = evByCard[e.cardId] || []).push(e); });
     s.events = (src.cards || []).filter(c => c.state === "open" || c.state === "done").sort(byOrder).map(c => {
@@ -343,7 +347,7 @@
         doneAt: i.doneAt || null, order: iord[k], ...(i.icon ? { icon: String(i.icon) } : {}), ...keep(R.issues.get(id), ["importBatch"]) }); });   /* icon：活動專案的圖示（選填；沒有就不寫這個欄位） */
 
     (s.weeks || []).forEach(w => { const id = nid(dept, w.id), r = R.weeks.get(id);
-      out.weeks[id] = clean({ deptId: dept, date: w.date || "", text: String(w.text || ""), auto: !!w.auto,
+      out.weeks[id] = clean({ deptId: dept, date: w.date || "", text: String(w.text || ""), auto: !!w.auto, ...skipOf(w),
         ...(r ? keep(r, ["createdAt", "importBatch"]) : { createdAt: NOW }) }); });
 
     const evIds = (s.events || []).map(e => nid(dept, e.id)), cord = ordered(evIds, R.cards);

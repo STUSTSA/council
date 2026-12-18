@@ -122,6 +122,10 @@
 
 ### `weeks/{id}`：週報
 `deptId`、`date`、`text`、`auto`、`createdAt`、`updatedBy`。
+2026-12-13：多一個選填的 `skip`（字串陣列，≤ 300 個、合計 ≤ 40000 字）：系統整理的週報裡部門關掉的「這週做完的事」（`i:議題ID`／`e:卡片ID`），沒有關掉任何一項就沒有這個欄位。
+
+### `weekReviews/{部門}_{週一}`：週報的秘書處已閱（2026-12-13）
+`deptId`、`week`（那一輪的週一，跟 `weeks.date` 同一週）、`seen`（布林；取消已閱＝改成 false，不刪）、`sig`（秘書處看的那一版週報的摘要，小寫英數 ≤ 32）、`name`（按的人的名字 ≤ 40）、`at`（伺服器時間）、`by`（UID）。權限見 permissions.md 第 5.1m 節。
 
 ### `labels/{id}`：人事時地物標籤
 `deptId`、`kind`、`name`。

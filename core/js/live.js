@@ -163,7 +163,7 @@ function renderEvents(){
   /* 原位更新（morph.js）：沒變的膠囊、正在打字的欄位都是同一個節點，焦點、捲動、正在播的動畫都留著。新增鈕是右下角的浮動圓鈕（nav.js 的 fabSync） */
   /* 會長收藏的別的部門的即時回報（收藏那一頁）：名稱右邊寫部門；點了跟自己的卡片一樣打開，但唯讀（lcFavHTML） */
   const fav=favs.map(x=>{const key=fvKey(x),on=key===fvOpen;return `<button type="button" class="cp fav-cp${split&&on?" sel":""}${!wide&&on?" away":""}" data-cp="${esc(key)}" data-st="${esc(evStatus(x.e))}"${split&&on?' aria-current="true"':""}><span class="live-dot" aria-hidden="true"></span><b>${esc(evName(x.e))}</b><span class="cp-d">${esc(deptName(x.dept))}</span></button>`}).join("");
-  morphTo($("#events"),live.length||fav?`<div class="cps">${rep.map(cp).join("")}${rep.length&&rest.length?'<span class="sepr" aria-hidden="true"></span>':""}${rest.map(cp).join("")}${fav}</div>`:`<p class="empty">${fvw?"目前沒有收藏的即時回報。":"目前沒有即時回報。"}</p>`);
+  morphTo($("#events"),(fvw?"":wrLiveHTML())+(live.length||fav?`<div class="cps">${rep.map(cp).join("")}${rep.length&&rest.length?'<span class="sepr" aria-hidden="true"></span>':""}${rest.map(cp).join("")}${fav}</div>`:`<p class="empty">${fvw?"目前沒有收藏的即時回報。":"目前沒有即時回報。"}</p>`));
   if(split){morphTo(pane,fv?lcFavHTML(fv,{ids:fids}):lcLiveHTML(live.find(e=>e.id===lvOpen),{k:"live",ids}));pane.hidden=false}else{pane.textContent="";pane.hidden=true}
   document.body.classList.toggle("lc-lock",split&&editing&&!!kp);   /* 寬螢幕編輯中：鎖住整頁捲動（卡片內容自己捲） */
   lvDrag.check();lcFullSync();Anim.syncPings();fabSync();
