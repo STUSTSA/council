@@ -100,19 +100,15 @@ for(const [name,w,h,touch] of [['m',412,880,true],['d',1366,768,false]]){
   await p.screenshot({path:`${OUT}/${name}_done.png`});
   await p.goBack();await p.waitForTimeout(600);
 
-  /* 6 每週報告（自動更新）：沒有「生成」；勾一項報告就跟著變；編輯後不再自動更新；改回自動更新 */
+  /* 6 每週報告（自動更新）：沒有「生成」、沒有「編輯」（2026-12-19）；勾一項報告就跟著變，看到就做完 */
   await p.click(host+' [data-gdl=weekly]');await p.waitForTimeout(400);await p.click('[data-gdmode=practice]');await p.waitForTimeout(400);
   ok(await p.locator('.gd-in [data-gd=gen]').count()===0,name+' 每週報告：畫面上沒有「生成」');
   await tap('[data-gd=open]');await tap('.gd-ck >> nth=1');await tap('[data-gd=close]');
-  ok((await tip(p)).includes('練習 2／4'),name+' 每週報告：勾一項、回上一頁');
+  ok((await tip(p)).includes('練習 2／2'),name+' 每週報告：勾一項、回上一頁');
   await tap('[data-gd=tab-done]');await tap('[data-gd=rep]');
   ok(await p.locator('.gd-in .gd-autotag').count()===1&&(await p.locator('.gd-in .gd-rtext .hl').allTextContents()).join('').includes('發給各班代表'),name+' 每週報告：寫著自動更新，剛勾的已經列進去');
   await p.screenshot({path:`${OUT}/${name}_weekly.png`});
-  await tap('[data-gd=edit]');await p.fill('.gd-in [data-gdin=wtext]','<img src=x onerror=window.__y=1>自己寫的');await tap('[data-gd=e-ok]');
-  ok(await p.locator('.gd-in .gd-autotag').count()===0&&await p.locator('.gd-in [data-gd=auto]').count()===1&&await p.locator('.gd-in img').count()===0&&!(await p.evaluate(()=>window.__y)),name+' 每週報告：編輯存檔後不再寫自動更新、出現「改回自動更新」，HTML 只當文字');
-  await p.screenshot({path:`${OUT}/${name}_weekly_man.png`});
-  await tap('[data-gd=auto]');
-  ok(await p.locator('.gd-in .gd-autotag').count()===1&&(await tip(p)).includes('練習完成'),name+' 每週報告：改回自動更新，教學做完');
+  ok(await p.locator('.gd-in [data-gd=edit]').count()===0&&await p.locator('.gd-in [data-gd=auto]').count()===0&&(await tip(p)).includes('練習完成'),name+' 每週報告：沒有「編輯」「改回自動更新」，看到報告就做完');
   await p.goBack();await p.waitForTimeout(600);
 
   /* 7 工作報告 */

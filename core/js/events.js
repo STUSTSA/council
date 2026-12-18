@@ -12,25 +12,12 @@ document.addEventListener("click",async e=>{
   if(t.closest("[data-edcancel]")){cancelEdit();return}
   if(t.closest("[data-edsave]")){if(!fldCommitOpen())return;await saveFlow();return}   /* 還開著的那一欄先存回（填錯就停在原欄） */
   if(t.closest("[data-copyweek]")){const bt=t.closest("[data-copyweek]"),wkEl=t.closest("[data-week]");const w=wkEl.hasAttribute("data-weekauto")&&canEdit()?weekLive():state.weeks.find(x=>x.id===wkEl.dataset.week);copyText(w.text);bt.classList.add("copied");bt.innerHTML="已複製"+ico("check","sm");clearTimeout(bt._t);bt._t=setTimeout(()=>{bt.classList.remove("copied");bt.textContent="複製文字"},1500);return}
-  /* 每週報告（完成紀錄的週頁，views.js 的 repHTML）：登入就能新增、修改、刪除，按確定直接儲存（沒有編輯階段） */
-  if(t.closest("[data-addweek],[data-editweek],[data-delweek],[data-autoweek]")&&!canEdit())return;
-  /* 自動更新的每週報告（views.js 的 repHTML、weekly.js 的 weekAutoSync）：按「編輯」存檔＝改成照自己寫的（auto:false），「改回自動更新」＝變回自動 */
-  if(t.closest("[data-editweek]")&&t.closest("[data-weekauto]")){
-    const w=state.weeks.find(x=>x.id===t.closest("[data-week]").dataset.week);
-    const v=await ask("調整每週報告",[{name:"text",label:"內容",type:"textarea",value:weekLive().text}],{wide:true,note:"存了之後，這一週的報告就照這裡寫的，不再自動更新；想恢復可以按「改回自動更新」。"});
-    if(v&&v.text)await settingSave(()=>{if(w)Object.assign(w,{text:v.text,auto:false});else{const nw={id:uid("wauto"),date:repWeek(),text:v.text,auto:false};state.weeks.push(nw);(openWeeks=openWeeks||new Set()).add(nw.id)}},"已儲存每週報告");return}
+  /* 每週報告（完成紀錄的週頁，views.js 的 repHTML）：只走自動產生（weekly.js 的 weekAutoSync），2026-12-19 起沒有手動編輯、新增（DievE）。
+     以前手動調整過的這一週報告：「改回自動更新」＝變回自動；刪除只有部門管理員與總管理員（規則要求同批寫刪除紀錄，02D D-d） */
+  if(t.closest("[data-delweek],[data-autoweek]")&&!canEdit())return;
   if(t.closest("[data-autoweek]")){const mon=repWeek();await settingSave(()=>{state.weeks.forEach(x=>{if(x.date&&wkStart(x.date)===mon&&String(x.id).startsWith("wauto"))x.auto=true})},"已改回自動更新");return}
-  if(t.closest("[data-delweek],[data-deldone],[data-delissue]")&&!fsDelOk())return;   /* firestore 模式：議題、週報只有部門管理員與總管理員能刪（規則要求同批寫刪除紀錄，02D D-d） */
-  const aw=t.closest("[data-addweek]");
-  if(aw){
-    const last=[...state.weeks].sort((a,b)=>b.date.localeCompare(a.date))[0];
-    const v=await ask("新增每週報告",[{name:"date",label:"日期",type:"date",value:wkStart(today())===aw.dataset.addweek?today():aw.dataset.addweek>today()?aw.dataset.addweek:addDays(aw.dataset.addweek,6)},{name:"text",label:"內容",type:"textarea",value:last?last.text:""}],{wide:true});
-    if(v&&v.text)await settingSave(()=>{const nw={id:uid("w"),date:v.date||today(),text:v.text};state.weeks.push(nw);newWeekId=nw.id;(openWeeks=openWeeks||new Set()).add(nw.id);setTimeout(()=>{newWeekId=null},1500);snapshotBase(v.date||today())},"已新增每週報告");return}
-
+  if(t.closest("[data-delweek],[data-deldone],[data-delissue]")&&!fsDelOk())return;
   const wk=t.closest("[data-week]");
-  if(wk&&t.closest("[data-editweek]")){const w=state.weeks.find(x=>x.id===wk.dataset.week);
-    const v=await ask("編輯每週報告",[{name:"date",label:"日期",type:"date",value:w.date},{name:"text",label:"內容",type:"textarea",value:w.text}],{wide:true,danger:fsDelOk()?"刪除此週":undefined});
-    if(v)await settingSave(()=>{if(v==="delete")state.weeks=state.weeks.filter(x=>x!==w);else Object.assign(w,{date:v.date||w.date,text:v.text},wkLive(w)?{auto:false}:{})},v==="delete"?"已刪除每週報告":"已更新每週報告");return}
   if(wk&&t.closest("[data-delweek]")){e.preventDefault();const w=state.weeks.find(x=>x.id===wk.dataset.week);const v=await ask(`刪除 ${fmt(w.date)} 的每週報告？`,[],{danger:"刪除"});if(v==="delete")await settingSave(()=>{state.weeks=state.weeks.filter(x=>x!==w)},"已刪除每週報告");return}
 
   /* small events（即時回報） */
