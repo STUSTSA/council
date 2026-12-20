@@ -60,7 +60,8 @@ function renderHero(){
   if(!nb.querySelector(".ico"))nb.insertAdjacentHTML("afterbegin",ico("bell","solo"));
   if(roView&&!deptCan())roView=false;   /* 登出、權限被撤掉：唯讀檢視跟著結束 */
   Anim.toggle($("#dhRo"),deptRO(),{collapse:true});
-  Anim.toggle(eye,deptCan());eye.setAttribute("aria-pressed",String(roView));eye.classList.toggle("on",roView);
+  Anim.toggle(eye,deptCan()&&!isOffline());eye.setAttribute("aria-pressed",String(roView));eye.classList.toggle("on",roView);
+  /* 離線時整頁本來就唯讀，眼睛鈕（唯讀檢視）沒有作用，收起來讓「離線中」不把部門名稱擠成一個字 */
   Anim.toggle(nb,!deptRO(),{collapse:true});   /* 鈴鐺從寬度收到 0，眼睛鈕跟著排版滑過去（Anim.toggle 的 collapse） */
   if(notiOpen&&deptRO())closeNoti(true);   /* 通知與行事曆那一頁開著時變成唯讀（唯讀檢視、權限被撤）：直接回原分頁（notify.js） */
   if(setOpen&&roView)closeSettings(true);   /* 設定開著時按眼睛鈕（ui-09 起設定是部門內的一頁，標題列按得到）：唯讀檢視沒有設定鍵，設定直接收起（面板裡改到一半的照離開處理） */

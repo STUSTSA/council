@@ -33,8 +33,8 @@
 /* 粉彩（pastel） */
 [data-pal="pastel"]{--bg:#f6f5fa;--blk:#fff;--blk2:#d8dfe9;--ink:#212121;--muted:#6c6f78;--hair:#e1e2ea;--acc:#eff0a3;--acc-ink:#212121;--acc2:#212121;--acc2-ink:#fff;--pri:#212121;--pri-ink:#fff;--ok:#5f9b6b;--late:#d8412f;--ok-ink:#212121}
 [data-theme="dark"][data-pal="pastel"],[data-theme="dark"] [data-pal="pastel"]{--bg:#111113;--blk:#1b1b1f;--blk2:#292c33;--ink:#f6f5fa;--muted:#9a9ca6;--hair:#2d2f37;--acc:#eff0a3;--acc-ink:#1a1a1a;--acc2:#f6f5fa;--acc2-ink:#111113;--pri:#f6f5fa;--pri-ink:#1b1b1f;--ok:#8fcf9a;--late:#ff6a58;--ok-ink:#111113}
-/* 柔光（neu） */
-[data-pal="neu"]{--bg:#ececee;--blk:#f1f1f3;--blk2:#e2e2e6;--ink:#37373b;--muted:#85858c;--hair:#dcdce1;--acc:#ffc94d;--acc-ink:#3a2a00;--acc2:#ff9f43;--acc2-ink:#fff;--pri:#ffc94d;--pri-ink:#3a2a00;--ok:#2f9d62;--late:#d8412f;--ok-ink:#212123;--blk-sh:7px 7px 16px rgba(120,120,135,.22), -7px -7px 16px rgba(255,255,255,.95);--sh-pad:24px}
+/* 柔光（neu）：淺色的次要字 --muted 原本 #85858c，在分段切換底色上對比只有 2.8，2026-12-21 加深到 #707077（約 3.8，跟其他主題同一級） */
+[data-pal="neu"]{--bg:#ececee;--blk:#f1f1f3;--blk2:#e2e2e6;--ink:#37373b;--muted:#707077;--hair:#dcdce1;--acc:#ffc94d;--acc-ink:#3a2a00;--acc2:#ff9f43;--acc2-ink:#fff;--pri:#ffc94d;--pri-ink:#3a2a00;--ok:#2f9d62;--late:#d8412f;--ok-ink:#212123;--blk-sh:7px 7px 16px rgba(120,120,135,.22), -7px -7px 16px rgba(255,255,255,.95);--sh-pad:24px}
 [data-theme="dark"][data-pal="neu"],[data-theme="dark"] [data-pal="neu"]{--bg:#232429;--blk:#27282e;--blk2:#31333a;--ink:#ececf0;--muted:#9698a2;--hair:#34363e;--acc:#ffc94d;--acc-ink:#2a1e00;--acc2:#ff9f43;--acc2-ink:#1c1c20;--pri:#ffc94d;--pri-ink:#2a1e00;--ok:#58d48c;--late:#ff6a58;--ok-ink:#232429;--blk-sh:7px 7px 16px rgba(0,0,0,.42), -6px -6px 14px rgba(255,255,255,.045)}
 /* 暖陽（sun） */
 [data-pal="sun"]{--bg:#efedea;--blk:#fff;--blk2:#e3ded7;--ink:#1f1f1f;--muted:#7d7466;--hair:#dedad3;--acc:#fdb92e;--acc-ink:#1f1f1f;--acc2:#7a4a3e;--acc2-ink:#fff;--pri:#fdb92e;--pri-ink:#1f1f1f;--ok:#7f9a34;--late:#d8412f;--ok-ink:#1f1f1f}
