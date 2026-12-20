@@ -881,7 +881,7 @@ a.doc-pill:active{scale:.96}
 .gantt{overflow-x:auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-color:var(--hair)}
 .g-row{display:grid;grid-template-columns:170px 1fr;transition:background-color .2s,opacity .2s}   /* 不畫格線（每一列的時程條本身就分得出每一列） */
 .g-name{position:sticky;left:0;padding:calc(8px + var(--g-pt,0px)) 10px var(--g-pb,8px) 0;font-size:13.5px;font-weight:500;line-height:1.35;display:flex;flex-direction:column;justify-content:center;z-index:6;background:var(--surface)}
-.g-name a{color:var(--ink);text-decoration:none}
+.g-name a{color:var(--ink);text-decoration:none;overflow-wrap:anywhere}   /* 很長、沒有空格的名稱（英數、網址）在名稱欄裡折行，不跨到右邊的時程條上 */
 /* 名稱跟時程條上下置中：條不在列的正中（上方要留註記標籤的位置），layoutTrack 量好條的中線，把名稱的上內距加大（--g-pt）補上，下內距 --g-pb 歸零；表頭「議題」（.g-nh）跟月份標籤同一條中線 */
 .g-nh{justify-content:flex-start;padding-top:5px;padding-bottom:0;line-height:19px;font-weight:400}
 .g-name a:hover{text-decoration:underline}
