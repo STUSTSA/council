@@ -2612,7 +2612,7 @@ body.ag-open{overflow:hidden}
 .rpt-gap{position:absolute;left:-2px;right:-2px;height:28px;background:color-mix(in srgb,var(--ink) 12%,var(--bg));box-shadow:inset 0 9px 12px -10px rgba(0,0,0,.45),inset 0 -9px 12px -10px rgba(0,0,0,.45)/* 例外：陰影黑 */;pointer-events:none;z-index:2}
 .rpt-pg{position:absolute;left:calc(100% + 14px);padding:2px 10px;border-radius:999px;border:1px solid var(--hair);background:var(--bg);color:var(--muted);font-size:11px;letter-spacing:.06em;white-space:nowrap;pointer-events:none;animation:fadeIn .3s both}
 @media (max-width:999px){.rpt-pg{left:auto;right:10px;margin-top:8px;background:var(--blk);border-color:var(--hair);color:var(--muted)}}   /* 紙張外面放不下：放在紙裡右上角 */
-.rpt-fit.is-fit .rpt-pg{left:10px;right:auto;scale:calc(1 / var(--rpt-k));transform-origin:0 0}   /* 整張縮小時：反向放大回原本大小，放紙張左上角（右上角有章節工具、封面日期） */
+.rpt-fit.is-fit .rpt-pg{left:10px;right:auto;margin-top:calc(-11px / var(--rpt-k));scale:calc(1 / var(--rpt-k));transform-origin:0 0}   /* 整張縮小時：反向放大回原本大小，放紙張左上角、騎在紙的上緣（右上角有章節工具、封面日期；12/6 起封面左上角有部門標誌，放在紙裡會壓到） */
 /* --- 列印用的強制換頁與頁碼（rptPaginate(true)，只在列印前加上）：斷點那一塊 .rpt-brk 從新的一頁開始、上邊界歸零（#rptOv 讓它蓋過各元件自己的上邊界）；
    每頁內文最後 .rpt-fill 補到 267mm，接著 .rpt-foot 在內文底下的 10mm 畫「第 N 頁／共 M 頁」（@page 下邊界 6mm＋10mm＝原本的 16mm）。螢幕上不顯示 --- */
 #rptOv .rpt-brk{margin-top:0}
@@ -2665,6 +2665,7 @@ body.ag-open{overflow:hidden}
 /* 封面樣式鈕：放在封面下面那一條紙間空隙，滑過封面才出現（手機一直顯示），不印 */
 .rpt-cover .cv-tools{top:calc(100% + 1px);bottom:auto;right:50%;transform:translateX(50%)}
 .rpt-cover:is(:hover,:focus-within) .cv-tools{opacity:1;pointer-events:auto}
+.rpt-fit.is-fit .rpt-cover .cv-tools{top:auto;bottom:8px;transform-origin:50% 100%}   /* 整張縮小時：放大回原本大小的封面樣式鈕放進封面底部中間（放在紙外會被下一頁蓋住） */
 .rpt-live{color:var(--ink);text-decoration:none;word-break:break-all}   /* 回到線上看板的連結（PDF 裡仍可點；網址照印，紙本也能照打） */
 /* --- 目錄：英文小字＋「目錄」，下面每章一列：細體大數字、章名、羅馬數字，列與列之間細線（參考樓層導覽卡） --- */
 .rpt-paper h2{display:flex;align-items:center;gap:12px;margin:0;padding:0;font-weight:500;font-size:16px;letter-spacing:.1em;flex:1;min-width:180px;white-space:nowrap}   /* 白紙上的標題（目錄、章節名稱；後面的 .toc-h h2、.rpt-ch-h h2 再各自改大小，所以這條要寫在它們前面）。ui-09 以前是全站 h2 的樣式，區塊標題改成 .sec-h 後留給白紙用 */
