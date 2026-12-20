@@ -122,7 +122,7 @@ const sprSnap=(s,x)=>{s.x=s.t=x;s.v=0};
 /* ---------- 液態分段切換 LiquidSeg（2026-11-05） ----------
    跟底部工具列（nav.js）同一套：毛玻璃底（.glass）、實心鏡片、鏡片底下那一格反白（.lit，跟著鏡片走不是跟著選取）。
    物理參數照工具列（Convx）：按下鏡片放大 78/56（主軸 .6／250、側軸 .7／250）、移動時依速度沿主軸拉伸、
-   整列按下時放大、拖曳時整列跟著偏最多 4px、白光（--hp／--hx）；只有按在鏡片那一格才能拖，放開吸到最近的一格；
+   整列按下時放大、拖曳時整列跟著偏最多 4px；只有按在鏡片那一格才能拖，放開吸到最近的一格；
    點別格＝按下 → 移過去 → 接近目標或 400ms 後放開。
    用法：new LiquidSeg(box,{onPick:k=>…})；box 裡放 <span class="lseg-lens"> 和一排 button[data-k]（role="tab"）；
    程式改選取用 seg.set(k)（instant＝不播動畫）；這排會被移除時呼叫 seg.destroy()。只有橫向（要直向時照 nav.js 的 isRail 加）。spring／sprStep 在本檔上面。 */
@@ -162,7 +162,7 @@ class LiquidSeg{
     const lit=Math.round(c(s.val.x,0,n-1));this.btns().forEach((b,j)=>b.classList.toggle("lit",j===lit));
     const len=this.box.offsetWidth||1,fr=c(s.off.x/len,-1,1),ease=1-Math.pow(1-Math.abs(fr),2),po=4*Math.sign(fr)*ease,p=s.press.x;
     this.box.style.transform=po?`translateX(${po.toFixed(2)}px)`:"";this.box.style.scale=p>.0005?(1+12/len*p).toFixed(4):"";
-    this.box.style.setProperty("--ts",(1+.12*p).toFixed(4));this.box.style.setProperty("--hp",s.hl.x.toFixed(4));this.box.style.setProperty("--hx",(pos+po).toFixed(1)+"px");
+    const ts=(1+.12*p).toFixed(4);if(this.ts!==ts){this.ts=ts;this.box.style.setProperty("--ts",ts)}   /* 值有變才寫：自訂屬性一寫，整排的樣式都要重算（跟 nav.js 工具列同一個做法） */
   }
   loop(now){
     const s=this.s,all=Object.values(s),dt=Math.min(1/30,Math.max(1/240,(now-(this.last||now))/1000||1/60));this.last=now;
