@@ -1820,7 +1820,7 @@ body.set-open #pageMain{overflow:hidden}
 .acct-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .acct-chip{font-size:12px;line-height:1;padding:6px 10px 4px;border-radius:999px;border:1px solid var(--hair);color:var(--ink)}
 .acct-chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.acct-person{display:grid;gap:2px}
+.acct-person{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}   /* 名稱、信箱很長（沒有空白）時在卡片裡換行，不把整頁撐寬 */
 /* 帳號頁最上面：名稱、信箱、角色膠囊（一塊平面色塊；設定清單的「帳號」列只寫「帳號」） */
 .acct-me{display:grid;gap:10px;padding:18px 20px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh)}
 .acct-me .acct-chips{margin-top:0}
@@ -1836,7 +1836,7 @@ body.set-open #pageMain{overflow:hidden}
 .acct-sub{margin:18px 4px 0;font-size:13px;font-weight:500;letter-spacing:.08em;color:var(--muted)}   /* 人員頁「尚無權限的帳號」的小標（05） */
 /* 面板裡的一列（不是按鈕）：左邊文字、右邊小按鈕；一列一塊、留縫（.set-list） */
 .acct-line{display:flex;align-items:center;gap:10px;min-height:62px;padding:12px 20px;min-width:0;border-radius:var(--r-md);background:var(--blk);box-shadow:var(--blk-sh)}
-.acct-line>span{flex:1;min-width:0;display:grid;gap:2px}
+.acct-line>span{flex:1;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}   /* 名稱、信箱很長時在這一列裡換行，不壓到右邊的按鈕 */
 .acct-line>span b{font-weight:500;letter-spacing:.04em}
 .acct-line button.icon{flex:0 0 auto}
 .acct-acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
