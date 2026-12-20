@@ -1431,7 +1431,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 .tb-gear{width:62px;height:62px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;min-height:0;color:var(--tb-ink);-webkit-tap-highlight-color:transparent;transition:color .35s,background-color .35s}
 .tb-gear .ico{width:24px;height:24px}   /* 62 的圓鈕配 24 的圖示（同奇偶，落在整數像素） */
 #tabbar .tb-gear[hidden]{display:none}   /* 唯讀檢視時不出現（nav.js 的 renderTabbar） */
-/* 本週每週報告還沒產出（週五起，weekly.js 的 weekDotSync）：完成紀錄分頁鈕右上角一顆紅點 */
+/* 本週每週報告還沒產出（週五起，weekly.js 的 weekDotSync；2026-12-21 起這一輪已經自動排出內容就不亮）：完成紀錄分頁鈕右上角一顆紅點 */
 .tb-due{position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg);opacity:0;transform:scale(0);pointer-events:none;transition:opacity var(--mo-base) var(--mo-out),transform var(--mo-slow) var(--mo-spring)}
 #tabbar .tab.due .tb-due{opacity:1;transform:none}
 /* 有長按選單的那一格（aria-haspopup，nav.js 的 tbMenuItems：秘書處的完成紀錄、會長室的前三格）：圖示右下角一道小弧，提示這一格可以長按（2026-12-13，DievE：「太不直覺了」）。
