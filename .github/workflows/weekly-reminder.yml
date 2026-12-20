@@ -1,0 +1,45 @@
+name: weekly-reminder
+
+# 每週五更新提醒（backend/reminder/remind.js）：每天台灣時間 18:00 跑一次。
+# 只在 main（STUSTSA/council）上跑：排程本來就只跑預設分支；手動執行時選別的分支也會被下面的 if 擋掉，
+# 金鑰（Secrets 的 FIREBASE_REMINDER_KEY：只讀資料＋送推播的服務帳戶）不會被別的分支的程式拿到。
+# 只讀 repo，沒有寫入權限。暫停：repo 的 Variables 設 REMINDER_PAUSE＝1。
+on:
+  schedule:
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "試跑（只寫要提醒哪些部門，不送出）"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-reminder
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    if: github.repository == 'STUSTSA/council' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install
+        working-directory: backend
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Remind
+        working-directory: backend
+        env:
+          FIREBASE_REMINDER_KEY: ${{ secrets.FIREBASE_REMINDER_KEY }}
+          REMINDER_PAUSE: ${{ vars.REMINDER_PAUSE }}
+          REMINDER_SKIP: ${{ vars.REMINDER_SKIP || 'fruit' }}
+        run: node reminder/remind.js ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}

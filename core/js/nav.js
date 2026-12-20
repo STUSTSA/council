@@ -539,6 +539,8 @@ const SET_HUBS={
       ...(!devForget()?[]:[{k:"forget",ic:"device",t:"忘記這台裝置",off:!n,act:()=>forgetDevice()}])]},
     {head:()=>devForget()?hubSt([["記住的身分",remName()||"沒有記住身分"]]):devShow()||pwaIosSteps()?"":hubSt([["安裝","這個瀏覽器沒有提供安裝，或已經裝好了"]]),   /* GitHub 模式：這台裝置記住了誰（忘記之後即時改）；主頁點「安裝成 App」進來但沒有可以做的：寫一行狀態 */
      foot:()=>pwaIosSteps()?`<ol class="dev-steps">${PWA_IOS_STEPS.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`:""}),
+  /* 通知提醒（2026-12-21）：push.js；入口在主頁設定層 */
+  push:()=>pushHub(),
   /* 學年與開學日：只有秘書處有這一列 */
   term:()=>hubRun("學年與開學日",()=>[
     {k:"year",ic:"cap",t:"學年",flow:()=>editBoardInfo("year")},
@@ -563,9 +565,9 @@ const SET_FLOWS={
   ...SET_HUBS,
   ...ACCT_FLOWS,
 };
-/* 從主頁的設定層進來（app.js 的 ?set=）：打開設定、直接到那一頁（帳號、使用說明、安裝）；那一頁結束、沒有換去別的項目＝回主頁。
+/* 從主頁的設定層進來（app.js 的 ?set=）：打開設定、直接到那一頁（帳號、使用說明、安裝、通知提醒）；那一頁結束、沒有換去別的項目＝回主頁。
    從主頁點進來的用瀏覽器返回退回主頁那一筆（主頁的設定層還開著），不然直接開主頁的設定層 */
-const SET_SHARED=["acct","guide","device"];
+const SET_SHARED=["acct","guide","device","push"];
 async function setShared(k,fromHome){
   if(!SET_SHARED.includes(k)||!SET_FLOWS[k])return;
   if(!setOpen)await openSettings();

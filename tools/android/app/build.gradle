@@ -18,4 +18,7 @@ android {
 
 dependencies {
     implementation "androidx.browser:browser:1.8.0"
+    // 推播通知（每週五更新提醒）：Firebase Cloud Messaging。設定值在 res/values/firebase.xml（空著＝不啟用）
+    implementation platform("com.google.firebase:firebase-bom:33.7.0")
+    implementation "com.google.firebase:firebase-messaging"
 }

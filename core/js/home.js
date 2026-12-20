@@ -471,7 +471,7 @@
      三列的內容在看板的設定程式裡（account.js、guide.js、pwa.js）：點了進你的部門看板（還不知道＝權益部）、直接打開那一頁（?set=，app.js、nav.js 的 setShared），看完退回這一層。
      部門看板設定最後一列「帳號與共用設定在主頁」連到 home.html?set=1＝一開頁就打開這一層 */
   const LYS={},LBL={cal:"全會行事曆",set:"設定"};let LY=null;
-  const SET_ROWS=[["acct","people","帳號"],["guide","help","使用說明"],["device","download","安裝成 App"]];
+  const SET_ROWS=[["acct","people","帳號"],["push","bell","通知提醒"],["guide","help","使用說明"],["device","download","安裝成 App"]];   /* 通知提醒（2026-12-21）：push.js */
   const setHTML=()=>`<div class="set-list hm-set">${SET_ROWS.filter(([k])=>k!=="device"||!(pwaStandalone()||window.CouncilApp)).map(([k,ic,t])=>`<button type="button" class="set-row" data-hmset="${k}"><span class="sr-ico">${ico(ic,"solo")}</span><b class="sr-t">${t}</b>${SR_CHEV}</button>`).join("")}</div>${lookHTML(true)}`;
   function hmLayerOpen(){return !!LY}
   /* nopush：瀏覽紀錄已經有這一層（從看板退回來、這一頁重新載入）＝不再推一筆 */
