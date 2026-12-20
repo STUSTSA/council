@@ -66,7 +66,7 @@ function weekDue(t=today()){
   return !state.weeks.some(w=>w.date&&w.date>=fri);
 }
 function weekDotSync(){
-  const due=weekDue()&&!readOnly()&&!(canEdit()&&weekLive().n);   /* 2026-12-19 起報告只自動產生：這一輪已經有內容（完成紀錄那張卡已經排好）就不亮，沒有可以按的事；整週都沒有內容才亮（提醒記下這週做的事） */
+  const due=!projCur()&&weekDue()&&!readOnly()&&!(canEdit()&&weekLive().n);   /* 2026-12-19 起報告只自動產生：這一輪已經有內容（完成紀錄那張卡已經排好）就不亮，沒有可以按的事；整週都沒有內容才亮（提醒記下這週做的事）。專案頁沒有每週報告，不亮 */
   const t=document.querySelector("#tabbar [data-tab=done]");if(t){t.classList.toggle("due",due);t.setAttribute("aria-label",due?"完成紀錄（本週每週報告還沒產出）":"完成紀錄")}   /* 紅點對讀屏器的說法（03 F1 拿掉 title 後改用名稱，不是提示框） */
 }
 /* 網頁一直開著跨過週五也要冒出來：每 10 分鐘、回到這個分頁時再檢查一次 */
