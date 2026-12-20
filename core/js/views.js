@@ -79,6 +79,7 @@ function renderHero(){
    - 過去的週：存起來的那一份畫成同樣兩個清單（wkParse 認得的格式），認不得的照原文；只能看、複製。
    - 公文格式只在「複製文字」（與秘書處的會議資料）。按鈕事件在 events.js */
 function repHTML(w,flat){
+  if(projCur())return "";   /* 專案頁（活動期間的臨時區塊）只有這個專案的完成紀錄；每週報告是活動部的，在活動部自己的頁面看（2026-12-21） */
   const k=addDays(w,7),W=rpWin(k),cur=k===repWeek(),ed=cur&&canEdit();
   const rs=wkRound(k).sort((a,b)=>b.date.localeCompare(a.date)),sent=wkSent(rs),own=sent&&!wkLive(sent)?sent:null;
   const md=d=>fmt(d).slice(5);
@@ -594,12 +595,12 @@ function renderDone(){
   const wks=doneWeeks(items),phone=WKPHONE.matches,rail=$("#doneRail"),foc=doneWeek||wks[0][0];
   /* 電腦版夠寬（lvWide，同即時回報分欄的門檻）＝三欄（2026-12-06，DievE）：週疊卡｜那一週的每週報告（攤開）｜完成的卡片＋勾選項目；打開一張卡片時中間那欄讓出來，變成週疊卡｜膠囊｜詳情卡。
      不夠寬＝兩欄，報告照舊在膠囊上面 */
-  const tri=!phone&&wide,cols=rail.parentNode,repEl=$("#doneRep");
+  const tri=!phone&&wide&&!projCur(),cols=rail.parentNode,repEl=$("#doneRep");   /* 專案頁沒有每週報告：兩欄 */
   cols.classList.toggle("tri",tri);cols.classList.toggle("open",tri&&split);repEl.hidden=!tri||split;
   rail.hidden=phone;wkWeeks=wks;
   if(phone){
     rail.textContent="";
-    const week=([w,a])=>{const on=w===doneWeek;return `<section class="wks-c${on?" on":""}"><button type="button" class="wks-h" data-wk="${esc(w)}" aria-expanded="${on}" aria-label="${esc(wkLabel(w))}（${esc(wkRange(w))}），完成 ${a.length} 張"><span class="hm-tt"><i class="hm-en">${esc(wkEn(w))}</i><b class="hm-nm num">${esc(wkLabel(w))}</b><span class="wks-r num">${esc(wkRange(w))}</span></span><b class="wks-n num">${a.length}</b></button>${on?`<div class="wks-bi">${wkBody(w,a)}</div>`:""}</section>`};
+    const week=([w,a])=>{const on=w===doneWeek;return `<section class="wks-c${on?" on":""}"><button type="button" class="wks-h" data-wk="${esc(w)}" aria-expanded="${on}" aria-label="${esc(wkLabel(w))}（${esc(wkRange(w))}），完成 ${a.length} 張"><span class="hm-tt"><i class="hm-en">${esc(wkEn(w))}</i><b class="hm-nm num">${esc(wkLabel(w))}</b><span class="wks-r num">${esc(wkRange(w))}</span></span><b class="wks-n num">${a.length}</b></button>${on?`<div class="wks-bi">${wkBody(w,a)||`<p class="wk-none">這週沒有完成的項目</p>`}</div>`:""}</section>`};
     if(doneWeek){wkWalOff();morphTo($("#doneList"),`<div class="wks">${wks.filter(([w])=>w===doneWeek).map(week).join("")}</div>`)}   /* 獨立檢視：只畫那一週（原位更新） */
     else wkStack($("#doneList"),wks,Math.max(0,wks.findIndex(([w])=>w===wkFocW)));
   }else{
@@ -609,7 +610,7 @@ function renderDone(){
     wkFocW=foc;
     const a=(wks.find(([w])=>w===foc)||[0,[]])[1],cks=wkChecks(foc)||[];
     if(tri){if(!split)morphTo(repEl,repHTML(foc,true));morphTo($("#doneList"),list(foc,a,cks)||`<p class="wk-none">這週沒有完成的項目</p>`)}
-    else{repEl.textContent="";morphTo($("#doneList"),wkBody(foc,a,cks))}
+    else{repEl.textContent="";morphTo($("#doneList"),wkBody(foc,a,cks)||`<p class="wk-none">這週沒有完成的項目</p>`)}   /* 專案頁沒有每週報告：那一週沒完成的卡片時寫一句 */
   }
   if(split){morphTo(pane,doneCardHTML(dnOpen,false));pane.hidden=false}else{pane.textContent="";pane.hidden=true}
   prevDone=ids;lcFullSync();Anim.syncPings();fabSync();   /* 打開的那一筆不見了（移回、刪除）時圓鈕要回來：renderEvents 先跑，這裡再對一次 */

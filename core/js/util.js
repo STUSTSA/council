@@ -91,7 +91,6 @@ function schedPct(i,d=today()){const sp=issueSpan(i);if(!sp)return null;const a=
 function dateAtPct(i,p){const sp=issueSpan(i);if(!sp)return "";const a=pd(sp[0]),b=pd(sp[1]);return ymd(new Date(a.getTime()+(b-a)*clamp(p)/100))}
 /* 註記在時程條上的位置：有日期的議題照註記日期放，沒日期的照舊用 at（%） */
 const mkAt=(i,m)=>hasDates(i)&&m.date?schedPct(i,m.date):m.at;
-const schedLabel=i=>{const p=schedPct(i);return p==null?"未排程":`時程 ${p}%`};
 /* 毛玻璃材質 .glass（對話框、底部工具列、搜尋欄、分段切換） */
 function glassify(el){if(el)el.classList.add("glass")}
 
