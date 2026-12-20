@@ -428,8 +428,8 @@ function agWkHTML(it){
   if(L.length>1&&/^[^\s（(]/.test(L[0])&&/^[\s（(]/.test(L[1]))L.shift();
   return L.filter((x,i)=>x.trim()||i).map(x=>{const c=agWkCls(x);return `<p class="md-wl${c?" "+c:""}">${esc(x.trim())||"&nbsp;"}</p>`}).join("");
 }
-/* 中文編號（一、二、…十一）與民國日期（範例的寫法：115 年 12 月 6 日（日）） */
-const agCn=i=>{const d="一二三四五六七八九十";i++;return i<=10?d[i-1]:i<20?"十"+d[i-11]:String(i)};
+/* 中文編號（一、二、…十一、二十、二十一，到九十九；以外寫數字）與民國日期（範例的寫法：115 年 12 月 6 日（日）） */
+const agCn=i=>{const d="一二三四五六七八九",n=i+1;if(!(n>=1&&n<=99))return String(n);const t=Math.floor(n/10),u=n%10;return (t?(t>1?d[t-1]:"")+"十":"")+(u?d[u-1]:"")};
 const agRoc=(ymd,half)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(ymd||""))return fmt(ymd);const [y,m,d]=ymd.split("-").map(Number),w="日一二三四五六"[pd(ymd).getDay()];return `${y-1911} 年 ${m} 月 ${d} 日${half?` (${w})`:`（${w}）`}`};
 function agSecHTML(it,n){
   const evs=agEvs(it.dept),extra=(it.extra||[]).filter(y=>y.title);
