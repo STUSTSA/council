@@ -39,7 +39,6 @@ const rows=p=>p.evaluate(()=>{
     return {id,t:it.title,sel:!!bar&&bar.classList.contains('sel'),frac:b<=a?(t0>=a?1:0):Math.min(1,Math.max(0,(t0-a)/(b-a))),bar:R(bar),a:R(q('.g-track .sl-a')),h:R(q('.g-track .sl-h')),bb:R(q('.g-track .sl-b')),nm:R(q('.g-name a')),
       top:(()=>{const n=q('.g-name a');if(!n)return false;n.scrollIntoView({block:'center',inline:'nearest'});const k=n.getBoundingClientRect(),el=document.elementFromPoint(k.left+Math.min(10,k.width/2),k.top+k.height/2);return !!el&&!!el.closest('.g-name')})()}})});
 const cv=(p,n)=>p.evaluate(n=>{const d=document.createElement('i');d.style.color=`var(${n})`;document.querySelector('#gantt').append(d);const c=getComputedStyle(d).color;d.remove();return c},n);
-const hit=(a,b)=>!!a&&!!b&&a.vis&&b.vis&&a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b;
 
 (async()=>{
   c.serveRemote=true;
@@ -62,7 +61,7 @@ const hit=(a,b)=>!!a&&!!b&&a.vis&&b.vis&&a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b;
       ok(d.every(x=>x<=1),tag+'把手中心＝今天在議題期間的位置（差 '+d.map(x=>x.toFixed(2)).join('、')+' px）');}
     ok(!!ns&&ns.frac===0&&!!ns.h&&Math.abs((ns.h.l+ns.h.r)/2-ns.bar.l)<=1&&!(ns.a&&ns.a.vis)&&ns.bb&&ns.bb.vis&&Math.abs(ns.bb.r-ns.bar.r)<=1,tag+'還沒開始：整條是還沒到、把手在最左');
     ok(!!en&&en.frac===1&&!!en.h&&Math.abs((en.h.l+en.h.r)/2-en.bar.r)<=1&&!(en.bb&&en.bb.vis)&&en.a&&en.a.vis&&Math.abs(en.a.l-en.bar.l)<=1,tag+'已經結束：整條是已過、把手在最右');
-    ok(rs.length&&rs.every(r=>r.top&&!hit(r.nm,r.a)&&!hit(r.nm,r.h)&&!hit(r.nm,r.bb)),tag+'名稱不被條蓋住');
+    ok(rs.length&&rs.every(r=>r.top),tag+'名稱不被條蓋住（名稱點得到、在條的上面）');   /* 2026-12-21：甘特圖寬過畫面時會先捲到今天（views.js ganttAim），條從固定在左邊的名稱底下滑過，外框重疊是正常的，改看名稱那一點最上層是不是名稱 */
     /* 3. 選中的議題：從詳情返回 */
     await p.evaluate(id=>progShow(id),ISS);await p.waitForTimeout(800);await p.evaluate(()=>progShow(null));await p.waitForTimeout(800);
     rs=await rows(p);
