@@ -21,10 +21,10 @@ function fieldHTML(x){
   if(x.type==="textarea")return `<label>${esc(x.label)}<textarea name="${x.name}" rows="${x.rows||16}" placeholder="${esc(x.ph||"")}">${esc(x.value||"")}</textarea></label>`;
   if(x.type==="select")return `<div class="fld"><span class="fld-l">${esc(x.label)}</span>${cselHTML(x)}</div>`;
   if(x.type==="color")return `<label>${esc(x.label)}<span class="swatches">${(x.palette||COLORS).map(c=>`<button type="button" style="background:${c}" data-sw="${c}" aria-pressed="${c===x.value}" aria-label="顏色 ${c}"></button>`).join("")}<input type="color" name="${x.name}" value="${esc(x.value)}" style="width:46px;height:32px;padding:2px" aria-label="自訂顏色"></span></label>`;
-  if(x.type==="date")return `<div class="fld"><span class="fld-l${x.hint?" fld-t":""}">${x.hint?`${esc(x.label)}<b class="fld-hint" data-hint="${x.name}">${esc(x.hint(x.value??"")||"")}</b>`:esc(x.label)}</span><span class="ts-row">${tsHTML({kind:"date",attr:`name="${esc(x.name)}"`,value:x.value,label:x.label,clear:x.clear})}</span></div>`;   /* 日期＝時間膠囊（不用原生日期框） */
-  const t=x.type==="url"||x.type==="time"?"text":(x.type||"text");
+  if(x.type==="date"||x.type==="time")return `<div class="fld"><span class="fld-l${x.hint?" fld-t":""}">${x.hint?`${esc(x.label)}<b class="fld-hint" data-hint="${x.name}">${esc(x.hint(x.value??"")||"")}</b>`:esc(x.label)}</span><span class="ts-row">${tsHTML({kind:x.type,attr:`name="${esc(x.name)}"`,value:x.value,label:x.label,clear:x.clear})}</span></div>`;   /* 日期、時刻＝時間膠囊（不用原生日期框，也不手打；2026-12-21 時刻也改，跟卡片時間頁同一套） */
+  const t=x.type==="url"?"text":(x.type||"text");
   /* hint(值)＝標題右邊跟著欄位的值變的短字（例如日期是第幾週；ask 綁 input／change 更新，文字用 textContent 寫入） */
-  return `<label>${x.hint?`<span class="fld-t">${esc(x.label)}<b class="fld-hint" data-hint="${x.name}">${esc(x.hint(x.value??"")||"")}</b></span>`:esc(x.label)}<input name="${x.name}" type="${t}" value="${esc(x.value??"")}" ${x.ph?`placeholder="${esc(x.ph)}"`:""} ${x.type==="url"?'inputmode="url"':x.type==="time"?'inputmode="numeric" autocomplete="off"':""} ${t==="number"?'min="0" max="100"':""}></label>`;
+  return `<label>${x.hint?`<span class="fld-t">${esc(x.label)}<b class="fld-hint" data-hint="${x.name}">${esc(x.hint(x.value??"")||"")}</b></span>`:esc(x.label)}<input name="${x.name}" type="${t}" value="${esc(x.value??"")}" ${x.ph?`placeholder="${esc(x.ph)}"`:""} ${x.type==="url"?'inputmode="url"':""} ${t==="number"?'min="0" max="100"':""}></label>`;
 }
 /* 對話框開在哪裡：設定頁桌面版有右側面板時，一般表單畫在面板裡（非強制回應）；
    modal＝確認、輸入密碼這類要打斷操作的（沒有欄位，或只有密碼欄），一律跳出 */
