@@ -96,12 +96,12 @@ const XSS='<img src=x onerror="window.__xss=1">';
 
   /* ---------- 3. 開放時段 ---------- */
   const addWin=async(p,date,st,et)=>{await p.click('#bkPanel [data-bk=wadd]');await p.waitForSelector('#dlgForm [name=date]');
-    await p.evaluate(v=>tsSet(document.querySelector('#dlgForm [name=date]').closest('.ts-f'),v),date);await p.fill('#dlgForm [name=st]',st);await p.fill('#dlgForm [name=et]',et);await p.click('#dlgForm [data-act=ok]');await p.waitForTimeout(500)};
+    await p.evaluate(v=>tsSet(document.querySelector('#dlgForm [name=date]').closest('.ts-f'),v),date);await p.evaluate(([k,v])=>tsSet(document.querySelector('#dlgForm [name='+k+']').closest('.ts-f'),v),['st',st]);await p.evaluate(([k,v])=>tsSet(document.querySelector('#dlgForm [name='+k+']').closest('.ts-f'),v),['et',et]);await p.click('#dlgForm [data-act=ok]');await p.waitForTimeout(500)};
   await addWin(pa,day,'14:10','16:00');
   ok(await pa.evaluate(()=>!$('#dlgForm .dlg-err').hidden&&/整點或半點/.test($('#dlgForm .dlg-err').textContent)),'14:10 開始：對話框提示要整點或半點');
-  await pa.fill('#dlgForm [name=st]','16:00');await pa.fill('#dlgForm [name=et]','15:00');await pa.click('#dlgForm [data-act=ok]');await pa.waitForTimeout(300);
+  await pa.evaluate(([k,v])=>tsSet(document.querySelector('#dlgForm [name='+k+']').closest('.ts-f'),v),['st','16:00']);await pa.evaluate(([k,v])=>tsSet(document.querySelector('#dlgForm [name='+k+']').closest('.ts-f'),v),['et','15:00']);await pa.click('#dlgForm [data-act=ok]');await pa.waitForTimeout(300);
   ok(await pa.evaluate(()=>/晚於開始/.test($('#dlgForm .dlg-err').textContent)),'結束早於開始：對話框提示');
-  await pa.fill('#dlgForm [name=st]','14:00');await pa.fill('#dlgForm [name=et]','16:00');await pa.click('#dlgForm [data-act=ok]');
+  await pa.evaluate(([k,v])=>tsSet(document.querySelector('#dlgForm [name='+k+']').closest('.ts-f'),v),['st','14:00']);await pa.evaluate(([k,v])=>tsSet(document.querySelector('#dlgForm [name='+k+']').closest('.ts-f'),v),['et','16:00']);await pa.click('#dlgForm [data-act=ok]');
   await until(()=>pa.evaluate(()=>BK.wins.length===1&&!BK.busy));
   let ws=[];await admin(async d=>{ws=(await d.collection('openWindows').get()).docs.map(s=>({id:s.id,...s.data()}))});
   ok(ws.length===1&&ws[0].ownerId===O&&ws[0].start.toMillis()===base*SLOT&&ws[0].end.toMillis()===(base+4)*SLOT&&ws[0].updatedBy===paUid,'開放時段寫入：明天 14:00–16:00、對齊格線、updatedBy＝會長室管理員');
