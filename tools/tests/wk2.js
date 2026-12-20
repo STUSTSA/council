@@ -40,6 +40,9 @@ for(const [w,h,touch,tag] of [[390,780,true,'mob'],[1366,800,false,'desk']]){
  const a1=await p.evaluate(([R,HD])=>{const c=document.querySelector(R+' [data-weekauto]');return {card:!!c,badge:!!c&&/自動更新/.test(c.querySelector(HD).textContent),txt:c?c.querySelector('.week-text').textContent:'',gen:!!document.querySelector('[data-genweek]'),n:state.weeks.length}},[R,HD]);
  ok(a1.card&&a1.badge&&!a1.gen&&a1.n===n0&&/週例行政工作回報/.test(a1.txt)&&(!repOk||a1.txt.includes(await p.evaluate(()=>window.__ev))),tag+'：下一週那張：直接看到自動更新的報告（還沒存任何東西）、沒有「生成」鈕 '+JSON.stringify({...a1,txt:a1.txt.length}));
  if(tag==='mob')await p.screenshot({path:'wk2_mob_next.png'});
+ /* 2026-12-21：編輯者這一輪已經自動排出內容（還沒存）＝紅點不亮（沒有可以按的事） */
+ const dot=await p.evaluate(()=>{weekDotSync();return {n:weekLive().n,due:document.querySelector('#tabbar [data-tab=done]').classList.contains('due')}});
+ ok(dot.n>0&&!dot.due,tag+'：編輯者、這一輪已有內容（還沒存）：完成紀錄分頁鈕沒有紅點 '+JSON.stringify(dot));
  await p.evaluate(()=>settingSave(()=>{},'已儲存'));await p.waitForTimeout(1500);
  const a2=await p.evaluate(()=>state.weeks.filter(x=>x.date==='2026-11-02').map(x=>({live:wkLive(x),t:x.text})));
  ok(a2.length===1&&a2[0].live&&/週例行政工作回報/.test(a2[0].t)&&remote().weeks.some(x=>x.date==='2026-11-02'&&x.auto),tag+'：任何一次儲存都順手把這一週的報告存起來（日期下週一、自動）');
