@@ -1576,7 +1576,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 .wks-wal{--wal-bt:calc(20px + var(--bar-in) + var(--fab-in) + var(--sa-bottom));flex:none;height:calc(100dvh - var(--wal-top,290px) - var(--sx-h,0px) + var(--wal-bt));min-height:380px;margin:6px 0 calc(-1*var(--wal-bt));overflow:clip;overflow-clip-margin:36px}   /* 完成紀錄的週卡堆（沿用 .hm-wal／.hm-wc，高度固定一屏，不跟頁面一起捲；上面有部門自己的頁的切換鈕時扣掉 --sx-h）；overflow:clip 裁掉往下排出畫面的卡，clip-margin 留出卡片陰影往上、往左右散開的範圍（不裁成硬邊；clip 不產生捲動範圍）。--wal-bt＝.wrap 的底內距：往下抵掉它，疊卡一路延伸到螢幕最底（含手勢橫條的安全區），不在橫條上方切一條直線 */
 button.hm-wc{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;border:0;font:inherit;text-align:left}   /* 週卡是 button（主頁部門卡是 a）：button 的內容預設垂直置中，改成從左上開始 */
 .hm-wc .wks-r{display:block}
-.hm-wc .hm-nm{font-size:20px}
+.hm-wc .hm-nm{font-size:20px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}   /* 手機主頁卡片的日期／張數固定在名稱下面（.hm-n top:92px）：名稱最多兩行，再長用刪節號，不壓到日期 */
 .hm-wc .hm-lg{left:auto;right:20px;top:16px;bottom:auto;width:118px;height:118px}
 .hm-wc .hm-n{left:22px;top:92px;bottom:auto;font-size:34px}
 /* ---------- 主頁：下排（home.html 的 #hmDock，home.js 的 dkPaint；桌面與手機的下排規則都在這一塊） ----------
