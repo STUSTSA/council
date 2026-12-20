@@ -171,7 +171,7 @@ body:not(.authed) :is(.card-edit-btn,.auth-only),body.edit :is(.card-edit-btn,.a
 .dtop{--dgap:18px;position:sticky;top:calc(8px + var(--sa-top) - var(--wrap-pt));z-index:31;margin:calc(-1 * var(--wrap-pt)) calc(-1 * var(--dtop-x)) 0;padding:var(--wrap-pt) var(--dtop-x) var(--dgap);background:var(--bg)}
 .dsrow{position:sticky;top:var(--dhd-h,64px);z-index:31;margin:0 calc(-1 * var(--dtop-x));padding:0 var(--dtop-x);background:var(--bg)}
 .dsrow::after{content:"";position:absolute;left:0;right:0;top:100%;z-index:-1;height:12px;background:linear-gradient(var(--bg) 20%,color-mix(in srgb,var(--bg) 0%,transparent));pointer-events:none}   /* z-index:-1＝排在搜尋列下面（.dsrow 自己是一層，淡出仍蓋得住從下面滑過的內容）：搜尋列點進去會放大一點、下緣超出 .dsrow，淡出排在上面的話外框底邊會被底色切掉（125% 縮放的螢幕最明顯，2026-11-25 回報） */
-.dsrow:not(:has(>.dsearch:not([hidden])))::after{position:relative;top:0;display:block}   /* 這一頁沒有搜尋列（通知頁）：淡出本身佔 12px 高（排在標題列下面、內容上面），捲到最上面時不會蓋住內容第一行（原本絕對定位、高度不佔位，蓋掉「CHECKLIST」上半，2026-12-21）；捲上去的內容照樣在這裡淡出 */
+@media screen{.dsrow:not(:has(>.dsearch:not([hidden])))::after{position:relative;top:0;display:block}}   /* 這一頁沒有搜尋列（通知頁）：淡出本身佔 12px 高（排在標題列下面、內容上面），捲到最上面時不會蓋住內容第一行（原本絕對定位、高度不佔位，蓋掉「CHECKLIST」上半，2026-12-21）；捲上去的內容照樣在這裡淡出；只在螢幕上（列印照下面那條藏起來） */
 .page-main{scroll-padding-top:var(--dtop-h,0px)}
 @media print{:is(.dtop,.dsrow){position:static}.dsrow::after{display:none}}
 .dhead{display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding-top:4px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
