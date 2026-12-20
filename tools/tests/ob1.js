@@ -160,7 +160,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     ok((await store(p0)).st==='seen','關掉記成看過');
     await stub(p0,'ob-u4');await p0.evaluate(()=>BoardAccount.signIn());const u4=await uidOf(p0);await p0.evaluate(async()=>{const m=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');await m.signOut(m.getAuth())});
     await admin(async d=>{await d.doc(`roles/${u4}`).set({super:false,depts:{pr:'editor'},rev:1,lastVia:'invite',lastRef:'x',updatedAt:TS.now(),updatedBy:'boss'})});
-    await p0.goto(`${BASE}/home.html#intro`);await waitStep(p0,'intro');
+    await p0.goto(`${BASE}/home.html?r=2#intro`);await waitStep(p0,'intro');   /* 同一頁只換 #intro 不會重新載入，加查詢字串 */
     await toAuthAndSign(p0,'ob-u4','login');
     ok(await waitStep(p0,'back'),'登入、已經有權限 → 歡迎回來');
     ok(/公關部/.test(await txt(p0)),'寫出可以編輯的部門');await shot(p0,'412-back');

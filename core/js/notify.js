@@ -618,6 +618,7 @@ async function openNoti(){
 /* 關掉：回到原分頁；to＝工具列按的那個分頁（nav.js 的 tabGo）。instant＝直接換（系統返回鍵已經播過動畫、開設定頁、權限變了） */
 function closeNoti(instant,to){
   if(!notiOpen)return;if(!instant)Sfx.play("back");   /* 從工具列換分頁（to）時換頁音先響，這裡不會蓋過 */
+  const fo=document.activeElement;if(!to&&fo&&$("#notiPage")?.contains(fo))$("#notiBtn")?.focus({preventScroll:true});   /* 鍵盤關掉（Esc）：焦點回到通知鈕 */
   if(todayOpen)closeToday(true);notiOpen=false;tlUndo=null;Back.closed("noti");$("#notiBtn").setAttribute("aria-pressed","false");
   if(to&&SECS.includes(to)){if(curSec==="cal"&&to!=="cal")calLeave();curSec=to}
   hsBar();renderTabbar();renderCal();secSwap("noti",curSec,-1,instant===true);
