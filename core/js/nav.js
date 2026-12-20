@@ -404,6 +404,7 @@ function closeSettings(instant){
   const sub=subOpen&&!instant?$("#setSub"):null,under=pageUnder(ov);
   subCloseNow(!!sub);
   setOpen=false;renderTabbar();Back.closed("settings");
+  const fo=document.activeElement;if(fo&&(ov.contains(fo)||$("#setSub")?.contains(fo)))$("#setBtn")?.focus({preventScroll:true});   /* 鍵盤關掉（Esc）：焦點回到設定鍵，不掉到頁首 */
   const done=()=>{if(!setOpen){ov.hidden=true;document.body.classList.remove("set-open")}};
   if(instant){PageFx.settle(ov);return done()}
   if(sub){PageFx.settle(ov);ov.hidden=true;PageFx.swap(sub,under,{done:()=>{if(!subOpen)sub.hidden=true;done()}});return}   /* 從子頁直接關：子頁往後退，設定清單在它底下先藏起來（不閃出來） */
