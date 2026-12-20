@@ -164,13 +164,14 @@ body:not(.authed) :is(.card-edit-btn,.auth-only),body.edit :is(.card-edit-btn,.a
    平常捲到最上面時位置跟以前一樣。換分頁不重建。深色只靠變數 */
 /* 固定在畫面最上面（ui-15）：標題列（.dtop）與搜尋列（.dsrow，shell.js）各自黏住，底色蓋住從下面滑過的內容；往上多出的 --wrap-pt 內距在黏住時捲到畫面外，
    只留 8px＋瀏海／狀態列安全區，固定區不吃多餘的高度。標題列左右各多 12px 讓圓鈕的柔光陰影、聚焦框不被切掉；標題列與搜尋列的間距（--dgap）算在標題列的底內距裡。
-   下緣的淡出（.dsrow 的 ::after）接在搜尋列的下邊距上（.dsearch 下邊距會穿出 .dsrow），所以捲到最上面時看不到；搜尋列藏起來（別的分頁）時 .dsrow 是空的、高度 0，淡出就接在標題列下緣。
+   下緣的淡出（.dsrow 的 ::after）接在搜尋列的下邊距上（.dsearch 下邊距會穿出 .dsrow），所以捲到最上面時看不到；搜尋列藏起來（通知頁）時淡出自己佔 12px 高（下面那條），接在標題列下緣、不蓋內容。
    搜尋列分兩塊是為了桌面即時回報分欄：搜尋列只佔左欄寬，右邊詳情卡往上延伸到搜尋列那一行（見「左右兩欄」），那一塊不能有底色。
    --dhd-h＝標題列固定時佔的高度、--dtop-h＝標題列加搜尋列（shell.js 量）：黏在下面的卡片（.lc-pane）、捲動定位（scroll-padding）、卡片高度都用 */
 :is(.dtop,.dsrow){--dtop-x:12px}
 .dtop{--dgap:18px;position:sticky;top:calc(8px + var(--sa-top) - var(--wrap-pt));z-index:31;margin:calc(-1 * var(--wrap-pt)) calc(-1 * var(--dtop-x)) 0;padding:var(--wrap-pt) var(--dtop-x) var(--dgap);background:var(--bg)}
 .dsrow{position:sticky;top:var(--dhd-h,64px);z-index:31;margin:0 calc(-1 * var(--dtop-x));padding:0 var(--dtop-x);background:var(--bg)}
 .dsrow::after{content:"";position:absolute;left:0;right:0;top:100%;z-index:-1;height:12px;background:linear-gradient(var(--bg) 20%,color-mix(in srgb,var(--bg) 0%,transparent));pointer-events:none}   /* z-index:-1＝排在搜尋列下面（.dsrow 自己是一層，淡出仍蓋得住從下面滑過的內容）：搜尋列點進去會放大一點、下緣超出 .dsrow，淡出排在上面的話外框底邊會被底色切掉（125% 縮放的螢幕最明顯，2026-11-25 回報） */
+@media screen{.dsrow:not(:has(>.dsearch:not([hidden])))::after{position:relative;top:0;display:block}}   /* 這一頁沒有搜尋列（通知頁）：淡出本身佔 12px 高（排在標題列下面、內容上面），捲到最上面時不會蓋住內容第一行（原本絕對定位、高度不佔位，蓋掉「CHECKLIST」上半，2026-12-21）；捲上去的內容照樣在這裡淡出；只在螢幕上（列印照下面那條藏起來） */
 .page-main{scroll-padding-top:var(--dtop-h,0px)}
 @media print{:is(.dtop,.dsrow){position:static}.dsrow::after{display:none}}
 .dhead{display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding-top:4px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -2698,7 +2699,7 @@ body.ag-open{overflow:hidden}
 .rpt-gap{position:absolute;left:-2px;right:-2px;height:28px;background:color-mix(in srgb,var(--ink) 12%,var(--bg));box-shadow:inset 0 9px 12px -10px rgba(0,0,0,.45),inset 0 -9px 12px -10px rgba(0,0,0,.45)/* 例外：陰影黑 */;pointer-events:none;z-index:2}
 .rpt-pg{position:absolute;left:calc(100% + 14px);padding:2px 10px;border-radius:999px;border:1px solid var(--hair);background:var(--bg);color:var(--muted);font-size:11px;letter-spacing:.06em;white-space:nowrap;pointer-events:none;animation:fadeIn .3s both}
 @media (max-width:999px){.rpt-pg{left:auto;right:10px;margin-top:8px;background:var(--blk);border-color:var(--hair);color:var(--muted)}}   /* 紙張外面放不下：放在紙裡右上角 */
-.rpt-fit.is-fit .rpt-pg{left:10px;right:auto;scale:calc(1 / var(--rpt-k));transform-origin:0 0}   /* 整張縮小時：反向放大回原本大小，放紙張左上角（右上角有章節工具、封面日期） */
+.rpt-fit.is-fit .rpt-pg{left:10px;right:auto;margin-top:calc(-11px / var(--rpt-k));scale:calc(1 / var(--rpt-k));transform-origin:0 0}   /* 整張縮小時：反向放大回原本大小，放紙張左上角、騎在紙的上緣（右上角有章節工具、封面日期；12/6 起封面左上角有部門標誌，放在紙裡會壓到） */
 /* --- 列印用的強制換頁與頁碼（rptPaginate(true)，只在列印前加上）：斷點那一塊 .rpt-brk 從新的一頁開始、上邊界歸零（#rptOv 讓它蓋過各元件自己的上邊界）；
    每頁內文最後 .rpt-fill 補到 267mm，接著 .rpt-foot 在內文底下的 10mm 畫「第 N 頁／共 M 頁」（@page 下邊界 6mm＋10mm＝原本的 16mm）。螢幕上不顯示 --- */
 #rptOv .rpt-brk{margin-top:0}
@@ -2751,6 +2752,7 @@ body.ag-open{overflow:hidden}
 /* 封面樣式鈕：放在封面下面那一條紙間空隙，滑過封面才出現（手機一直顯示），不印 */
 .rpt-cover .cv-tools{top:calc(100% + 1px);bottom:auto;right:50%;transform:translateX(50%)}
 .rpt-cover:is(:hover,:focus-within) .cv-tools{opacity:1;pointer-events:auto}
+.rpt-fit.is-fit .rpt-cover .cv-tools{top:auto;bottom:8px;transform-origin:50% 100%}   /* 整張縮小時：放大回原本大小的封面樣式鈕放進封面底部中間（放在紙外會被下一頁蓋住） */
 .rpt-live{color:var(--ink);text-decoration:none;word-break:break-all}   /* 回到線上看板的連結（PDF 裡仍可點；網址照印，紙本也能照打） */
 /* --- 目錄：英文小字＋「目錄」，下面每章一列：細體大數字、章名、羅馬數字，列與列之間細線（參考樓層導覽卡） --- */
 .rpt-paper h2{display:flex;align-items:center;gap:12px;margin:0;padding:0;font-weight:500;font-size:16px;letter-spacing:.1em;flex:1;min-width:180px;white-space:nowrap}   /* 白紙上的標題（目錄、章節名稱；後面的 .toc-h h2、.rpt-ch-h h2 再各自改大小，所以這條要寫在它們前面）。ui-09 以前是全站 h2 的樣式，區塊標題改成 .sec-h 後留給白紙用 */
