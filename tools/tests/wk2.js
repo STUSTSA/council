@@ -32,6 +32,9 @@ for(const [w,h,touch,tag] of [[390,780,true,'mob'],[1366,800,false,'desk']]){
  const a1=await p.evaluate(([SYS,AUTO,STILL])=>{const c=document.querySelector(SYS);if(!c)return null;const pg=x=>c.querySelector(`[data-wkprog="${x}"]`);
    return {done:c.querySelectorAll('[data-wkskip]').length,auto:!!pg(AUTO)&&pg(AUTO).getAttribute('aria-checked')==='true'&&!pg(AUTO).closest('.wr-more'),still:!!pg(STILL)&&pg(STILL).getAttribute('aria-checked')==='false'&&!!pg(STILL).closest('.wr-more'),st:c.querySelector('.wr-st').textContent}},[SYS,AUTO,STILL]);
  ok(a1&&a1.done>0&&a1.auto&&a1.still&&a1.st==='還沒送出',tag+'：完成的卡片自動在「這週完成的事」；這一輪新增的卡片自動在「還在推動」；沒動過的收在「沒有更新的卡片」 '+JSON.stringify(a1));
+ /* 2026-12-21（main #391）：編輯者這一輪已經自動排出內容＝紅點不亮 */
+ const dot=await p.evaluate(()=>{weekDotSync();return {n:weekLive().n,due:document.querySelector('#tabbar [data-tab=done]').classList.contains('due')}});
+ ok(dot.n>0&&!dot.due,tag+'：編輯者、這一輪已有內容：完成紀錄分頁鈕沒有紅點 '+JSON.stringify(dot));
  await p.evaluate(()=>settingSave(()=>{},'已儲存'));await p.waitForTimeout(1500);
  ok(await p.evaluate(()=>{const w=state.weeks.filter(x=>x.date==='2026-11-02');return w.length===1&&wkLive(w[0])&&/週例行政工作回報/.test(w[0].text)&&w[0].text.includes('會議代表相關')&&remote().weeks.some(x=>x.date==='2026-11-02'&&x.auto)}),tag+'：任何一次儲存都把這一輪的報告存起來（日期是結束的週一），還在推動的卡片自動寫進去');
  ok(await p.$eval(SYS+' .wr-st',e=>e.textContent==='已送出'),tag+'：存起來之後狀態寫「已送出」');
