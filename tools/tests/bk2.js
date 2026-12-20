@@ -95,7 +95,7 @@ const XSS='<img src=x onerror="window.__xss=1">';
   ok(await vis(pa)&&!(await vis(gp)),'啟用後：會長室管理員有管理按鈕，一般登入者沒有（只看到說明）');
 
   /* ---------- 3. 開放時段 ---------- */
-  const addWin=async(p,date,st,et)=>{await p.click('#bkPanel [data-bk=wadd]');await p.waitForSelector('#dlgForm [name=date]');
+  const addWin=async(p,date,st,et)=>{await p.click('#bkPanel [data-bk=wadd]');await p.waitForSelector('#dlgForm [name=date]',{state:'attached'});
     await p.evaluate(v=>tsSet(document.querySelector('#dlgForm [name=date]').closest('.ts-f'),v),date);await p.evaluate(([k,v])=>tsSet(document.querySelector('#dlgForm [name='+k+']').closest('.ts-f'),v),['st',st]);await p.evaluate(([k,v])=>tsSet(document.querySelector('#dlgForm [name='+k+']').closest('.ts-f'),v),['et',et]);await p.click('#dlgForm [data-act=ok]');await p.waitForTimeout(500)};
   await addWin(pa,day,'14:10','16:00');
   ok(await pa.evaluate(()=>!$('#dlgForm .dlg-err').hidden&&/整點或半點/.test($('#dlgForm .dlg-err').textContent)),'14:10 開始：對話框提示要整點或半點');
