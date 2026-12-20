@@ -270,7 +270,7 @@ async function calAdd(c){
   if(editing&&!(await lvEndEdit()))return;   /* 編輯中的卡片先存好（跟通知鈕一樣） */
   const open=state.events.filter(e=>!e.doneAt&&inProj(e)),parts=o=>evTimeParts({label:o.label,sd:o.sd,st:o.st,ed:"",et:o.et});
   const v=await ask("新增行程",[{name:"label",label:"名稱",value:""},{name:"sd",label:"日期",type:"date",value:c.day},
-    {name:"st",label:"開始時刻",type:"time",value:""},{name:"et",label:"結束時刻",type:"time",value:""},
+    {name:"st",label:"開始時刻",type:"time",value:"",clear:true},{name:"et",label:"結束時刻",type:"time",value:"",clear:true},
     {name:"to",label:"放在",type:"select",value:"new",options:[["new","新的卡片"],...open.map(e=>[e.id,e.name||"（未命名）"])]}],{
     validate:o=>{const r=parts(o);if(r.msg)return r.msg;if(o.to==="new")return "";
       const ev=state.events.find(e=>e.id===o.to);if(!ev||ev.doneAt)return "這張卡片已經結案或刪除，請選別張";

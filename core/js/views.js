@@ -284,7 +284,15 @@ const layoutTrack=tr=>layoutTracks([tr]);
 function fitTodayTag(){const g=$("#gantt"),t=g&&g.querySelector(".today-tag");if(!t)return;
   t.style.setProperty("--tt","0px");const gr=g.getBoundingClientRect(),r=t.getBoundingClientRect(),nm=g.querySelector(".g-name")?.getBoundingClientRect().width||0;
   const dx=r.right>gr.right-6?gr.right-6-r.right:r.left<gr.left+nm+4?gr.left+nm+4-r.left:0;t.style.setProperty("--tt",dx+"px")}
-const layoutAll=()=>{layoutTracks([...document.querySelectorAll(".c-track,.g-track")]);fitTodayTag()};
+/* 甘特圖可以左右滑時（手機看「全部」），第一次看到這張圖就把今天捲進畫面（今天約在時間軸可見寬度的 35%）；
+   同一個學期切換、同一個寬度只捲一次，之後使用者自己滑的位置不動。今天不在時間軸範圍、圖沒有超出寬度、還沒顯示（寬度 0）都不捲 */
+let ganttAimK="";
+function ganttAim(){const g=$("#gantt"),t=g&&g.querySelector(".today-tag");if(!t||!g.clientWidth)return;
+  const k=(ganttTerm||gTermNow())+"|"+g.scrollWidth+"|"+g.clientWidth;if(k===ganttAimK)return;ganttAimK=k;
+  if(g.scrollWidth<=g.clientWidth+2)return;
+  const nm=g.querySelector(".g-name")?.offsetWidth||0,ax=g.querySelector(".g-axis");if(!ax)return;
+  const x=ax.offsetWidth*parseFloat(t.style.left)/100;g.scrollLeft=Math.max(0,x-(g.clientWidth-nm)*.35)}
+const layoutAll=()=>{layoutTracks([...document.querySelectorAll(".c-track,.g-track")]);ganttAim();fitTodayTag()};
 document.addEventListener("DOMContentLoaded",()=>$("#gantt")?.addEventListener("scroll",fitTodayTag,{passive:true}),{once:true});
 let _rz;window.addEventListener("resize",()=>{clearTimeout(_rz);_rz=setTimeout(layoutAll,120)});
 document.fonts?.ready.then(layoutAll);

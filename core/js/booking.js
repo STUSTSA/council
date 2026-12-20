@@ -106,10 +106,10 @@ async function bkRun(fn,okMsg){
   BK.busy=false;await bkLoad();
 }
 async function bkAddWindow(){
-  const v=await ask("新增開放時段",[{name:"date",label:"日期",type:"date",value:today()},{name:"st",label:"開始（例 14:00，整點或半點）",value:"14:00"},{name:"et",label:"結束（例 16:00）",value:"16:00"}],{
+  const v=await ask("新增開放時段",[{name:"date",label:"日期",type:"date",value:today()},{name:"st",label:"開始",type:"time",value:"14:00"},{name:"et",label:"結束",type:"time",value:"16:00"}],{
     note:"同學只能在開放的時段裡預約，一次最長 2 小時。",
     validate:o=>{const a=parseHM(o.st),z=parseHM(o.et);
-      if(!o.date||!a||!z)return "日期與時間要填完整（例如 14:00）";
+      if(!o.date||!a||!z)return "日期與時間要填完整";
       const s=Date.parse(`${o.date}T${a}:00+08:00`),e=Date.parse(`${o.date}T${z}:00+08:00`);
       if(!(s%1800000===0&&e%1800000===0))return "時間要是整點或半點";
       if(e<=s)return "結束要晚於開始";
