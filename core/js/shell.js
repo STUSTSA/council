@@ -55,7 +55,7 @@ const SHELL_HTML=`<div class="pager" id="pager">
         <div class="ag-peek" id="agPeek" role="button" tabindex="0" aria-label="開啟行政會議資料"></div>
       </section>
       <div class="ag-ov" id="agOv" role="dialog" aria-modal="true" aria-label="行政會議資料" hidden>
-        <div class="anim-top" data-fx-keep><div class="anim-title"><b class="sec-h" id="agTitle" data-en="AGENDA">行政會議資料</b></div><div class="anim-ctl"><button type="button" class="icon" id="agPdf">存成 PDF</button><button type="button" class="icon" id="agCopy">複製文字</button><button type="button" class="icon" id="agDrive" hidden>存到雲端</button><button type="button" class="primary" id="agGo">儲存</button><button type="button" id="agClose" aria-label="關閉行政會議資料">關閉</button></div></div>
+        <div class="anim-top" data-fx-keep><div class="anim-title"><b class="sec-h" id="agTitle" data-en="AGENDA">行政會議資料</b></div><div class="anim-ctl"><button type="button" class="icon" id="agPdf">存成 PDF</button><button type="button" class="icon" id="agCopy">複製文字</button><button type="button" class="icon" id="agDrive" hidden>存到雲端</button><button type="button" class="primary icon" id="agGo">儲存</button><button type="button" class="icon" id="agClose" aria-label="關閉行政會議資料">關閉</button></div></div>
         <div class="ag-scroll">
           <div class="ag-wrap"><!-- 電腦：左欄部門順序｜中間編輯｜右邊文件預覽（2026-12-08 DievE：文件在最右邊預覽、編輯移到中間）；手機單欄照 board.css 的 order：部門列、文件、編輯 -->
             <aside class="ag-tools ag-left" id="agLeft" aria-label="會議與部門報告"></aside>
