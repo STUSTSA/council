@@ -141,6 +141,16 @@
 | 匯入頁的「清空這個部門」與「回復這一批」（回復後再切換時用：刪掉這個部門的 `cards`＋`versions`、`events`、`issues`、`weeks`、`labels`、`deptSettings`，保留舊身分、角色、稽核紀錄；規則目前只允許總管理員走永久刪除的流程或主控台刪除，要一起設計規則路徑與測試）。做好之前用主控台手動刪（`docs/遷移步驟.md` 附錄 A.4.1；切換日手冊改寫後的節號） | 第一個部門要回復後再切換之前 | 待做（02D 審查發現；D-a 沒有要求，沒做） |
 | ~~會議紀錄 `minutes`：看板 firestore 模式不讀~~：2026-11-20 起秘書處看板在 firestore 模式讀寫 `meetingMinutes`（[permissions.md](permissions.md) 第 5.1j 節）。回復到 GitHub 時匯出備份仍然不放會議紀錄（`save.js` 的 `exportBackup`），切換後新記的會議紀錄回復時不會寫回資料檔（見待決定） | — | — |
 
+### 每週五更新提醒（2026-12-21）新增的待辦與待決定
+
+推播通知：`pushTokens` 集合（[data-model.md](data-model.md) 第 5b 節）、`backend/reminder/remind.js` 由 GitHub Actions 每天 18:00 跑（Spark 方案沒有 Cloud Functions 排程，這是不用付費、不加伺服器的做法；服務帳戶只給讀取＋送推播）。上線步驟 `docs/通知提醒設定.md`。
+
+| 項目 | 何時 | 誰 |
+|---|---|---|
+| 「有更新」只看即時回報卡片的版本（新增、改內容、結案）；進度、每週報告不算。週五全部提醒、之後每天只提醒還沒更新的部門；寒暑假也會照提醒（可用 `REMINDER_PAUSE` 暫停） | 待決定（目前用這個保守做法） | 使用者 |
+| 失效的推播代號（裝置移除 App、關掉通知）服務帳戶只讀、不會自動刪，只在紀錄裡算失敗數；量大了再改成允許刪除 | 方便時 | Claude Code |
+| GitHub 排程在 repo 60 天沒有任何活動時會被 GitHub 自動停用（目前每天都有更新，不會發生） | 注意 | 使用者 |
+
 ### 04 新增的待辦與待決定
 
 04＝欄位的型別、格式與長度（[permissions.md](permissions.md) 第 5.1i 節）、權限申請每人每個部門一份（[invitations-roles-audit.md](invitations-roles-audit.md) 第 9.7 節）。不是新的階段，是切換前的修正。

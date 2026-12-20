@@ -173,6 +173,12 @@
 - 刪：只有總管理員（管理頁刪測試資料，切結書和狀態同一批刪）。
 測試 `backend/tests/rules-airpark.test.js`（AP-01～AP-34）。網站目前寫進開發專案 `stustsa-council-dev`（`airpark/waiver-fs.js`），規則跟其他集合在同一份 `firestore.rules`。
 
+## 5b. 推播代號（2026-12-21，每週五更新提醒）
+
+`pushTokens/{id}`：一台裝置一份，ID＝推播代號（FCM token）的 SHA-256 小寫十六進位 64 碼。欄位只有 `uid`（＝寫入者自己）、`token`（20～4096 字）、`platform`（`web`｜`android`）、`at`（＝`request.time`）。
+權限：Google 登入本人才能建立或覆寫，而且 `uid` 只能是自己（同一台裝置換帳號＝新帳號覆寫，要先拿得到 token 才算得出 ID）；只有本人 `get`、`delete`；不能 `list`。每天的提醒（`backend/reminder/remind.js`，GitHub Actions）用只讀的服務帳戶讀，不經規則。
+規則測試 `backend/tests/rules-push.test.js`（PT-01～PT-09）；排程判斷 `backend/tests/reminder.test.js`。上線步驟 `docs/通知提醒設定.md`。
+
 ## 6. 遷移管理
 
 `migrations/{batchId}`：L4。`status`（`running`｜`done`｜`failed`｜`rollingBack`｜`rolledBack`，01B R1）、`sourceCommit`、`fileHashes`、`counts`、`startedBy`、`startedAt`、`finishedAt`、`report`（摘要）。正在跑的批次讓總管理員可以寫入帶舊時間的文件，見 [migration.md](migration.md) 第 3 節。
