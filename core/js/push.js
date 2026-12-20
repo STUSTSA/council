@@ -18,6 +18,7 @@ const pushAppState=()=>{try{return String(CouncilApp.pushState()||"off")}catch(_
 /* 這台裝置現在能不能開：ok｜signin｜old-app｜app-off｜ios-home｜no-vapid｜unsupported｜denied */
 function pushWhy(){
   if(!(acct&&acct.user))return "signin";
+  if(!Object.keys(acctDepts()).length&&!acctSuper())return "norole";   /* 規則只讓有角色的人存（提醒是發給部門成員的） */
   if(window.CouncilApp&&!pushApp())return "old-app";
   if(pushApp()){const s=pushAppState();return s==="off"?"app-off":s==="denied"&&!pushDoc()?"denied":"ok"}
   if(IS_IOS&&!pwaStandalone())return "ios-home";
@@ -26,7 +27,7 @@ function pushWhy(){
   if(Notification.permission==="denied")return "denied";
   return "ok";
 }
-const PUSH_WHY={signin:"登入後才能開啟",["old-app"]:"這版 App 還不能收通知，請到「安裝成 App」下載新版重裝",["app-off"]:"通知功能還在設定中，設定好就能開",
+const PUSH_WHY={signin:"登入後才能開啟",norole:"要先成為部門成員（申請編輯權限、等部長核准）才收得到提醒",["old-app"]:"這版 App 還不能收通知，請到「安裝成 App」下載新版重裝",["app-off"]:"通知功能還在設定中，設定好就能開",
   ["ios-home"]:"iPhone 要先把網站加入主畫面，再從主畫面打開才能收通知","no-vapid":"通知功能還在設定中，設定好就能開",unsupported:"這個瀏覽器不能收通知，請改用 Chrome 或 Safari",
   denied:"通知被封鎖了：到系統或瀏覽器的設定，把這個網站（或 Working）的通知打開"};
 /* App 開啟：叫原生要權限、拿代號，等 app-push 事件（最多 60 秒：使用者在系統的權限視窗前想一下） */

@@ -89,6 +89,16 @@ describe('RM 週五提醒', () => {
     assert.ok(Object.values(one.data).every(v => typeof v === 'string'));
   });
 
+  it('RM-07 沒有部門角色的人的推播代號不讀也不送（30 人以上分批查）', async () => {
+    await db.doc('pushTokens/' + 'e'.repeat(64)).set({ uid: 'stranger', token: 'tok-x', platform: 'web' });
+    for (let i = 0; i < 35; i++) await db.doc(`roles/m${i}`).set({ depts: { rights: 'editor' } });
+    await db.doc('pushTokens/' + 'f'.repeat(64)).set({ uid: 'm33', token: 'tok-m33', platform: 'web' });
+    const { out } = await plan(db, tw('2026-12-25T18:00:00'), { skip: ['fruit'] });
+    const all = out.flatMap(x => x.tokens);
+    assert.ok(!all.includes('tok-x') && !all.includes('tok-boss'));
+    assert.ok(out.find(x => x.dept === 'rights').tokens.includes('tok-m33'), '第二批的人也查得到');
+  });
+
   it('RM-06 訊息文字：週六起寫從哪天起算', () => {
     const m = message('rights', '權益部', false, cycle(tw('2026-12-27T18:00:00')));
     assert.match(m.body, /從 12\/21 起/);

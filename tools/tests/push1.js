@@ -14,9 +14,9 @@ async function ctxOf(b,o={}){
   return c;
 }
 const hubText=p=>p.$eval('.set-hub',e=>e.innerText).catch(()=>'');
-async function openPush(p,signed){
+async function openPush(p,signed,role=true){
   await p.goto(SITE+'index.html?d=rights');await p.waitForTimeout(1500);
-  if(signed)await p.evaluate(()=>{acct.user={uid:'u1',email:'u1@x',name:'u1'}});
+  if(signed)await p.evaluate(r=>{acct.user={uid:'u1',email:'u1@x',name:'u1'};acct.roles=r?{depts:{rights:'editor'}}:{depts:{}}},role);
   await p.evaluate(()=>setShared('push'));await p.waitForTimeout(900);
 }
 (async()=>{
@@ -31,7 +31,8 @@ async function openPush(p,signed){
   }
   { /* 2 沒登入 */
     const c=await ctxOf(b),p=await c.newPage();await openPush(p,false);
-    const t=await hubText(p);ok(/通知提醒/.test(t)&&/登入後才能開啟/.test(t)&&/用 Google 登入/.test(t),'沒登入：狀態與登入列');await c.close();
+    const t=await hubText(p);ok(/通知提醒/.test(t)&&/登入後才能開啟/.test(t)&&/用 Google 登入/.test(t),'沒登入：狀態與登入列');
+    await openPush(p,true,false);const t2=await hubText(p);ok(/部門成員/.test(t2)&&!(await p.$('.set-hub [data-hub="on"]')),'登入但沒有部門角色：說明、沒有開啟列');await c.close();
   }
   { /* 3 瀏覽器 */
     const c=await ctxOf(b);await c.addInitScript(MOCK);await c.grantPermissions(['notifications'],{origin:SITE.slice(0,-1)});
@@ -88,6 +89,13 @@ async function openPush(p,signed){
     let w;L.push({data:{json:()=>{throw new Error('bad')}},waitUntil:p=>(w=p)});await w;ok(shown[2][0]==='Working','sw：讀不懂也顯示一則（iPhone 規定）');
     let w2;L.notificationclick({notification:{data:{url:scope+'index.html?d=finance'},close(){}},waitUntil:p=>(w2=p)});await w2;
     ok(opened[0]===scope+'index.html?d=finance','sw：點通知開那個部門');
+    /* 已開著別的頁（可能在編輯）：不換掉它，另開；開著同一頁：只切過去 */
+    let nav=0,foc=0;const cli=u=>({url:u,focus:async()=>{foc++},navigate:async()=>{nav++}});
+    self.clients.matchAll=async()=>[cli(scope+'index.html?d=rights')];
+    let w3;L.notificationclick({notification:{data:{url:scope+'index.html?d=finance'},close(){}},waitUntil:p=>(w3=p)});await w3;
+    ok(nav===0&&opened[1]===scope+'index.html?d=finance','sw：開著別的頁不換掉、另開');
+    let w4;L.notificationclick({notification:{data:{url:scope+'index.html?d=rights'},close(){}},waitUntil:p=>(w4=p)});await w4;
+    ok(foc===1&&opened.length===2,'sw：開著同一頁就切過去');
   }
   console.log(fail?`${fail} 項失敗`:'全部通過');process.exit(fail?1:0);
 })();

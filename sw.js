@@ -62,7 +62,7 @@ self.addEventListener("fetch",e=>{
 });
 /* 通知提醒（2026-12-21；core/js/push.js、backend/reminder/remind.js）：Firebase Cloud Messaging 送來的是純資料訊息 {data:{title,body,url,tag,dept}}，
    這裡自己顯示（不載入 Firebase 的 SW 程式）。iPhone 規定每則推播都要顯示通知，讀不懂也顯示一則預設的。
-   點通知：網址只接受本站（scope 底下）；已經開著的分頁就切過去並換到那一頁，沒有就開新的 */
+   點通知：網址只接受本站（scope 底下）；已經開著同一頁就切過去，否則開新的（不換掉開著的頁，免得編輯中的內容不見） */
 self.addEventListener("push",e=>{
   let d={};try{const j=e.data&&e.data.json();d=(j&&(j.data||j))||{}}catch(_){}
   const base=self.registration.scope;
@@ -76,9 +76,10 @@ self.addEventListener("notificationclick",e=>{
   const base=self.registration.scope;let url=base+"home.html";
   try{const u=new URL(String((e.notification.data||{}).url||""),base);if(u.href.startsWith(base))url=u.href}catch(_){}
   e.waitUntil((async()=>{
+    /* 已經開著同一頁就切過去；不同頁不去換掉它（那頁可能正在編輯、還沒存），另開一個 */
     const cs=await self.clients.matchAll({type:"window",includeUncontrolled:true});
-    const c=cs.find(x=>x.url.startsWith(base));
-    if(c){try{await c.focus();if(c.url!==url&&"navigate" in c)await c.navigate(url);return}catch(_){}}
+    const c=cs.find(x=>x.url.split("#")[0]===url);
+    if(c){try{await c.focus();return}catch(_){}}
     await self.clients.openWindow(url);
   })());
 });

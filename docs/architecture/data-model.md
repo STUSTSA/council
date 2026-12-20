@@ -176,7 +176,7 @@
 ## 5b. 推播代號（2026-12-21，每週五更新提醒）
 
 `pushTokens/{id}`：一台裝置一份，ID＝推播代號（FCM token）的 SHA-256 小寫十六進位 64 碼。欄位只有 `uid`（＝寫入者自己）、`token`（20～4096 字）、`platform`（`web`｜`android`）、`at`（＝`request.time`）。
-權限：Google 登入本人才能建立或覆寫，而且 `uid` 只能是自己（同一台裝置換帳號＝新帳號覆寫，要先拿得到 token 才算得出 ID）；只有本人 `get`、`delete`；不能 `list`。每天的提醒（`backend/reminder/remind.js`，GitHub Actions）用只讀的服務帳戶讀，不經規則。
+權限：有角色文件（部門成員或總管理員）的 Google 登入本人才能建立或覆寫，`uid` 只能是自己，文件 ID 必須等於 `token` 的 SHA-256（規則用 `hashing.sha256` 檢查，一台裝置只有一份、不能灌很多份；同一台裝置換帳號＝新帳號覆寫）；只有本人 `get`、`delete`；不能 `list`。每天的提醒（`backend/reminder/remind.js`，GitHub Actions，金鑰在只有 main 能用的 Environment `reminder`）用只讀的服務帳戶讀，只查有部門角色的 uid（`uid in`，每批 30），不讀整個集合。
 規則測試 `backend/tests/rules-push.test.js`（PT-01～PT-09）；排程判斷 `backend/tests/reminder.test.js`。上線步驟 `docs/通知提醒設定.md`。
 
 ## 6. 遷移管理

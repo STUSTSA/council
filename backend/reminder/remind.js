@@ -5,7 +5,7 @@
 //   - 「有更新」＝那段時間內這個部門的即時回報卡片有新的版本（cards/*/versions 的 at；新增、改內容、結案都會寫一版）。
 //     只看卡片：進度（議題）與每週報告不算（每週報告是儲存卡片時自動產生的）。
 //   - 收的人＝roles 裡在這個部門有角色（部長、編輯者）的人，在「通知提醒」開啟過的裝置（pushTokens）。
-// 讀資料用服務帳戶（只要讀取權限＋推播權限），金鑰放在 GitHub 的 Secrets（FIREBASE_REMINDER_KEY），不進 repo、不印出。
+// 讀資料用服務帳戶（只要讀取權限＋推播權限），金鑰放在 GitHub Environment「reminder」的 secret（FIREBASE_REMINDER_KEY，只有 main 拿得到），不進 repo、不印出。
 // 記錄裡只寫部門代號與數量，不寫任何人的帳號、信箱或推播代號（Actions 的紀錄是公開的）。
 // 用法：node reminder/remind.js [--dry-run]（模擬器：設 FIRESTORE_EMULATOR_HOST，專案 ID 用 demo- 開頭）
 import { pathToFileURL } from 'node:url';
@@ -33,11 +33,15 @@ export function message(dept, name, updated, cyc) {
 // 整理要送的通知：[{dept, updated, msg, tokens:[...]}]（不送出）
 export async function plan(db, now, { skip = [] } = {}) {
   const cyc = cycle(now);
-  const [deps, roles, toks] = await Promise.all([db.collection('departments').get(), db.collection('roles').get(), db.collection('pushTokens').get()]);
-  const byUid = new Map();
-  toks.forEach(s => { const x = s.data(); if (typeof x.uid === 'string' && typeof x.token === 'string') (byUid.get(x.uid) || byUid.set(x.uid, new Set()).get(x.uid)).add(x.token); });
+  const [deps, roles] = await Promise.all([db.collection('departments').get(), db.collection('roles').get()]);
   const members = new Map();   // 部門 → uid[]
   roles.forEach(s => { const ds = (s.data().depts) || {}; for (const [d, r] of Object.entries(ds)) if (r === 'admin' || r === 'editor') (members.get(d) || members.set(d, []).get(d)).push(s.id); });
+  // 推播代號只查有部門角色的人（每批 30 個 uid），不讀整個集合：就算有人塞了很多份，也不會多讀
+  const uids = [...new Set([...members.values()].flat())], byUid = new Map();
+  for (let i = 0; i < uids.length; i += 30) {
+    const q = await db.collection('pushTokens').where('uid', 'in', uids.slice(i, i + 30)).get();
+    q.forEach(s => { const x = s.data(); if (typeof x.uid === 'string' && typeof x.token === 'string') (byUid.get(x.uid) || byUid.set(x.uid, new Set()).get(x.uid)).add(x.token); });
+  }
   const out = [];
   for (const s of deps.docs) {
     const dp = s.data(), id = s.id;
@@ -81,7 +85,7 @@ async function main() {
   if (emu) app = initializeApp({ projectId: process.env.GCLOUD_PROJECT || 'demo-stustsa-board' });
   else {
     const raw = process.env.FIREBASE_REMINDER_KEY;
-    if (!raw) { console.error('沒有設定 FIREBASE_REMINDER_KEY（GitHub Secrets），不送'); process.exitCode = 1; return; }
+    if (!raw) { console.error('沒有設定 FIREBASE_REMINDER_KEY（GitHub Environment「reminder」），不送'); process.exitCode = 1; return; }
     let key; try { key = JSON.parse(raw); } catch (_) { console.error('FIREBASE_REMINDER_KEY 不是有效的 JSON'); process.exitCode = 1; return; }
     app = initializeApp({ credential: cert(key), projectId: key.project_id });
   }
