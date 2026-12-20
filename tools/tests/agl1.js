@@ -30,7 +30,7 @@ const ALL=['rights','president','secretariat','marketing','finance','events','af
   const b=await chromium.launch();const cfgSrc=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/(\{ id: "[a-z]+",[^\n]*?), source: "[a-z]+"/g,'$1');
   const pages=[];
   const open=async(dept,sub)=>{
-    const ctx=await b.newContext({viewport:{width:1100,height:900},serviceWorkers:'block'});
+    const ctx=await b.newContext({viewport:{width:1100,height:900},serviceWorkers:'block',timezoneId:'Asia/Taipei'});
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
     await ctx.route('https://www.gstatic.com/firebasejs/**',r=>{const f=path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop());r.fulfill({contentType:'text/javascript',body:fs.readFileSync(f,'utf8')})});
     const puts=[];await ctx.route('https://api.github.com/**',r=>{if(r.request().method()!=='GET')puts.push(r.request().url());r.fulfill({status:404,body:'{}'})});

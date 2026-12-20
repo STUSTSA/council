@@ -52,7 +52,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
 
   const b=await chromium.launch();const cfgSrc=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/(\{ id: "[a-z]+",[^\n]*?), source: "[a-z]+"/g,'$1');
   const open=async()=>{
-    const ctx=await b.newContext({viewport:{width:900,height:850},serviceWorkers:'block'});
+    const ctx=await b.newContext({viewport:{width:900,height:850},serviceWorkers:'block',timezoneId:'Asia/Taipei'});
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
     await ctx.route('https://www.gstatic.com/firebasejs/**',r=>{const f=path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop());r.fulfill({contentType:'text/javascript',body:fs.readFileSync(f,'utf8')})});
     await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
