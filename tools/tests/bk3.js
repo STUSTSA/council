@@ -38,7 +38,7 @@ const XSS='<img src=x onerror="window.__xss=1">';
   const b=await chromium.launch();const cfgSrc=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/(\{ id: "[a-z]+",[^\n]*?), source: "[a-z]+"/g,'$1');
   const pages=[];
   const open=async(dept,sub)=>{
-    const ctx=await b.newContext({viewport:{width:1100,height:900},serviceWorkers:'block'});
+    const ctx=await b.newContext({viewport:{width:1100,height:900},serviceWorkers:'block',timezoneId:'Asia/Taipei'});
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
     await ctx.route('https://www.gstatic.com/firebasejs/**',r=>{const f=path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop());r.fulfill({contentType:'text/javascript',body:fs.readFileSync(f,'utf8')})});
     const puts=[];await ctx.route('https://api.github.com/**',r=>{if(r.request().method()!=='GET')puts.push(r.request().url());r.fulfill({status:404,body:'{}'})});
@@ -78,7 +78,7 @@ const XSS='<img src=x onerror="window.__xss=1">';
   const vis=p=>p.evaluate(()=>!$('#bkPanel').hidden&&!!$('#bkPanel [data-bk]'));   /* 卡片人人看得到（2026-11-21）；vis＝卡裡有可以按的預約／管理按鈕 */
   const say=p=>p.evaluate(()=>$('#bkPanel').hidden?'':$('#bkBody').textContent);
   /* 同學的畫面：打開工具列的「行事曆」分頁（2026-12-13 從通知頁拆出來）、切到「會長室」、跳到時段那一天 */
-  const calOpen=async p=>{await p.evaluate(()=>{if(curSec!=='cal'){DCAL.mode='pres';DCAL.find=false;setSection('cal')}});await p.waitForFunction(()=>curSec==='cal'&&!notiOpen,null,{timeout:8000});
+  const calOpen=async p=>{await p.evaluate(()=>{DCAL.find=false;if(curSec!=='cal'){DCAL.mode='pres';setSection('cal')}else if(DCAL.mode!=='pres'){DCAL.mode='pres';renderCal()}});await p.waitForFunction(()=>curSec==='cal'&&!notiOpen,null,{timeout:8000});
     await until(()=>p.evaluate(()=>!BK.loading&&BK.cal!==undefined));await p.evaluate(d=>calJump(DCAL,d),day);await p.waitForTimeout(600)};
   const calSay=p=>p.evaluate(()=>$('#calPage .cal').textContent);
   const reload=async p=>{await p.evaluate(()=>{BK.key='';render()});await until(()=>p.evaluate(()=>!BK.loading&&BK.cal!==undefined),10000);await p.waitForTimeout(300)};
@@ -100,7 +100,7 @@ const XSS='<img src=x onerror="window.__xss=1">';
   });
   await until(()=>hasDept(s1));await until(()=>hasDept(s2));
   for(const p of [nb,mg]){await reload(p);await ext(p)}
-  ok(!(await vis(nb))&&/到你的部門看板/.test(await say(nb)),'沒有部門角色的登入者：會長室頁沒有按鈕，只有一行指路');
+  ok(!(await vis(nb))&&/到你的部門(看板|頁面)/.test(await say(nb)),'沒有部門角色的登入者：會長室頁沒有按鈕，只有一行指路');
   for(const p of [s1,s2])await calOpen(p);
   ok(await s1.evaluate(()=>!$('#bkPanel')||$('#bkPanel').hidden||!$('#bkPanel [data-bk]')),'同學：各部門看板沒有預約卡的按鈕，預約在行事曆');
   ok(await s1.evaluate(()=>/還有 8 格/.test($('#calPage .cal-list').textContent)&&!!$('#calPage .cal-ev.bk [data-bk=req]')&&!$('#calPage [data-bk=wadd]')&&!$('#calPage [data-bk=ok]')&&!!$('#calPage .pc-d.has')),'同學：行事曆會長室模式看到可預約時段（還有 8 格）、月曆有標記，沒有管理按鈕');

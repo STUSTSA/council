@@ -199,7 +199,7 @@ const t0=Date.now();
       const ev=restored.events.find(e=>e.id===fid),ev2=restored.events.find(e=>e.id===sid),e0=o0&&restored.events.find(e=>e.id===o0.id);
       ok(ev&&ev.desc==='演練的第一行\n第二行（firestore 模式改的）'&&ev.times.length===1&&ev.times[0].start==='2026-12-01T10:00'&&ev2&&restored.labels.some(l=>l.id===lid&&l.name==='SW 演練標籤')
         &&(!o0||(e0&&e0.desc===o0.desc+'\n（firestore 模式加的一行）')),`${D}：寫回的內容有 firestore 模式的修改（說明、時間標記、新卡片、標籤）`);
-      const base={...restored,events:restored.events.filter(e=>e.id!==fid&&e.id!==sid).map(e=>{if(!o0||e.id!==o0.id)return e;const x={...e,desc:o0.desc,touched:o0.touched,touchedAt:o0.touchedAt};for(const k of ['touched','touchedAt'])if(x[k]===undefined)delete x[k];return x}),labels:restored.labels.filter(l=>l.id!==lid)};
+      const base={...restored,events:restored.events.filter(e=>e.id!==fid&&e.id!==sid).map(e=>{if(!o0||e.id!==o0.id)return e;const x={...e,desc:o0.desc,touched:o0.touched,touchedAt:o0.touchedAt};for(const k of ['touched','touchedAt'])if(x[k]===undefined)delete x[k];return x}),labels:restored.labels.filter(l=>l.id!==lid),weeks:(restored.weeks||[]).filter(w=>!String(w.id).startsWith('wauto'))};   /* 2026-12-06 起編輯者存檔時會順手建這一週的自動週報（weekly.js 的 weekAutoSync，id 以 wauto 開頭），也是這次演練的修改 */
       const db2=diffPaths(canon(base,D),canon(remote,D));
       ok(!db2.length,`${D}：寫回的內容拿掉這些修改＝切換前的資料檔${db2.length?'；不同：'+db2.join('、'):''}`);
       const kept=['sync','pwKdf','pwHash'].every(k=>H(restored[k])===H(remote[k]))&&H(restored.minutes||[])===H(remote.minutes||[]);   /* minutes：看板讀檔時沒有就補 []，同義 */

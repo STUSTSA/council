@@ -456,9 +456,9 @@ button.ln-empty{cursor:text}
 .tmc.late{color:var(--late)}
 button.tmc{display:inline-flex;align-items:center;height:26px;min-height:26px;padding:0 11px 1px;border:0;border-radius:999px;background:var(--bg);color:var(--ink)}
 button.tmc.late{color:var(--late)}
-/* 超連結：檢視是膠囊（.lnks）；編輯中一組兩欄（按鈕名稱、網址）＋刪除 */
+/* 超連結：檢視是膠囊（.lnks；名稱太長時膠囊跟著變高、字留在膠囊裡，不再超出固定 32px 高，2026-12-21）；編輯中一組兩欄（按鈕名稱、網址）＋刪除 */
 .lnks{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-a.lnk{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:999px;background:color-mix(in srgb,var(--acc2) 14%,var(--blk));color:var(--acc2);font-size:13px;line-height:1;text-decoration:none;transition:transform .24s var(--mo-spring)}
+a.lnk{display:inline-flex;align-items:center;max-width:100%;min-height:32px;padding:6px 14px;overflow-wrap:anywhere;border-radius:999px;background:color-mix(in srgb,var(--acc2) 14%,var(--blk));color:var(--acc2);font-size:13px;line-height:1.3;text-decoration:none;transition:transform .24s var(--mo-spring)}
 @media (hover:hover){a.lnk:hover{transform:scale(1.05)}}
 .lk{display:flex;align-items:center;gap:8px;min-height:40px}
 .lk input{flex:1;min-width:0;height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--bg)}

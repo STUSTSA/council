@@ -66,7 +66,8 @@ const Onboard=(()=>{
   const cleanStep=()=>{offStep.forEach(f=>{try{f()}catch(_){}});offStep=[];if(seg){seg.destroy();seg=null}};
   function mount(){
     if(el)return;
-    el=document.createElement("div");el.className="ob";el.id="obLayer";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","歡迎使用 WORKING");
+    el=document.createElement("div");el.className="ob";el.id="obLayer";el.hidden=true;   /* 先藏著：open() 才分得出「第一次打開」（主頁 inert、返回鍵、淡入） */
+    el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","歡迎使用 WORKING");
     el.innerHTML=`<div class="ob-frame"><div class="ob-top">${suLogoH("ob-su")}<span class="ob-sp"></span><button type="button" class="ob-skip" data-ob="skip">略過</button></div><div class="ob-in" id="obIn"></div></div>`;
     document.body.append(el);inn=el.querySelector("#obIn");
     el.addEventListener("click",onClick);
