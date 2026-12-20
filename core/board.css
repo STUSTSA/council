@@ -3015,6 +3015,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-cv-f .md-date+.md-date{margin-left:.6em}
 .ag-cv-h .md-title{display:inline-block;margin:0;font-size:inherit;font-weight:inherit;padding:0 4px}
 .ag-cv-h .md-in{text-align:center}
+.ag-cv-h .ag-cv-sfx{white-space:nowrap}   /* 手機上紙張字級有下限、標題放不下一行時，後面的「會議資料」整組換到下一行，不會只剩一個「料」；前面的會議名稱照常折行 */
 /* 目錄：「- 目錄 -」20pt 粗、一條細線，壹 13pt 粗（後面頁碼灰字），（一）（二）（三）11pt、各部門再縮一層灰字 */
 .ag-toc-h{margin:calc(44 * var(--pt)) 0 0;font-size:calc(20 * var(--pt));font-weight:700;letter-spacing:.2em;line-height:1.2}
 .ag-toc hr{border:0;border-top:calc(.75 * var(--pt)) solid var(--ink);margin:calc(14 * var(--pt)) 0 calc(22 * var(--pt))}
