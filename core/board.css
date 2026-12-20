@@ -164,13 +164,14 @@ body:not(.authed) :is(.card-edit-btn,.auth-only),body.edit :is(.card-edit-btn,.a
    平常捲到最上面時位置跟以前一樣。換分頁不重建。深色只靠變數 */
 /* 固定在畫面最上面（ui-15）：標題列（.dtop）與搜尋列（.dsrow，shell.js）各自黏住，底色蓋住從下面滑過的內容；往上多出的 --wrap-pt 內距在黏住時捲到畫面外，
    只留 8px＋瀏海／狀態列安全區，固定區不吃多餘的高度。標題列左右各多 12px 讓圓鈕的柔光陰影、聚焦框不被切掉；標題列與搜尋列的間距（--dgap）算在標題列的底內距裡。
-   下緣的淡出（.dsrow 的 ::after）接在搜尋列的下邊距上（.dsearch 下邊距會穿出 .dsrow），所以捲到最上面時看不到；搜尋列藏起來（別的分頁）時 .dsrow 是空的、高度 0，淡出就接在標題列下緣。
+   下緣的淡出（.dsrow 的 ::after）接在搜尋列的下邊距上（.dsearch 下邊距會穿出 .dsrow），所以捲到最上面時看不到；搜尋列藏起來（通知頁）時淡出自己佔 12px 高（下面那條），接在標題列下緣、不蓋內容。
    搜尋列分兩塊是為了桌面即時回報分欄：搜尋列只佔左欄寬，右邊詳情卡往上延伸到搜尋列那一行（見「左右兩欄」），那一塊不能有底色。
    --dhd-h＝標題列固定時佔的高度、--dtop-h＝標題列加搜尋列（shell.js 量）：黏在下面的卡片（.lc-pane）、捲動定位（scroll-padding）、卡片高度都用 */
 :is(.dtop,.dsrow){--dtop-x:12px}
 .dtop{--dgap:18px;position:sticky;top:calc(8px + var(--sa-top) - var(--wrap-pt));z-index:31;margin:calc(-1 * var(--wrap-pt)) calc(-1 * var(--dtop-x)) 0;padding:var(--wrap-pt) var(--dtop-x) var(--dgap);background:var(--bg)}
 .dsrow{position:sticky;top:var(--dhd-h,64px);z-index:31;margin:0 calc(-1 * var(--dtop-x));padding:0 var(--dtop-x);background:var(--bg)}
 .dsrow::after{content:"";position:absolute;left:0;right:0;top:100%;z-index:-1;height:12px;background:linear-gradient(var(--bg) 20%,color-mix(in srgb,var(--bg) 0%,transparent));pointer-events:none}   /* z-index:-1＝排在搜尋列下面（.dsrow 自己是一層，淡出仍蓋得住從下面滑過的內容）：搜尋列點進去會放大一點、下緣超出 .dsrow，淡出排在上面的話外框底邊會被底色切掉（125% 縮放的螢幕最明顯，2026-11-25 回報） */
+.dsrow:not(:has(>.dsearch:not([hidden])))::after{position:relative;top:0;display:block}   /* 這一頁沒有搜尋列（通知頁）：淡出本身佔 12px 高（排在標題列下面、內容上面），捲到最上面時不會蓋住內容第一行（原本絕對定位、高度不佔位，蓋掉「CHECKLIST」上半，2026-12-21）；捲上去的內容照樣在這裡淡出 */
 .page-main{scroll-padding-top:var(--dtop-h,0px)}
 @media print{:is(.dtop,.dsrow){position:static}.dsrow::after{display:none}}
 .dhead{display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding-top:4px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
