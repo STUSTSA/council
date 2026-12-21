@@ -11,7 +11,8 @@ let fbs = null;
 export function fb(cfg) {
   if (fbs) return fbs;
   if (!cfg || !cfg.projectId) throw new Error("dept/config.js 的 firebase 設定還沒填");
-  const app = initializeApp({ apiKey: cfg.apiKey, authDomain: cfg.authDomain, projectId: cfg.projectId, appId: cfg.appId });
+  /* messagingSenderId：推播（fb-push.js）要用；就是 appId 第二段的專案編號，不另外設定（2026-12-21） */
+  const app = initializeApp({ apiKey: cfg.apiKey, authDomain: cfg.authDomain, projectId: cfg.projectId, appId: cfg.appId, messagingSenderId: cfg.messagingSenderId || String(cfg.appId || "").split(":")[1] });
   const e = cfg.emulator;
   setOff(!!e && !e.cache);
   /* 讀取量（2026-11-23）：正式專案開持久化快取（多分頁共用）：監聽（登入角色）重開時從這台裝置快取接續、只收變動的文件。

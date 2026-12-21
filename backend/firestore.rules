@@ -1144,6 +1144,23 @@ service cloud.firestore {
       allow delete: if isSuper();   // 跟切結書一起刪
     }
 
+    // ===================== 推播通知（2026-12-21）=====================
+    // 這台裝置收提醒用的推播代號（FCM token）。文件 ID＝token 的 SHA-256（64 位小寫十六進位），一台裝置一份。
+    // 有角色的本人登入後才能寫，uid 一定是自己；同一台裝置換帳號登入＝覆寫成新的 uid（要先拿得到 token 才算得出 ID，只有那台裝置做得到）。
+    // 只有本人讀得到、刪得掉；不開放列出：每天的提醒由 GitHub Actions 用服務帳戶（只讀）讀，不經規則。
+    match /pushTokens/{id} {
+      function ptOk(s) {
+        return s.keys().hasOnly(['uid', 'token', 'platform', 'at']) && s.keys().hasAll(['uid', 'token', 'platform', 'at'])
+          && s.uid == me() && s.token is string && s.token.size() >= 20 && s.token.size() <= 4096
+          && s.platform in ['web', 'android'] && s.at == request.time;
+      }
+      allow get, delete: if signedIn() && resource.data.uid == me();
+      allow list: if false;
+      // 要有角色文件（有部門角色或總管理員的人才收提醒），文件 ID 一定是 token 的雜湊：一台裝置只能有一份，不能灌一堆
+      allow create, update: if hasRole() && ptOk(request.resource.data)
+        && id == hashing.sha256(request.resource.data.token).toHexString().lower();
+    }
+
     // ===================== 其他：預設拒絕 =====================
     match /{document=**} {
       allow read, write: if false;
