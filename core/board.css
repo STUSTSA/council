@@ -164,13 +164,14 @@ body:not(.authed) :is(.card-edit-btn,.auth-only),body.edit :is(.card-edit-btn,.a
    平常捲到最上面時位置跟以前一樣。換分頁不重建。深色只靠變數 */
 /* 固定在畫面最上面（ui-15）：標題列（.dtop）與搜尋列（.dsrow，shell.js）各自黏住，底色蓋住從下面滑過的內容；往上多出的 --wrap-pt 內距在黏住時捲到畫面外，
    只留 8px＋瀏海／狀態列安全區，固定區不吃多餘的高度。標題列左右各多 12px 讓圓鈕的柔光陰影、聚焦框不被切掉；標題列與搜尋列的間距（--dgap）算在標題列的底內距裡。
-   下緣的淡出（.dsrow 的 ::after）接在搜尋列的下邊距上（.dsearch 下邊距會穿出 .dsrow），所以捲到最上面時看不到；搜尋列藏起來（別的分頁）時 .dsrow 是空的、高度 0，淡出就接在標題列下緣。
+   下緣的淡出（.dsrow 的 ::after）接在搜尋列的下邊距上（.dsearch 下邊距會穿出 .dsrow），所以捲到最上面時看不到；搜尋列藏起來（通知頁）時淡出自己佔 12px 高（下面那條），接在標題列下緣、不蓋內容。
    搜尋列分兩塊是為了桌面即時回報分欄：搜尋列只佔左欄寬，右邊詳情卡往上延伸到搜尋列那一行（見「左右兩欄」），那一塊不能有底色。
    --dhd-h＝標題列固定時佔的高度、--dtop-h＝標題列加搜尋列（shell.js 量）：黏在下面的卡片（.lc-pane）、捲動定位（scroll-padding）、卡片高度都用 */
 :is(.dtop,.dsrow){--dtop-x:12px}
 .dtop{--dgap:18px;position:sticky;top:calc(8px + var(--sa-top) - var(--wrap-pt));z-index:31;margin:calc(-1 * var(--wrap-pt)) calc(-1 * var(--dtop-x)) 0;padding:var(--wrap-pt) var(--dtop-x) var(--dgap);background:var(--bg)}
 .dsrow{position:sticky;top:var(--dhd-h,64px);z-index:31;margin:0 calc(-1 * var(--dtop-x));padding:0 var(--dtop-x);background:var(--bg)}
 .dsrow::after{content:"";position:absolute;left:0;right:0;top:100%;z-index:-1;height:12px;background:linear-gradient(var(--bg) 20%,color-mix(in srgb,var(--bg) 0%,transparent));pointer-events:none}   /* z-index:-1＝排在搜尋列下面（.dsrow 自己是一層，淡出仍蓋得住從下面滑過的內容）：搜尋列點進去會放大一點、下緣超出 .dsrow，淡出排在上面的話外框底邊會被底色切掉（125% 縮放的螢幕最明顯，2026-11-25 回報） */
+@media screen{.dsrow:not(:has(>.dsearch:not([hidden])))::after{position:relative;top:0;display:block}}   /* 這一頁沒有搜尋列（通知頁）：淡出本身佔 12px 高（排在標題列下面、內容上面），捲到最上面時不會蓋住內容第一行（原本絕對定位、高度不佔位，蓋掉「CHECKLIST」上半，2026-12-21）；捲上去的內容照樣在這裡淡出；只在螢幕上（列印照下面那條藏起來） */
 .page-main{scroll-padding-top:var(--dtop-h,0px)}
 @media print{:is(.dtop,.dsrow){position:static}.dsrow::after{display:none}}
 .dhead{display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding-top:4px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -880,7 +881,7 @@ a.doc-pill:active{scale:.96}
 .gantt{overflow-x:auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-color:var(--hair)}
 .g-row{display:grid;grid-template-columns:170px 1fr;transition:background-color .2s,opacity .2s}   /* 不畫格線（每一列的時程條本身就分得出每一列） */
 .g-name{position:sticky;left:0;padding:calc(8px + var(--g-pt,0px)) 10px var(--g-pb,8px) 0;font-size:13.5px;font-weight:500;line-height:1.35;display:flex;flex-direction:column;justify-content:center;z-index:6;background:var(--surface)}
-.g-name a{color:var(--ink);text-decoration:none}
+.g-name a{color:var(--ink);text-decoration:none;overflow-wrap:anywhere}   /* 很長、沒有空格的名稱（英數、網址）在名稱欄裡折行，不跨到右邊的時程條上 */
 /* 名稱跟時程條上下置中：條不在列的正中（上方要留註記標籤的位置），layoutTrack 量好條的中線，把名稱的上內距加大（--g-pt）補上，下內距 --g-pb 歸零；表頭「議題」（.g-nh）跟月份標籤同一條中線 */
 .g-nh{justify-content:flex-start;padding-top:5px;padding-bottom:0;line-height:19px;font-weight:400}
 .g-name a:hover{text-decoration:underline}
@@ -938,7 +939,7 @@ a.doc-pill:active{scale:.96}
 .log summary::before{transition:transform .15s;content:"";display:inline-block;flex:none;width:7px;height:9px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);margin:0 2px 0 1px}
 .log[open] summary::before{transform:rotate(90deg)}
 .log ol{list-style:none;margin:6px 0 0 6px;padding:0}
-.log li{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:3px 0 7px 16px;border-left:2px solid var(--hair);font-size:13.5px;line-height:1.45;transition:transform .22s var(--ease),box-shadow .22s var(--ease),border-color .22s var(--ease),background-color .2s,opacity .2s}
+.log li{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:3px 0 7px 16px;border-left:2px solid var(--hair);font-size:13.5px;line-height:1.45;overflow-wrap:anywhere;transition:transform .22s var(--ease),box-shadow .22s var(--ease),border-color .22s var(--ease),background-color .2s,opacity .2s}
 .log li.pend{opacity:.5}   /* 時間行寫進來、那一行還沒勾：半透明（同 .g-mk.pend；淡入淡出用上面 .log li 的 opacity 過渡） */
 .log-dot{position:absolute;border-radius:50%;background:var(--tone,var(--ink))!important;width:10px;height:10px;left:-6px;top:7px;box-shadow:0 0 0 2.5px var(--surface)}
 .log-d{flex:none;width:84px;font-size:14px}   /* 日期欄固定寬：每一列的膠囊與標題左緣才會對齊（以前最小寬 74px，數字寬度不同就差 1～2px） */
@@ -967,7 +968,7 @@ input.card-title.bad{box-shadow:inset 0 0 0 1.5px var(--red)}
 .tag.sm{font-size:11px;min-height:20px;padding:2.6px 7px .4px!important;line-height:17px}
 .card{padding:16px var(--cpx,18px);display:flex;flex-direction:column;gap:8px;scroll-margin-top:60px;border-radius:0;transition:background-color .25s,opacity .2s;background:transparent;border:0;border-top:1px solid var(--line)}
 .card.open{background:color-mix(in srgb,var(--ink) 5%,transparent)}
-.card-title{font-weight:700;font-size:16px;line-height:1.4}
+.card-title{font-weight:700;font-size:16px;line-height:1.4;overflow-wrap:anywhere}   /* 很長、沒有空白的名稱在標題欄裡換行，不鑽到右邊的進度與按鈕底下 */
 .card-tools{display:none;gap:4px;flex:none}
 .sec-edit .card-tools{display:flex}
 .meta{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -1002,7 +1003,8 @@ input.card-title.bad{box-shadow:inset 0 0 0 1.5px var(--red)}
 .sl.lb-a .sl-lb i{color:inherit;opacity:.75}
 .sl.lb-b .sl-lb{left:calc(var(--p) + var(--sl-hw)/2 + var(--sl-gap) + 14px)}
 .sl.none.lb-b .sl-lb{left:14px}
-.sl.lb-up .sl-lb{top:auto;height:auto;bottom:calc(100% + var(--sl-ov) + 6px);left:0}
+.sl.lb-up .sl-lb{top:auto;height:auto;bottom:calc(100% + var(--sl-ov) + 6px);left:0;max-width:100%}
+.sl.lb-up .sl-lb b{min-width:0;overflow:hidden;text-overflow:ellipsis}   /* 移到條上方時名稱最多跟條一樣寬，再長用刪節號（百分比照樣看得到）；用 max-width 不用 right:0，標籤寬仍是內容寬，slFit 量得到真正的寬、條變寬時放得回條裡 */
 .sl-avs{right:22px;top:0;height:100%;display:flex;align-items:center;gap:4px}
 .sl-av{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--blk);font-size:12px;color:var(--ink)}
 .sl-av[hidden]{display:none}
@@ -1575,7 +1577,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 .wks-wal{--wal-bt:calc(20px + var(--bar-in) + var(--fab-in) + var(--sa-bottom));flex:none;height:calc(100dvh - var(--wal-top,290px) - var(--sx-h,0px) + var(--wal-bt));min-height:380px;margin:6px 0 calc(-1*var(--wal-bt));overflow:clip;overflow-clip-margin:36px}   /* 完成紀錄的週卡堆（沿用 .hm-wal／.hm-wc，高度固定一屏，不跟頁面一起捲；上面有部門自己的頁的切換鈕時扣掉 --sx-h）；overflow:clip 裁掉往下排出畫面的卡，clip-margin 留出卡片陰影往上、往左右散開的範圍（不裁成硬邊；clip 不產生捲動範圍）。--wal-bt＝.wrap 的底內距：往下抵掉它，疊卡一路延伸到螢幕最底（含手勢橫條的安全區），不在橫條上方切一條直線 */
 button.hm-wc{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;border:0;font:inherit;text-align:left}   /* 週卡是 button（主頁部門卡是 a）：button 的內容預設垂直置中，改成從左上開始 */
 .hm-wc .wks-r{display:block}
-.hm-wc .hm-nm{font-size:20px}
+.hm-wc .hm-nm{font-size:20px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}   /* 手機主頁卡片的日期／張數固定在名稱下面（.hm-n top:92px）：名稱最多兩行，再長用刪節號，不壓到日期 */
 .hm-wc .hm-lg{left:auto;right:20px;top:16px;bottom:auto;width:118px;height:118px}
 .hm-wc .hm-n{left:22px;top:92px;bottom:auto;font-size:34px}
 /* ---------- 主頁：下排（home.html 的 #hmDock，home.js 的 dkPaint；桌面與手機的下排規則都在這一塊） ----------
@@ -1819,7 +1821,7 @@ body.set-open #pageMain{overflow:hidden}
 .acct-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .acct-chip{font-size:12px;line-height:1;padding:6px 10px 4px;border-radius:999px;border:1px solid var(--hair);color:var(--ink)}
 .acct-chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.acct-person{display:grid;gap:2px}
+.acct-person{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}   /* 名稱、信箱很長（沒有空白）時在卡片裡換行，不把整頁撐寬 */
 /* 帳號頁最上面：名稱、信箱、角色膠囊（一塊平面色塊；設定清單的「帳號」列只寫「帳號」） */
 .acct-me{display:grid;gap:10px;padding:18px 20px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh)}
 .acct-me .acct-chips{margin-top:0}
@@ -1835,7 +1837,7 @@ body.set-open #pageMain{overflow:hidden}
 .acct-sub{margin:18px 4px 0;font-size:13px;font-weight:500;letter-spacing:.08em;color:var(--muted)}   /* 人員頁「尚無權限的帳號」的小標（05） */
 /* 面板裡的一列（不是按鈕）：左邊文字、右邊小按鈕；一列一塊、留縫（.set-list） */
 .acct-line{display:flex;align-items:center;gap:10px;min-height:62px;padding:12px 20px;min-width:0;border-radius:var(--r-md);background:var(--blk);box-shadow:var(--blk-sh)}
-.acct-line>span{flex:1;min-width:0;display:grid;gap:2px}
+.acct-line>span{flex:1;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}   /* 名稱、信箱很長時在這一列裡換行，不壓到右邊的按鈕 */
 .acct-line>span b{font-weight:500;letter-spacing:.04em}
 .acct-line button.icon{flex:0 0 auto}
 .acct-acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
@@ -2611,7 +2613,7 @@ body.ag-open{overflow:hidden}
 .rpt-gap{position:absolute;left:-2px;right:-2px;height:28px;background:color-mix(in srgb,var(--ink) 12%,var(--bg));box-shadow:inset 0 9px 12px -10px rgba(0,0,0,.45),inset 0 -9px 12px -10px rgba(0,0,0,.45)/* 例外：陰影黑 */;pointer-events:none;z-index:2}
 .rpt-pg{position:absolute;left:calc(100% + 14px);padding:2px 10px;border-radius:999px;border:1px solid var(--hair);background:var(--bg);color:var(--muted);font-size:11px;letter-spacing:.06em;white-space:nowrap;pointer-events:none;animation:fadeIn .3s both}
 @media (max-width:999px){.rpt-pg{left:auto;right:10px;margin-top:8px;background:var(--blk);border-color:var(--hair);color:var(--muted)}}   /* 紙張外面放不下：放在紙裡右上角 */
-.rpt-fit.is-fit .rpt-pg{left:10px;right:auto;scale:calc(1 / var(--rpt-k));transform-origin:0 0}   /* 整張縮小時：反向放大回原本大小，放紙張左上角（右上角有章節工具、封面日期） */
+.rpt-fit.is-fit .rpt-pg{left:10px;right:auto;margin-top:calc(-11px / var(--rpt-k));scale:calc(1 / var(--rpt-k));transform-origin:0 0}   /* 整張縮小時：反向放大回原本大小，放紙張左上角、騎在紙的上緣（右上角有章節工具、封面日期；12/6 起封面左上角有部門標誌，放在紙裡會壓到） */
 /* --- 列印用的強制換頁與頁碼（rptPaginate(true)，只在列印前加上）：斷點那一塊 .rpt-brk 從新的一頁開始、上邊界歸零（#rptOv 讓它蓋過各元件自己的上邊界）；
    每頁內文最後 .rpt-fill 補到 267mm，接著 .rpt-foot 在內文底下的 10mm 畫「第 N 頁／共 M 頁」（@page 下邊界 6mm＋10mm＝原本的 16mm）。螢幕上不顯示 --- */
 #rptOv .rpt-brk{margin-top:0}
@@ -2664,6 +2666,7 @@ body.ag-open{overflow:hidden}
 /* 封面樣式鈕：放在封面下面那一條紙間空隙，滑過封面才出現（手機一直顯示），不印 */
 .rpt-cover .cv-tools{top:calc(100% + 1px);bottom:auto;right:50%;transform:translateX(50%)}
 .rpt-cover:is(:hover,:focus-within) .cv-tools{opacity:1;pointer-events:auto}
+.rpt-fit.is-fit .rpt-cover .cv-tools{top:auto;bottom:8px;transform-origin:50% 100%}   /* 整張縮小時：放大回原本大小的封面樣式鈕放進封面底部中間（放在紙外會被下一頁蓋住） */
 .rpt-live{color:var(--ink);text-decoration:none;word-break:break-all}   /* 回到線上看板的連結（PDF 裡仍可點；網址照印，紙本也能照打） */
 /* --- 目錄：英文小字＋「目錄」，下面每章一列：細體大數字、章名、羅馬數字，列與列之間細線（參考樓層導覽卡） --- */
 .rpt-paper h2{display:flex;align-items:center;gap:12px;margin:0;padding:0;font-weight:500;font-size:16px;letter-spacing:.1em;flex:1;min-width:180px;white-space:nowrap}   /* 白紙上的標題（目錄、章節名稱；後面的 .toc-h h2、.rpt-ch-h h2 再各自改大小，所以這條要寫在它們前面）。ui-09 以前是全站 h2 的樣式，區塊標題改成 .sec-h 後留給白紙用 */
@@ -3013,6 +3016,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-cv-f .md-date+.md-date{margin-left:.6em}
 .ag-cv-h .md-title{display:inline-block;margin:0;font-size:inherit;font-weight:inherit;padding:0 4px}
 .ag-cv-h .md-in{text-align:center}
+.ag-cv-h .ag-cv-sfx{white-space:nowrap}   /* 手機上紙張字級有下限、標題放不下一行時，後面的「會議資料」整組換到下一行，不會只剩一個「料」；前面的會議名稱照常折行 */
 /* 目錄：「- 目錄 -」20pt 粗、一條細線，壹 13pt 粗（後面頁碼灰字），（一）（二）（三）11pt、各部門再縮一層灰字 */
 .ag-toc-h{margin:calc(44 * var(--pt)) 0 0;font-size:calc(20 * var(--pt));font-weight:700;letter-spacing:.2em;line-height:1.2}
 .ag-toc hr{border:0;border-top:calc(.75 * var(--pt)) solid var(--ink);margin:calc(14 * var(--pt)) 0 calc(22 * var(--pt))}
@@ -3116,7 +3120,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-tdash{color:var(--muted)}
 .ag-cv-f .te-cx{top:calc(-5 * var(--pt));right:calc(-5 * var(--pt));width:calc(10 * var(--pt));height:calc(10 * var(--pt));min-height:0;box-shadow:0 0 0 calc(1 * var(--pt)) var(--blk)}   /* 紙上的清除鈕跟著紙縮小（手機上一直看得到，不能蓋住數字） */
 .ag-cv-f .te-cx .ico{width:calc(6 * var(--pt));height:calc(6 * var(--pt))}
-.ag-tag{display:inline-flex;align-items:center;gap:calc(4 * var(--pt));border:0;border-radius:999px;background:var(--blk2);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--mo-fast) var(--mo-out),box-shadow var(--mo-fast) var(--mo-out)}
+.ag-tag{display:inline-flex;align-items:center;gap:calc(4 * var(--pt));max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;border:0;border-radius:999px;background:var(--blk2);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--mo-fast) var(--mo-out),box-shadow var(--mo-fast) var(--mo-out)}
 .ag-tag .ico{width:calc(10 * var(--pt));height:calc(10 * var(--pt));flex:none;color:var(--muted)}
 .ag-tag:hover,.ag-tag.is-on{box-shadow:inset 0 0 0 1px var(--ink)}
 .ag-tag.dsh,.ag-cv-f button.te-pl.dsh{border:calc(1 * var(--pt)) dashed var(--rest);background:transparent;box-shadow:none;color:var(--muted)}   /* 還沒填：虛線框（時間的「結束」也一樣） */

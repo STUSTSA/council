@@ -428,8 +428,8 @@ function agWkHTML(it){
   if(L.length>1&&/^[^\s（(]/.test(L[0])&&/^[\s（(]/.test(L[1]))L.shift();
   return L.filter((x,i)=>x.trim()||i).map(x=>{const c=agWkCls(x);return `<p class="md-wl${c?" "+c:""}">${esc(x.trim())||"&nbsp;"}</p>`}).join("");
 }
-/* 中文編號（一、二、…十一）與民國日期（範例的寫法：115 年 12 月 6 日（日）） */
-const agCn=i=>{const d="一二三四五六七八九十";i++;return i<=10?d[i-1]:i<20?"十"+d[i-11]:String(i)};
+/* 中文編號（一、二、…十一、二十、二十一，到九十九；以外寫數字）與民國日期（範例的寫法：115 年 12 月 6 日（日）） */
+const agCn=i=>{const d="一二三四五六七八九",n=i+1;if(!(n>=1&&n<=99))return String(n);const t=Math.floor(n/10),u=n%10;return (t?(t>1?d[t-1]:"")+"十":"")+(u?d[u-1]:"")};
 const agRoc=(ymd,half)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(ymd||""))return fmt(ymd);const [y,m,d]=ymd.split("-").map(Number),w="日一二三四五六"[pd(ymd).getDay()];return `${y-1911} 年 ${m} 月 ${d} 日${half?` (${w})`:`（${w}）`}`};
 function agSecHTML(it,n){
   const evs=agEvs(it.dept),extra=(it.extra||[]).filter(y=>y.title);
@@ -465,7 +465,7 @@ function agDocHTML(){
   const hd=`<header class="ag-hd"><span class="ag-stamp">機密文件</span><span class="ag-hdt"><b>${esc(hdt)}</b><span class="num">${esc(agRoc(d.date,true))}</span></span></header>`;
   const ft=n=>`<footer class="ag-ft"><span class="ag-pn">- ${n} -</span><span class="ag-logo">${suLogoColor("南臺科大學生會")}</span></footer>`;
   const cover=`<section class="ag-sheet ag-cover"><div class="ag-cv-mid"><p class="ag-cv-org">- ${org} ${agEd("term",d.term,"加上學年度學期")} -</p>
-      <h3 class="ag-cv-h"><span class="md-title md-e" data-ed="title" tabindex="0">${esc(title)}</span> 會議資料</h3>
+      <h3 class="ag-cv-h"><span class="md-title md-e" data-ed="title" tabindex="0">${esc(title)}</span> <span class="ag-cv-sfx">會議資料</span></h3>
       <p class="ag-cv-f"><b>會議日期／時間</b><span><span class="md-date md-e" data-ed="date" tabindex="0">${esc(agRoc(d.date))}</span>${agTimeHTML(d.time)}</span></p>
       <p class="ag-cv-f"><b>會議地點</b><span>${agTagHTML("place",d.place)}</span></p>
       <p class="ag-cv-f"><b>會議主席</b><span>${agTagHTML("chair",d.chair)}</span></p>

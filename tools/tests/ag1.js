@@ -17,7 +17,7 @@ A(await p.evaluate(()=>!document.querySelector('#agGo').disabled&&!document.quer
 const chipTxt=await p.evaluate(()=>[...document.querySelectorAll('#agLeft [data-md-sel]')].map(x=>x.dataset.mdSel+(x.classList.contains('is-alert')?':紅':':正常')).join(' '));
 console.log(chipTxt);
 A(/marketing:正常/.test(chipTxt)&&/events:紅/.test(chipTxt)&&/works:紅/.test(chipTxt),'左邊部門膠囊：有報告卡片的正常、沒交的整顆亮紅');
-A(await p.evaluate(()=>document.querySelector('#agDoc [data-md=works]').classList.contains('is-alert')&&!document.querySelector('#agDoc .mt-ev')&&!!document.querySelector('#agDoc [data-md=marketing] [data-agc=e1]')),'預設所有部門都在文件裡：沒交的整塊紅、報告卡片是排好版的文字（沒有嵌入的深色卡片）');
+A(await p.evaluate(()=>document.querySelector('#agDoc [data-md=works]').classList.contains('is-alert')&&!document.querySelector('#agDoc .mt-ev')&&/社群排程/.test(document.querySelector('#agDoc [data-md=marketing]').textContent)),'預設所有部門都在文件裡：沒交的整塊紅、有交的是排好版的週報文字（12/6 起帶入各部門每週報告，不是逐張卡片；沒有嵌入的深色卡片）');
 await p.click('#agLeft .ag-tg');await p.waitForTimeout(500);   /* 手機：左邊工具收成一列，先展開 */
 await p.click('#agLeft [data-md-sel=marketing]');await p.waitForTimeout(1200);
 A(await p.evaluate(()=>document.querySelector('#agDoc [data-md=marketing]').textContent.includes('社群排程')),'行銷部要報告的卡片名稱印在文件裡');

@@ -6,7 +6,7 @@
      瀏覽器（電腦、Android Chrome）；iPhone／iPad 要先加入主畫面、從主畫面打開（Safari 分頁收不到推播）。
    - 每次開看板（登入後）若這台開過：代號換了就重存（瀏覽器、App 偶爾會換代號）。 */
 /* 網頁推播的公開金鑰（Firebase 主控台 → 專案設定 → Cloud Messaging → 網路推播憑證的「金鑰組」；公開的，不是機密）。空的＝網頁版還不能開 */
-const PUSH_VAPID="";
+const PUSH_VAPID="BONULBjPZkPwNKIGkO76btWTTdTRL9K-N-SINdpfOjNEzZfpBkW4h8li86DXHnfoskylowMVW2szOS8SktXyEzk";
 const PUSH_KEY="push-doc";
 let pushModP=null,pushBusy=false,pushErr="";
 const pushMod=()=>pushModP||(pushModP=storeModLoad("fb-push.js","board-push-ready","BoardPush").then(P=>P.init(CFG.firebase)));
