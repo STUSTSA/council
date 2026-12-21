@@ -3120,7 +3120,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-tdash{color:var(--muted)}
 .ag-cv-f .te-cx{top:calc(-5 * var(--pt));right:calc(-5 * var(--pt));width:calc(10 * var(--pt));height:calc(10 * var(--pt));min-height:0;box-shadow:0 0 0 calc(1 * var(--pt)) var(--blk)}   /* 紙上的清除鈕跟著紙縮小（手機上一直看得到，不能蓋住數字） */
 .ag-cv-f .te-cx .ico{width:calc(6 * var(--pt));height:calc(6 * var(--pt))}
-.ag-tag{display:inline-flex;align-items:center;gap:calc(4 * var(--pt));border:0;border-radius:999px;background:var(--blk2);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--mo-fast) var(--mo-out),box-shadow var(--mo-fast) var(--mo-out)}
+.ag-tag{display:inline-flex;align-items:center;gap:calc(4 * var(--pt));max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;border:0;border-radius:999px;background:var(--blk2);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--mo-fast) var(--mo-out),box-shadow var(--mo-fast) var(--mo-out)}
 .ag-tag .ico{width:calc(10 * var(--pt));height:calc(10 * var(--pt));flex:none;color:var(--muted)}
 .ag-tag:hover,.ag-tag.is-on{box-shadow:inset 0 0 0 1px var(--ink)}
 .ag-tag.dsh,.ag-cv-f button.te-pl.dsh{border:calc(1 * var(--pt)) dashed var(--rest);background:transparent;box-shadow:none;color:var(--muted)}   /* 還沒填：虛線框（時間的「結束」也一樣） */
