@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 推播通知（每週五更新提醒，2026-12-21）用的 Firebase 設定：Firebase 主控台 → 專案設定 → 一般 →「你的應用程式」裡的 Android 應用程式
      （套件名稱 tw.edu.stust.council）的「應用程式 ID」與 google-services.json 裡的 current_key。這些是公開的識別碼，不是機密。
-     名稱照 google-services 外掛產生的資源名，Firebase 開 App 時自動讀（FirebaseInitProvider）；google_app_id 空著＝不啟用推播，App 其他功能照常。 -->
+     名稱照 google-services 外掛產生的資源名，Firebase 開 App 時自動讀（FirebaseInitProvider）；2026-12-21 填入正式專案 stustsa-council 的 Android 應用程式（DievE 註冊）；google_app_id 空著＝不啟用推播，App 其他功能照常。 -->
 <resources>
-    <string name="google_app_id" translatable="false"></string>
-    <string name="google_api_key" translatable="false"></string>
+    <string name="google_app_id" translatable="false">1:541648735824:android:263f5de6fa778f618c4b55</string>
+    <string name="google_api_key" translatable="false">AIzaSyB1xSDnFILYh9hn78FLFG8EZQKa40KLKBY</string>
     <string name="gcm_defaultSenderId" translatable="false">541648735824</string>
     <string name="project_id" translatable="false">stustsa-council</string>
     <string name="google_storage_bucket" translatable="false">stustsa-council.firebasestorage.app</string>
