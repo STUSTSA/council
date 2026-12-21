@@ -92,7 +92,7 @@ async function acctSignIn(){
   return c==="redirect"?"redirect":!c;   /* true＝登入了；"redirect"＝轉去 Google 登入頁；false＝取消或失敗 */
 }
 async function acctSignOut(){
-  const A=await acctLoad();await A.signOut();
+  const A=await acctLoad();if(typeof pushForget==="function")await pushForget();   /* 這台裝置的通知提醒跟著帳號走：登出前刪掉（push.js） */await A.signOut();
   if(subOpen||paneKey)await paneClose().catch(()=>{});
   toast("已登出");
 }

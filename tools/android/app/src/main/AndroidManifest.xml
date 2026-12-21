@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 每週五更新提醒的通知（Android 13 起要使用者在「通知提醒」按開啟時同意） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- enableOnBackInvokedCallback：啟用 Android 13/14 的預測返回手勢（App 外殼這一層） -->
     <application
@@ -43,5 +45,14 @@
                 <data android:path="/council/index.html" />
             </intent-filter>
         </activity>
+
+        <!-- 收 Firebase Cloud Messaging 的提醒（PushService）；不給別的 App 呼叫 -->
+        <service
+            android:name=".PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

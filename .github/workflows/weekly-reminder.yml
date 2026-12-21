@@ -1,0 +1,47 @@
+name: weekly-reminder
+
+# 每週五更新提醒（backend/reminder/remind.js）：每天台灣時間 18:00 跑一次。
+# 金鑰（FIREBASE_REMINDER_KEY：只讀資料＋送推播的服務帳戶）放在 GitHub Environment「reminder」的 secret，
+# 那個 Environment 設成只有 main 能用：別的分支就算改了這個檔也拿不到金鑰。下面的 if 再擋一次。
+# 不用第三方 Actions（checkout、setup-node）：用 runner 內建的 git 與 Node 20 拿這次的 commit。只讀 repo，沒有寫入權限。
+# 暫停：repo 的 Variables 設 REMINDER_PAUSE＝1。
+on:
+  schedule:
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "試跑（只寫要提醒哪些部門，不送出）"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-reminder
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    if: github.repository == 'STUSTSA/council' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: reminder
+    steps:
+      - name: Checkout（只拿這次的 commit，不留權杖）
+        run: |
+          git init -q src && cd src
+          git fetch -q --depth 1 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+          git checkout -q FETCH_HEAD
+      - name: Install
+        working-directory: src/backend
+        run: node --version && npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Remind
+        working-directory: src/backend
+        env:
+          FIREBASE_REMINDER_KEY: ${{ secrets.FIREBASE_REMINDER_KEY }}
+          REMINDER_PAUSE: ${{ vars.REMINDER_PAUSE }}
+          REMINDER_SKIP: ${{ vars.REMINDER_SKIP || 'fruit' }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}
+        run: node reminder/remind.js $DRY

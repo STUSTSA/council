@@ -1,6 +1,9 @@
 package tw.edu.stust.council;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
@@ -29,6 +32,9 @@ import android.widget.FrameLayout;
 
 import androidx.browser.customtabs.CustomTabsIntent;
 
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.messaging.FirebaseMessaging;
+
 import java.security.SecureRandom;
 import java.util.regex.Pattern;
 
@@ -46,6 +52,8 @@ public class MainActivity extends Activity {
     private static final Pattern NONCE = Pattern.compile("^[A-Za-z0-9_-]{16,64}$");
     private static final Pattern RGB = Pattern.compile("^rgba?\\(\\s*(\\d{1,3})\\s*[, ]\\s*(\\d{1,3})\\s*[, ]\\s*(\\d{1,3}).*\\)$");
     private static final long NONCE_MS = 10 * 60 * 1000L;
+    private static final Pattern FCM = Pattern.compile("^[A-Za-z0-9_:-]{20,4096}$");
+    private static final int REQ_NOTIFY = 21;
 
     private FrameLayout root;
     private String insetCss = "";
@@ -272,12 +280,82 @@ public class MainActivity extends Activity {
         pm.print(job, wrap, new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
     }
 
+    /* ---------- 通知提醒（2026-12-21，每週五更新提醒；網頁那邊是 core/js/push.js、收通知是 PushService） ----------
+       res/values/firebase.xml 沒填 Firebase 的 Android 應用程式 ID 時，Firebase 不會啟動，pushState 回 off（網頁顯示「還在設定中」）。 */
+    private boolean pushReady() {
+        try { return !FirebaseApp.getApps(this).isEmpty(); } catch (Exception e) { return false; }
+    }
+
+    private boolean notifyAllowed() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false;
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        return nm == null || Build.VERSION.SDK_INT < 24 || nm.areNotificationsEnabled();
+    }
+
+    private String pushStateNow() {
+        if (!pushReady()) return "off";
+        if (notifyAllowed()) return "granted";
+        return Build.VERSION.SDK_INT >= 33 ? "default" : "denied";   /* 13 以前沒有權限視窗：關掉的只能到系統設定開 */
+    }
+
+    private void pushEnable() {
+        if (!pushReady()) { pushResult("off", null); return; }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY);
+            return;
+        }
+        if (!notifyAllowed()) { pushResult("denied", null); return; }
+        pushFetch();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code != REQ_NOTIFY) return;
+        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED && notifyAllowed()) pushFetch(); else pushResult("denied", null);
+    }
+
+    private void pushFetch() {
+        try {
+            FirebaseMessaging.getInstance().setAutoInitEnabled(true);
+            FirebaseMessaging.getInstance().getToken().addOnCompleteListener(t -> {
+                String tok = t.isSuccessful() ? t.getResult() : null;
+                runOnUiThread(() -> pushResult(tok != null && FCM.matcher(tok).matches() ? "granted" : "error", tok != null && FCM.matcher(tok).matches() ? tok : null));
+            });
+        } catch (Exception e) { pushResult("error", null); }
+    }
+
+    /* 結果交回網頁：代號只含 FCM 的字元（上面的 FCM 檢查過），可以直接放進字串 */
+    private void pushResult(String state, String token) {
+        if (web == null || !onOurSite()) return;
+        web.evaluateJavascript("dispatchEvent(new CustomEvent('app-push',{detail:{state:'" + state + "',token:" + (token == null ? "null" : "'" + token + "'") + "}}))", null);
+    }
+
+    private void pushDisable() {
+        try { if (pushReady()) FirebaseMessaging.getInstance().deleteToken(); } catch (Exception ignored) { }
+    }
+
     private class Bridge {
         @JavascriptInterface
         public void login() { runOnUiThread(() -> { if (onOurSite()) startLogin(); }); }
 
         @JavascriptInterface
         public void print(String name) { runOnUiThread(() -> { if (onOurSite()) printPage(name); }); }
+
+        @JavascriptInterface
+        public String pushState() { return pushStateNow(); }
+
+        @JavascriptInterface
+        public void pushEnable() { runOnUiThread(() -> { if (onOurSite()) MainActivity.this.pushEnable(); }); }
+
+        @JavascriptInterface
+        public void pushDisable() { runOnUiThread(() -> { if (onOurSite()) MainActivity.this.pushDisable(); }); }
+
+        /* 試一則：只在這台手機顯示一則本機通知（網頁「通知提醒」的「試一則通知」） */
+        @JavascriptInterface
+        public void pushTest(String title, String body) {
+            runOnUiThread(() -> { if (onOurSite() && notifyAllowed()) PushService.show(MainActivity.this, title, body, HOME, "push-test"); });
+        }
 
         @JavascriptInterface
         public void themeColor(String c) {
