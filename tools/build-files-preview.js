@@ -42,6 +42,7 @@ dispatchEvent(new Event("lib-store-ready"))})();`;
 let html = rd("files/index.html");
 const tag = s => `<script>${js(s)}</script>`;
 html = html
+  .replace(/<title>[^<]*<\/title>/, '<title>文件庫預覽</title>\n<meta name="claude:search" content="學生會文件庫的預覽：一頁文件目錄，可以搜尋、依分類、部門、學年篩選，打開文件看版本與定稿，也能試新增、編輯、加版本。用的是假資料，重新整理就回到原樣。">')
   .replace(/<script src="\.\.\/core\/js\/theme\.js"><\/script>/, () => tag(rd("core/js/theme.js")))
   .replace(/<link rel="icon"[^>]*>\n/, "")
   .replace(/<link rel="preconnect" href="https:\/\/firestore[^>]*>\n/, "")
