@@ -311,7 +311,7 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 @media (max-width:899px){.fab,.fab-menu{--fab-r:calc(max(12px,(100vw - 480px) / 2) + 1px);--fab-b:calc(106px + var(--sa-bottom))}}
 /* ===== 提示訊息：膠囊、底 --ink 字 --bg，在工具列與鍵盤上方 ===== */
-.toast{position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--sa-bottom) + var(--kb,0px)) 50%;margin:0;border:0;overflow:visible;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:8px 14px;font-size:13px;opacity:0;pointer-events:none;z-index:98;border-radius:999px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
+.toast{position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--sa-bottom) + var(--kb,0px)) 50%;margin:0;border:0;overflow:visible;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:calc(8px + var(--oc,.115em)) 14px calc(8px - var(--oc,.115em));font-size:13px;opacity:0;pointer-events:none;z-index:98;border-radius:999px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 /* ===== 處理中（防呆；程式在 council-board-motion-sfx） ===== */
 .busy{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:99;display:none;align-items:center;justify-content:center;background:transparent;color:var(--ink);transition:background .25s}
@@ -381,7 +381,7 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 }
 .mm-file{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 8px 0 20px;border-radius:999px;background:var(--blk)}
 .mm-file b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
-.mm-drop{display:grid;place-items:center;gap:12px;width:100%;min-height:260px;padding:30px;border:1.5px dashed var(--muted);border-radius:var(--r-lg);background:transparent;color:var(--muted);white-space:normal;transition:border-color .2s,background-color .2s,transform .22s var(--ease)}
+.mm-drop{display:grid;place-items:center;align-content:center;gap:12px;width:100%;min-height:260px;padding:30px;border:1.5px dashed var(--muted);border-radius:var(--r-lg);background:transparent;color:var(--muted);white-space:normal;transition:border-color .2s,background-color .2s,transform .22s var(--ease)}
 .mm-drop .ico{width:30px;height:30px}
 .mm-drop.over{border-color:var(--ink);background:var(--blk2);color:var(--ink)}
 @media (hover:hover){.mm-drop:hover{transform:scale(1.01)}}
@@ -3225,6 +3225,7 @@ $(".cm-form").addEventListener("click",e=>{const el=e.target.closest(".ymd-g inp
   const g=el.closest(".ymd-g"),[pre,key]=el.dataset.k.split(".");pickClose();
   setTimeout(()=>(key==="h"||key==="mi"?pickTime:pickDate)(g,pre));Sfx.play("open")});
 document.addEventListener("pointerdown",e=>{if(pickEl&&!pickEl.contains(e.target)&&!e.target.closest(".ymd-g input[readonly]"))pickClose()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pickEl)pickClose()});
 addEventListener("resize",pickClose);document.addEventListener("scroll",e=>{if(pickEl&&!pickEl.contains(e.target))pickClose()},true);
 
 /* --- 委託單排版（單位：pt，A4 595.3×841.9；跟原檔同版面） --- */
