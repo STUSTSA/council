@@ -462,3 +462,11 @@ DievE 決定：看板內容一律公開（第 5.1j 節之二）；登入的人�
 ### 5.1l 專案權限申請（`backend/tests/rules-08-project.test.js`，PJ-01～PJ-12）
 - 跟部門申請分開：任何登入的人送 `projectRequests/{自己的 UID}`；活動部部長或總管理員審（不能審自己）。核准＝同一批把 `projectGrants/{UID}` 寫成 `active: true`，撤銷＝同一份改 `active: false`（只有審核者）。兩個集合都有稽核連號（`auditLogs/{集合}_{UID}_{rev}`）。
 - 授權範圍：只有 `issues`（`deptId == 'events'`）的新增與修改；不能刪、不能改卡片、週報、標籤，也不改 `roles`。
+
+### 5.1m 文件庫（2026-12，`libFiles`，`backend/tests/rules-library.test.js`，LB-01～LB-10）
+- 只存目錄，不存檔案：標題、分類（`meeting` 會議、`rules` 法規、`plan` 企劃與結案、`contract` 契約與合作、`letter` 公文與函、`finance` 財務、`handover` 交接、`design` 設計素材、`other` 其他）、部門（`deptIds()` 或 `org`＝全會）、學年（民國年字串）、日期、可見範圍、備註、版本清單（最多 30 筆，每筆 https 網址、名稱、說明、時間、誰加的）、定稿是第幾版（0＝沒有）。檔案本身在雲端硬碟或其他 https 網址，誰打得開照那邊的共用設定。
+- 讀：`vis` 是 `all`＝任何登入者；`dept`＝該部門編輯者以上；`lead`＝只有會長室編輯者以上與總管理員。會長室與總管理員讀全部。查詢要限定得讓規則證明（網頁分開查 `vis==all`、每個自己有角色的部門 `deptId==X && vis==dept`；會長室多查 `vis in [dept, lead]`）。
+- 寫：該部門編輯者以上；`org`＝會長室或秘書處編輯者以上；總管理員都可以。搬部門要兩邊都能寫。`lead` 只有會長室或總管理員能設。每次修改 `rev` 加 1、蓋 `updatedAt`／`updatedBy`，`createdBy`／`createdAt` 不能改。
+- 版本只能往後加一筆、前面的完全不能改（`versions[0:舊長度] == 舊的`，新那筆 `by` 必須是自己、網址只收 https 可見字元）；定稿可以改指到任何一版或取消。
+- 刪除（硬刪，只刪目錄、不動雲端上的檔案）：該部門管理員；`org`＝會長室或秘書處管理員；總管理員。
+- 沒有新增索引（兩個等號條件、單一欄位 `in` 都用預設索引）。規則要在主控台發布後網頁才讀得到；沒發布前文件頁會顯示讀不到。

@@ -895,6 +895,42 @@ service cloud.firestore {
       allow delete: if isSuper();
     }
 
+    // ===================== 文件庫（2026-12，files/；docs/architecture/permissions.md 第 5.1m 節） =====================
+    // 檔案本身放在 Google 雲端硬碟（或其他 https 網址），這裡只存目錄：標題、分類、部門、學年、日期、可見範圍、版本清單。
+    // 讀：vis＝all 任何登入者；dept＝該部門的編輯者以上；lead＝只有會長室編輯者以上與總管理員（會長室、總管理員讀全部）。
+    // 寫：該部門的編輯者以上；全會（org）＝會長室或秘書處的編輯者以上；總管理員都可以。搬到別的部門要兩邊都能寫。
+    // 版本只能往後加一筆（前面的一個字都不能改）；可以改定稿是第幾版。刪除：該部門管理員（全會＝會長室或秘書處管理員）與總管理員。
+    match /libFiles/{fid} {
+      function lk()        { return ['title', 'cat', 'deptId', 'year', 'date', 'vis', 'note', 'versions', 'finalV', 'rev',
+                                     'createdBy', 'createdAt', 'updatedBy', 'updatedAt']; }
+      function libLead()   { return isSuper() || isEditor('president'); }
+      function libRead(r)  { return signedIn() && (r.vis == 'all' || libLead() || (r.vis == 'dept' && isEditor(r.deptId))); }
+      function libWriter(dp) { return isSuper() || (dp == 'org' ? (isEditor('president') || isEditor('secretariat')) : isEditor(dp)); }
+      function libAdmin(dp)  { return isSuper() || (dp == 'org' ? (isAdmin('president') || isAdmin('secretariat')) : isAdmin(dp)); }
+      function verOk(v)    { return v is map && v.keys().hasOnly(['url', 'label', 'note', 'at', 'by']) && v.keys().hasAll(['url', 'label', 'note', 'at', 'by'])
+                               && v.url is string && v.url.size() <= 1000 && v.url.matches('^https://[!-~]+$')
+                               && short(v.label, 40) && short(v.note, 300) && v.at is int && v.by == me(); }
+      function shapeOk()   { return d().keys().hasOnly(lk()) && d().keys().hasAll(lk())
+                               && d().title is string && d().title.size() > 0 && d().title.size() <= 120
+                               && d().cat in ['meeting', 'rules', 'plan', 'contract', 'letter', 'finance', 'handover', 'design', 'other']
+                               && (d().deptId in deptIds() || d().deptId == 'org')
+                               && d().year is string && d().year.matches('^[0-9]{2,3}$') && dayStr(d().date)
+                               && d().vis in ['all', 'dept', 'lead'] && (d().vis != 'lead' || libLead())
+                               && short(d().note, 1000)
+                               && d().versions is list && d().versions.size() >= 1 && d().versions.size() <= 30
+                               && d().finalV is int && d().finalV >= 0 && d().finalV <= d().versions.size() && d().rev is int; }
+      allow get, list: if libRead(resource.data);
+      allow create: if libWriter(d().deptId) && safeId(fid) && shapeOk() && d().versions.size() == 1 && verOk(d().versions[0])
+        && d().rev == 1 && d().createdBy == me() && d().createdAt == request.time && stamped();
+      allow update: if libWriter(resource.data.deptId) && libWriter(d().deptId) && shapeOk() && revNext() && stamped()
+        && unchanged(['createdBy', 'createdAt'])
+        && (d().versions == resource.data.versions
+            || (d().versions.size() == resource.data.versions.size() + 1
+                && d().versions[0:resource.data.versions.size()] == resource.data.versions
+                && verOk(d().versions[resource.data.versions.size()])));
+      allow delete: if libAdmin(resource.data.deptId);
+    }
+
     // ===================== 遷移批次 =====================
     match /migrations/{batch} {
       allow get, list: if isSuper();

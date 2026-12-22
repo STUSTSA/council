@@ -146,6 +146,10 @@
 `until`（Timestamp）、`by`、`at`、`rev`。秘書處跨部門修改的開關（舊 `meetGrant`）。
 
 ### `meetingMinutes/{YYYY-MM-DD}`：L3
+
+### `libFiles/{id}`：文件庫目錄（2026-12）；讀依 `vis`（all＝L1、dept＝該部門、lead＝會長室），寫＝該部門編輯者以上
+`title`（1～120 字）、`cat`、`deptId`（部門或 `org`）、`year`（民國學年字串，8 月起算新學年）、`date`（YYYY-MM-DD）、`vis`（all／dept／lead）、`note`（≤1000）、
+`versions`（1～30 筆 `{url, label, note, at, by}`，只能往後加）、`finalV`（定稿是第幾版，0＝沒有）、`rev`、`createdBy`、`createdAt`、`updatedBy`、`updatedAt`。ID＝網頁產生的 `f`＋20 個十六進位字。規則見 [permissions.md](permissions.md) 第 5.1m 節。
 舊 `minutes[]` 的結構原樣保留：`date`、`by`、`items[]`。
 
 ## 4. 預約（06）

@@ -10,6 +10,7 @@ backend/migrate/out/
 
 # 產生的預覽檔（tools/build-preview.js）：只在自己的電腦用 file:// 打開，不放進 repo（repo 的內容會被 GitHub Pages 發布）
 docs/預覽/03-即時回報.html
+docs/預覽/文件庫.html
 
 # 憑證與本機設定：一律不進 repo（這個 repo 是公開的）
 .env
