@@ -311,7 +311,7 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 @media (max-width:899px){.fab,.fab-menu{--fab-r:calc(max(12px,(100vw - 480px) / 2) + 1px);--fab-b:calc(106px + var(--sa-bottom))}}
 /* ===== 提示訊息：膠囊、底 --ink 字 --bg，在工具列與鍵盤上方 ===== */
-.toast{position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--sa-bottom) + var(--kb,0px)) 50%;margin:0;border:0;overflow:visible;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:8px 14px;font-size:13px;opacity:0;pointer-events:none;z-index:98;border-radius:999px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
+.toast{position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--sa-bottom) + var(--kb,0px)) 50%;margin:0;border:0;overflow:visible;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:calc(8px + var(--oc,.115em)) 14px calc(8px - var(--oc,.115em));font-size:13px;opacity:0;pointer-events:none;z-index:98;border-radius:999px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 /* ===== 處理中（防呆；程式在 council-board-motion-sfx） ===== */
 .busy{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:99;display:none;align-items:center;justify-content:center;background:transparent;color:var(--ink);transition:background .25s}
@@ -381,7 +381,7 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 }
 .mm-file{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 8px 0 20px;border-radius:999px;background:var(--blk)}
 .mm-file b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
-.mm-drop{display:grid;place-items:center;gap:12px;width:100%;min-height:260px;padding:30px;border:1.5px dashed var(--muted);border-radius:var(--r-lg);background:transparent;color:var(--muted);white-space:normal;transition:border-color .2s,background-color .2s,transform .22s var(--ease)}
+.mm-drop{display:grid;place-items:center;align-content:center;gap:12px;width:100%;min-height:260px;padding:30px;border:1.5px dashed var(--muted);border-radius:var(--r-lg);background:transparent;color:var(--muted);white-space:normal;transition:border-color .2s,background-color .2s,transform .22s var(--ease)}
 .mm-drop .ico{width:30px;height:30px}
 .mm-drop.over{border-color:var(--ink);background:var(--blk2);color:var(--ink)}
 @media (hover:hover){.mm-drop:hover{transform:scale(1.01)}}
@@ -416,6 +416,7 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .mm-ov.preview .tb{display:none}
 .mm-cell{position:absolute;outline:1px dashed color-mix(in srgb,var(--ink) 35%,transparent);outline-offset:-1px;pointer-events:none}
 .tb.ghost{outline-style:dashed;pointer-events:none}
+.mm-none{margin:0}
 .mm-gridpick{display:grid;gap:8px;margin-top:14px}.mm-gridpick .lab{font-size:13px;color:var(--muted)}.mm-gridpick p{margin:0}
 .mm-guide{margin:0 0 14px}
 .mm-draft{position:absolute;outline:2px dashed var(--acc2);background:color-mix(in srgb,var(--acc2) 12%,transparent);pointer-events:none}
@@ -578,7 +579,7 @@ button:disabled:hover,button:disabled:active{transform:none}
       <div class="mm-grid">
         <div class="blk mm-tpl" data-fx>
           <h2 class="sec-h">PDF 範本</h2>
-          <div id="mmFileBox"><button class="primary" id="mmPick" style="width:100%">上傳 PDF</button></div>
+          <div id="mmFileBox"><p class="sub mm-none">還沒有檔案，點虛線框上傳。</p></div>
         </div>
         <div class="blk mm-pane" data-fx>
           <div class="mm-bar">
@@ -2721,7 +2722,7 @@ function mmColors(pg,g){
   }
   colCache.set(key,res);return res;
 }
-/* 真的拿掉 PDF 裡原本的字：落在欄位範圍的文字指令改成「不畫出來」（3 Tr，排版不動）。
+/* 真的拿掉 PDF 裡原本的字：落在欄位範圍的文字指令刪掉，或換成同寬的空位（排版不動）；字寬拿不到才改成「不畫出來」（3 Tr）。
    改完重畫一次跟原頁比對：範圍外有變＝拿太多，整頁退回原檔；範圍內沒拿乾淨的才用底色蓋 */
 const L1=u=>{let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return s};
 const U8=s=>{const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i)&255;return u};
@@ -2733,10 +2734,10 @@ function pdfOps(s){
     if(WS(c)){i++;continue}
     if(c===37){while(i<n&&s.charCodeAt(i)!==10&&s.charCodeAt(i)!==13)i++;continue}
     const st=i;let tok;
-    if(c===40){let d=1;i++;while(i<n&&d){const h=s.charCodeAt(i);if(h===92){i+=2;continue}if(h===40)d++;else if(h===41)d--;i++}tok={t:"s"}}
+    if(c===40){let d=1;i++;while(i<n&&d){const h=s.charCodeAt(i);if(h===92){i+=2;continue}if(h===40)d++;else if(h===41)d--;i++}tok={t:"s",v:s.slice(st,i)}}
     else if(c===60&&s.charCodeAt(i+1)===60){i+=2;tok={t:"d"}}
     else if(c===62&&s.charCodeAt(i+1)===62){i+=2;tok={t:"d"}}
-    else if(c===60){while(i<n&&s.charCodeAt(i)!==62)i++;i++;tok={t:"s"}}
+    else if(c===60){while(i<n&&s.charCodeAt(i)!==62)i++;i++;tok={t:"s",v:s.slice(st,i)}}
     else if(c===47){i++;while(i<n&&!WS(s.charCodeAt(i))&&!DL(s.charCodeAt(i)))i++;tok={t:"n",v:s.slice(st+1,i)}}
     else if(DL(c)){i++;tok={t:"p"}}
     else{while(i<n&&!WS(s.charCodeAt(i))&&!DL(s.charCodeAt(i)))i++;const w=s.slice(st,i);
@@ -2749,26 +2750,86 @@ function pdfOps(s){
   }
   return ops;
 }
-function mmScan(P,doc,s,res,ctm,tr,boxes,xo,depth){
-  const hides=[],stack=[];let Tm=mI,Tlm=mI,TL=0;
+/* 字串的位元組（PDF 字面字串的跳脫、十六進位字串） */
+function pdfBytes(raw){const out=[];
+  if(raw[0]==="<"){const h=raw.slice(1,-1).replace(/[^0-9a-fA-F]/g,"");for(let i=0;i<h.length;i+=2)out.push(parseInt(h[i]+(h[i+1]||"0"),16));return out}
+  for(let i=1;i<raw.length-1;i++){const c=raw.charCodeAt(i);
+    if(c===92){const d=raw[++i];
+      if(/[0-7]/.test(d)){let o=d;while(o.length<3&&/[0-7]/.test(raw[i+1]))o+=raw[++i];out.push(parseInt(o,8)&255)}
+      else if(d==="\r"){if(raw[i+1]==="\n")i++}
+      else if(d!=="\n")out.push({n:10,r:13,t:9,b:8,f:12}[d]??raw.charCodeAt(i)&255)}
+    else if(c===13){out.push(10);if(raw.charCodeAt(i+1)===10)i++}
+    else out.push(c&255)}
+  return out}
+/* 字型的字寬（千分之一字級）；拿不到（標準 14 字型沒附寬度、Type3、直書或非 Identity-H 編碼的中日韓字型）回傳 null */
+function pdfFont(P,res,name,cache){
+  const N=k=>P.PDFName.of(k),num=x=>x&&x.asNumber?x.asNumber():0;
+  const fd=res&&res.lookupMaybe(N("Font"),P.PDFDict),f=fd&&fd.lookupMaybe(N(name),P.PDFDict);if(!f)return null;
+  if(cache.has(f))return cache.get(f);let m=null;
+  try{const sub=String(f.lookup(N("Subtype")));
+    if(sub==="/Type0"){const enc=String(f.lookup(N("Encoding"))),ds=f.lookupMaybe(N("DescendantFonts"),P.PDFArray),d=ds&&ds.lookup(0,P.PDFDict);
+      if(d&&enc==="/Identity-H"){const dw=d.has(N("DW"))?num(d.lookup(N("DW"))):1000,W=new Map(),wa=d.lookupMaybe(N("W"),P.PDFArray);
+        if(wa){const L=wa.size();for(let i=0;i<L;){const c=num(wa.lookup(i)),nx=wa.lookup(i+1);
+          if(nx instanceof P.PDFArray){nx.asArray().forEach((_,k)=>W.set(c+k,num(nx.lookup(k))));i+=2}
+          else{const c2=num(nx),w=num(wa.lookup(i+2));for(let k=c;k<=c2&&k-c<65536;k++)W.set(k,w);i+=3}}}
+        m={two:true,w:c=>W.has(c)?W.get(c):dw}}}
+    else if(sub!=="/Type3"){const wa=f.lookupMaybe(N("Widths"),P.PDFArray);
+      if(wa){const fc=num(f.lookup(N("FirstChar"))),arr=wa.asArray().map((_,k)=>num(wa.lookup(k))),fds=f.lookupMaybe(N("FontDescriptor"),P.PDFDict),
+        mw=fds&&fds.has(N("MissingWidth"))?num(fds.lookup(N("MissingWidth"))):0;m={two:false,w:c=>c-fc>=0&&c-fc<arr.length?arr[c-fc]:mw}}}
+  }catch(_){m=null}
+  cache.set(f,m);return m}
+/* 一段字畫完往前走多少（千分之一字級）；TJ 陣列裡的數字照規格往回扣 */
+function pdfAdv(fm,ts,args){if(!fm||!ts.fs)return null;let D=0;
+  for(const t of args){if(t.t==="#")D-=t.v;else if(t.t==="s"){const b=pdfBytes(t.v);
+    if(fm.two){for(let i=0;i+1<b.length;i+=2)D+=fm.w(b[i]*256+b[i+1])+1000*ts.tc/ts.fs}
+    else b.forEach(c=>{D+=fm.w(c)+1000*(ts.tc+(c===32?ts.tw:0))/ts.fs})}}
+  return D}
+function mmScan(P,doc,s,res,ctm,tr,boxes,xo,depth,cx,ts0){
+  const hides=[],stack=[];let Tm=mI,Tlm=mI,TL=0,ts={fn:"",fs:0,tc:0,tw:0,th:1,...ts0};
   const hit=(x,y)=>boxes.some(b=>x>=b.x1-b.fh*.3&&x<=b.x2-b.fh*.15&&y>=b.y1-b.fh*.15&&y<=b.y1+b.fh*.6);
+  const hitG=(x,y)=>boxes.some(b=>x>=b.x1&&x<=b.x2&&y>=b.y1-b.fh*.15&&y<=b.y1+b.fh*.6);
   const ops=pdfOps(s);
-  /* 後面先重新定位才會再畫字＝這段字刪掉也不影響其他字的位置，可以直接刪；否則只設成不畫出來 */
+  /* 後面先重新定位才會再畫字＝這段字刪掉也不影響其他字的位置，可以直接刪；
+     否則逐字把欄位裡的字換成同寬的空位，後面的字位置不變；字寬拿不到或 cx.exact 關掉時才整段設成不畫出來（3 Tr） */
   const free=n=>{for(let k=n+1;k<ops.length;k++){const q=ops[k].op;if(/^(Td|TD|Tm|T\*|ET|BT)$/.test(q))return true;if(/^(Tj|TJ|'|")$/.test(q))return false}return true};
+  const fmt=v=>String(+v.toFixed(3));
   for(const [oi,o] of ops.entries()){const a=o.args.filter(t=>t.t==="#").map(t=>t.v);
     switch(o.op){
-      case"q":stack.push([ctm,tr]);break;
-      case"Q":if(stack.length)[ctm,tr]=stack.pop();break;
+      case"q":stack.push([ctm,tr,{...ts}]);break;
+      case"Q":if(stack.length)[ctm,tr,ts]=stack.pop();break;
       case"cm":if(a.length>=6)ctm=mMul(a.slice(-6),ctm);break;
       case"BT":Tm=Tlm=mI;break;
       case"Tr":if(a.length)tr=a[a.length-1];break;
+      case"Tf":{const nm=o.args.find(t=>t.t==="n");if(nm)ts.fn=nm.v;ts.fs=a.length?a[a.length-1]:0;break}
+      case"Tc":ts.tc=a[0]||0;break;
+      case"Tw":ts.tw=a[0]||0;break;
+      case"Tz":ts.th=(a.length?a[0]:100)/100;break;
       case"TL":TL=a[0]||0;break;
       case"Td":Tlm=Tm=mMul([1,0,0,1,a[0]||0,a[1]||0],Tlm);break;
       case"TD":TL=-(a[1]||0);Tlm=Tm=mMul([1,0,0,1,a[0]||0,a[1]||0],Tlm);break;
       case"Tm":if(a.length>=6)Tlm=Tm=a.slice(-6);break;
       case"T*":Tlm=Tm=mMul([1,0,0,1,0,-TL],Tlm);break;
-      case"'":case'"':Tlm=Tm=mMul([1,0,0,1,0,-TL],Tlm);
-      case"Tj":case"TJ":{const m=mMul(Tm,ctm);if(tr!==3&&hit(m[4],m[5]))hides.push({start:o.start,end:o.end,tr,del:(o.op==="Tj"||o.op==="TJ")&&free(oi)});break}
+      case"'":case'"':if(o.op==='"'&&a.length>=2){ts.tw=a[0];ts.tc=a[1]}Tlm=Tm=mMul([1,0,0,1,0,-TL],Tlm);
+      case"Tj":case"TJ":{const fm=pdfFont(P,res,ts.fn,cx.fc),k=ts.fs*ts.th/1000;
+        if(cx.exact&&fm&&ts.fs){
+          /* 逐字算位置：字中心落在欄位裡的換成同寬空位，其他字原樣留著（同一段裡前後的字不受影響） */
+          const els=o.op==="TJ"?o.args.filter(t=>t.t==="s"||t.t==="#"):o.args.filter(t=>t.t==="s").slice(-1);
+          const parts=[];let run=[],gone=false,kept=false;
+          const flush=()=>{if(run.length){parts.push("<"+run.map(b=>b.toString(16).padStart(2,"0")).join("")+">");run=[]}};
+          const kern=v=>{flush();const l=parts.length-1;if(typeof parts[l]==="number")parts[l]+=v;else parts.push(v)};
+          for(const t of els){if(t.t==="#"){kern(t.v);Tm=mMul([1,0,0,1,-t.v*k,0],Tm);continue}
+            const b=pdfBytes(t.v),n=fm.two?2:1;
+            for(let i=0;i+n<=b.length;i+=n){const c=fm.two?b[i]*256+b[i+1]:b[i],D=fm.w(c)+1000*(ts.tc+(!fm.two&&c===32?ts.tw:0))/ts.fs;
+              const m=mMul(Tm,ctm),g=mMul([1,0,0,1,D*k/2,0],m);
+              if(tr!==3&&hitG(g[4],m[5])){gone=true;kern(-D)}else{kept=true;run.push(...b.slice(i,i+n))}
+              Tm=mMul([1,0,0,1,D*k,0],Tm)}}
+          flush();
+          if(gone)hides.push({start:o.start,end:o.end,tr,del:!kept&&(o.op==="Tj"||o.op==="TJ")&&free(oi),
+            rep:(o.op==="'"?"T* ":o.op==='"'?`${fmt(ts.tw)} Tw ${fmt(ts.tc)} Tc T* `:"")+"["+parts.map(x=>typeof x==="number"?fmt(x):x).join(" ")+"] TJ"});
+          break}
+        const m=mMul(Tm,ctm),D=pdfAdv(fm,ts,o.args.filter(t=>t.t!=="n"&&!(o.op==='"'&&t.t==="#")));
+        if(tr!==3&&hit(m[4],m[5]))hides.push({start:o.start,end:o.end,tr,del:(o.op==="Tj"||o.op==="TJ")&&free(oi)});
+        if(D!==null)Tm=mMul([1,0,0,1,D*k,0],Tm);break}
       case"Do":{if(depth>6)break;const nm=o.args.find(t=>t.t==="n");if(!nm||!res)break;
         const xd=res.lookupMaybe(P.PDFName.of("XObject"),P.PDFDict),ref=xd&&xd.get(P.PDFName.of(nm.v));
         const st=ref instanceof P.PDFRef?doc.context.lookup(ref):null;if(!st||!st.dict)break;
@@ -2778,13 +2839,13 @@ function mmScan(P,doc,s,res,ctm,tr,boxes,xo,depth){
           e={ref,st,s:src,hides:new Map()};xo.set(k,e)}
         const ma=st.dict.lookupMaybe(P.PDFName.of("Matrix"),P.PDFArray),mat=ma?ma.asArray().map(x=>x.asNumber?x.asNumber():0):mI;
         const r2=st.dict.lookupMaybe(P.PDFName.of("Resources"),P.PDFDict)||res;
-        mmScan(P,doc,e.s,r2,mMul(mat.length===6?mat:mI,ctm),tr,boxes,xo,depth+1).forEach(h=>{if(!e.hides.has(h.start))e.hides.set(h.start,h)});break}
+        mmScan(P,doc,e.s,r2,mMul(mat.length===6?mat:mI,ctm),tr,boxes,xo,depth+1,cx,ts).forEach(h=>{if(!e.hides.has(h.start))e.hides.set(h.start,h)});break}
     }
   }
   return hides;
 }
 function mmApplyHides(s,hides){
-  let out="",at=0;[...hides].sort((p,q)=>p.start-q.start).forEach(h=>{if(h.start<at)return;out+=s.slice(at,h.start)+(h.del?" ":" 3 Tr "+s.slice(h.start,h.end)+` ${h.tr} Tr `);at=h.end});
+  let out="",at=0;[...hides].sort((p,q)=>p.start-q.start).forEach(h=>{if(h.start<at)return;out+=s.slice(at,h.start)+(h.del?" ":h.rep?` ${h.rep} `:" 3 Tr "+s.slice(h.start,h.end)+` ${h.tr} Tr `);at=h.end});
   return out+s.slice(at);
 }
 const MMC={key:"",res:null};
@@ -2792,15 +2853,21 @@ async function mmClean(){
   const fl=mmValid(),boxes=MM.pages.map((_,pi)=>fl.flatMap(({f})=>mmGeos(f,pi)).filter(Boolean));
   const key=MM.name+MM.bytes.length+JSON.stringify(boxes.map(bs=>bs.map(b=>[b.x1,b.y1,b.x2,b.y2].map(v=>Math.round(v*10)))));
   if(MMC.key===key&&MMC.res)return MMC.res;
+  /* 先用「同寬空位」把字真的刪掉；有哪頁比對不過（字寬算錯讓後面的字跑位）再整份改用「不畫出來」重做一次，取成功頁數多的那份 */
+  let res=await mmBuild(boxes,true);
+  if(res.pages.some((r,pi)=>boxes[pi].length&&!r.ok)){const r2=await mmBuild(boxes,false),n=x=>x.pages.filter(r=>r.ok).length;if(n(r2)>n(res))res=r2}
+  MMC.key=key;MMC.res=res;return res;
+}
+async function mmBuild(boxes,exact){
   const res={bytes:null,pages:MM.pages.map(()=>({ok:false,c:null,removed:[]}))};
   try{
-    const P=await getPdfLib(),doc=await P.PDFDocument.load(MM.bytes,{ignoreEncryption:true}),xo=new Map();
+    const P=await getPdfLib(),doc=await P.PDFDocument.load(MM.bytes,{ignoreEncryption:true}),xo=new Map(),cx={exact,fc:new Map()};
     const pages=doc.getPages().slice(0,MM.pages.length);let any=false;
     pages.forEach((page,pi)=>{if(!boxes[pi].length)return;
       const ct=page.node.Contents();if(!ct)return;
       const sts=ct instanceof P.PDFArray?ct.asArray().map(r=>doc.context.lookup(r)):[ct];
       const s=sts.map(st=>L1(st instanceof P.PDFRawStream?P.decodePDFRawStream(st).decode():st.getContents())).join("\n");
-      const hides=mmScan(P,doc,s,page.node.Resources(),mI,0,boxes[pi],xo,0);
+      const hides=mmScan(P,doc,s,page.node.Resources(),mI,0,boxes[pi],xo,0,cx);
       if(!hides.length)return;any=true;
       page.node.set(P.PDFName.of("Contents"),doc.context.register(doc.context.flateStream(U8(mmApplyHides(s,hides)))));
     });
@@ -2820,7 +2887,7 @@ async function mmClean(){
       res.bytes=bytes;
     }
   }catch(e){console.warn("mmClean",e)}
-  MMC.key=key;MMC.res=res;return res;
+  return res;
 }
 /* 比對：範圍外（各框外擴 2pt）有明顯不同＝拿太多，整頁不用；範圍內原本的字有八成五以上不見＝算拿乾淨 */
 function mmCompare(pg,c,boxes){
@@ -2863,11 +2930,11 @@ function mmFileBox(){
     ?`<div class="mm-file">${ICO.file}<b>${esc(MM.name)}</b><span class="sub">${MM.pages.length} 頁</span><button class="icon" id="mmRepick" data-sfx="open">換檔案</button></div>
       <div class="mm-gridpick"><div class="lab">一頁幾格</div><div class="chips">${(GRIDS.some(g=>g[0]===MM.grid[0]&&g[1]===MM.grid[1])?GRIDS:[...GRIDS,[...MM.grid,`${mmPer()} 格`]]).map(([c,r,l])=>`<label class="chip"><input type="radio" name="mmgrid" value="${c},${r}" ${MM.grid[0]===c&&MM.grid[1]===r?"checked":""}><span>${l}</span></label>`).join("")}</div>
       <p class="sub">${mmPer()>1?"在其中一格選欄位就好，其他格會自動套用；名單一格放一人，排滿一頁再換下一頁。":"一張卡片印好幾份在同一頁時，選格數，欄位只要選一格。"}</p></div>`
-    :`<button class="primary" id="mmPick" style="width:100%" data-sfx="open">上傳 PDF</button>`;
+    :`<p class="sub mm-none">還沒有檔案，點虛線框上傳。</p>`;
 }
 $("#mmFileBox").addEventListener("change",e=>{if(e.target.name!=="mmgrid")return;MM.grid=e.target.value.split(",").map(Number);MM.rec=0;
   mmFileBox();mmView();mmFieldsUI();mmGen();toast(mmPer()>1?`一頁 ${mmPer()} 格，其他格已自動套用`:"已改成一頁一份")});
-$("#mmFileBox").addEventListener("click",async e=>{if(e.target.closest("#mmPick,#mmRepick")){const [f]=await pickFile("application/pdf,.pdf");mmOpen(f)}});
+$("#mmFileBox").addEventListener("click",async e=>{if(e.target.closest("#mmRepick")){const [f]=await pickFile("application/pdf,.pdf");mmOpen(f)}});
 function mmView(){
   const v=$("#mmView");
   $("#mmDraw").hidden=!MM.bytes||MM.mode!=="pick";
@@ -3225,6 +3292,7 @@ $(".cm-form").addEventListener("click",e=>{const el=e.target.closest(".ymd-g inp
   const g=el.closest(".ymd-g"),[pre,key]=el.dataset.k.split(".");pickClose();
   setTimeout(()=>(key==="h"||key==="mi"?pickTime:pickDate)(g,pre));Sfx.play("open")});
 document.addEventListener("pointerdown",e=>{if(pickEl&&!pickEl.contains(e.target)&&!e.target.closest(".ymd-g input[readonly]"))pickClose()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pickEl)pickClose()});
 addEventListener("resize",pickClose);document.addEventListener("scroll",e=>{if(pickEl&&!pickEl.contains(e.target))pickClose()},true);
 
 /* --- 委託單排版（單位：pt，A4 595.3×841.9；跟原檔同版面） --- */
