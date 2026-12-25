@@ -1,6 +1,7 @@
 /* 會議資料存到雲端（2026-12-25，DievE：會議資料編輯完可以直接上傳到指定的雲端位置）：Auth＋Firestore 模擬器、正式規則；Google 雲端硬碟與選取視窗用假的（不連 Google）。
    第一次貼資料夾連結 → Google 確認（真的走 Firebase 的 reauthenticateWithPopup，模擬器的帳號視窗）→ 被擋就跳選取視窗點一次 → 上傳 PDF（檔名、內容、字型）；
-   再按＝更新同一個檔；另一台、另一個人看得到同一份、更新前要點選一次；改過內容狀態列會說；丟進垃圾桶、刪掉、過期、沒權限、沒開通、空間滿、沒網路、關掉視窗、換資料夾、下一場沿用資料夾、安卓 App、跳脫。
+   再按＝更新同一個檔；另一台、另一個人看得到同一份、更新前要點選一次；改過內容狀態列會說；丟進垃圾桶、刪掉、過期、沒權限、沒開通、空間滿、沒網路、關掉視窗、換資料夾、下一場沿用資料夾、安卓 App、跳脫；
+   各部門資料還沒讀完、有部門讀不到、傳上去但系統沒記成、沒有編輯權限的人看不到按鈕。
    執行（會自己開模擬器與網站）：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/agcloud1.js"
    要有 poppler（pdftotext、pdffonts）。SHOTS＝截圖資料夾（沒設就不截）。 */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');const os=require('os');const {execFileSync}=require('child_process');
@@ -55,7 +56,8 @@ const GAPI_JS=GAPI+`;{const m=/[?&]onload=([^&]+)/.exec(document.currentScript.s
   const mig=await import(path.join(ROOT,'backend/migrate/run.js'));
   await mig.runImport(t.authenticatedContext('su',tok('su')).firestore(),firebase.firestore.FieldValue,TS,mig.loadSources(),{batch:'mtf-test',uid:'su'});
   const b=await chromium.launch();const cfgSrc=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/(\{ id: "[a-z]+",[^\n]*?), source: "[a-z]+"/g,'$1');
-  const pages=[];
+  const pages=[],STORE=fs.readFileSync(path.join(ROOT,'core/js/store.js'),'utf8')+`
+;{const f=storeDeptFull;storeDeptFull=async(id,x)=>{const h=window.__hold||{};while((h.wait||[]).includes(id)&&!window.__go)await new Promise(r=>setTimeout(r,50));if((h.bad||[]).includes(id))throw Object.assign(new Error('test'),{code:'unavailable'});return f(id,x)}}`;   /* window.__hold＝{wait 等 __go 才回來的部門, bad 讀不到的部門} */
   const open=async(sub,o={})=>{
     const ctx=await b.newContext({viewport:o.vp||{width:1366,height:768},hasTouch:!!o.touch,isMobile:!!o.touch,serviceWorkers:'block',timezoneId:'Asia/Taipei',deviceScaleFactor:SHOTS?2:1});
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
@@ -68,11 +70,13 @@ const GAPI_JS=GAPI+`;{const m=/[?&]onload=([^&]+)/.exec(document.currentScript.s
     await ctx.route(`${BASE}/dept/config.js*`,r=>{let s=cfgSrc;for(const x of ALL)s=s.replace(new RegExp(`(\\{ id: "${x}",[^\\n]*?)( \\},?\\n)`),`$1, source: "firestore"$2`);
       s=s.replace(/firebase: \{[^}]*\}/,`firebase: { apiKey: "demo-key", authDomain: "demo.test", projectId: "${PROJECT}", appId: "1:777:web:abc", emulator: { host: "${h}", port: ${pt}, auth: "http://${AEMU}" } }`);
       r.fulfill({contentType:'text/javascript',body:s})});
+    await ctx.route(`${BASE}/core/js/store.js*`,r=>r.fulfill({contentType:'text/javascript',body:STORE}));if(o.hold)await ctx.addInitScript(h=>{window.__hold=h},o.hold);
     const p=await ctx.newPage();p.sub=sub;p.errs=[];p.toasts=[];p.cons=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('console',m=>{if(m.type()==='error')p.cons.push(m.text())});
     await p.exposeFunction('__toast',m=>{if(p.toasts[p.toasts.length-1]!==m)p.toasts.push(m)});await p.exposeFunction('__seen',id=>{see(sub).add(id)});
     await p.addInitScript(()=>{new MutationObserver(()=>{const t=document.querySelector('#toast');if(t&&t.textContent)window.__toast(t.textContent)}).observe(document,{subtree:true,childList:true,characterData:true})});
     await p.goto(`${BASE}/index.html?d=secretariat`);
     await p.waitForFunction(()=>typeof state!=='undefined'&&document.querySelector('#events'),null,{timeout:15000});
+    if(!sub){await p.waitForFunction(()=>storeFsBase,null,{timeout:15000});pages.push(p);return p}   /* 沒登入 */
     await p.evaluate(async sub=>{const m=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
       await m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential(JSON.stringify({sub,email:`${sub}@example.test`,email_verified:true,name:`${sub} 同學`})))},sub);
     await p.waitForFunction(()=>acct.user&&acct.roles!==undefined&&storeFsBase,null,{timeout:15000});
@@ -181,6 +185,24 @@ const GAPI_JS=GAPI+`;{const m=/[?&]onload=([^&]+)/.exec(document.currentScript.s
     await pa.evaluate(()=>{AG.doc=agDraftOf(addDays(today(),14));renderAgenda()});await pa.evaluate(()=>window.__wait[2]({tok:'tok-seca'}));await until(()=>pa.toasts.includes('還沒存到雲端'));await pa.waitForTimeout(400);ok(G.calls.length===n2&&!(await pa.evaluate(()=>state.agendas.some(a=>a.date===addDays(today(),14)))),'等的時候切到別場會議：不把那一場存起來、傳上去');
     await pa.click('[data-md-pick=""]');await pa.evaluate(async()=>{(await acctLoad()).driveToken=window.__old})}
 
+  /* 各部門的資料還在讀就按：等讀完才做 PDF；有部門讀不到就不傳（不能用少了部門的檔蓋掉雲端的） */
+  {const NAMES=['秘書處','權益部','行銷部','財務部','活動部','社務部','公關部','工務部'],lack=pdf=>{const x=pdfOf(pdf,'dept').text.replace(/\s/g,'');return NAMES.filter(n=>x.split(n).length<3)},secs=()=>pc.evaluate(()=>document.querySelectorAll('#agDoc .md-sec[data-md]:not([data-md="_trk"])').length);
+    const pc=await open('seca',{hold:{wait:['affairs','pr','works']}});await fakeTok(pc);const n=G.calls.length,id=(await ag()).drive.id;
+    await pc.evaluate(()=>{setSection('agenda',{instant:true});openAgenda('agenda')});await until(()=>pc.evaluate(()=>!$('#agOv').hidden&&!$('#agDrive').hidden&&!$('#agDrive').disabled&&$('#agDrive').textContent==='更新雲端'));
+    const early=await secs();await pc.click('#agDrive');await pc.waitForTimeout(1500);const held=G.calls.length===n&&await pc.evaluate(()=>MT.loading&&Busy.n===1);await pc.evaluate(()=>{window.__go=true});await idle(pc);
+    ok(early<8&&held&&G.calls.length===n+1&&last().m==='PATCH'&&last().id===id&&!lack(last().pdf).length&&await secs()===8,'一打開就按、有三個部門還沒讀完：等讀完才傳，八個部門都在 '+JSON.stringify([early,held,G.calls.length-n,lack(last().pdf)]));
+    ok(/^雲端已是最新/.test((await btn(pc)).st),'等讀完才傳的那一份：狀態列寫「雲端已是最新」 '+(await btn(pc)).st);
+    await pc.evaluate(()=>{window.__hold={bad:['works']};MT.at=0;return mtLoadAll()});s=await btn(pc);ok(await secs()===7&&/^雲端是 \d\d-\d\d \d\d:\d\d 的 開啟 換資料夾$/.test(s.st),'有部門讀不到：狀態列只寫雲端是哪個時間的，不說「之後有改過」 '+s.st);
+    const n2=G.calls.length;await pc.click('#agDrive');await until(()=>dlg(pc));const x=await dlg(pc);await shot(pc,'8_dept');ok(/^還沒存到雲端 讀不到工務部的資料.*少掉這個部門.*再按一次/.test(x)&&G.calls.length===n2,'有部門讀不到：不傳，說是哪個部門、怎麼辦 '+x);await act(pc,'cancel');await idle(pc);
+    await pc.evaluate(()=>{window.__hold={bad:['president']}});await pc.click('#agDrive');await idle(pc);ok(!(await dlg(pc))&&G.calls.length===n2+1&&last().id===id&&!lack(last().pdf).length&&/錯誤測試/.test(pdfOf(last().pdf,'dept').text.replace(/\s/g,'')),'再按一次：重新讀到了就傳，八個部門都在；會長室不用報告，讀不到也不擋 '+(await dlg(pc)));
+    ok(await pc.evaluate(()=>{AG.doc.pres=true;const a=agMiss().join();delete AG.doc.pres;return a+'|'+agMiss().join()})==='會長室|','會長室要報告的時候，讀不到會長室也算');await pc.context().close()}
+
+  /* 檔案傳上去了、系統沒記成：說清楚；再按一次補記，不多一份 */
+  {const d=await pa.evaluate(()=>addDays(today(),21)),n=G.files.size;await pa.evaluate(async d=>{AG.doc=agDraftOf(d);renderAgenda();agItemOf('rights').text='權益部';const W=await storeWriteGet(),f=W.saveAgenda;let k=0;W.saveAgenda=(...a)=>++k===2?(W.saveAgenda=f,Promise.reject(Object.assign(new Error('test'),{code:'unavailable'}))):f(...a)},d);pa.toasts.length=0;
+    await pa.click('#agDrive');await until(()=>dlg(pa));const x=await dlg(pa);await shot(pa,'8_keep');ok(/^檔案已在雲端，但系統沒記下來 再按一次「更新雲端」/.test(x)&&!pa.toasts.some(t=>/^已存到雲端/.test(t))&&G.files.size===n+1&&(await ag(d))&&!(await ag(d)).drive,'傳上去但系統沒記成：說清楚，不說「已存到雲端」 '+x);await act(pa,'cancel');await idle(pa);
+    const id=last().m==='POST'&&[...G.files.keys()].pop();ok((await btn(pa)).t==='更新雲端','按鈕是「更新雲端」');await pa.click('#agDrive');await idle(pa);ok(last().m==='PATCH'&&last().id===id&&G.files.size===n+1&&(await ag(d)).drive.id===id,'再按一次：更新同一個檔並記下來，沒有多一份');
+    await admin(D=>D.doc(`meetingMinutes/${d}`).delete());G.files.delete(id);await pa.evaluate(d=>{state.agendas=state.agendas.filter(a=>a.date!==d)},d);await pa.click('[data-md-pick=""]')}
+
   /* 8. 檔案被丟進垃圾桶、刪掉：另存一份新的 */
   f.trashed=true;await pa.click('#agDrive');await idle(pa);a=await ag();const f2=G.files.get(a.drive.id);ok(f2&&f2.id!==f.id&&f2.folder===FOLDER&&G.files.size===2,'雲端的檔在垃圾桶：另存一份新的');
   G.files.delete(f2.id);const pk=await pa.evaluate(()=>window.__picks.length);await pa.click('#agDrive');await idle(pa);a=await ag();ok(a.drive.id!==f2.id&&G.files.has(a.drive.id)&&await pa.evaluate(()=>window.__picks.length)===pk,'自己存的檔被刪掉：直接另存一份，不多問');
@@ -205,10 +227,14 @@ const GAPI_JS=GAPI+`;{const m=/[?&]onload=([^&]+)/.exec(document.currentScript.s
   /* 權杖跟著帳號：換人登入就要重新確認 */
   {const r=await pa.evaluate(async()=>{const me=acct.user,n=()=>window.__asks.length;window.__asks=[];await Drive.token();const a=n();acct.user={...me,uid:'someone'};await Drive.token();const b=n();acct.user=me;await Drive.token();return [a,b,n()]});ok(r.join()==='0,1,2','雲端權杖只給確認過的那個帳號用，換人登入要重新確認 '+r)}
 
-  /* 11. 沒有權限的人；安卓 App */
+  /* 11. 沒有權限的人看不到；安卓 App */
   await po.evaluate(()=>setSection('agenda',{instant:true}));await po.waitForTimeout(400);await po.evaluate(()=>{openAgenda('agenda')});await po.waitForTimeout(600);await fakeTok(po);const n11=G.calls.length;po.toasts.length=0;
+  {const none=async(p,m)=>{const r=await btn(p);ok(r.hid&&!r.st&&!(await p.evaluate(()=>$('#agOv').hidden)),m+'：看不到「存到雲端」與雲端那一行 '+JSON.stringify([r.hid,r.st]))};await none(po,'別部門的編輯者');
+    for(const [sub,m] of [['norole','登入了但沒有角色'],['','沒登入']]){const p=await open(sub);await p.evaluate(()=>{setSection('agenda',{instant:true});openAgenda('agenda')});await until(()=>p.evaluate(()=>!$('#agOv').hidden&&!MT.loading&&MT.depts.size>3),15000);await p.waitForTimeout(400);await none(p,m);await p.context().close()}}
   await po.evaluate(()=>agCloud());await po.waitForTimeout(500);ok(G.calls.length===n11&&!(await dlg(po))&&(await po.evaluate(()=>window.__asks.length))===0&&po.toasts.some(x=>/需要秘書處的編輯權限/.test(x)),'別部門的編輯者：不能存，也不會跳 Google 視窗');
   await pb.evaluate(()=>{window.CouncilApp={login(){},print(n){window.__printed=n}}});await pb.click('#agDrive');await until(()=>dlg(pb));ok(/用 Chrome 或電腦存到雲端/.test(await dlg(pb)),'安卓 App：說明要用 Chrome 或電腦');await shot(pb,'7_app');await act(pb,'alt');await pb.waitForTimeout(500);ok(/會議資料】/.test(await pb.evaluate(()=>window.__printed||'')),'安卓 App：可以改按「存成 PDF」');
+
+  {const u=await uidOf(pa),was=await btn(pa);await setRole(u,{});const gone=await until(async()=>{const r=await btn(pa);return r.hid&&!r.st});await setRole(u,{secretariat:'editor'});const back=await until(async()=>{const r=await btn(pa);return !r.hid&&r.st===was.st});ok(!was.hid&&/換資料夾/.test(was.st)&&gone&&back,'頁面開著時權限被拿掉：按鈕、「開啟」「換資料夾」馬上不見，給回來又出現 '+was.st)}
 
   ok(![...pages].some(p=>/tok-|FakeAccessToken/.test(p.cons.join())),'權杖沒有印在 console');
   for(const p of pages)ok(!p.errs.length,'沒有頁面錯誤 '+p.errs.join(' | '));

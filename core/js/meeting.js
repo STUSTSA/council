@@ -513,12 +513,12 @@ function agPageCss(line,date){
 /* 直接做成 PDF 檔（2026-12-25，存到雲端用）：內文、樣式、換頁跟「存成 PDF」同一份（pdf.js 把列印樣式打開來排，紙張與邊界同 board.css 的 @page agenda）。
    頁首頁尾列印時是上面 agPageCss 的邊界框，程式拿不到，所以照同樣的位置、字級、顏色在這裡給（單位 pt；改的時候兩邊一起改，tools/tests/agcloud2.js 會比對） */
 async function agPdfBlob(){
-  const M=await storeModLoad("pdf.js","board-pdf-ready","BoardPdf"),d=AG.doc,P={w:595.32,h:841.92,t:64,r:42,b:56,l:42},F=AG_FONT.replace(/"/g,"'"),one=s=>esc(String(s).replace(/[\r\n]+/g," "));
+  const d=AG.doc,html=agDocHTML(),M=await storeModLoad("pdf.js","board-pdf-ready","BoardPdf"),P={w:595.32,h:841.92,t:64,r:42,b:56,l:42},F=AG_FONT.replace(/"/g,"'"),one=s=>esc(String(s).replace(/[\r\n]+/g," "));
   const logo=(px,bottom)=>{const h=Math.round(px*186/547)*.75;return {svg:suLogoColor("南臺科大學生會"),x:P.l,y:P.h-bottom-h,w:px*.75,h}};
   const top=`<div style="position:absolute;right:${P.r}pt;top:26pt;white-space:pre;text-align:right;font:500 9pt/1.4 ${F};color:#5d5d66">${one(agHdt(d))}\n${one(agRoc(d.date,true))}</div>`;
   const no=n=>`<div style="position:absolute;left:0;right:0;top:${P.h-P.b+10}pt;text-align:center;font:9pt ${F};letter-spacing:.1em;color:#5d5d66">- ${n} -</div>`;
   return M.make({title:agFileName(d),body:"ag-open",sheet:".ag-sheet",page:P,
-    html:`<div id="agOv" data-mode="agenda"><div class="ag-scroll"><div class="ag-wrap"><div class="ag-center"><article class="md-doc ag-paper" id="agDoc">${agDocHTML()}</article></div></div></div></div>`,
+    html:`<div id="agOv" data-mode="agenda"><div class="ag-scroll"><div class="ag-wrap"><div class="ag-center"><article class="md-doc ag-paper" id="agDoc">${html}</article></div></div></div></div>`,
     deco:n=>n===1?{art:[logo(97,26)]}:{html:top+no(n),art:[{svg:AG_STAMP,x:P.l,y:26,w:39,h:14.25},logo(71,20)]}});
 }
 /* 編輯頁（2026-11-23 照 DievE 畫的排版）：最左窄欄＝會議與部門膠囊（點一個部門＝加進文件並選到那一段，已在文件裡的＝跳到那一段），中間白紙，

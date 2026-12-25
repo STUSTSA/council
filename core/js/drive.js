@@ -62,7 +62,7 @@ const Drive=(()=>{
 
 /* ---------- 會議資料的流程 ----------
    agenda.drive＝{id 檔案,uid 誰的帳號建的,folder,folderName 資料夾,at 最後一次存的時間,sig 那時紙上文字的檢查碼}。檔案、資料夾只存 ID，連結在畫面上組 */
-const agPaperSig=()=>{let h=2166136261;for(const c of $("#agDoc").textContent)h=Math.imul(h^c.codePointAt(0),16777619);return (h>>>0).toString(36)};   /* 紙上現在的字 → 短檢查碼：跟雲端那份比有沒有再改過 */
+const agPaperSig=(el=$("#agDoc"))=>{let h=2166136261;for(const c of el.textContent)h=Math.imul(h^c.codePointAt(0),16777619);return (h>>>0).toString(36)};   /* 紙上現在的字 → 短檢查碼：跟雲端那份比有沒有再改過 */
 /* 存到哪個資料夾：這一場存過就是那裡，沒有就沿用最近一次存的那一場 */
 function agCloudTo(){
   const of=a=>a&&a.drive&&a.drive.folder?a.drive:null;
@@ -73,9 +73,9 @@ async function agCloudAsk(){
   if(v==="alt")return {pick:true};
   const id=v?Drive.folderId(v.url):"";return !id?null:was&&was.folder===id?was:{folder:id,folderName:""};   /* 貼的就是現在那個：名稱照舊 */
 }
-/* 傳上去：這一場在這個資料夾已經有檔就更新它，沒有就建新的。被 Google 擋（還沒點選過）就跳一次選取視窗再傳 */
-async function agCloudSend(t,f,to){
-  const d=AG.doc.drive||{};let id=d.id&&d.folder===to.folder?d.id:"",asked=false;
+/* 傳上去：這一場在這個資料夾已經有檔（f.drive）就更新它，沒有就建新的。被 Google 擋（還沒點選過）就跳一次選取視窗再傳 */
+async function agCloudSend(t,{drive:d,...f},to){
+  let id=d.id&&d.folder===to.folder?d.id:"",asked=false;
   for(;;){
     try{
       const r=await busyRun(()=>Drive.send(t,{...f,folder:to.folder,id}),"存到雲端…");
@@ -100,35 +100,47 @@ async function agCloudKeep(date,drive){
   const a=(state.agendas||[]).find(x=>x.date===date);
   return a&&agSave({...agCopy(a),drive},"","儲存失敗，請稍後再試","沒有權限，沒有儲存",cur=>({...(cur||a),drive}));
 }
+/* 要放進文件、資料卻還沒讀到的部門：紙上會整段不見 */
+const agMiss=()=>(window.BOARD_DEPTS||[]).filter(d=>!mnData(d.id)&&(d.id!==AG_PRES||agPresOn(AG.doc))&&(MT.depts.get(d.id)||{}).err!=="還沒有資料").map(d=>d.name);
+/* 存上去之前：各部門還在讀就等它讀完（讀完 mtLoadAll 會重畫、帶入週報），上次沒讀到的再讀一次；回傳還是讀不到的部門 */
+async function agReady(){
+  while(MT.loading)await new Promise(r=>setTimeout(r,80));
+  if(agMiss().length){MT.at=0;await mtLoadAll()}
+  return agMiss();
+}
 let agCloudN=0,agCloudOn=0;   /* 第幾次按；進行中的是哪一次（0＝沒有） */
 /* 按「存到雲端」；change＝先換資料夾。等 Google 視窗的時候不蓋「處理中」（跟登入一樣，不知道使用者會看多久），這時再按一次＝重新開視窗，由新的那一次接手；其他步驟有處理中或對話框擋著，按不到 */
 async function agCloud(change){
-  const my=agCloudOn=++agCloudN,date=AG.doc.date,off=()=>agCloudOn!==my;let next=false;
+  const my=agCloudOn=++agCloudN,date=AG.doc.date,off=()=>agCloudOn!==my,same=()=>{if(AG.doc.date!==date)throw Drive.fail("cancel")};let next=false;   /* same：等的時候切到別場會議了，不把那一場傳上去 */
   try{
     if(window.CouncilApp){if(await ask("用 Chrome 或電腦存到雲端",[],{note:"App 裡開不了 Google 的確認視窗。",alt:"存成 PDF"})==="alt")agPrint();return}
     if(!(await agLogin()))return;if(navigator.onLine===false)throw Drive.fail("net");
     let to=change?null:agCloudTo();if(!to&&!(to=await agCloudAsk()))return;
-    const t=await Drive.token();if(off())return;
-    if(AG.doc.date!==date)throw Drive.fail("cancel");   /* 等的時候切到別場會議了：不把那一場傳上去 */
+    const t=await Drive.token();if(off())return;same();
     if(to.pick){const p=await Drive.pick(t);if(!p)throw Drive.fail("cancel");to={folder:p.id,folderName:p.name}}
-    const f=await busyRun(async()=>{if(!(await agSaveNow()))return null;return {sig:agPaperSig(),name:agFileName(AG.doc)+".pdf",blob:await agPdfBlob()}},"做成 PDF…");
+    const f=await busyRun(async()=>{
+      const miss=await agReady();same();if(!(await agSaveNow()))return null;same();
+      if(miss.length)throw Object.assign(Drive.fail("dept"),{note:`讀不到${miss.join("、")}的資料，現在存的話 PDF 會少掉${miss.length>1?"這些":"這個"}部門。等一下再按一次，會重新讀取。`});
+      const p=document.createElement("div");p.innerHTML=agDocHTML();   /* 檢查碼跟 PDF 用同一刻的內容 */
+      return {sig:agPaperSig(p),drive:AG.doc.drive||{},name:agFileName(AG.doc)+".pdf",blob:await agPdfBlob()}},"做成 PDF…");
     if(!f)return;   /* 系統這邊沒存成：agSave 已經說明原因 */
-    const old=!!(AG.doc.drive&&AG.doc.drive.id),r=await agCloudSend(t,f,to);
-    await busyRun(()=>agCloudKeep(date,{...r,at:nowStr(),sig:f.sig}),"存到雲端…");
-    toast(old&&!change?"雲端的檔案已更新":`已存到雲端${r.folderName?`「${r.folderName}」`:""}`);
+    const r=await agCloudSend(t,f,to);
+    if(!(await busyRun(()=>agCloudKeep(date,{...r,at:nowStr(),sig:f.sig}),"存到雲端…"))){await ask("檔案已在雲端，但系統沒記下來",[],{note:"再按一次「更新雲端」就會補上，不會多一份。"});return}
+    toast(f.drive.id&&!change?"雲端的檔案已更新":`已存到雲端${r.folderName?`「${r.folderName}」`:""}`);
   }catch(e){
     const c=(e&&(e.code||e.message))||"";if(off())return;
     if(Drive.quit(c))toast("還沒存到雲端");
-    else next=await ask("還沒存到雲端",[],{note:Drive.say(c),alt:c==="deny"||c==="none"?"換資料夾":""})==="alt";
+    else next=await ask("還沒存到雲端",[],{note:e.note||Drive.say(c),alt:c==="deny"||c==="none"?"換資料夾":""})==="alt";
   }finally{if(!off())agCloudOn=0;agCloudSt()}
   if(next)agCloud(true);
 }
-/* 按鈕文字與狀態列右邊那一行：雲端是不是最新、「開啟」「換資料夾」（renderAgenda、agStatus 都會叫） */
+/* 按鈕文字與狀態列右邊那一行：雲端是不是最新、「開啟」「換資料夾」（renderAgenda、agStatus 都會叫）。
+   只給能編輯秘書處的人看（fsWriter）；頁面開著時權限被拿掉，account.js 的 acctChanged 會重畫，兩個一起收掉 */
 function agCloudSt(){
   const b=$("#agDrive"),st=$("#agDs");if(!b||!st||AG.ed||!AG.doc)return;
-  const to=fsMode()&&AG.mode!=="minutes"?agCloudTo():null,d=AG.doc.drive||{},up=!!(to&&d.id),lk=(u,x,l)=>`<a class="ag-lk" href="https://drive.google.com/${u}" target="_blank" rel="noopener" aria-label="${l}">${x}</a>`;
-  b.hidden=!fsMode()||AG.mode==="minutes";b.textContent=up?"更新雲端":"存到雲端";
-  const h=!to?"":`<span>${!up?"雲端資料夾":d.sig===agPaperSig()?"雲端已是最新":`雲端是 ${esc(String(d.at||"").slice(5,16))} 的，之後有改過`}</span><span class="ag-lks">${up?lk(`file/d/${encodeURIComponent(d.id)}/view`,"開啟","開啟雲端上的這份會議資料")
+  const on=fsWriter()&&AG.mode!=="minutes",to=on?agCloudTo():null,d=AG.doc.drive||{},up=!!(to&&d.id),lk=(u,x,l)=>`<a class="ag-lk" href="https://drive.google.com/${u}" target="_blank" rel="noopener" aria-label="${l}">${x}</a>`;
+  b.hidden=!on;b.textContent=up?"更新雲端":"存到雲端";
+  const h=!to?"":`<span>${!up?"雲端資料夾":d.sig===agPaperSig()?"雲端已是最新":`雲端是 ${esc(String(d.at||"").slice(5,16))} 的${agMiss().length?"":"，之後有改過"}`}</span><span class="ag-lks">${up?lk(`file/d/${encodeURIComponent(d.id)}/view`,"開啟","開啟雲端上的這份會議資料")
     :lk(`drive/folders/${encodeURIComponent(to.folder)}`,esc(to.folderName||"開啟"),`開啟雲端資料夾 ${esc(to.folderName||"")}`)}<button type="button" class="ag-lk" data-ag-folder>換資料夾</button></span>`;
   if(MT.loading&&up)return;   /* 各部門的週報還在讀，紙上的字還沒到齊：先不說是不是最新，讀完會再叫一次 */
   st.hidden=!h;if(st._h!==h){st._h=h;st.innerHTML=h}   /* 沒變就不重畫：鍵盤焦點不會掉 */
