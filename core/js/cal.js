@@ -252,9 +252,9 @@ const Cal=(()=>{
   const shift=(d,how)=>{const dir=d>C.d0?1:-1;C.d0=d;C.mon=ymOf(d);paint(how===undefined?dir:how);load()};
 
   /* ---------- 新增、修改 ---------- */
-  /* 預設的開始：那天第一個沒有別的事的整點（今天＝下一個整點起、最晚 22 點，結束才不會跨到明天；其他天＝10 點起）。
+  /* 預設的開始：那天第一個沒有別的事的整點（今天＝下一個整點起、最晚 22 點，結束才不會跨到明天；其他天、還沒天亮＝10 點起）。
      沒指定哪一天時從今天起；晚上九點以後今天已經沒有整格的時段，改從明天 */
-  const freeHr=d=>{const c=[["u:"+me(),calOf("u:"+me())]],h0=d===today()?Math.min(H1,new Date().getHours()+1):10;for(let h=h0;h<H1;h++)if(!busyNames(c,`${d} ${hr(h)}`,`${d} ${hr(h+1)}`).length)return hr(h);return hr(h0)},dayFrom=()=>new Date().getHours()<H1-1?today():addDays(today(),1);
+  const freeHr=d=>{const c=[["u:"+me(),calOf("u:"+me())]],n=new Date().getHours()+1,h0=d===today()&&n>=H0?Math.min(H1,n):10;for(let h=h0;h<H1;h++)if(!busyNames(c,`${d} ${hr(h)}`,`${d} ${hr(h+1)}`).length)return hr(h);return hr(h0)},dayFrom=()=>new Date().getHours()<H1-1?today():addDays(today(),1);
   /* 標題下面跟著時間變的紅字（撞到什麼事、誰沒空）：只提醒、不擋；text() 回空字串＝不出現 */
   function noteBind(f,text){const n=document.createElement("p");n.className="dlg-note cy-bz";n.setAttribute("aria-live","polite");f.querySelector(".sec-h").after(n);
     const show=()=>{n.textContent=text();n.hidden=!n.textContent};f.querySelectorAll("input").forEach(x=>x.addEventListener("change",show));show()}
