@@ -79,7 +79,10 @@ const SHELL_HTML=`<div class="pager" id="pager">
           </section>
           <section class="panel" id="livePanel" aria-labelledby="evH">
             <div class="panel-head"><h2 class="sec-h" id="evH" data-en="LIVE">即時回報</h2></div>
-            <div class="md" id="liveMD"><div class="ev-list" id="events" data-flip></div><div class="lc-pane" id="evDetail" hidden></div></div>
+            <!-- 三塊（2026-12-25 DievE：即時回報與每週報告合成一個畫面）：左邊清單（專員篩選列＋回報）、中間打開的卡片、右邊每週報告（week.js 畫）。
+                 不夠寬時只剩清單，卡片全螢幕打開、報告在底部那一條（live.js 的 lvWide、board.css「即時回報左右分欄」與「每週報告」） -->
+            <div class="md" id="liveMD"><div class="lv-l"><div class="who-r" id="whoRow" role="group" aria-label="看誰負責的" hidden></div><div class="ev-list" id="events" data-flip></div></div>
+              <div class="lc-pane" id="evDetail" hidden></div><aside class="wk-pane" id="wkPane" aria-label="每週報告" hidden></aside></div>
           </section>
         </div>
 
@@ -103,17 +106,6 @@ const SHELL_HTML=`<div class="pager" id="pager">
           </section>
         </div>
 
-        <div class="sgroup" data-sec="done">
-          <aside class="panel" id="donePanel" aria-labelledby="doneH">
-            <div class="panel-head"><h2 class="sec-h" id="doneH" data-en="DONE">完成紀錄<span class="count" id="doneCount">0</span></h2></div>
-            <div class="wks-cols">
-              <div class="wks-rail" id="doneRail" hidden></div>
-              <div class="wks-rep" id="doneRep" hidden></div>
-              <div class="md" id="doneMD"><div class="ev-list" id="doneList" data-flip></div><div class="lc-pane" id="doneDetail" hidden></div></div>
-            </div>
-            <div class="fav-done" id="doneFav" hidden></div>
-          </aside>
-        </div>
         <!-- 行事曆分頁（工具列的「行事曆」，各部門都有）：今日／明日、行事曆、撞期分析與約時間；內容由 notify.js 的 renderCal 畫 -->
         <div class="sgroup sg-cal" data-sec="cal" id="calPage" role="region" aria-label="行事曆"><div class="calp-l"><div class="noti-days" id="calDays"></div></div><div class="calp-r" id="calR"></div></div>
         <!-- 通知（DESIGN-next 第九節）：標題列的通知鈕進到這一頁（不是工具列的分頁，鏡片留在原分頁），只有清點；內容由 notify.js 的 renderNoti 畫 -->
@@ -156,11 +148,9 @@ function suLogoColor(label){
   const c=CFG.colors||{},map={accentLight:"--accent-light"};
   const vars=Object.keys(map).filter(k=>c[k]).map(k=>`${map[k]}:${c[k]}`).join(";");
   if(vars&&!document.getElementById("dept-theme")){const st=document.createElement("style");st.id="dept-theme";st.textContent=`:root{${vars}}`;document.head.append(st)}
-  /* 完成紀錄併進即時回報（CFG.mergeDone，見 dept/config.js） */
   const lay=document.querySelector(".layout");
-  if(lay&&CFG.mergeDone){const g=lay.querySelector('.sgroup[data-sec="done"]'),l=lay.querySelector('.sgroup[data-sec="live"]');if(g&&l){while(g.firstChild)l.append(g.firstChild);g.remove()}}
-  /* 部門自己的頁（config.js 的 EXT_SECS；秘書處長按「完成紀錄」浮出的會議資料、點名，會長室的點名）：每一頁自己一個區塊（.sgroup.sgroup-x[data-sec=代號]），面板搬進去。
-     會長室的面板（2026-12-13 起沒有自己的頁）：預約審核（#bkPanel）搬進行事曆分頁左欄今日／明日下面；文件（#docsPanel）、秘書處會議開關（#grantPanel）搬到即時回報那一區（「自己」才看得到，board.css「會長室的自己／收藏」）。
+  /* 部門自己的頁（config.js 的 EXT_SECS；秘書處長按「即時回報」浮出的會議資料、點名，會長室的點名）：每一頁自己一個區塊（.sgroup.sgroup-x[data-sec=代號]），面板搬進去。
+     會長室的面板（2026-12-13 起沒有自己的頁）：預約審核（#bkPanel）搬進行事曆分頁左欄今日／明日下面；文件（#docsPanel）、秘書處會議開關（#grantPanel）搬到即時回報的清單下面（「自己」才看得到，board.css「會長室的自己／收藏」）。
      別的部門用不到的面板拿掉（各面板的 render 找不到自己就不畫：follow.js renderDocs、meeting.js renderGrant／renderAgenda、booking.js、attendance.js） */
   const PAGES={attend:["#attPanel"],agenda:["#agEntry"]},PRES=["#bkPanel","#docsPanel","#grantPanel"];
   const keep=new Set([...EXT_SECS.flatMap(([k])=>PAGES[k]||[]),...(CFG.follow?PRES:[])]);
@@ -170,7 +160,7 @@ function suLogoColor(label){
     lay.insertAdjacentHTML("beforeend",`<div class="sgroup sgroup-x" data-sec="${k}"><p class="empty sx-empty"></p></div>`);const x=lay.lastElementChild;
     x.firstChild.textContent=`要有${CFG.dept.name||"這個單位"}的權限才看得到這一頁`;
     (PAGES[k]||[]).forEach(q=>{const p=document.querySelector(q);if(p)x.append(p)})});
-  if(lay&&CFG.follow){const l=lay.querySelector('.sgroup[data-sec="live"]'),c=lay.querySelector("#calPage .calp-l"),bk=document.getElementById("bkPanel");
+  if(lay&&CFG.follow){const l=lay.querySelector("#liveMD .lv-l"),c=lay.querySelector("#calPage .calp-l"),bk=document.getElementById("bkPanel");
     if(c&&bk)c.append(bk);if(l)["#docsPanel","#grantPanel"].forEach(q=>{const p=document.querySelector(q);if(p)l.append(p)})}
   const ov=document.getElementById("agOv");   /* 會議資料自己一頁：蓋在整個畫面上（不在分頁裡） */
   if(ov&&EXT_SECS.length)document.body.append(ov);

@@ -47,7 +47,8 @@ let acctCanW="",acctNameEd=false;   /* acctNameEd：帳號頁的名稱正在就�
 function acctChanged(){
   if(typeof renderSettings==="function")renderSettings();
   if(typeof hubNow!=="undefined"&&hubNow&&!hubNow.inFlow&&!acctNameEd)hubNow.draw();   /* 帳號頁最上面的名稱、角色跟著即時變（角色被改或撤掉時） */
-  const w=`${acct.user&&acct.user.uid}|${fsWriter()}|${fsAdmin()}|${fsDelOk()}|${acctSuper()}|${fsProj()}`;if(w!==acctCanW){acctCanW=w;if(fsMode()&&typeof render==="function")render();}
+  const w=`${acct.user&&acct.user.uid}|${fsWriter()}|${fsAdmin()}|${fsDelOk()}|${acctSuper()}|${fsProj()}|${Object.keys(acct.names).length}`;   /* 最後一項：名字讀到了（卡片上的專員、清單上面那一排） */
+  if(w!==acctCanW){acctCanW=w;if(fsMode()&&typeof render==="function")render();}
 }
 /* 登入狀態與第一次的角色都讀到了（boot.js 等它再決定要不要提示唯讀） */
 let acctKnownOk;const acctKnown=new Promise(r=>acctKnownOk=r);

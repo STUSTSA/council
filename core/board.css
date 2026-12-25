@@ -34,9 +34,9 @@
 /* 工具列讓出的空間：手機在下方（--bar-in），桌面 900px 以上改成左側細欄（--rail-in）；細欄本身在「底部工具列」段 */
 :root{--bar-in:88px;--rail-in:0px;--fab-in:0px}
 @media (min-width:900px){:root{--bar-in:0px;--rail-in:78px}}
-/* 新增即時回報的浮動圓鈕可能出現的畫面（body.fab-room：可編輯的單位的即時回報分頁，nav.js 的 fabSync），內容最下面一律多讓出它的高度，
-   最後一顆膠囊不會被蓋住；圓鈕出現、消失（打開卡片、搜尋、唯讀檢視）時留白不變，內容不會跳 */
-body.fab-room{--fab-in:76px}
+/* 新增即時回報的浮動圓鈕（body.fab-room：可編輯的單位的即時回報分頁，nav.js 的 fabSync）、每週報告的底部那一條（body.wk-room：沒有右欄的寬度，week.js 的 wkBarSync）
+   可能出現的畫面，內容最下面一律多讓出它們的高度，最後一顆膠囊不會被蓋住；出現、消失（打開卡片、搜尋、唯讀檢視）時留白不變，內容不會跳 */
+body:is(.fab-room,.wk-room){--fab-in:76px}
 /* 禁止縮放（iPhone 用網頁／加入主畫面時手指一縮放版面就跑掉）：viewport 的 maximum-scale 在 iOS 會被忽略，所以這裡再用 touch-action 擋雙指縮放與雙擊縮放（只留上下左右捲動）；另有 theme.js 擋 iOS 的 gesturestart。有自己 touch-action 的元件（拖曳、滑動）照舊 */
 html{height:100%;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y}
 body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.6 "DM Sans","Noto Sans TC",system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}   /* 2026-11-06 使用者：數字字體統一。DM Sans 排第一：數字、英文都是 DM Sans，中文 DM Sans 沒有字就落到 Noto Sans TC */
@@ -56,9 +56,9 @@ dialog label{font-size:12.5px;color:var(--muted);display:grid;gap:4px}
 .num{font-family:"DM Sans","Noto Sans TC",sans-serif;font-weight:400;letter-spacing:.02em}
 /* ===== 區塊標題（DESIGN-next 第四節；ui-09 全站統一） =====
    英文小標在上（DM Sans 10.5px、字距 .22em、次要色），下面是標題（700、加字距）；不畫細線、箭頭。英文寫在 data-en，用 ::before 畫（標題元素的文字不變）。
-   用在：各區的標題（.panel-head 裡的 h2：即時回報、進度、完成紀錄、會長室與秘書處的面板）、通知頁（逾期、行事曆）、
+   用在：各區的標題（.panel-head 裡的 h2：即時回報、進度、會長室與秘書處的面板；每週報告的 .wr-h）、通知頁（逾期、行事曆）、
    設定的面板標題（合併頁、帳號面板、面板裡的表單、編輯紀錄；dialog.js 的 panelHead）、工作報告預覽。
-   標題後面的數字膠囊（完成紀錄的 .count）跟標題同一行 */
+   標題後面的數字膠囊（.count）跟標題同一行 */
 .sec-h{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:3px;margin:0;padding:0;min-width:0;font-size:clamp(20px,2.2vw,24px);font-weight:700;letter-spacing:.08em;line-height:1.2;overflow-wrap:anywhere}
 .sec-h[data-en]::before{content:attr(data-en);flex:0 0 100%;font-family:"DM Sans",sans-serif;font-size:10.5px;font-weight:400;letter-spacing:.22em;line-height:1.5;color:var(--muted)}
 button.primary:hover{opacity:.85}
@@ -73,12 +73,13 @@ body.log-open{overflow:hidden}
   button:hover{transform:none!important}
 }
 /* 被指到放大、按下縮回。自己有指到／按壓樣子的按鈕在這裡用 :not(:where()) 排除（權重不變，不用在各元件再蓋回去）：
-   今日／明日卡片（notify.js 的 ndPress 做按壓、指到只換底色）、海報月曆的日期（指到＝淡圓、按下 .pc-d:active）、月份選單的月份（指到只換底色）、完成紀錄的週疊卡標題（整張卡片的標題條，放大會蓋到別張）、
+   今日／明日卡片（notify.js 的 ndPress 做按壓、指到只換底色）、海報月曆的日期（指到＝淡圓、按下 .pc-d:active）、月份選單的月份（指到只換底色）、
+   每週報告的一行與卡片裡的那一條（.wr-l、.lc-wkb：整列寬的文字，指到只換底色）、
    會議資料左欄的部門列與標籤小框的選項（.ag-dp：整列寬的清單，指到只換底色；放大會超出會捲動的欄、被邊緣切出直線） */
 @media (hover:hover){
-  button:not(:where(.nd-card,.pc-d,.wks-h,.cal-pop button,.ag-dp)):hover{transform:scale(1.05)}
+  button:not(:where(.nd-card,.pc-d,.wr-l,.lc-wkb,.cal-pop button,.ag-dp)):hover{transform:scale(1.05)}
 }
-button:not(:where(.nd-card,.wks-h)):active{transform:scale(.96)}
+button:not(:where(.nd-card,.wr-l,.lc-wkb)):active{transform:scale(.96)}
 button.ghost{border-color:var(--muted)}
 @media (max-width:640px){
   h1{font-size:24px;letter-spacing:.04em}
@@ -107,10 +108,6 @@ body:not(.authed) :is(.card-edit-btn,.auth-only),body.edit :is(.card-edit-btn,.a
 .anim-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1.5px solid var(--ink);padding-bottom:18px}   /* 按鈕跟分隔線至少留 18px（使用者不喜歡按鈕貼著線） */
 .anim-title{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}   /* 標題是 .sec-h（區塊標題段）；後面的頁數跟標題底對齊 */
 .anim-ctl{display:flex;gap:8px}
-/* 每週報告的膠囊滑過去放大一點（即時回報膠囊的同一組效果在「即時回報」段） */
-@media (hover:hover){
-  .week:hover{transform:scale(1.015);z-index:1;position:relative}
-}
 
 /* ===== 捲軸 ===== */
 ::-webkit-scrollbar{width:10px;height:10px}
@@ -124,13 +121,13 @@ body:not(.authed) :is(.card-edit-btn,.auth-only),body.edit :is(.card-edit-btn,.a
   ::-webkit-scrollbar{display:none}
 }
 
-/* ===== 頁面：主頁（pager 只剩主頁一頁；每週報告在完成紀錄的週頁裡） ===== */
+/* ===== 頁面：主頁（pager 只剩主頁一頁） ===== */
 .pager{display:flex;height:100vh;height:100dvh;overflow-x:hidden;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin}
 .page{flex:none;height:100%;overflow-x:hidden;overflow-y:auto;scroll-snap-align:start;scrollbar-gutter:stable}   /* 不橫向捲動：手機換分頁時左右滑進滑出的內容超出畫面也不會撐出橫捲 */
 .page-main{width:100vw}
 .wrap{--wrap-pt:calc(20px + var(--sa-top));max-width:1500px;margin:0 auto;padding:var(--wrap-pt) max(16px,var(--sa-right)) calc(20px + var(--bar-in) + var(--fab-in) + var(--sa-bottom)) calc(var(--rail-in) + max(16px,var(--sa-left)))}
 .pager::-webkit-scrollbar{display:none}
-/* ----- 手機固定頂部（640px 以下）：標題列（.dtop）與搜尋列（.dsrow）不動，只有下面的資訊自己捲（.wrap-sc）。跟完成紀錄一樣「上面是上面、下面是下面」，
+/* ----- 手機固定頂部（640px 以下）：標題列（.dtop）與搜尋列（.dsrow）不動，只有下面的資訊自己捲（.wrap-sc）。「上面是上面、下面是下面」，
    捲到頭拉過去的回彈、iPhone 的橡皮筋都只動資訊區，標題列與搜尋列紋風不動。電腦版 .wrap-sc／.wrap-in 是 display:contents（等於沒有），照舊整頁捲動、標題列黏住 ----- */
 .wrap-sc,.wrap-in{display:contents}
 @media (max-width:640px){
@@ -165,7 +162,7 @@ body:not(.authed) :is(.card-edit-btn,.auth-only),body.edit :is(.card-edit-btn,.a
 /* 固定在畫面最上面（ui-15）：標題列（.dtop）與搜尋列（.dsrow，shell.js）各自黏住，底色蓋住從下面滑過的內容；往上多出的 --wrap-pt 內距在黏住時捲到畫面外，
    只留 8px＋瀏海／狀態列安全區，固定區不吃多餘的高度。標題列左右各多 12px 讓圓鈕的柔光陰影、聚焦框不被切掉；標題列與搜尋列的間距（--dgap）算在標題列的底內距裡。
    下緣的淡出（.dsrow 的 ::after）接在搜尋列的下邊距上（.dsearch 下邊距會穿出 .dsrow），所以捲到最上面時看不到；搜尋列藏起來（通知頁）時淡出自己佔 12px 高（下面那條），接在標題列下緣、不蓋內容。
-   搜尋列分兩塊是為了桌面即時回報分欄：搜尋列只佔左欄寬，右邊詳情卡往上延伸到搜尋列那一行（見「左右兩欄」），那一塊不能有底色。
+   搜尋列分兩塊是為了桌面即時回報分欄：搜尋列只佔清單那一欄的寬，右邊的卡片與每週報告往上延伸到搜尋列那一行（見「即時回報的分欄」），那一塊不能有底色。
    --dhd-h＝標題列固定時佔的高度、--dtop-h＝標題列加搜尋列（shell.js 量）：黏在下面的卡片（.lc-pane）、捲動定位（scroll-padding）、卡片高度都用 */
 :is(.dtop,.dsrow){--dtop-x:12px}
 .dtop{--dgap:18px;position:sticky;top:calc(8px + var(--sa-top) - var(--wrap-pt));z-index:31;margin:calc(-1 * var(--wrap-pt)) calc(-1 * var(--dtop-x)) 0;padding:var(--wrap-pt) var(--dtop-x) var(--dgap);background:var(--bg)}
@@ -221,7 +218,7 @@ body.set-open .dhead{position:relative;z-index:40}
 @supports not (text-box:trim-both cap alphabetic){.dh-ro{display:inline-flex;align-items:center;height:26px;padding:2px calc(12px - .14em) 0 12px}@media (max-width:640px){.dh-ro{padding:2px calc(10px - .14em) 0 10px}}}   /* 後備（Firefox、舊 Safari 沒有 text-box）：照字型量出的內距 */
 
 /* ===== 部門搜尋列與結果（search.js；DESIGN-next 第六節「部門內」） =====
-   標題列下面、高 50 的膠囊（平面色塊 --blk），只在即時回報、進度、完成紀錄三頁。聚焦框用 outline（不跟 --blk-sh 串在 box-shadow 裡）。
+   標題列下面、高 50 的膠囊（平面色塊 --blk），只在即時回報、進度兩頁。聚焦框用 outline（不跟 --blk-sh 串在 box-shadow 裡）。
    有輸入時 body.searching：看板內容（.layout）藏起來，換成分區的結果清單（#boardRes）：區名（英文小標＋700）＋件數，每一筆是一顆膠囊 */
 .dsearch{display:flex;align-items:center;gap:10px;height:50px;margin:0 0 18px;padding:0 8px 0 18px;border-radius:999px;background:var(--blk);box-shadow:var(--blk-sh);color:var(--muted);cursor:text;-webkit-user-select:none;user-select:none;outline:1.5px solid transparent;outline-offset:-1.5px;transition:outline-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out),transform var(--mo-base) var(--mo-spring)}
 .dsearch[hidden]{display:none}
@@ -274,13 +271,13 @@ body.searching .layout{display:none}
 button.add-row{justify-self:start;align-self:start;justify-content:flex-start;align-items:center;gap:4px;width:auto;min-height:32px;margin-top:10px;padding:0 10px 0 4px!important;border-color:transparent;border-radius:999px;background:none;color:var(--muted);font-size:13px;letter-spacing:.04em;box-shadow:none}
 button.add-row:hover{color:var(--ink);transform:none;box-shadow:none}
 /* 區塊內部的版面與繪製各自獨立：上方即時回報展開收合時，下面的區塊只要整塊往下移，不用重算、重畫內容。
-   即時回報、完成紀錄除外：膠囊滑過時的放大會超出區塊，paint 隔離會把它裁掉（2026-11-06 使用者回報完成紀錄膠囊上緣被切） */
-.panel:not(#livePanel):not(#donePanel){contain:layout paint}
-/* 即時回報、完成紀錄：不要大外框，膠囊直接放在頁面上（標題列照舊；完成紀錄 2026-11-06 起比照即時回報） */
-#livePanel,#donePanel{border:0;background:none;box-shadow:none;padding:4px 0 8px;border-radius:0}
+   即時回報除外：膠囊滑過時的放大會超出區塊，paint 隔離會把它裁掉 */
+.panel:not(#livePanel){contain:layout paint}
+/* 即時回報：不要大外框，膠囊直接放在頁面上（標題列照舊） */
+#livePanel{border:0;background:none;box-shadow:none;padding:4px 0 8px;border-radius:0}
 @media (max-width:640px){
   .panel{padding:14px 14px;border-radius:var(--r-lg)}
-  #livePanel,#donePanel{padding:2px 0 6px}
+  #livePanel{padding:2px 0 6px}
   .panel-head{flex-wrap:wrap;row-gap:6px}
   .panel-head>.sub{font-size:11.5px;flex-basis:100%}
 }
@@ -293,24 +290,41 @@ button.add-row:hover{color:var(--ink);transform:none;box-shadow:none}
 @keyframes ping{75%,100%{transform:scale(2.4);opacity:0}}
 /* 燈號擴散只動 transform／opacity（交給合成執行緒），展開收合時也不暫停（暫停再繼續看起來像卡住）；重畫後的相位由 anim.js 的 Anim.syncPings 接回去 */
 
-/* ===== 即時回報（live.js；完成紀錄的膠囊與卡片也用這一套；DESIGN-next 第七節） =====
-   膠囊與卡片一律平面色塊（--blk 底、--ink 字，沒有框），狀態只放在左邊的燈號：data-st＝ok 綠（期限前有更新）／go 黃（學生會黃 --su-yellow；這週完成過一段，或期限後才補更新）／stall 紅（沒有進度）／done（完成紀錄）。
+/* ===== 即時回報（live.js；完成的膠囊與卡片也用這一套；DESIGN-next 第七節） =====
+   膠囊與卡片一律平面色塊（--blk 底、--ink 字，沒有框），狀態只放在左邊的燈號：data-st＝ok 綠（期限前有更新）／go 黃（學生會黃 --su-yellow；這週完成過一段，或期限後才補更新）／stall 紅（沒有進度）／done（完成的）。
    只有紅色（沒有進度）的燈號會一直向外擴散提醒，其他靜止。--st＝燈號與狀態標籤的顏色，--st-ink＝狀態標籤上的字色。
-   小節：狀態色、膠囊清單、卡片外框、逐行內容、底部工具列、人・時間・地點頁、拖到角落、details 膠囊（秘書處報告事項、週報）、左右兩欄、議題卡片裡的小膠囊；
+   小節：狀態色、專員篩選列、膠囊清單、卡片外框、逐行內容、底部工具列、人・時間・地點頁、拖到角落、details 膠囊（秘書處報告事項、週報）、分欄、議題卡片裡的小膠囊；
+   右邊那一欄（手機是底部那一條）的每週報告在「每週報告」段；
    各小節的手機、列印、減少動態規則寫在該小節最後；深色只靠變數。跟其他元件寫在同一條的規則（.sec-anim 淡入、開頁進場、單卡編輯的 .card-edbar）留在原段 */
 /* --- 狀態色 --- */
 .ev,.kid-ev,.cp,.lc{--st:var(--st-stall);--st-ink:var(--st-stall-ink)}
 .ev[data-st="ok"],.kid-ev[data-st="ok"],.cp[data-st="ok"],.lc[data-st="ok"]{--st:var(--st-ok);--st-ink:var(--st-ok-ink)}
 .ev[data-st="go"],.kid-ev[data-st="go"],.cp[data-st="go"],.lc[data-st="go"]{--st:var(--st-go);--st-ink:var(--st-go-ink)}
-.ev[data-st="done"],.cp[data-st="done"],.lc[data-st="done"]{--st:var(--done);--st-ink:var(--ok-ink)}   /* 完成紀錄（綠底上的字） */
+.ev[data-st="done"],.cp[data-st="done"],.lc[data-st="done"]{--st:var(--done);--st-ink:var(--ok-ink)}   /* 完成的（綠底上的字） */
 :is(.ev,.kid-ev,.cp,.lc) .live-dot,:is(.ev,.kid-ev,.cp,.lc) .live-dot::after{background:var(--st)}
 :is(.ev,.kid-ev,.cp,.lc):not([data-st="stall"]) .live-dot::after{animation:none;opacity:0}
-/* --- 膠囊清單（live.js 的 cpHTML；完成紀錄的膠囊同一套，views.js 的 renderDone；DESIGN-next 第七節「清單」） ---
-   一筆一顆（高 54）：燈號、名稱、右邊紅字「報告」（完成紀錄：右邊完成日，整顆半透明）；標了報告的排在上面，一條細線隔開（.sepr）。
-   寬螢幕沒打開卡片時排成格；打開時左邊一欄膠囊、右邊卡片（.split）。全螢幕卡片從哪一顆長出去，那一顆留著位置但看不到（.away） */
-:is(.ev-list,.fav-done) .cps{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+/* --- 專員篩選列（live.js 的 whoRow；清單上面一排名字，2026-12-25 DievE） ---
+   一人一顆（名字＋他負責的筆數），最前面「全部」；選到的反白（同膠囊清單的 .cp.sel），再點一次回到全部。電腦版太多人就換行；手機排成一排左右滑，貼齊畫面左右邊緣。
+   打開卡片的窄清單裡（.split）只在有篩選時才留著（.on），不擠掉清單 */
+.who-r{display:flex;flex-wrap:wrap;gap:8px;min-height:36px;margin:0 0 16px}
+.who-r[hidden]{display:none}
+.who-b{flex:none;gap:7px;height:36px;min-height:36px;padding:1px 14px 0;border:0;background:var(--blk);box-shadow:var(--blk-sh);font-size:14px;line-height:1;transition:transform .24s var(--mo-spring),background-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out)}
+.who-b b{max-width:9em;font-weight:500;line-height:1.4;overflow:hidden;text-overflow:ellipsis}
+.who-b .num{font-size:12.5px;color:var(--muted);transition:color var(--mo-base) var(--mo-out)}
+.who-b[aria-pressed="true"]{background:var(--ink);color:var(--blk)}
+.who-b[aria-pressed="true"] .num{color:inherit;opacity:.7}
+.md.split .who-r:not(.on){display:none}
+@media (max-width:640px){
+  .who-r{flex-wrap:nowrap;margin:0 calc(-1*var(--wsx-r)) 8px calc(-1*var(--wsx-l));padding:2px var(--wsx-r) 6px var(--wsx-l);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .who-r::-webkit-scrollbar{display:none}
+}
+@media print{.who-r{display:none}}
+/* --- 膠囊清單（live.js 的 cpHTML；完成的膠囊同一套，week.js 的 wkCpHTML；DESIGN-next 第七節「清單」） ---
+   一筆一顆（高 54）：燈號、名稱、專員（.cp-who）、右邊紅字「報告」（完成的：右邊完成日）；標了報告的排在上面，一條細線隔開（.sepr）。
+   寬螢幕沒打開卡片時排成格；打開時左邊一欄膠囊、中間卡片（.split）。全螢幕卡片從哪一顆長出去，那一顆留著位置但看不到（.away） */
+.ev-list .cps{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .cps .sepr{grid-column:1/-1;height:1px;margin:8px 0;background:color-mix(in srgb,var(--ink) 22%,transparent)}
-.cps .cps-h{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:14px 4px 2px;font-size:12.5px;font-weight:500;letter-spacing:.1em;color:var(--muted)}   /* 分區小標（完成紀錄的「勾選項目」）：字＋細線 */
+.cps .cps-h{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:14px 4px 2px;font-size:12.5px;font-weight:500;letter-spacing:.1em;color:var(--muted)}   /* 分區小標（收藏的「已完成」、報告下面的「完成」「勾選項目」）：字＋細線 */
 .cps .cps-h:first-child{margin-top:0}
 .cps .cps-h::after{content:"";flex:1;height:1px;background:color-mix(in srgb,var(--ink) 22%,transparent)}
 .cp{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-width:0;height:54px;min-height:54px;padding:1.2px 20px 0;border:0;border-radius:999px;background:var(--blk);color:var(--ink);box-shadow:var(--blk-sh);text-align:left;font-size:15px;touch-action:pan-y;-webkit-touch-callout:none;transition:transform .24s var(--mo-spring),opacity var(--mo-base) var(--mo-out),box-shadow var(--mo-base) var(--mo-out),background-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out)}
@@ -319,32 +333,30 @@ button.add-row:hover{color:var(--ink);transform:none;box-shadow:none}
 .cp b{flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp-rp{flex:none;font-size:12.5px;color:var(--late);letter-spacing:.1em}
 .cp-d{flex:none;font-size:12.5px;color:var(--muted)}
+/* 專員：淡底小膠囊寫第一個人，其餘「+N」；窄清單（.split）放不下，讓給名稱 */
+.cp-who{flex:none;display:inline-flex;align-items:center;gap:5px;max-width:42%;height:24px;margin-top:-1.2px;padding:1px 10px 0;border-radius:999px;background:var(--bg);font-size:12.5px;line-height:1;color:color-mix(in srgb,var(--ink) 45%,var(--muted))}
+.cp-who i{min-width:0;font-style:normal;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.md.split .cp-who{display:none}
 .cp.sel{background:var(--ink);color:var(--blk)}   /* 選到的那一顆＝反白（底＝文字色、字＝卡片底色），不加框；底色與字色一起過渡 */
 .cp.sel .cp-rp{color:color-mix(in srgb,currentColor 28%,var(--late))}   /* 反白底上的紅字「報告」往字色靠一點才清楚 */
 .cp.sel .cp-d{color:inherit;opacity:.7}
 .cp.away{visibility:hidden}
-/* 完成紀錄電腦版右欄的勾選項目（views.js 的 renderDone、weekly.js 的 wkChecks）：同一顆膠囊、同樣半透明，左邊燈號換成打勾（核取行）或月曆（時間行），右邊寫來自哪張卡（太長截斷） */
+/* 每週報告下面的勾選項目（week.js 的 wkMore、weekly.js 的 wkChecks）：同一顆膠囊，左邊燈號換成打勾（核取行）或月曆（時間行），右邊寫來自哪張卡（太長截斷） */
 .cp.ck .cp-ic{flex:none;display:grid;place-items:center;width:18px;margin:0 -3px;color:var(--done)}
 .cp.ck .cp-d{max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.cp.done{opacity:.5}
-.cp.done.sel{opacity:1}
-.cp.done.new{animation:doneIn .9s var(--ease) both}
 @media (prefers-reduced-motion:reduce){.cp:hover,.cp:active{transform:none}}
 /* 拖著的那顆（跟著指標，見「拖到角落」）、拖到另一顆上＝換位置的那一顆（縮一點、細框）；放在本小節最後：蓋過滑過的放大 */
 /* 拖著的膠囊釘在視窗上（fixed；位置與大小由 live.js 的 lvPin 現量寫進 style）：手機的清單在自己的捲動區（.wrap-sc）裡，留在清單裡會被捲動區裁掉、鑽到標題列與搜尋列底下。原本的位置由 .cp-hold 佔著，清單不會塌 */
 .cp-hold{display:block;min-width:0;pointer-events:none}
 .cp.drag{position:fixed;z-index:33;margin:0;cursor:grabbing;box-shadow:0 14px 34px rgba(0,0,0,.28)/* 例外：陰影黑 */;transition:background-color .22s var(--mo-out)}
 .cp.over{transform:scale(.96);box-shadow:inset 0 0 0 2px var(--acc2)}
-/* --- 卡片外框（live.js 的 lcFrame；即時回報、完成紀錄共用） ---
-   第一排：（全螢幕時）返回鍵、燈號、名稱、編輯次數的小膠囊；第二排：上一張／下一張（實心三角的外框膠囊）、報告；第三排：狀態、負責人、時間；
-   內容、儲存回饋、底部工具列（編輯權限才有）。寬螢幕在右邊（.lc-pane，黏在上面、內容自己捲動）；其他全螢幕（.lc.full，在 #lcFull）。
+/* --- 卡片外框（live.js 的 lcFrame；即時回報、完成的共用） ---
+   第一排：（全螢幕時）返回鍵、燈號、名稱、編輯次數的小膠囊；第二排：上一張／下一張（實心三角的外框膠囊）、報告；第三排：狀態、專員、時間；
+   內容、儲存回饋、（全螢幕時）每週報告那一條（.lc-wk，「每週報告」段）、底部工具列（編輯權限才有）。寬螢幕在中間（.lc-pane，黏在上面、內容自己捲動）；其他全螢幕（.lc.full，在 #lcFull）。
    卡片裡的排法看卡片自己的寬度（@container lc） */
-.lc-pane{--pane-d:calc(28px + var(--bar-in) + var(--fab-in) + var(--sa-bottom));position:sticky;top:calc(var(--dtop-h,150px) + 12px);margin-bottom:calc(44px - var(--pane-d));min-width:0}   /* 黏在固定頂部區（.dtop）下面。--pane-d＝內容底部的留白（.wrap 的底內距加面板的 8px）；下邊距讓黏住的範圍多出這段，捲到底時卡片才不會被往上推、上緣鑽進固定頂部區（44＝卡片底部離視窗底的距離） */
+.lc-pane{position:sticky;min-width:0}   /* 高度、黏住的位置在「即時回報的分欄」 */
 .lc{--pad:24px;position:relative;display:flex;flex-direction:column;min-height:340px;padding:22px var(--pad) 0;border-radius:var(--r-lg);background:var(--blk);color:var(--ink);box-shadow:var(--blk-sh);container:lc/inline-size}
 .lc.ro{min-height:0;padding-bottom:16px}
-.lc-pane .lc{max-height:calc(100dvh - var(--dtop-h,150px) - 24px)}
-.lc-pane .lc{min-height:min(340px,100dvh - var(--dtop-h,150px) - 24px)}   /* 視窗很矮時（瀏覽器沒放到最大、開著別的視窗）卡片最小高度跟著縮，不超出視窗：超出的話捲到底卡片會被往上推，標題鑽到固定頂部區下面被切掉（2026-11-24 回報） */
-.lc-pane .lc:not(.ro){height:calc(100dvh - var(--dtop-h,150px) - 56px)}   /* 可編輯的詳情卡高度跟著視窗（上面固定的標題列與搜尋列＝--dtop-h）：內容少也一樣高，進出編輯不跳動，逐行內容區（.lc-body）撐滿剩下的高度；唯讀卡片照內容高 */
 .lc-in{position:relative;display:flex;flex-direction:column;flex:1;min-height:0}
 .lc-head{display:flex;align-items:center;gap:10px;min-height:40px}
 .lc-head .live-dot{width:10px;height:10px}
@@ -379,7 +391,13 @@ input.lc-title:focus{outline:none}
 .lc-rp{font-size:12.5px;color:var(--late);letter-spacing:.1em}
 .lc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:10px 0 14px;font-size:12.5px;color:var(--muted)}
 .lc-meta .ev-st,.lc-tag{height:26px;padding:2px 12px 0;border-radius:999px;line-height:1}
-.lc-tag{display:inline-flex;align-items:center;background:var(--blk2);color:var(--ink)}
+.lc-tag{display:inline-flex;align-items:center;max-width:100%;background:var(--blk2);color:var(--ink)}
+.lc-tag>span{min-width:0;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* 很長的名字：截斷，不超出卡片 */
+/* 專員（live.js 的 lcWhoHTML）：名字是按鈕（只看他負責的）；還沒標的是一顆虛線「＋專員」（同時間膠囊的虛線＝還沒填） */
+button.lc-tag{min-height:26px;padding:2px 12px 0;border:0;font-size:12.5px;transition:transform .24s var(--mo-spring),background-color var(--mo-fast) var(--mo-out),color var(--mo-fast) var(--mo-out)}
+@media (hover:hover){button.lc-tag.who:not(.add):hover{background:var(--ink);color:var(--blk)}}
+.lc-tag.add{gap:4px;background:transparent;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 26%,transparent);color:var(--muted)}
+.lc-tag.add .ico{width:12px;height:12px;margin:-2px 0 0 -3px;stroke-width:2.2}
 .lc-meta .lbl-row{margin:0}
 .lc-body{flex:1;min-height:0;display:grid;align-content:start;gap:4px;padding:0 8px 10px;margin:0 -8px}
 :is(.lc-pane,.lc.full) .lc-body{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
@@ -392,7 +410,7 @@ input.lc-title:focus{outline:none}
 .lc .ev-edrow{margin-top:6px}
 .lc .dn-note{margin:0;white-space:pre-wrap;word-break:break-word}
 .lc .dn-mk{margin:4px 0 0;padding-left:1.2em;font-size:13.5px}
-/* 全螢幕（手機與中等寬度）：蓋住整頁與工具列，內容自己捲動、底部工具列固定；左上返回鍵 */
+/* 全螢幕（手機與中等寬度）：蓋住整頁與工具列，內容自己捲動、底部工具列固定；左上返回鍵。打字時讓出螢幕鍵盤（--kb，算在工具列的底內距）：工具列、每週報告那一條浮在鍵盤上面 */
 .lc-host{position:fixed;inset:0;z-index:46}
 .lc-host[hidden]{display:none}
 .lc.full{--pad:clamp(18px,5vw,56px);position:absolute;inset:0;min-height:0;padding:calc(14px + var(--sa-top)) var(--pad) 0;border-radius:0;box-shadow:none}
@@ -405,7 +423,7 @@ body.lc-lock #pageMain{overflow:hidden}
   .lc-tl button{width:36px;height:36px;min-height:36px}
 }
 @media print{
-  .lc-nav,.lc-save,.lc-tools,.lc-back{display:none}
+  .lc :is(.lc-nav,.lc-save,.lc-tools,.lc-back){display:none}
 }
 /* --- 逐行內容（live.js 的 lnHTML）：文字、核取（方形 .fld-check，勾了變淡加刪除線）、時間（時間線）；超連結膠囊 ---
    有權限的人點一行＝原位編輯（滑過去淡底）；唯讀不能點、不能勾、不放大。編輯中文字變成底線輸入框、右邊刪除（指到或聚焦才出現） */
@@ -460,7 +478,7 @@ a.lnk{display:inline-flex;align-items:center;max-width:100%;min-height:32px;padd
 /* --- 底部工具列（編輯權限才有，常駐）：左邊母議題膠囊（點開自製選單 .lc-pop），右邊文字、人、時間、地點、核取、超連結；
    人、時間、地點那一頁打開時那顆放大、其他變淡 --- */
 .lc-tools{position:relative;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 calc(-1*var(--pad));padding:14px var(--pad) 18px;border-top:1px solid var(--hair);border-radius:0 0 var(--r-lg) var(--r-lg);background:var(--blk)}
-.lc.full .lc-tools{border-radius:0;padding-bottom:calc(18px + var(--sa-bottom))}
+.lc.full .lc-tools{border-radius:0;padding-bottom:calc(18px + max(var(--sa-bottom),var(--kb,0px)))}
 .lc-pa{display:flex;align-items:center;gap:10px;max-width:46%;height:42px;min-height:42px;padding:1.9px 17px 1.1px 18px;border:0;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--ink);font-size:14px;font-weight:500}
 .lc-pa span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lc-pa svg{flex:none;width:10px;height:10px;fill:currentColor;transition:transform var(--mo-base) var(--mo-spring)}
@@ -474,9 +492,9 @@ a.lnk{display:inline-flex;align-items:center;max-width:100%;min-height:32px;padd
 .lc-pop{position:absolute;left:var(--pad);bottom:calc(100% + 8px);z-index:8;display:grid;gap:4px;min-width:200px;max-width:calc(100% - 2*var(--pad));max-height:50vh;overflow:auto;padding:8px;border-radius:var(--r-md);background:var(--pop);box-shadow:var(--pop-sh);animation:fadeSlide var(--mo-base) var(--mo-out) both}
 .lc-pop button{min-height:40px;padding:0 16px;border:0;border-radius:var(--r-md);text-align:left;font-size:14px;transition:background-color var(--mo-fast) var(--mo-out),transform .24s var(--mo-spring)}
 .lc-pop button[aria-selected="true"]{background:var(--blk2);font-weight:700}
-/* --- 人、時間、地點頁（卡片內容換成那一頁）：人＝負責人勾選膠囊；時間＝每個時間行一組（日期、時：分、結束、可加結束日期；選到的那一段實心）；
+/* --- 人、時間、地點頁（卡片內容換成那一頁）：人＝專員勾選膠囊；時間＝每個時間行一組（日期、時：分、結束、可加結束日期；選到的那一段實心）；
    地點＝地點欄＋「地」標籤快速選項。
-   時間膠囊（.te-pl、.sg、.te-cx、虛線 .dsh）也給 dialog.js 的 tsHTML 用：進度期間、完成日期、秘書處會議卡與完成紀錄的時間標記、對話框的日期（2026-12-07 起同一套，.ts-f 一組＝隱藏欄＋膠囊） --- */
+   時間膠囊（.te-pl、.sg、.te-cx、虛線 .dsh）也給 dialog.js 的 tsHTML 用：進度期間、完成日期、秘書處會議卡與完成的卡片的時間標記、對話框的日期（2026-12-07 起同一套，.ts-f 一組＝隱藏欄＋膠囊） --- */
 .pg-ppl{display:grid;align-content:start;gap:12px;min-height:150px}
 .pg-ppl h4{margin:0;font-size:14px;font-weight:700;letter-spacing:.1em}
 .lc .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -557,7 +575,7 @@ html.ev-drag-on,html.ev-drag-on *{-webkit-user-select:none;user-select:none;curs
 .ev-body .ev-parent-full{font-size:12px;color:var(--muted);margin:0 0 6px}
 /* 狀態標籤（卡片第三排；--st 跟燈號同色） */
 .ev-st{display:inline-flex;align-items:center;padding:0 9px;border-radius:999px;line-height:20px;background:var(--st);color:var(--st-ink);font-weight:500}
-/* 時間標記清單（秘書處會議卡、完成紀錄的編輯；views.js 的 evTimesHTML） */
+/* 時間標記清單（秘書處會議卡、完成的卡片；views.js 的 evTimesHTML） */
 .ev-times{list-style:none;margin:10px 0 0;padding:0 0 0 12px;display:grid;gap:4px;border-left:1.5px solid var(--hair);font-size:13px}
 .ev-times li{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
 .ev-times li::before{content:"";position:absolute;left:-16.5px;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--ink)}
@@ -566,7 +584,7 @@ html.ev-drag-on,html.ev-drag-on *{-webkit-user-select:none;user-select:none;curs
 .ev-t-place{color:var(--muted)}
 .ev-links{margin-top:10px}
 .ev .staff-row{margin-top:10px}
-/* 完成紀錄卡片最下面那顆「編輯」：登入、沒有卡片在編輯時才出現（跟「單卡編輯」段的 .card-edit-btn 同一條規則） */
+/* 完成的卡片最下面那顆「編輯」：登入、沒有卡片在編輯時才出現（跟「單卡編輯」段的 .card-edit-btn 同一條規則） */
 .ev-edrow{display:flex;justify-content:flex-end;margin-top:10px}
 body:not(.authed) .ev-edrow,body.edit .ev-edrow{display:none}
 @media print{
@@ -582,16 +600,31 @@ body:not(.authed) .ev-edrow,body.edit .ev-edrow{display:none}
 .opening .ev-body>*:nth-child(7){animation-delay:0.54s}
 .opening .ev-body>*:nth-child(8){animation-delay:0.62s}
 .ev.opening .ev-body>*:first-child{animation-delay:.06s}
-/* --- 左右兩欄（寬螢幕、打開一張時；live.js 的 lvWide）：左邊一欄膠囊、右邊卡片（.lc-pane，見「卡片外框」）。完成紀錄（#doneMD）共用 --- */
-:is(#liveMD,#doneMD).split{display:grid;grid-template-columns:clamp(240px,34%,320px) minmax(0,1fr);gap:18px;align-items:start}
-:is(#liveMD,#doneMD).split .cps{grid-template-columns:minmax(0,1fr)}   /* 左欄的膠囊排成一欄 */
-/* 即時回報（電腦）：沒點卡片時搜尋列滿寬；點開一張就縮回左欄寬（寬度與右內距有過渡動畫，所以平常也寫成明確寬度），右邊的詳情卡往上延伸到搜尋列那一行（--rise 由 live.js 的 lvRise 用版面位置量），
-   詳情卡黏在標題列下面（--dhd-h），可編輯的卡片多出約 100px 高。右內距縮成 0：搜尋列的底色與淡出不蓋到右邊詳情卡的柔光陰影。 */
+/* --- 即時回報的分欄（寬螢幕：#liveMD 可用寬 980 以上，live.js 的 lvWide；2026-12-25 DievE：即時回報與每週報告同一個畫面） ---
+   .wk＝右邊每週報告（.wk-pane，一直在）；.split＝打開一張卡片；沒有報告的頁（會長室的收藏）只有 .split。欄寬：
+     沒打開卡片：清單｜每週報告（--lv-w）　　打開卡片：清單（--lv-l）｜卡片（拿剩下的）｜每週報告（--lv-w）
+   --lv-c＝清單那一欄的寬：搜尋列（電腦版在清單上面）、部門自己的頁的切換鈕（.sx-seg）跟著它縮放，右邊的卡片與報告往上延伸到搜尋列那一行
+   （--rise 由 live.js 的 lvRise 用版面位置量）、黏在標題列下面（--dhd-h）。右內距縮成 0：搜尋列的底色與淡出不蓋到右邊色塊的柔光陰影 */
+.wrap{--lv-l:clamp(208px,20%,320px);--lv-w:clamp(300px,31%,520px)}
+#liveMD{--pane-d:calc(28px + var(--bar-in) + var(--fab-in) + var(--sa-bottom))}   /* 內容底部的留白（.wrap 的底內距加面板的 8px）：右邊的色塊用負的下邊距讓黏住的範圍多出這段，捲到底時才不會被往上推、上緣鑽進標題列；24＝還沒捲時色塊底離視窗底的距離（捲了之後 36），清單短的時候頁面剛好不用捲 */
+.lv-l{min-width:0}
+#liveMD.wk{display:grid;grid-template-columns:minmax(0,1fr) var(--lv-w);gap:28px;align-items:start}
+#liveMD.split{display:grid;grid-template-columns:clamp(240px,34%,320px) minmax(0,1fr);gap:18px;align-items:start}
+#liveMD.split.wk{grid-template-columns:var(--lv-l) minmax(0,1fr) var(--lv-w)}
+#liveMD.split .cps{grid-template-columns:minmax(0,1fr)}   /* 窄清單：膠囊排成一欄 */
+#liveMD.split .ev-list .cp{gap:10px;padding-inline:16px}
 .wrap:has(#liveMD) .dsrow{width:calc(100% + 2 * var(--dtop-x));transition:width var(--mo-slow) var(--mo-out),padding-right var(--mo-slow) var(--mo-out)}
-.wrap:has(#liveMD.split) .dsrow:has(#dSearch:not([hidden])){width:calc(clamp(240px,34%,320px) + var(--dtop-x));padding-right:0}
-#liveMD.split .lc-pane{top:var(--dhd-h,64px);margin-top:calc(-1 * var(--rise,0px));margin-bottom:calc(36px - var(--pane-d))}
-#liveMD.split .lc-pane .lc:not(.ro){height:calc(100dvh - var(--dhd-h,64px) - 36px)}
-#liveMD.split .lc-pane .lc{max-height:calc(100dvh - var(--dhd-h,64px) - 24px);min-height:min(340px,100dvh - var(--dhd-h,64px) - 36px)}
+.wrap:has(.sgroup.cur #liveMD.wk){--lv-c:calc(100% - var(--lv-w) - 28px)}
+.wrap:has(.sgroup.cur #liveMD.split){--lv-c:clamp(240px,34%,320px)}
+.wrap:has(.sgroup.cur #liveMD.split.wk){--lv-c:var(--lv-l)}
+body:not(.searching) .wrap:has(.sgroup.cur :is(#liveMD.wk,#liveMD.split)) .dsrow:has(#dSearch:not([hidden])){width:calc(var(--lv-c) + var(--dtop-x));padding-right:0}
+.sgroup:has(#liveMD.split)>.sx-seg{width:var(--lv-c)}   /* 部門自己的頁的切換鈕：跟窄清單一樣寬，每一格的內距縮小 */
+.sgroup:has(#liveMD.split)>.sx-seg>.lseg{display:flex;width:100%}
+.sgroup:has(#liveMD.split)>.sx-seg [data-k]{flex:1 1 auto;padding-inline:4px;letter-spacing:.02em}
+#liveMD :is(.lc-pane,.wk-pane){top:var(--dhd-h,64px);margin-top:calc(-1 * var(--rise,0px));margin-bottom:calc(24px - var(--pane-d))}
+#liveMD .lc-pane .lc:not(.ro){height:calc(100dvh - var(--dhd-h,64px) - 36px)}   /* 可編輯的卡片高度跟著視窗：內容少也一樣高，進出編輯不跳動，逐行內容區（.lc-body）撐滿剩下的高度；唯讀卡片照內容高 */
+#liveMD .lc-pane .lc{max-height:calc(100dvh - var(--dhd-h,64px) - 24px);min-height:min(340px,100dvh - var(--dhd-h,64px) - 36px)}   /* 視窗很矮時最小高度跟著縮，不超出視窗：超出的話捲到底卡片會被往上推，標題鑽到標題列下面被切掉（2026-11-24 回報） */
+@media print{#liveMD:is(.wk,.split){display:block}#liveMD :is(.lc-pane,.wk-pane){margin:18px 0 0}#liveMD .lc-pane .lc:not(.ro){height:auto;max-height:none}}   /* 往下排，不往上拉到搜尋列那一行；卡片照內容高 */
 /* --- 議題卡片裡的小膠囊 --- */
 /* 議題卡片裡「進行中的即時回報」小膠囊：卡片色塊上的內層膠囊（--bg 底）、燈號帶狀態色 */
 .kid-evs{display:grid;gap:4px}
@@ -599,7 +632,7 @@ body:not(.authed) .ev-edrow,body.edit .ev-edrow{display:none}
 .kid-ev{display:inline-flex;align-items:center;gap:7px;background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 12px 2px 10px;font-size:13px}
 .kid-ev .live-dot{width:7px;height:7px}
 
-/* ===== 逐欄編輯（進度、完成紀錄、秘書處會議卡；views.js 的 fldRowHTML／evFieldsHTML／issueFieldsHTML／doneFieldsHTML；即時回報卡是原位編輯，在「即時回報」段） =====
+/* ===== 逐欄編輯（進度、完成的卡片、秘書處會議卡；views.js 的 fldRowHTML／evFieldsHTML／issueFieldsHTML／doneFieldsHTML；即時回報卡是原位編輯，在「即時回報」段） =====
    編輯中每一欄一列「標題｜內容」，內容本身就是按鈕，點了那一欄換成輸入框＋取消／完成（一次只開一欄）。時間標記、超連結是一組，每一筆各自一列 */
 .evfs{display:grid;margin-top:12px}
 .evf{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center;gap:4px 10px;min-height:42px;padding:3px 0;border-bottom:1px solid var(--hair);font-size:14px}
@@ -662,24 +695,21 @@ body:not(.authed) .ev-edrow,body.edit .ev-edrow{display:none}
 .stg-cur[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .stg-del{width:30px;min-height:30px;padding:0}
 /* ===== 部門自己的頁（config.js 的 EXT_SECS；shell.js 把面板搬進 .sgroup-x，一頁一個代號） =====
-   秘書處：會議資料｜點名（長按工具列的完成紀錄浮出，nav.js 的 tbMenu）。面板之間的間距交給 .sgroup 的 gap，面板自己不留下邊距
+   秘書處：會議資料｜點名（長按工具列的即時回報浮出，nav.js 的 tbMenu）。面板之間的間距交給 .sgroup 的 gap，面板自己不留下邊距
    這一頁的面板全部藏著（沒權限）時只顯示一行次要色小字（.sx-empty） */
 .sgroup-x>.panel{margin:0}
 .sgroup-x>.sx-empty{display:none}
 .sgroup-x:not(:has(>.panel:not([hidden])))>.sx-empty{display:block}
-/* 這幾頁與掛著它們的那一格（秘書處的完成紀錄）最上面一排分段切換（2026-12-13，nav.js 的 extSegSync；外觀就是共用的 .lseg，這裡只排位置）：
-   完成紀錄｜會議資料｜點名，靠左、不換行，跟下面的面板隔 .sgroup 的 gap。
-   手機的完成紀錄週疊卡高度固定一屏（.wks-wal），多了這一排就少這一排的高（--sx-h＝鈕高 40＋gap 16），疊卡底邊才不會被推出畫面 */
+/* 這幾頁與掛著它們的那一格（即時回報）最上面一排分段切換（2026-12-13，nav.js 的 extSegSync；外觀就是共用的 .lseg，這裡只排位置）：
+   即時回報｜會議資料｜點名，靠左、不換行，跟下面的面板隔 .sgroup 的 gap */
 .sx-seg{display:flex;min-width:0}
-@media (max-width:640px){.sgroup:has(>.sx-seg){--sx-h:56px}}
 /* ===== 會長室的自己／收藏（follow.js 的 FAVV；2026-12-13） =====
-   即時回報、進度、完成紀錄各自切到「收藏」時（區塊或面板加 .fav-v）：只留收藏清單，會長室自己才用的東西藏起來
-   （即時回報的會議結論、文件、秘書處會議開關；進度的 + 議題、編輯、時間軸範圍；完成紀錄的週疊卡與每週報告）。
+   即時回報、進度各自切到「收藏」時（區塊或面板加 .fav-v）：只留收藏清單，會長室自己才用的東西藏起來
+   （即時回報的會議結論、文件、秘書處會議開關、每週報告；進度的 + 議題、編輯、時間軸範圍）。
    文件、秘書處會議開關（2026-12-13 從收藏一覽搬到即時回報那一區）：電腦版文件標題與膠囊同一排 */
-.sgroup.fav-v>:is(#mpPanel,#docsPanel,#grantPanel){display:none}
+.sgroup.fav-v :is(#mpPanel,#docsPanel,#grantPanel){display:none}
+.lv-l>:is(#docsPanel,#grantPanel){margin-top:16px}
 #progPanel.fav-v :is(#addIssue,#ganttEdBtn,.range){display:none}
-#donePanel.fav-v>.wks-cols{display:none}
-.fav-done[hidden]{display:none}
 #calPage .calp-l>#bkPanel{margin:16px 0 0}
 @media (min-width:1000px){
   #docsPanel:not(.sec-edit){display:flex;align-items:center;gap:8px 16px}   /* 一排就好，不要兩層 */
@@ -900,7 +930,7 @@ a.doc-pill:active{scale:.96}
 /* 每一列的時程條（.g-bar.sl.g）：外觀與緊湊尺寸在「滑桿式時程條」小節（跟議題詳情同一個元件）；上下位置由 views.js 的 layoutTrack 依註記標籤的層數決定 */
 /* 註記（DESIGN.md 第八節：不用小圓點）：最新一筆＝實心小膠囊（文字色底）＋細線連到條；其他＝條上方的短線（位置照日期），滑過才顯示標籤 */
 .g-mk{position:absolute;top:0;bottom:0;width:0;transition:opacity .2s}
-.g-mk.pend{opacity:.5}   /* 時間行寫進來、那一行還沒勾的處理紀錄：半透明（標籤與短線都是；跟完成紀錄的膠囊 .cp.done 同一個 .5；weekly.js 的 mkPending） */
+.g-mk.pend{opacity:.5}   /* 時間行寫進來、那一行還沒勾的處理紀錄：半透明（標籤與短線都是；weekly.js 的 mkPending） */
 .g-mk .lbl{position:absolute;top:4px;left:0;transform:translateX(-50%);font-size:11.5px;white-space:nowrap;max-width:130px;overflow:hidden;text-overflow:ellipsis;background:var(--ink);color:var(--surface);line-height:1;padding:calc((22px - 1cap)/2) 9px;text-box:trim-both cap alphabetic;border-radius:999px;z-index:3}   /* 最新一筆註記：實心小膠囊（文字色底），高 22px（字置中：同「唯讀」，見 .dh-ro） */
 .g-mk .stem{position:absolute;left:-.5px;width:1px;background:var(--ink);z-index:1;opacity:.5}
 .g-mk.edgeL .lbl{transform:translateX(-8px)}
@@ -1103,89 +1133,106 @@ a.link:active{transform:scale(.96)}
 }
 @keyframes pulse{50%{transform:scaleY(1.3)}}   /* 待確認的註記：燈條上下伸縮（沒有光暈） */
 
-/* ===== 完成紀錄 ===== */
-#donePanel{display:flex;flex-direction:column;--done:var(--ok)}   /* 2026-11-06 使用者：不要黑色反白的大外框，比照即時回報（外框、底色見「版面與區塊外框」段的 #livePanel,#donePanel），只有燈號是綠色 */
-/* 膠囊清單（跟即時回報同一套 .cp，見「即時回報」段）；區塊太長時清單自己捲 */
-#donePanel .panel-head{position:relative;z-index:1}   /* 捲動區往上多留的那一段疊在標題列上：標題列放上面，按鈕才點得到 */
-#donePanel .empty{padding:0 0 16px}
-/* 左右兩欄（寬螢幕、打開一張時）：版面與卡片跟即時回報同一套（「即時回報」段的左右兩欄、卡片外框） */
-#doneMD{flex:1;min-height:0;display:flex;flex-direction:column}
-#doneMD.split #doneList{overflow:visible;margin:0;padding:4px 0 16px}
-/* 完成紀錄的週：手機＝疊卡（跟主頁手機的部門卡片堆 .hm-wc 同一套外觀），電腦＝左邊同一套疊卡、右邊那一週的內容。views.js 的 renderDone 依 640px 分兩種畫，裡面的內容（每週報告＋膠囊）是同一份。
-   手機：整疊週卡＝主頁手機部門卡片堆（.hm-wal／.hm-wc，動作引擎 core/js/wallet.js 兩邊共用）：焦點卡整張露出、前面的縮小疊在上方、後面的只露一條；拖、甩、點露出的一條叫到焦點，點焦點卡＝進到那一週的獨立檢視（整頁只畫那一週：標題、每週報告、該週完成紀錄，.wks-c）；
-   左上「上一頁」、返回鍵、再點標題都回整疊卡片，焦點還在那一週（views.js 的 doneWeekShow；進出用往上淡入）。
-   電腦（641px 以上，2026-12-06）：左右兩欄（.wks-cols）——左邊 .wks-rail 裡是同一套週疊卡（.hm-wal.wks-wal，同一個引擎），右邊 #doneMD 畫焦點那一週（每週報告＋膠囊；開了卡片再照即時回報那套分欄）。
-   左欄寬度同即時回報左右兩欄的左欄；左欄跟著頁面捲動時黏在上面（右邊那一週很長時週疊卡還在） */
-.wks-cols{flex:1;min-height:0;display:flex;flex-direction:column}
-.wks-rail[hidden]{display:none}
-@media (min-width:641px){
-  .wks-cols{display:grid;grid-template-columns:clamp(240px,34%,320px) minmax(0,1fr);gap:28px;align-items:start}
-  .wks-rail{position:sticky;top:calc(var(--dtop-h,150px) + 12px)}   /* 黏在固定頂部區（標題列＋搜尋列，--dtop-h）下面，同 .lc-pane；以前 top:18px 黏在搜尋列底下被蓋住半張（2026-12-15，DievE） */
-  /* 疊卡排到視窗底（--wal-top＝疊卡上緣到視窗頂的距離 224px＋下面留給裁切留白的 36px，頁面不會因此多出一段可捲），最下面一段淡進頁面底色：不在半空中切一條直線（2026-12-06，DievE：有裁切） */
-  .wks-rail .wks-wal{--wal-top:260px;--wal-bt:0px;--wal-shadow:0 -6px 14px -6px var(--wal-sh);margin:0;touch-action:auto}   /* 陰影收小（--wal-shadow）：30px 的大模糊在電腦 Chrome 換週時每次卡一格約 0.28 秒（125% 縮放實測），也在焦點卡下緣疊出一條灰色漸層（2026-12-15，DievE：會卡、有奇怪陰影） */
-  .wks-rail .wks-wal::after{content:"";position:absolute;z-index:999;left:-36px;right:-36px;bottom:0;height:96px;background:linear-gradient(transparent,var(--bg) 80%);box-shadow:0 36px 0 var(--bg);pointer-events:none}   /* 往下的陰影蓋住裁切留白（overflow-clip-margin）裡露出的卡片；陰影不算捲動範圍，頁面不會多出一段可捲 */
-  /* 三欄（2026-12-06，DievE：左週卡片、中間週報文字、右邊完成的卡片；整塊寬到即時回報分欄的門檻 980 才分，live.js 的 lvWide）：
-     週疊卡｜每週報告攤開（.wks-rep，拿剩下的寬）｜完成膠囊＋勾選項目（#doneMD，一欄膠囊）。打開一張卡片（.open）中間那欄讓出來，#doneMD 跨兩欄照即時回報那套分成膠囊｜詳情卡 */
-  .wks-cols.tri{grid-template-columns:clamp(240px,34%,320px) minmax(0,1fr) clamp(260px,28%,440px)}
-  .wks-cols.tri.open #doneMD{grid-column:2/-1}
-  .wks-cols.tri:not(.open) #doneList .cps{grid-template-columns:minmax(0,1fr)}
+/* ===== 每週報告（week.js；2026-12-25 併進即時回報，原本的「完成紀錄」分頁與週疊卡拿掉） =====
+   同一份內容（.wr）放在三個地方：寬螢幕右邊那一欄（.wk-pane）、其他寬度底部那一條（.wk-bar）拉上來的（.ws）、全螢幕卡片裡的那一條（.lc-wk）。
+   顏色全用變數，深色不另寫；手機、列印、減少動態寫在各小節最後 */
+/* --- 內容（wrHTML）：標題與複製、第幾週（可選）、收錄的日期、一行一行的報告、那一週其他完成的。只有 .wr-b 自己捲 --- */
+.wr{flex:1;min-height:0;display:flex;flex-direction:column}
+.wr-h{flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+[data-wrcopy]{flex:none;gap:4px;transition:background-color .2s,color .2s,transform .2s}
+[data-wrcopy].copied{background:var(--ok);border-color:var(--ok);color:var(--ok-ink);animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.wr-w{flex:none;display:flex;align-items:center;gap:2px;margin:12px 0 0 -9px}
+.wr-ar{flex:none;display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:50%}
+.wr-ar .ico{width:17px;height:17px;stroke-width:2}
+.wr-ar:disabled{opacity:.22;pointer-events:none}
+.wr-sel .csel-btn{gap:8px;padding:5px 8px;background:none;font-size:18px;font-weight:700;letter-spacing:.04em;line-height:1.3}
+.wr-sel .csel-v{overflow:visible}
+.wr-sel .csel-list{right:auto;min-width:210px}
+.wr-tag{flex:none;height:24px;margin-left:8px;padding:1px 10px 0;border-radius:999px;background:color-mix(in srgb,var(--acc2) 18%,var(--blk));color:var(--ink);font-size:12.5px;font-weight:500;line-height:23px;letter-spacing:.06em}
+.wr-d{flex:none;display:flex;flex-wrap:wrap;gap:2px 12px;margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+.wr-b{flex:1;min-height:0;margin:10px -10px 0;padding:2px 0 28px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 26px),transparent)}   /* 上下緣淡出：看得出還可以捲（遮罩用的 #000 只管透明度，不是顏色） */
+.wr-b::-webkit-scrollbar{display:none}
+.wr-doc+.wr-doc{margin-top:22px}
+.wr-dh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 10px;font-size:13px;color:var(--muted)}
+/* 一行：編號靠右對齊、文字懸掛縮排（折行不會跑到編號下面）；對得到卡片的一行是按鈕，指到換淡底。
+   .on＝打開的那一張的那幾行（底色跟著走）；.dim＝正在看某個專員時，別人的那幾行；改到的那一行亮一下（week.js 的 wkFlash，亮在 ::before 上） */
+.wr-l{position:relative;display:flex;align-items:baseline;justify-content:flex-start;gap:8px;width:100%;min-height:0;margin:0;padding:4px 10px;border:0;border-radius:var(--r-sm);background:none;color:var(--ink);font-size:14.5px;font-weight:400;line-height:1.6;letter-spacing:inherit;text-align:left;white-space:normal;transition:background-color var(--mo-base) var(--mo-out),opacity var(--mo-base) var(--mo-out);-webkit-user-select:text;user-select:text}
+.wr-n{flex:none;min-width:1.35em;color:var(--muted);text-align:right}
+.wr-x{min-width:0;overflow-wrap:anywhere}
+.wr-l::before{content:"";position:absolute;inset:0;border-radius:inherit;background:color-mix(in srgb,var(--acc2) 26%,transparent);opacity:0;pointer-events:none}   /* 改到的那一行亮一下 */
+.wr-l.lv0{padding-block:4px;font-size:16px;font-weight:700;letter-spacing:.04em}
+.wr-l.lv1{margin-top:12px;font-weight:700}
+.wr-l.lv1.ex{margin-top:0;font-size:13px;font-weight:400;color:var(--muted)}
+.wr-l.lv3{padding-left:40px;font-size:14px}
+.wr-l.lv3 .wr-n{min-width:1.7em}
+.wr-l.none{color:var(--muted)}
+.wr-l.dim,.wr .cp.dim{opacity:.42}
+@media (hover:hover){button.wr-l:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
+.wr-l.on{background:var(--blk2)}
+.wr-l.on .wr-n{color:inherit}   /* 深一點的底上，灰字不夠清楚 */
+button.wr-l:focus-visible{outline-offset:-2px}
+.wr-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:10px 10px 0}
+.wr-none{margin:0;padding:4px 10px;color:var(--muted);font-size:14px}
+/* 報告下面：那一週其他完成的、勾選項目（膠囊同即時回報，放在色塊裡所以換成內層的底、矮一點） */
+.wr-more{margin:26px 10px 0}
+.wr .cps{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.wr .cp{height:46px;min-height:46px;padding-inline:16px;box-shadow:none;font-size:14px}
+.wr .cp:not(.sel){background:var(--blk2)}
+/* --- 寬螢幕：右邊那一欄（#wkPane；位置與黏住的規則在「即時回報的分欄」） --- */
+.wk-pane{position:sticky;display:flex;flex-direction:column;min-width:0;height:calc(100dvh - var(--dhd-h,64px) - 36px);padding:22px 24px 0;border-radius:var(--r-lg);background:var(--blk);color:var(--ink);box-shadow:var(--blk-sh)}
+.wk-pane[hidden]{display:none}
+/* --- 其他寬度：底部那一條（#wkBar）：＋圓鈕左邊、工具列上面，寫第幾週與筆數；點一下或往上滑打開。左緣對齊工具列；沒有＋圓鈕的人（唯讀）撐滿 --- */
+.wk-bar{--bm:max(12px,(100vw - 480px) / 2);position:fixed;left:var(--bm);right:var(--bm);bottom:calc(110px + var(--sa-bottom));z-index:36;display:flex;align-items:center;justify-content:flex-start;gap:10px;height:52px;min-height:52px;padding:0 18px;border:0;border-radius:999px;background:var(--pop);color:var(--ink);box-shadow:0 0 0 1px var(--hair),0 14px 30px -10px var(--stack-sh);font-size:15px;text-align:left;touch-action:none}
+.wk-bar[hidden]{display:none}
+body.fab-room .wk-bar{right:calc(var(--bm) + 71px)}
+.wk-bar>.ico{flex:none;width:19px;height:19px}
+.wk-bar b{min-width:0;font-weight:700;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis}
+.wk-bar .wr-tag{margin-left:0}
+@media (max-width:345px){.wk-bar .wr-tag{display:none}}   /* 很窄的手機：先讓「第 N 週報告」完整 */
+.wk-bn{margin-left:auto;font-size:14px;color:var(--muted)}
+.wk-bc,.lc-wkb>svg:last-child{flex:none;width:12px;height:8px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media (min-width:900px){.wk-bar{left:auto;right:calc(max(16px,var(--sa-right)) + clamp(0px,3vw,40px));bottom:calc(36px + var(--sa-bottom));width:min(420px,100vw - var(--rail-in) - 190px)}body.fab-room .wk-bar{right:calc(max(16px,var(--sa-right)) + clamp(0px,3vw,40px) + 72px)}}
+/* 底部有兩層（這一條＋工具列）時，清單在它們後面用底色淡掉，不從兩條中間露出半行字；拖著的膠囊（33）、標題列（31）在它上面 */
+@media screen and (max-width:899px){
+  body:has(#wkBar)::after{content:"";position:fixed;inset:auto 0 0;z-index:30;height:calc(184px + var(--sa-bottom));background:linear-gradient(color-mix(in srgb,var(--bg) 0%,transparent),var(--bg) 56px);pointer-events:none;opacity:0;transition:opacity var(--mo-base) var(--mo-out)}
+  body:has(#wkBar:not([hidden]))::after{opacity:1}
 }
-.wks-rep[hidden]{display:none}
-.week.flat .week-text{padding:4px 22px 22px;font-size:15px}   /* 攤開版的內文：寬欄位裡留多一點邊 */
-.wk-none{margin:0;padding:16px 20px;border-radius:999px;background:var(--surface);font-size:13px;color:var(--muted)}   /* 三欄右邊那一週沒有完成的項目 */
-.wks{padding:4px 0 8px}
-.wks-c{position:relative;border-radius:var(--r-lg)}
-.wks-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;width:100%;padding:16px 22px 18px;border:0;border-radius:var(--r-lg);background:none;color:var(--ink);font:inherit;text-align:left}
-.wks-h:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
-.wks-r{font-size:12px;color:var(--muted)}
-.wks-n{font-size:30px;font-weight:300;line-height:1;margin-top:6px}
-.wks-c.on .wks-h{padding-bottom:10px}   /* 獨立檢視：標題下面直接接內容 */
-.wks-bi .cps{padding:2px 14px 32px}   /* 下面多留一段：下一張壓上來 14px，還要留呼吸 */
-.wks-bi .wk-rep{margin:0;padding:6px 14px 10px}   /* 展開的那一週：每週報告卡在最上面，跟下面的膠囊同樣內縮 */
-.wks-bi .wk-rep+.cps{padding-top:0}
-.wks-bi .wk-rep:last-child{padding-bottom:32px}
-@media (prefers-reduced-motion:reduce){
+/* --- 拉上來的報告（#wkSheet；wsOpen）：蓋住工具列（45）、在全螢幕卡片（46）下面——點一行，卡片蓋在上面，關掉就回到這裡。按住把手或標題往下拖＝收起 --- */
+.ws{position:fixed;inset:0;z-index:45}
+.ws[hidden]{display:none}
+.ws-scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 72%,transparent)}
+.ws-box{position:absolute;inset:auto 0 0;display:flex;flex-direction:column;max-width:640px;height:min(86dvh,760px);margin:0 auto;padding:0 max(20px,var(--sa-right)) 0 max(20px,var(--sa-left));border-radius:var(--r-xl) var(--r-xl) 0 0;background:var(--blk);color:var(--ink);box-shadow:0 0 0 1px var(--hair),0 -16px 40px -14px var(--stack-sh);will-change:transform}
+.ws-box:focus{outline:none}
+.ws-grip{flex:none;align-self:center;width:88px;height:30px;min-height:30px;padding:0;border:0;touch-action:none}
+.ws-grip::before{content:"";width:42px;height:5px;border-radius:999px;background:color-mix(in srgb,var(--ink) 24%,transparent)}
+.ws-in{flex:1;min-height:0;display:flex;flex-direction:column}
+.ws :is(.wr-h,.wr-d){touch-action:none}
+.ws .wr-b{padding-bottom:calc(32px + var(--sa-bottom))}
+.ws .wr-l{padding-block:6px;font-size:15px}   /* 手指點得到 */
+.ws .wr-l.lv3{font-size:14.5px}
+/* --- 全螢幕卡片裡的那一條（lcWkHTML）：這張卡片在報告裡寫了什麼；點開＝下半部整份報告、上半部照樣編輯 --- */
+.lc-wk{flex:none;position:relative;z-index:1;margin:0 calc(-1*var(--pad));border-top:1px solid var(--hair);background:var(--blk)}
+.lc-wkb{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;height:46px;min-height:46px;padding:0 var(--pad);border:0;border-radius:0;font-size:13.5px;text-align:left}
+.lc-wkb>.ico{flex:none;width:17px;height:17px;margin:0}
+.lc-wkb b{flex:none;font-weight:700}
+.lc-wkt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc-wkt.none{color:var(--muted)}
+.lc-wkb>svg:last-child{transition:transform var(--mo-base) var(--mo-spring)}
+.lc-wk.on .lc-wkb>svg:last-child{transform:rotate(180deg)}
+.lc-wkd{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--mo-slow) var(--mo-out)}
+.lc-wk.on .lc-wkd{grid-template-rows:1fr}
+.lc-wki{min-height:0;max-height:min(42dvh,(100dvh - var(--kb,0px))*.4);padding:0 calc(var(--pad) - 10px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.lc-wki>:last-child{margin-bottom:14px}
+.lc-wk+.lc-tools{border-top-color:transparent}
+.lc-wk.on+.lc-tools{border-top-color:var(--hair)}
+@media print{
+  .wk-bar,.ws,.lc-wk,.wr-ar,.wr-sel svg,[data-wrcopy],.wr-tools{display:none}   /* 第幾週照印，換週的箭頭不印 */
+  .wk-pane{position:static;display:block;height:auto;padding:0;box-shadow:none}
+  .wr-b{overflow:visible;-webkit-mask-image:none;mask-image:none}
+  .wr-l{break-inside:avoid}
 }
-@keyframes doneIn{0%{opacity:0;transform:translateX(-18px) scale(.96);box-shadow:inset 0 0 0 2px var(--done)}55%{opacity:1;transform:none;box-shadow:inset 0 0 0 2px var(--done)}100%{box-shadow:inset 0 0 0 0 var(--done)}}
-@keyframes tick{0%{transform:scale(0) rotate(-45deg)}100%{transform:none}}
 
-/* ===== 每週報告（原「每週概述」；views.js 的 repHTML）=====
-   2026-11-21 起畫在完成紀錄的週頁最上方（.wk-rep），不再是設定裡的一頁。每份報告是一張可展開的卡片（.week，details）；沒有報告的週顯示 .wk-rn 一行字；
-   「改回自動更新」鈕在 .wk-rtools（2026-12-19 起沒有手動新增、編輯）。展開的週疊卡裡面（.wks-bi）排在膠囊上方 */
-.wk-rep{margin:0 0 14px}
-.wk-rt{font-size:15px;letter-spacing:.06em}
-.wk-rn{display:flex;align-items:baseline;gap:12px;margin:0 0 10px;padding:12px 20px;border-radius:999px;background:var(--surface);font-size:13px;color:var(--muted)}
-.wk-rn b{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:.06em}
-.wk-rtools{display:flex;gap:8px;flex-wrap:wrap}
-.week{margin-bottom:10px;background:var(--surface);border-radius:var(--r-lg);transition:transform .22s var(--ease),box-shadow .22s var(--ease),background-color .2s,opacity .2s;position:relative}   /* 平面色塊（--blk），週與週之間留 10px 縫，沒有細框 */
-.week summary,.week .wk-hd{cursor:pointer;padding:8px 12px;display:flex;align-items:center;gap:8px;list-style:none}
-.week .wk-hd{cursor:default}   /* 攤開版（.flat，電腦版三欄的中間）：標題列不能點、沒有箭頭 */
-.week .week-del{margin-left:auto}
-.week summary::-webkit-details-marker{display:none}
-/* 展開箭頭：三個角是圓的三角形（2026-12-06，DievE：圓角），用圓角接點的描邊畫成遮罩 */
-.week summary::before{--wk-tri:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 10'%3E%3Cpath d='M2 2 6 5 2 8z' stroke='%23000' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E");color:var(--muted);transition:transform .15s;content:"";display:inline-block;flex:none;width:8px;height:10px;background:currentColor;-webkit-mask:var(--wk-tri) center/contain no-repeat;mask:var(--wk-tri) center/contain no-repeat;margin:0 2px 0 1px}
-.week[open] summary::before{transform:rotate(90deg)}
-.week :is(summary,.wk-hd) .num{font-size:18px;transition:letter-spacing .25s var(--ease)}
-.week-tools{display:flex;gap:6px;justify-content:flex-end;padding:0 12px;flex-wrap:wrap;animation:none}
-.week-text{white-space:pre-wrap;line-height:1.85;padding:6px 14px 14px;font-size:14.5px;word-break:break-word;animation:none;-webkit-user-select:text;user-select:text}
-.wk-rep details.week:not([open]),.wk-rep details.week:not([open]) summary{border-radius:999px}
-.wk-rep .week[open]{border-radius:var(--r-lg)}
-.wk-rep .week :is(summary,.wk-hd){padding:10px 20px}
-.wk-auto{margin-left:auto;padding:2px 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--hair);font-size:12px;color:var(--muted);letter-spacing:.04em}   /* 這一週的報告由程式自動更新（views.js 的 repHTML） */
-.week-text .wl{display:block}
-[data-copyweek]{transition:background-color .2s,color .2s,transform .2s}
-[data-copyweek].copied{background:var(--ok);border-color:var(--ok);color:var(--ok-ink);animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
-.week:hover summary .num{letter-spacing:.04em}
-[data-genweek]{padding-left:12px;padding-right:20px}
-@media (prefers-reduced-motion:reduce){
-  .week:hover{transform:none!important}
-}
-.week:hover{transform:none!important}
-@media (max-width:640px){
-  .week-text{font-size:14px}
-}
-
-/* ===== 區塊切換（工具列的分頁：即時回報、進度、完成紀錄、部門自己的分頁） ===== */
+/* ===== 區塊切換（工具列的分頁：即時回報、進度、部門自己的分頁） ===== */
 .sgroup{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start;min-width:0}
 /* 一次只顯示一區（手機、桌面都一樣；DESIGN-next 第一節）。桌面換分頁時舊的那一區留成一層（.sg-out，render.js 的 secSwap；手機不留，只動新的那一頁）：
    原地絕對定位（top／left／width 由程式寫）、不能點，退出去之後拿掉 */
@@ -1302,6 +1349,8 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13.5px;color:
 .csel-opt{display:flex;justify-content:flex-start;width:100%;min-height:0;padding:9px 14px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--ink);text-align:left;font:inherit;box-shadow:none}
 .csel-opt:hover,.csel-opt:focus-visible{background:color-mix(in srgb,var(--muted) 18%,transparent);transform:none;box-shadow:none;outline:none}
 .csel-opt[aria-selected="true"]{background:var(--acc);color:var(--acc-ink)}
+.csel-opt:has(small){align-items:baseline;justify-content:space-between;gap:18px}
+.csel-opt small{font-size:12px;opacity:.62}
 dialog#dlg:has(.csel.open){overflow:visible}
 /* 放在設定頁右側面板裡（.in-pane，非強制回應）：不是浮起來的視窗，而是面板本身的內容 */
 dialog#dlg.in-pane{position:static;width:auto;max-width:640px;margin-inline:0;padding:0;background:none;animation:paneFormIn var(--mo-slow) var(--mo-out) both;overflow:visible}   /* 換項目時：舊表單往右淡出（dialog.js），新表單從右邊滑入淡入，不用跳出視窗那種放大回彈 */
@@ -1323,7 +1372,8 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
    位置在底部分頁列上面：--bar-in＝手機分頁列佔的高度（桌面是左側欄＝0）、--kb＝螢幕鍵盤高度。inset／margin／border／overflow 是蓋掉瀏覽器給 popover 的預設。
    寬度＝字的寬度（width:max-content；不寫的話 left:50% 會讓它最寬只有半個畫面，長句擠成好幾行的大團，2026-12-07），最寬畫面減 32px；
    圓角 20px：一行時就是膠囊，長句換行時是圓角方塊、字不會被圓角切到 */
-.toast{position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--sa-bottom) + var(--kb,0px)) 50%;margin:0;border:0;overflow:visible;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--ink);color:var(--bg);padding:8px 14px;font-size:13.5px;line-height:1.5;text-align:center;opacity:0;pointer-events:none;z-index:98;border-radius:20px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
+.toast{--up:0px;position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--up) + var(--sa-bottom) + var(--kb,0px)) 50%;margin:0;border:0;overflow:visible;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;background:var(--ink);color:var(--bg);padding:8px 14px;font-size:13.5px;line-height:1.5;text-align:center;opacity:0;pointer-events:none;z-index:98;border-radius:20px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
+body:has(#wkBar:not([hidden])) .toast{--up:72px}   /* 底部有每週報告那一條時停在它上面：完成一張卡片，提示與那一條的變化要同時看得到 */
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* ===== 處理中（防呆；util.js 的 busyRun） =====
@@ -1433,11 +1483,11 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 .tb-gear{width:62px;height:62px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;min-height:0;color:var(--tb-ink);-webkit-tap-highlight-color:transparent;transition:color .35s,background-color .35s}
 .tb-gear .ico{width:24px;height:24px}   /* 62 的圓鈕配 24 的圖示（同奇偶，落在整數像素） */
 #tabbar .tb-gear[hidden]{display:none}   /* 唯讀檢視時不出現（nav.js 的 renderTabbar） */
-/* 本週每週報告還沒產出（週五起，weekly.js 的 weekDotSync；2026-12-21 起這一輪已經自動排出內容就不亮）：完成紀錄分頁鈕右上角一顆紅點 */
+/* 這一輪的每週報告還沒產出（週五起，weekly.js 的 weekDotSync；2026-12-21 起已經自動排出內容就不亮）：即時回報分頁鈕右上角一顆紅點 */
 .tb-due{position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg);opacity:0;transform:scale(0);pointer-events:none;transition:opacity var(--mo-base) var(--mo-out),transform var(--mo-slow) var(--mo-spring)}
 #tabbar .tab.due .tb-due{opacity:1;transform:none}
-/* 有長按選單的那一格（aria-haspopup，nav.js 的 tbMenuItems：秘書處的完成紀錄、會長室的前三格）：圖示右下角一道小弧，提示這一格可以長按（2026-12-13，DievE：「太不直覺了」）。
-   跟著圖示的顏色（鏡片底下那一格是 --pri-ink）與位移走，半透明、不動畫；右上角留給完成紀錄的紅點（.tb-due）。桌面的圖示格只有圖示大小，位置在下面桌面那段換 */
+/* 有長按選單的那一格（aria-haspopup，nav.js 的 tbMenuItems：秘書處的即時回報、會長室的前兩格）：圖示右下角一道小弧，提示這一格可以長按（2026-12-13，DievE：「太不直覺了」）。
+   跟著圖示的顏色（鏡片底下那一格是 --pri-ink）與位移走，半透明、不動畫；右上角留給每週報告的紅點（.tb-due）。桌面的圖示格只有圖示大小，位置在下面桌面那段換 */
 .tabbar .tab[aria-haspopup] .tab-ind{position:relative}
 .tabbar .tab[aria-haspopup] .tab-ind::after{content:"";position:absolute;right:var(--hint-r,10px);bottom:var(--hint-b,3px);width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;border-bottom-right-radius:4px;opacity:.55;pointer-events:none}
 /* 設定鍵選取＝跟鏡片一樣的實心（--pri） */
@@ -1478,7 +1528,7 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
   .tabbar .tab:is(.tip,:focus-visible) .tab-l{opacity:1;transform:translate(0,-50%)}
   .tb-lens{left:6px;top:0;width:50px;height:44px}
 }
-/* 工具列長按選單（2026-12-13 起取代翻面換套組；nav.js 的 tbMenuOpen）：秘書處長按完成紀錄＝會議資料、點名；會長室長按前三格＝自己、收藏。
+/* 工具列長按選單（2026-12-13 起取代翻面換套組；nav.js 的 tbMenuOpen）：秘書處長按即時回報＝會議資料、點名；會長室長按前兩格＝自己、收藏。
    跟圓鈕的選項同一套（背景淡暗 .fab-scrim、膠囊 .fab-opt，見「新增即時回報的浮動圓鈕」）；位置由 nav.js 量那一格寫 left／bottom（手機，往上排、對齊那一格中線）或 left／top（桌面直立列，往右排）。
    現在所在的那一項（.on）用主要動作色，跟鏡片同色 */
 .tb-menu[hidden]{display:none}
@@ -1504,14 +1554,16 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 .tour-go{background:var(--pri-ink);color:var(--pri)}
 .tour-skip[hidden],.tour-go[hidden]{display:none}   /* 導覽的最後一步只留「完成」 */
 .tour-hl{outline:3px solid var(--acc);outline-offset:3px}
+.wr-l.tour-hl{outline-offset:-3px}   /* 每週報告的一行寬到捲動區邊緣：外框畫在裡面才不會被切掉 */
 @media (prefers-reduced-motion:reduce){.tour{transition:none}}
 @media print{.tour{display:none}}
 
 /* ===== 新增即時回報的浮動圓鈕與展開選項（nav.js 的 fabSync／fabOpen；DESIGN-next 第六節「部門內」） =====
    右下角 60 的圓鈕：主要動作色（--pri／--pri-ink）、加號、浮在內容上面所以帶柔和陰影；手機在工具列上方。
+   寬螢幕右邊有每週報告時讓開（--fab-dx＝視窗右緣到報告左緣，live.js 的 lvRise），停在清單那一欄的右下角。
    平常 z-index 在設定、通知疊層（37、38）下面：疊層打開時被蓋住；出現、消失的動畫是 anim.js 的 Anim.toggle（pop）。
    按下展開三個選項（.fab-menu：背景淡暗 .fab-scrim＋往上排的膠囊 .fab-opt，Keep 的做法）：展開時圓鈕（.open）與選項疊在背景上面（連工具列 45 也一起暗掉），加號轉成 ×；動畫在 nav.js（WAAPI），減少動態時不播 */
-.fab,.fab-menu{--fab-r:calc(max(16px,var(--sa-right)) + clamp(0px,3vw,40px));--fab-b:calc(32px + var(--sa-bottom))}
+.fab,.fab-menu{--fab-r:max(max(16px,var(--sa-right)) + clamp(0px,3vw,40px),var(--fab-dx,0px) + 28px);--fab-b:calc(32px + var(--sa-bottom))}
 .fab{position:fixed;right:var(--fab-r);bottom:var(--fab-b);z-index:36;display:grid;place-items:center;width:60px;height:60px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--pri);color:var(--pri-ink);box-shadow:0 12px 28px -8px var(--stack-sh)}
 .fab[hidden]{display:none}
 @media print{.fab,.fab-menu{display:none}}
@@ -1568,15 +1620,11 @@ dialog#dlg.in-pane .dlg-actions{margin-top:6px}
 .hm-tile.on .hm-lg{transform:scale(1.1) translate(-2%,-2%)}
 .hm-n{position:absolute;left:20px;bottom:16px;font-size:clamp(28px,3vw,38px);font-weight:300;line-height:1}
 .hm-ring{position:absolute;left:0;top:0;z-index:2;border:3px solid var(--acc2);border-radius:26px;pointer-events:none;transition:transform 380ms cubic-bezier(.3,1.45,.45,1)}
-/* 手機（640px 以下）：錢包式卡片堆（.hm-wal；位置、縮放、淡出都由 wallet.js 的 Wallet 引擎寫 transform／opacity；主頁部門與完成紀錄的週共用）。
+/* 手機（640px 以下）：錢包式卡片堆（.hm-wal；位置、縮放、淡出都由 wallet.js 的 Wallet 引擎寫 transform／opacity）。
    卡片疊在一起，用一層柔和的陰影分出前後（陰影只給浮在內容上面的東西：手機卡片堆、主頁下排；--wal-sh 在 core/theme.css） */
 .hm-wal{position:relative;flex:1;min-height:0;margin-top:22px;touch-action:none}
-.hm-wc,.wks-c{background:var(--blk);box-shadow:var(--wal-shadow,0 -14px 30px -6px var(--wal-sh));color:var(--ink)}   /* 卡片堆的共用外觀（主頁手機部門卡片、完成紀錄週疊卡）：底色、往上的陰影（電腦版完成紀錄的週疊卡用 --wal-shadow 換成小一號，見「完成紀錄」段）；圓角各自 --r-lg */
-.hm-wc{position:absolute;left:0;right:0;top:0;display:block;height:196px;padding:20px 22px;border-radius:var(--r-lg);text-decoration:none;transform-origin:50% 0;will-change:transform;-webkit-user-drag:none}
+.hm-wc{position:absolute;left:0;right:0;top:0;display:block;height:196px;padding:20px 22px;border-radius:var(--r-lg);background:var(--blk);box-shadow:0 -14px 30px -6px var(--wal-sh);color:var(--ink);text-decoration:none;transform-origin:50% 0;will-change:transform;-webkit-user-drag:none}
 .hm-wc:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.wks-wal{--wal-bt:calc(20px + var(--bar-in) + var(--fab-in) + var(--sa-bottom));flex:none;height:calc(100dvh - var(--wal-top,290px) - var(--sx-h,0px) + var(--wal-bt));min-height:380px;margin:6px 0 calc(-1*var(--wal-bt));overflow:clip;overflow-clip-margin:36px}   /* 完成紀錄的週卡堆（沿用 .hm-wal／.hm-wc，高度固定一屏，不跟頁面一起捲；上面有部門自己的頁的切換鈕時扣掉 --sx-h）；overflow:clip 裁掉往下排出畫面的卡，clip-margin 留出卡片陰影往上、往左右散開的範圍（不裁成硬邊；clip 不產生捲動範圍）。--wal-bt＝.wrap 的底內距：往下抵掉它，疊卡一路延伸到螢幕最底（含手勢橫條的安全區），不在橫條上方切一條直線 */
-button.hm-wc{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;border:0;font:inherit;text-align:left}   /* 週卡是 button（主頁部門卡是 a）：button 的內容預設垂直置中，改成從左上開始 */
-.hm-wc .wks-r{display:block}
 .hm-wc .hm-nm{font-size:20px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}   /* 手機主頁卡片的日期／張數固定在名稱下面（.hm-n top:92px）：名稱最多兩行，再長用刪節號，不壓到日期 */
 .hm-wc .hm-lg{left:auto;right:20px;top:16px;bottom:auto;width:118px;height:118px}
 .hm-wc .hm-n{left:22px;top:92px;bottom:auto;font-size:34px}
@@ -2020,7 +2068,7 @@ body.set-open #pageMain{overflow:hidden}
 .gd-ask{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 72%,transparent);animation:gdFade var(--mo-base) both}
 .gd-ask>div{display:grid;gap:14px;width:min(84%,280px);padding:20px;border-radius:var(--r-lg);background:var(--pop);box-shadow:var(--pop-sh)}
 .gd-ask p{display:flex;justify-content:flex-end;gap:8px;margin:0}
-/* 一疊色塊卡（完成紀錄的週卡 .gd-wks、行事曆的今日／明日 .gd-nds）：要點的那一張是按鈕，其他淡掉 */
+/* 行事曆的今日／明日兩張色塊卡：要點的那一張是按鈕，另一張淡掉 */
 .gd-ncs{flex:1;min-height:0;display:grid;gap:8px}
 .gd-nds{flex:0 1 150px;grid-template-columns:1fr 1fr}
 .gd-nds .gd-nc:first-child{background:var(--pri);color:var(--pri-ink)}
@@ -2070,20 +2118,34 @@ span.gd-nc{opacity:.45}
 .gd-box{display:grid;gap:2px;margin:0;padding:10px 14px;border-radius:var(--r-md);background:var(--blk);font-size:14px}
 .gd-card .gd-box{background:var(--blk2)}
 .gd-box small{color:var(--muted);font-size:11.5px;letter-spacing:.1em}
-/* 完成紀錄：底部三個分頁（只有第三個能點）、週卡、空心綠框的完成膠囊（點了展開當時的內容） */
+/* 底部分頁（只有這一步要按的那一個能點） */
 .gd-tabs{position:absolute;left:50%;bottom:12px;translate:-50% 0;display:flex;gap:4px;padding:5px;border:1px solid var(--hair);border-radius:999px;background:var(--blk);box-shadow:0 10px 22px -10px var(--stack-sh)}
 .gd-tab{width:52px;height:36px;min-height:0;padding:0;border:0;font-size:18px;pointer-events:none}
 .gd-tab[data-gd]{pointer-events:auto}
 .gd-tab.on{background:var(--pri);color:var(--pri-ink)}
-.gd-wks{flex:0 1 290px;grid-template-rows:1.3fr 1fr 1fr}
-.gd-dn{flex-wrap:wrap;row-gap:4px;height:auto;min-height:46px;padding-block:10px;border-radius:23px;background:none;box-shadow:inset 0 0 0 1.5px var(--done);color:var(--done)}
-.gd-dn small{color:var(--muted);font-size:12px}
-.gd-dn.open{background:var(--blk2);box-shadow:none;color:var(--ink)}
-.gd-dnote{flex:0 0 100%;font-size:13px;white-space:normal;animation:gdIn var(--mo-base) var(--mo-out) both}
-/* 每週報告卡（點了展開全文） */
-.gd-rep{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-content:stretch;justify-items:start;gap:6px 10px;min-height:52px;padding:12px 16px;border:0;border-radius:var(--r-md);background:var(--blk);box-shadow:var(--blk-sh);color:var(--ink);text-align:left;white-space:normal}
-.gd-rep small{color:var(--muted);font-size:12px}
-.gd-rtext{grid-column:1/-1;display:grid;gap:1px;font-size:12.5px;line-height:1.6;animation:gdIn var(--mo-base) var(--mo-out) both}
+/* 每週報告：分頁上面那一條、拉上來的報告、卡片最下面那一條；點得開的行是按鈕，剛勾進去的淡綠底 */
+.gd-wkb{position:absolute;left:14px;right:14px;bottom:70px;gap:10px;justify-content:flex-start;height:44px;min-height:0;padding:0 16px;border-color:var(--hair);background:var(--pop);box-shadow:0 10px 22px -10px var(--stack-sh);font-size:14px}
+.gd-wkb .num{margin-left:auto;color:var(--muted)}
+.gd-tag{flex:none;padding:2px 10px;border-radius:999px;background:color-mix(in srgb,var(--acc2) 18%,var(--blk));color:var(--ink);font-size:12px;font-style:normal;line-height:1.6}
+.gd-ws{position:absolute;inset:64px 0 0;display:flex;flex-direction:column;gap:8px;padding:22px 16px 14px;border-radius:24px 24px 0 0;background:var(--blk);box-shadow:0 0 0 400px color-mix(in srgb,var(--bg) 62%,transparent);animation:gdUp var(--mo-slow) var(--mo-out) both}
+.gd-grip{position:absolute;left:50%;top:0;width:88px;height:22px;min-height:0;margin-left:-44px;padding:0;border:0;background:none}
+.gd-grip::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--rest)}
+.gd-wsw{display:flex;align-items:center;gap:6px;font-size:14px}
+.gd-ws .gd-ib{width:32px;height:32px;background:none;box-shadow:none;font-size:16px}
+.gd-ws .gd-ib:disabled{opacity:.22}
+.gd-wsw .gd-tag{margin-left:6px}
+.gd-wsw small{margin-left:auto;color:var(--muted);font-size:11.5px;letter-spacing:.1em}
+.gd-rtext{display:grid;justify-items:start;gap:3px;font-size:13px;line-height:1.7;animation:gdIn var(--mo-base) var(--mo-out) both}
+.gd-rtext .h{margin-top:6px;font-weight:700}
+.gd-rtext button{height:auto;min-height:0;padding:0 6px;margin-left:-6px;border:0;font-size:inherit;font-weight:400;letter-spacing:inherit;line-height:inherit;text-align:left}
+.gd-rtext .hl,.gd-lwk .hl{border-radius:4px;background:color-mix(in srgb,var(--ok) 20%,transparent)}
+.gd-lwk{display:flex;align-items:center;gap:8px;margin:auto -14px 0;padding:12px 18px 2px;border-top:1px solid var(--hair);font-size:13px}
+.gd-lwk span{padding:0 6px;color:var(--muted)}
+.gd-lwk .hl{color:var(--ink)}
+/* 專員：清單上面一排名字與件數、還沒標時的虛線鈕 */
+.gd-chip .num{margin-left:6px;opacity:.6;font-size:12px}
+.gd-chip.gd-add{gap:4px;border:1px dashed var(--line);background:none;color:var(--muted)}
+.gd-cp .gd-tag{background:var(--blk2);color:var(--muted)}
 /* 工作報告：設定清單（只有「工作報告」能點）、期間、白紙預覽（紙的顏色在「工作報告」段的白紙例外那一條） */
 .gd-srow{gap:12px;border-radius:var(--r-md)}
 .gd-srow .ico{font-size:18px}
@@ -2116,11 +2178,9 @@ span.gd-srow{opacity:.45}
 /* 登入：未登入的樣子（圖示、「未登入」、登入鈕置中） */
 .gd-gate{margin:auto;display:grid;justify-items:center;gap:14px}
 .gd-gate .ico{font-size:44px}
-/* 每週報告（自動更新）：卡上的「自動更新」小字、剛勾進去的那幾行淡綠底 */
-.gd-autotag{color:var(--muted);font-size:11.5px;font-style:normal;letter-spacing:.1em}
-.gd-rep .gd-autotag{grid-column:1/-1;margin-top:-6px}
-.gd-rtext .hl{border-radius:4px;background:color-mix(in srgb,var(--ok) 20%,transparent)}
 /* 秘書處會議資料：會議分頁的入口卡（第二行起橫跨整列）、白紙上一個部門一段、沒交的紅字 */
+.gd-rep{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-content:stretch;justify-items:start;gap:6px 10px;min-height:52px;padding:12px 16px;border:0;border-radius:var(--r-md);background:var(--blk);box-shadow:var(--blk-sh);color:var(--ink);text-align:left;white-space:normal}
+.gd-rep small{color:var(--muted);font-size:12px}
 .gd-wide{grid-column:1/-1}
 .gd-dim{opacity:.45;pointer-events:none}
 .gd-agp{overflow:auto;margin:0 4px 4px;padding:18px 18px;font-size:12px}
@@ -2166,8 +2226,9 @@ span.gd-srow{opacity:.45}
 .gd-acts{display:flex;flex-wrap:wrap;gap:10px}
 @keyframes gdIn{from{opacity:0;transform:translateY(10px)}}
 @keyframes gdFade{from{opacity:0}}
+@keyframes gdUp{from{transform:translateY(100%)}}
 @keyframes gdPop{from{opacity:0;transform:scale(.72)}}
-@media (prefers-reduced-motion:reduce){.gd-view,.gd-cp,.gd-fo,.gd-msg,.gd-ask,.gd-pc,.gd-today,.gd-today li,.gd-row,.gd-dnote,.gd-rtext,.gd-paper,.gd-pj,.gd-at.gd-drag .gd-atm{animation:none}.gd-zone,.gd-fab,.gd-pc,.gd-ck i,.gd-day>span,.gd-at,.gd-atm em{transition:none}}
+@media (prefers-reduced-motion:reduce){.gd-view,.gd-cp,.gd-fo,.gd-msg,.gd-ask,.gd-pc,.gd-today,.gd-today li,.gd-row,.gd-ws,.gd-rtext,.gd-paper,.gd-pj,.gd-at.gd-drag .gd-atm{animation:none}.gd-zone,.gd-fab,.gd-pc,.gd-ck i,.gd-day>span,.gd-at,.gd-atm em{transition:none}}
 
 /* ===== 外觀（設定 → 帳號 → 外觀；沒有帳號頁時是設定清單的「外觀」。nav.js 的 lookHTML，設定存取在 theme.js） =====
    淺色／深色＝液態分段切換（.lseg，樣式在「液態分段切換」段）；主題按鈕一格一格，每顆帶自己的 data-pal，
@@ -2832,7 +2893,7 @@ body.ag-open{overflow:hidden}
   .rpt-foot{display:flex}
 }
 
-/* ===== 展開與收合的內容動畫（議題卡片、週報、編輯紀錄；即時回報與完成紀錄的在「即時回報」段） ===== */
+/* ===== 展開與收合的內容動畫（議題卡片、編輯紀錄；即時回報的在「即時回報」段） ===== */
 .card.open>*:nth-child(3){animation-delay:.03s}
 .card.open>*:nth-child(4){animation-delay:.06s}
 .card.open>*:nth-child(5){animation-delay:.09s}
@@ -2849,8 +2910,6 @@ body.ag-open{overflow:hidden}
 .card.opening>*:nth-child(9){animation-delay:0.56s}
 .card.opening>*:nth-child(10){animation-delay:0.63s}
 .card.opening>*:nth-child(11){animation-delay:0.70s}
-.week.opening>.week-tools{animation:dropIn .55s var(--ease) both;animation-delay:.06s}
-.week.opening>.week-text{animation:dropIn .55s var(--ease) both;animation-delay:.14s}
 .log.opening ol>li{animation:dropIn .55s var(--ease) both}
 .log.opening ol>li:nth-child(2){animation-delay:0.09s}
 .log.opening ol>li:nth-child(3){animation-delay:0.14s}
@@ -2861,34 +2920,7 @@ body.ag-open{overflow:hidden}
 .log.opening ol>li:nth-child(8){animation-delay:0.39s}
 .log.opening ol>li:nth-child(9){animation-delay:0.44s}
 .log.opening ol>li:nth-child(10){animation-delay:0.49s}
-.week.opening .week-tools{animation:dropIn .55s .06s var(--ease) both}
-.week.closing summary::before,.log.closing summary::before{transform:none}
-.week.opening .week-text{animation:none!important}
-.week.opening .wl{animation:dropIn .45s var(--ease) both}
-.week.opening .wl:nth-child(1){animation-delay:0.120s}
-.week.opening .wl:nth-child(2){animation-delay:0.145s}
-.week.opening .wl:nth-child(3){animation-delay:0.170s}
-.week.opening .wl:nth-child(4){animation-delay:0.195s}
-.week.opening .wl:nth-child(5){animation-delay:0.220s}
-.week.opening .wl:nth-child(6){animation-delay:0.245s}
-.week.opening .wl:nth-child(7){animation-delay:0.270s}
-.week.opening .wl:nth-child(8){animation-delay:0.295s}
-.week.opening .wl:nth-child(9){animation-delay:0.320s}
-.week.opening .wl:nth-child(10){animation-delay:0.345s}
-.week.opening .wl:nth-child(11){animation-delay:0.370s}
-.week.opening .wl:nth-child(12){animation-delay:0.395s}
-.week.opening .wl:nth-child(13){animation-delay:0.420s}
-.week.opening .wl:nth-child(14){animation-delay:0.445s}
-.week.opening .wl:nth-child(15){animation-delay:0.470s}
-.week.opening .wl:nth-child(16){animation-delay:0.495s}
-.week.opening .wl:nth-child(17){animation-delay:0.520s}
-.week.opening .wl:nth-child(18){animation-delay:0.545s}
-.week.opening .wl:nth-child(19){animation-delay:0.570s}
-.week.opening .wl:nth-child(20){animation-delay:0.595s}
-.week.opening .wl:nth-child(21){animation-delay:0.620s}
-.week.opening .wl:nth-child(22){animation-delay:0.645s}
-.week.opening .wl:nth-child(23){animation-delay:0.670s}
-.week.opening .wl:nth-child(24){animation-delay:0.695s}
+.log.closing summary::before{transform:none}
 @keyframes dropIn{from{opacity:0;transform:translateY(-10px)}}
 
 /* ===== 編輯／檢視切換時的動畫 ===== */
@@ -2907,14 +2939,15 @@ body.intro :is(.card,.ev,.g-row)[data-intro]{animation:rise .5s var(--ease) both
 @keyframes grow{from{width:0}}
 
 /* ===== 設定檔：關閉的區塊 ===== */
-body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec="progress"],body.no-done .sgroup[data-sec="done"],body.no-weekly [data-hub=week],body.no-weekly #weekBtn{display:none!important}
+body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec="progress"]{display:none!important}
 
 /* ===== 列印 ===== */
 @media print{
   body{overflow:visible}
   .pager{display:block;height:auto;overflow:visible}
   .page{height:auto;overflow:visible;width:auto}
-  .week-tools,.tabbar,.card-edit-btn,.auth-only,.card-edbar{display:none}
+  .tabbar,.card-edit-btn,.auth-only,.card-edbar{display:none}
+  #progPanel{break-inside:avoid}   /* 時程圖自己會捲，跨頁的那半張印不出來：整塊換到下一頁 */
 }
 
 /* ===== 共用動畫關鍵影格 ===== */

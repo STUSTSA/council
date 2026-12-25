@@ -180,9 +180,9 @@ document.addEventListener("click",e=>{const t=e.target;if(!t.closest)return;cons
 document.addEventListener("keydown",e=>{const sg=e.target.closest&&e.target.closest(".ts-f .sg[data-sg]");if(!sg||(e.key!=="ArrowUp"&&e.key!=="ArrowDown"))return;e.preventDefault();e.stopPropagation();tsTick(sg.closest(".ts-f"),sg.dataset.sg,e.key==="ArrowUp"?1:-1)},true);
 
 /* ---------- 自製下拉選單：外觀在每個瀏覽器都一樣 ---------- */
-/* x＝{name,value,options:[[值,文字]],cls（外框多帶的 class）,label（沒有欄位標題時給按鈕的 aria-label）}；選了會在隱藏的 input 觸發 change */
+/* x＝{name,value,options:[[值,文字,右邊的小字（可省）]],cls（外框多帶的 class）,aria（沒有欄位標題時給按鈕的 aria-label）}；選了會在隱藏的 input 觸發 change */
 function cselHTML(x){const cur=x.options.find(o=>o[0]===x.value)||x.options[0]||["",""];
-  return `<div class="csel${x.cls?" "+x.cls:""}"><input type="hidden" name="${esc(x.name)}" value="${esc(cur[0])}"><button type="button" class="csel-btn" aria-haspopup="listbox" aria-expanded="false"${x.aria?` aria-label="${esc(x.aria)}"`:""}><span class="csel-v">${esc(cur[1])}</span><svg class="csel-chev" viewBox="0 0 12 8" width="11" height="7" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="csel-list" role="listbox" hidden>${x.options.map(([v,t])=>`<button type="button" role="option" class="csel-opt" data-v="${esc(v)}" aria-selected="${v===cur[0]}">${esc(t)}</button>`).join("")}</div></div>`}
+  return `<div class="csel${x.cls?" "+x.cls:""}"><input type="hidden" name="${esc(x.name)}" value="${esc(cur[0])}"><button type="button" class="csel-btn" aria-haspopup="listbox" aria-expanded="false"${x.aria?` aria-label="${esc(x.aria)}"`:""}><span class="csel-v">${esc(cur[1])}</span><svg class="csel-chev" viewBox="0 0 12 8" width="11" height="7" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="csel-list" role="listbox" hidden>${x.options.map(([v,t,s])=>`<button type="button" role="option" class="csel-opt" data-v="${esc(v)}" aria-selected="${v===cur[0]}">${s?`<span class="csel-t">${esc(t)}</span><small class="num">${esc(s)}</small>`:esc(t)}</button>`).join("")}</div></div>`}
 function cselClose(c,focus){
   const l=c.querySelector(".csel-list"),b=c.querySelector(".csel-btn");if(!c.classList.contains("open"))return;
   c.classList.remove("open");b.setAttribute("aria-expanded","false");
@@ -201,7 +201,7 @@ function cselOpen(c){
 document.addEventListener("click",e=>{
   const t=e.target;if(!t.closest)return;
   const b=t.closest(".csel-btn");if(b){const c=b.closest(".csel");c.classList.contains("open")?cselClose(c):cselOpen(c);return}
-  const o=t.closest(".csel-opt");if(o){const c=o.closest(".csel");const inp=c.querySelector("input"),chg=inp.value!==o.dataset.v;inp.value=o.dataset.v;c.querySelector(".csel-v").textContent=o.textContent;if(chg)inp.dispatchEvent(new Event("change",{bubbles:true}));c.querySelectorAll(".csel-opt").forEach(x=>x.setAttribute("aria-selected",x===o));cselClose(c,true);return}
+  const o=t.closest(".csel-opt");if(o){const c=o.closest(".csel");const inp=c.querySelector("input"),chg=inp.value!==o.dataset.v;inp.value=o.dataset.v;c.querySelector(".csel-v").textContent=(o.querySelector(".csel-t")||o).textContent;if(chg)inp.dispatchEvent(new Event("change",{bubbles:true}));c.querySelectorAll(".csel-opt").forEach(x=>x.setAttribute("aria-selected",x===o));cselClose(c,true);return}
   document.querySelectorAll(".csel.open").forEach(c=>{if(!c.contains(t))cselClose(c)});
 });
 document.addEventListener("keydown",e=>{

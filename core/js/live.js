@@ -1,23 +1,24 @@
-/* 核心｜即時回報（部門內第一個分頁；DESIGN-next 第七節）：膠囊清單、卡片（檢視／Keep 式原位編輯／唯讀）、時間線、人・時間・地點頁、
-   容器轉化、上一張／下一張、拖到角落（換位置、刪除、完成）與完成的慶祝。完成紀錄的卡片也用這裡的卡片外框（lcFrame、lcLiveHTML；views.js 的 renderDone）。
+/* 核心｜即時回報（部門內第一個分頁；DESIGN-next 第七節）：膠囊清單、專員篩選、卡片（檢視／Keep 式原位編輯／唯讀）、時間線、人・時間・地點頁、
+   容器轉化、上一張／下一張、拖到角落（換位置、刪除、完成）與完成的慶祝。完成的卡片也用這裡的卡片外框（lcFrame、lcLiveHTML；views.js 的 doneCardHTML）。
+   右邊那一欄（手機是底部那一條）的每週報告在 week.js。
    樣式在 board.css「即時回報」段。載入順序：events.js 之後（index.html）。 */
 
 /* ===== 狀態 =====
-   lvOpen／dnOpen／fvOpen＝打開的即時回報／完成紀錄／會長收藏的別部門卡片（一次只開一張；不會同時有值）。fvOpen 是「部門|live|卡片 ID」（fvKey）。
-   版面：寬螢幕（lvWide：即時回報容器可用寬度 980 以上）＝左邊膠囊清單、右邊卡片（#evDetail／#doneDetail）；其他＝卡片從膠囊長成全螢幕（#lcFull，蓋住工具列）。
+   lvOpen／dnOpen／fvOpen＝打開的即時回報／完成的／會長收藏的別部門卡片（一次只開一張；不會同時有值）。fvOpen 是「部門|live|卡片 ID」（fvKey）。
+   版面：寬螢幕（lvWide：即時回報容器可用寬度 980 以上）＝左邊膠囊清單、中間卡片（#evDetail）、右邊每週報告（#wkPane，week.js）；其他＝卡片從膠囊長成全螢幕（#lcFull，蓋住工具列）。
    編輯中：lvPane＝卡片內容換成哪一頁（staff 人／time 時間／place 地點；null＝逐行內容），lvPop＝母議題選單開著，lvSeg＝時間頁選到的那一段 {tid,k,buf}。
    kp＝{id,before}：正在原位編輯的那張與開始前的內容（render.js 的 startEdit 設定）；kpSt＝儲存回饋 {id,st:"saving"|"ok"|"fail"|"bad",msg,before,after}。 */
 let lvOpen=null,dnOpen=null,fvOpen=null,lvPane=null,lvPop=false,lvSeg=null,lvDragAt=0;   /* lvDragAt：最近一次在時間頁上下拖曳調整的時刻（拖完放開不當成「點一下」開選擇器） */
 let kp=null,kpSt=null;
-/* 寬螢幕的判斷（DESIGN-next 第七節「卡片寬不到 980」）：量即時回報／完成紀錄容器（#liveMD、完成紀錄的 .wks-cols）的可用寬度，不看視窗寬。
-   ResizeObserver 只記看得到的那一個（藏起來的分頁量到 0，不算）；寬窄真的變了才在下一格重畫——分不分欄只改容器的高度、不改寬度，不會形成迴圈 */
+/* 寬螢幕的判斷（DESIGN-next 第七節「卡片寬不到 980」）：量即時回報容器（#liveMD）的可用寬度，不看視窗寬。
+   藏起來的時候（別的分頁）量到 0，不算；寬窄真的變了才在下一格重畫——分不分欄只改容器的高度、不改寬度，不會形成迴圈 */
 const LV_MIN=980;
 let lvWideV=(()=>{const w=$("#liveMD")?.clientWidth;return w?w>=LV_MIN:innerWidth>=LV_MIN})(),lvWideDone=lvWideV;   /* lvWideDone＝畫面已經照著畫的那個值 */
 const lvWide=()=>lvWideV;
 {const ro=new ResizeObserver(es=>{const w=Math.max(0,...es.map(x=>x.contentRect.width));if(!w||(w>=LV_MIN)===lvWideV)return;
     lvWideV=w>=LV_MIN;requestAnimationFrame(()=>{if(lvWideV===lvWideDone)return;lvWideDone=lvWideV;
       if(lcCur()){if(lvWide())Back.closed("card");else Back.opened("card",lcBack)}render()})});
-  ["#liveMD",".wks-cols"].forEach(k=>{const el=$(k);if(el)ro.observe(el)})}   /* 完成紀錄量整個兩欄容器（.wks-cols）：電腦版左邊多了週疊卡，#doneMD 只剩右半，門檻仍照整塊的寬度算 */
+  if($("#liveMD"))ro.observe($("#liveMD"))}
 const kpType=b=>b.timeId?"time":b.check===null?"text":"check";
 /* 沒有連到任何一行的時間標記（03 以前的舊資料）：列在逐行內容下面（時間頁也列出來，可以改） */
 /* 逐行內容的畫面順序：時間行依日期時間先後排（同日再看開始時刻、再看結束），文字行、核取行留在原來的位置，時間行只在原本時間行的位置之間換（2026-12-09 DievE：日期順序很跳）。
@@ -35,24 +36,56 @@ function tmLate(t){if(!t||!t.start)return false;const d=new Date(),now=`${today(
   return (ed||sd)<today()||(!ed&&sd===today()&&t.start.length>10&&t.start<now)}
 /* 會議要報告：ev.report 為真的排在上面（細線隔開），上一張／下一張照畫面順序 */
 const liveOrder=()=>{const a=state.events.filter(ev=>!ev.doneAt&&inProj(ev));return[...a.filter(reportOn),...a.filter(e=>!reportOn(e))]};
+/* 畫面上列出來的（選了專員＝只有那個人負責的；打開著的那張一定留著）。liveOrder 是全部：週報用它，不能跟著篩選變 */
+const liveShown=()=>liveOrder().filter(e=>!whoSel||whoHas(e)||e.id===lvOpen);
+
+/* ===== 專員（負責人；2026-12-25 DievE：「即時回報裡可以有專員標籤，按其中一人可以看是負責了哪些回報事項」） =====
+   每張卡片可以標幾個人（卡片工具列的「人」那一頁，ev.staff）。清單上面一排名字（#whoRow）：點一個＝只列那個人負責的，每週報告裡別人的那幾行變淡；再點一次或點「全部」＝恢復。
+   卡片上的名字也能點（同一件事）。只影響這個畫面，不存、不改週報內容；同一個人的舊身分與新帳號（名字一樣）算同一個。
+   名字要登入才讀得到（沒登入整排不出現）；讀不到名字的帳號（只剩代號、已移除）不列 */
+let whoSel="";   /* 選到的名字；""＝全部 */
+const whoName=id=>{const n=staffName(id);return n&&n!==STAFF_GONE&&n!==String(id).slice(0,8)?n:""};
+const whoNames=x=>[...new Set((x.staff||[]).map(whoName).filter(Boolean))];
+const whoHas=x=>whoNames(x).includes(whoSel);
+/* 選到的那個人的 ID（新增的卡片直接標他）：同名的取新帳號那一個 */
+const whoId=()=>{const ids=state.events.flatMap(e=>e.staff||[]).filter(id=>whoName(id)===whoSel);return whoSel&&(ids.find(id=>!String(id).startsWith("legacy:"))||ids[0])||""};
+function whoRow(all){
+  const box=$("#whoRow"),m=new Map(),me=meName();
+  all.forEach(e=>whoNames(e).forEach(n=>m.set(n,(m.get(n)||0)+1)));
+  if(whoSel&&!m.has(whoSel))whoSel="";   /* 他負責的都做完了、改成別人：回到全部 */
+  const b=(n,t,c)=>`<button type="button" class="who-b" data-who="${esc(n)}" data-key="w:${esc(n)}" aria-pressed="${whoSel===n}"><b>${esc(t)}</b><span class="num">${c}</span></button>`;
+  const ls=[...m].sort((x,y)=>(y[0]===me)-(x[0]===me)||x[0].localeCompare(y[0],"zh-Hant"));   /* 自己排最前面，其他照名字（順序不隨件數跳動） */
+  const wait=!ls.length&&fsMode()&&acct.user&&!Object.keys(acct.names).length&&all.some(e=>(e.staff||[]).length);   /* 名字還在讀（比卡片晚一點到）：先留著這一排的高度，清單不會往下跳 */
+  morphTo(box,ls.length?b("","全部",all.length)+ls.map(([n,c])=>b(n,n,c)).join(""):"");
+  box.hidden=!ls.length&&!wait;box.classList.toggle("on",!!whoSel);
+}
+/* 選一個人（keep＝從卡片上點名字：已經在看他了就留著，不取消）：開著的卡片不是他的就收起來；手機的卡片蓋住清單，一律先收 */
+async function whoPick(n,keep){
+  if(!(await lvEndEdit()))return;
+  const c=lcCur(),was=whoSel;whoSel=was===n&&!keep?"":n;
+  if(c&&(!lvWide()||whoSel&&c[0]==="live"&&!whoHas(state.events.find(e=>e.id===c[1])||{})))lcShow(c[0],null);
+  else if(was!==whoSel)render();
+  const b=[...document.querySelectorAll("#whoRow .who-b")].find(x=>x.dataset.who===whoSel);if(b)b.scrollIntoView({block:"nearest",inline:"center",behavior:reduceMotion()?"auto":"smooth"});
+}
 
 /* ===== 畫面 ===== */
-/* 一顆膠囊（高 54）：燈號、名稱、右邊紅字「報告」。o.sel＝寬螢幕右邊打開的那張（細框）；o.away＝全螢幕卡片從這顆長出去（位置留著、看不到） */
-function cpHTML(ev,o={}){const st=evStatus(ev);
-  return `<button type="button" class="cp${o.sel?" sel":""}${o.away?" away":""}" data-cp="${esc(ev.id)}" data-ev="${esc(ev.id)}" data-st="${st}"${o.sel?' aria-current="true"':""}><span class="live-dot" aria-hidden="true"></span><b>${esc(ev.name)}</b>${reportOn(ev)?'<span class="cp-rp">報告</span>':""}</button>`}
-/* 卡片外框（即時回報、完成紀錄共用）：第一排（全螢幕時返回鍵）燈號、名稱、編輯次數；第二排上一張／下一張、報告；第三排狀態、負責人、時間；
-   內容；儲存回饋（role=status）；底部工具列（母議題選單在工具列裡、往上長）。o＝{k,id,key,st,ids,full,ro,ed,sec,attr,title,cnt,rep,meta,body,view,tail,save,tools} */
+/* 一顆膠囊（高 54）：燈號、名稱、專員（一個人，多的寫 +N；正在看某個人時不用再寫）、右邊紅字「報告」。o.sel＝寬螢幕中間打開的那張（反白）；o.away＝全螢幕卡片從這顆長出去（位置留著、看不到） */
+function cpHTML(ev,o={}){const st=evStatus(ev),me=meName(),who=whoSel?[]:whoNames(ev).sort((a,b)=>(b===me)-(a===me));   /* 有自己就先寫自己，其他照標的順序 */
+  return `<button type="button" class="cp${o.sel?" sel":""}${o.away?" away":""}" data-cp="${esc(ev.id)}" data-ev="${esc(ev.id)}" data-st="${st}"${o.sel?' aria-current="true"':""}><span class="live-dot" aria-hidden="true"></span><b>${esc(ev.name)}</b>${who.length?`<span class="cp-who"><i>${esc(who[0])}</i>${who.length>1?`<span class="num">+${who.length-1}</span>`:""}</span>`:""}${reportOn(ev)?'<span class="cp-rp">報告</span>':""}</button>`}
+/* 卡片外框（即時回報、完成的共用）：第一排返回鍵（收起這張、回到整份清單）、燈號、名稱、編輯次數；第二排上一張／下一張、報告；第三排狀態、專員、時間；
+   內容；儲存回饋（role=status）；全螢幕時這張在每週報告裡的樣子（week.js 的 lcWkHTML）；底部工具列（母議題選單在工具列裡、往上長）。
+   o＝{k,id,key,st,ids,full,ro,ed,sec,attr,title,cnt,rep,meta,body,view,tail,save,wk,tools} */
 function lcFrame(o){
   const ix=o.ids.indexOf(o.id),tri=d=>`<button type="button" class="lc-tri" data-lcstep="${d}" aria-label="${d<0?"上一張":"下一張"}"${(d<0?ix<=0:ix<0||ix>=o.ids.length-1)?" disabled":""}>${ico("tri","solo")}</button>`;
   return `<article class="lc${o.ro?" ro":""}${o.ed?" lc-ed sec-edit":o.sec?" sec-edit":""}${o.full?" full":""}" data-lc="${o.k}" data-edbox="${esc(o.key)}" data-st="${o.st}" ${o.attr}>
-    <div class="lc-in"><div class="lc-head">${o.full?`<button type="button" class="lc-back" data-lcback aria-label="返回">${ico("back","solo")}</button>`:""}<span class="live-dot" aria-hidden="true"></span>${o.title}${o.cnt||""}</div>
+    <div class="lc-in"><div class="lc-head"><button type="button" class="lc-back" data-lcback aria-label="返回">${ico("back","solo")}</button><span class="live-dot" aria-hidden="true"></span>${o.title}${o.cnt||""}</div>
       <div class="lc-nav">${tri(-1)}${tri(1)}<span class="lc-sp"></span>${o.rep||""}</div>
       <div class="lc-meta">${o.meta}</div>
       <div class="lc-body" data-view="${o.view||"main"}">${o.body}</div>${o.tail||""}
-      <div class="lc-save">${o.save||'<span class="kp-st" role="status"></span>'}</div></div>${o.tools||""}</article>`;
+      <div class="lc-save">${o.save||'<span class="kp-st" role="status"></span>'}</div></div>${o.wk||""}${o.tools||""}</article>`;
 }
 const lcCntHTML=n=>n?`<button type="button" class="lc-cnt num" data-lclog aria-label="編輯紀錄，${n} 次">${n}</button>`:"";
-const lcWhen=s=>s?`<span class="num">${esc(fmt(s).slice(5))}${String(s).length>10?" "+esc(String(s).slice(11,16)):""}</span>`:"";
+const lcWhen=(s,t="")=>s?`<span class="num">${t}${esc(fmt(s).slice(5))}${String(s).length>10?" "+esc(String(s).slice(11,16)):""}</span>`:"";
 /* 一行：文字／核取（方形 .fld-check，勾了變淡加刪除線）／時間（時間線：左邊圓點就是核取、時間純文字、名稱、地點靠右）。
    ed＝編輯中（文字變輸入框、時間變可點的淡底膠囊、右邊刪除）；ro＝唯讀（不能勾、不能點） */
 function lnHTML(b,t,ed,ro){
@@ -81,9 +114,9 @@ function lcLinesHTML(ev,ed,ro){
     :(ev.links||[]).length?`<div class="lnks">${ev.links.map(l=>`<a class="lnk" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">${esc(l.name)}</a>`).join("")}</div>`:"";
   return `<div class="lns" data-flip="lns">${rows}${empty}</div>${links}`;
 }
-/* 人頁：負責人（勾選膠囊；相關人是後端「新」項目，這輪不做） */
+/* 人頁：專員（勾選膠囊；相關人是後端「新」項目，這輪不做） */
 function lcStaffHTML(ev){const so=staffOptsFor(ev),on=new Set(ev.staff||[]);
-  return `<div class="pg-ppl"><h4>負責人</h4><div class="chips">${so.map(([v,t])=>`<label class="chip"><input type="checkbox" name="kpStaff" value="${esc(v)}"${on.has(v)?" checked":""}><span>${esc(t)}</span></label>`).join("")}</div></div>`}
+  return `<div class="pg-ppl"><h4>專員</h4><div class="chips">${so.map(([v,t])=>`<label class="chip"><input type="checkbox" name="kpStaff" value="${esc(v)}"${on.has(v)?" checked":""}><span>${esc(t)}</span></label>`).join("")}</div></div>`}
 /* 時間頁、地點頁：每個時間行一組。時間：日期、時刻（時：分）、結束時刻、可加結束日期；點一段再用滾輪、方向鍵、數字（觸控上下滑）調整 */
 const teSplit=t=>{const s=t.start||today(),e=t.end||"",ed=e.slice(0,10);return {d:s.slice(0,10),h:s.slice(11,16),ed:ed&&ed!==s.slice(0,10)?ed:"",eh:e.slice(11,16)}};
 function teJoin(t,o){t.start=o.d+(o.h?"T"+o.h:"");const e2=o.ed||(o.eh?o.d:"");t.end=e2?e2+(o.eh?"T"+o.eh:""):""}
@@ -116,16 +149,21 @@ function lcToolsHTML(ev,ed){const par=parentOf(ev),pane=ed&&lvPane;
     <div class="lc-tl${pane?" paned":""}">${tb("text","text","文字")}${tb("staff","user","人")}${tb("time","clock","時間")}${tb("place","pin","地點")}${tb("check","box","核取")}${tb("link","link","超連結")}</div>${ed&&lvPop?lcPopHTML(ev):""}</div>`}
 function lcPopHTML(ev){const opts=[["","不連結"],...state.issues.map(i=>[i.id,i.title+(i.doneAt?"（已結案）":"")])];
   return `<div class="lc-pop" role="listbox" aria-label="母議題">${opts.map(([v,t])=>`<button type="button" role="option" data-lcpar="${esc(v)}" aria-selected="${(ev.issueId||"")===v}">${esc(t)}</button>`).join("")}</div>`}
-/* 一張即時回報卡片。o＝{k:"live"|"done",ids,full,body,tail}（完成紀錄：唯讀，k="done"；編輯中的完成紀錄由 views.js 傳 body／tail）。
+/* 卡片第三排的專員：名字可以點（檢視中＝只看他負責的，編輯中＝打開人那一頁）；可以編輯又還沒標的卡片放一顆虛線「專員」，點了直接去標。讀不到名字的（代號、已移除）只是字；完成的卡片不能點 */
+function lcWhoHTML(ev,done,ro){
+  const ok=done?[]:whoNames(ev),ls=staffNames(ev.staff).map(n=>ok.includes(n)?`<button type="button" class="lc-tag who" data-who="${esc(n)}" aria-label="${esc(n)}負責的回報"><span>${esc(n)}</span></button>`:`<span class="lc-tag"><span>${esc(n)}</span></span>`);
+  return ls.length||ro?ls.join(""):`<button type="button" class="lc-tag who add" data-lctool="staff" aria-label="標專員">${ico("plus","sm")}專員</button>`;
+}
+/* 一張即時回報卡片。o＝{k:"live"|"done",ids,full,body,tail}（完成的：唯讀，k="done"；編輯中的由 views.js 傳 body／tail）。
    編輯中被撤權（存檔會失敗）時照樣畫成編輯中：草稿留在畫面上，失敗訊息在卡片上 */
 function lcLiveHTML(ev,o){
   const done=o.k==="done",ro=done||!canEdit()&&!cardEd("e",ev.id),ed=!ro&&cardEd("e",ev.id),st=done?"done":evStatus(ev),par=parentOf(ev),view=ed&&lvPane||"main";
-  const title=ed?`<input class="lc-title" data-kptitle value="${esc(ev.name)}" placeholder="請輸入文字" maxlength="500" aria-label="名稱">`:`<b class="lc-title"${ro?"":` data-kpgo="title" tabindex="0" role="button"`}>${esc(done?evName(ev):ev.name)}</b>`;   /* 完成紀錄：跟膠囊一樣帶段次（evName） */
+  const title=ed?`<input class="lc-title" data-kptitle value="${esc(ev.name)}" placeholder="請輸入文字" maxlength="500" aria-label="名稱">`:`<b class="lc-title"${ro?"":` data-kpgo="title" tabindex="0" role="button"`}>${esc(done?evName(ev):ev.name)}</b>`;   /* 完成的卡片：跟膠囊一樣帶段次（evName） */
   const fav=favBtnHTML(done?"done":"live",ev.id),rep=fav+(done?"":ro?(reportOn(ev)?'<span class="lc-rp">報告</span>':""):`<button type="button" class="lc-rep" data-evrep aria-pressed="${reportOn(ev)}">報告</button>`)+(!done&&!ro&&!ed?`<button type="button" class="lc-act del" data-lcdel>刪除</button>`:"");   /* 刪除：看得見的按鈕（不只靠拖到角落）；編輯中收起，免得跟「點外面存檔」搶。「完成」鈕 2026-11-25 拿掉（DievE：會被當成「寫完按完成」），完成只有把膠囊拖到右上角，新手引導與使用說明教這個 */
-  const meta=`<span class="ev-st">${done?"完成":EV_ST[st]}</span>${staffNames(ev.staff).map(n=>`<span class="lc-tag">${esc(n)}</span>`).join("")}${done?lcWhen(ev.doneAt):lcWhen(ev.touchedAt)}${(ro||done)&&par?`<span class="lc-par">${esc(par.title)}</span>`:""}${labelChipsHTML(ev.labels)}`;
+  const meta=`<span class="ev-st">${done?"完成":EV_ST[st]}</span>${lcWhoHTML(ev,done,ro)}${done?lcWhen(ev.doneAt):lcWhen(ev.touchedAt,"更新 ")}${(ro||done)&&par?`<span class="lc-par">${esc(par.title)}</span>`:""}${labelChipsHTML(ev.labels)}`;
   const body=o.body!=null?o.body:view==="staff"?lcStaffHTML(ev):view==="time"?lcTimeHTML(ev):view==="place"?lcPlaceHTML(ev):lcLinesHTML(ev,ed,ro);
   return lcFrame({k:o.k,id:ev.id,key:"e:"+ev.id,st,ids:o.ids,full:o.full,ro,ed,sec:!!o.edit,attr:`data-ev="${esc(ev.id)}"`,title,cnt:lcCntHTML(lvVer(ev)),rep,meta,body,view,tail:o.tail,
-    save:done?"":lcSaveHTML(ev),tools:ro?"":lcToolsHTML(ev,ed)});
+    save:done?"":lcSaveHTML(ev),wk:o.full&&!ro?lcWkHTML(ev):"",tools:ro?"":lcToolsHTML(ev,ed)});
 }
 /* 會長收藏的別的部門卡片（follow.js 的 favItems）：同一個外框、同一套打開／收回／上下張動畫，但一律唯讀：沒有報告、完成、刪除、工具列，也沒有 data-ev（events.js 的操作碰不到）。
    右上角寫「部門 · 唯讀」。x＝{e,dept}，o＝{ids,full} */
@@ -135,36 +173,42 @@ function lcFavHTML(x,o){
   const e=x.e,st=evStatus(e),key=fvKey(x);
   return lcFrame({k:"fav",id:key,key:"f:"+key,st,ids:o.ids,full:o.full,ro:true,attr:"",title:`<b class="lc-title">${esc(evName(e))}</b>`,
     rep:`<span class="lc-tag">${esc(deptName(x.dept))} · 唯讀</span>`,
-    meta:`<span class="ev-st">${EV_ST[st]}</span>${e.round>1?`<span class="lc-tag">第 ${e.round} 段</span>`:""}${lcWhen(e.touchedAt)}`,
+    meta:`<span class="ev-st">${EV_ST[st]}</span>${e.round>1?`<span class="lc-tag">第 ${e.round} 段</span>`:""}${lcWhen(e.touchedAt,"更新 ")}`,
     body:(e.blocks&&e.blocks.length)||(e.times&&e.times.length)?lcLinesHTML(e,false,true):e.desc?`<p class="fw-text">${esc(e.desc)}</p>`:`<p class="ln-empty">沒有說明</p>`});
 }
-/* 分欄時詳情卡往上延伸到搜尋列的高度（搜尋列縮回左欄寬，右邊讓出來）：--rise＝#liveMD 頂端比搜尋列頂端低多少，board.css 的 .lc-pane 用負邊距往上拉。
-   搜尋列固定住時它的位置會隨捲動變，所以不量它：用外層 .layout（不會固定）當基準，加上搜尋列自己的高度與下邊距，推回它在一般排版的位置，捲到哪裡量都一樣。 */
-function lvRise(split){
-  const md=$("#liveMD"),bar=$("#dSearch"),ly=md.closest(".layout");let r=0;
-  if(split&&bar&&!bar.hidden&&ly)r=Math.max(0,Math.round(md.offsetTop+bar.parentElement.offsetHeight+parseFloat(getComputedStyle(bar).marginBottom)));
+/* 分欄時卡片與每週報告往上延伸到搜尋列的高度（搜尋列縮回清單那一欄的寬，右邊讓出來）：--rise＝#liveMD 頂端比搜尋列頂端低多少，board.css 的 .lc-pane、.wk-pane 用負邊距往上拉。
+   搜尋列固定住時它的位置會隨捲動變，所以不量它：用外層 .layout（不會固定）當基準，加上搜尋列自己的高度與下邊距，推回它在一般排版的位置，捲到哪裡量都一樣。
+   --fab-dx＝視窗右緣到每週報告左緣的距離（右下角的＋圓鈕往左讓開，停在清單那一欄的右下角）；用 offsetLeft 加總，換頁的位移動畫不影響。
+   要在中間那一欄顯示或收掉之後才算（renderEvents），不然每週報告還沒排到自己那一欄 */
+function lvRise(){
+  const md=$("#liveMD"),bar=$("#dSearch"),ly=md.closest(".layout"),wk=md.classList.contains("wk"),on=wk||md.classList.contains("split");let r=0;
+  if(on&&bar&&!bar.hidden&&ly)r=Math.max(0,Math.round(md.offsetTop+bar.parentElement.offsetHeight+parseFloat(getComputedStyle(bar).marginBottom)));
   md.style.setProperty("--rise",r+"px");
+  let x=0;if(wk&&md.offsetParent)for(let e=$("#wkPane");e;e=e.offsetParent)x+=e.offsetLeft;
+  if(!wk||x)document.body.style.setProperty("--fab-dx",(wk?innerWidth-x:0)+"px");
 }
-addEventListener("resize",()=>{const md=$("#liveMD");if(md&&md.classList.contains("split"))lvRise(true)});
-/* 整區：膠囊清單（報告在上、細線、其他）＋寬螢幕右邊的卡片；全螢幕的卡片在 #lcFull（lcFullSync） */
+addEventListener("resize",()=>{if($("#liveMD"))lvRise()});
+/* 整區：專員、膠囊清單（報告在上、細線、其他）＋寬螢幕中間的卡片；全螢幕的卡片在 #lcFull（lcFullSync）、每週報告在 renderWeek（week.js） */
 function renderEvents(){
-  /* 會長室的「收藏」（長按工具列的即時回報，follow.js 的 favPick）：只列收藏的別的部門卡片；「自己」只列自己的。標題跟著換，自己才用的面板藏起來（board.css「會長室的自己／收藏」） */
+  /* 會長室的「收藏」（長按工具列的即時回報，follow.js 的 favPick）：只列收藏的別的部門卡片（已完成的接在下面）；「自己」只列自己的。標題跟著換，自己才用的面板藏起來（board.css「會長室的自己／收藏」） */
   const fvw=favOn("live"),g=$("#livePanel")&&$("#livePanel").closest(".sgroup");
   if(CFG.follow){if(g)g.classList.toggle("fav-v",fvw);const h=$("#evH");if(h)h.textContent=fvw?"收藏的即時回報":"即時回報"}
-  const live=fvw?[]:liveOrder(),ids=live.map(e=>e.id),rep=live.filter(reportOn),rest=live.filter(e=>!reportOn(e));
-  if(lvOpen&&!ids.includes(lvOpen)){lvOpen=null;lcGone()}
+  const all=fvw?[]:liveOrder();whoRow(all);
+  if(lvOpen&&!all.some(e=>e.id===lvOpen)){lvOpen=null;lcGone()}
+  if(dnOpen&&!doneIds().includes(dnOpen)){dnOpen=null;lcGone()}   /* 完成的那一筆移回、刪掉了 */
+  const live=fvw?[]:liveShown(),ids=live.map(e=>e.id),rep=live.filter(reportOn),rest=live.filter(e=>!reportOn(e));
   if(!editing){kp=null;lvPane=null;lvPop=false;lvSeg=null;if(kpSt&&kpSt.st!=="saving"&&kpSt.id!==lvOpen)kpSt=null}   /* 收合（或換成別張）＝儲存回饋與「復原」消失 */
   const favs=fvw?favItems().live:[],fids=favs.map(fvKey),fv=fvOpen&&favs.find(x=>fvKey(x)===fvOpen);
   if(fvOpen&&!fv){fvOpen=null;lcGone()}   /* 收藏的那張完成了、被刪了或讀不到了：卡片收掉 */
-  const wide=lvWide(),split=wide&&!!(lvOpen||fvOpen),pane=$("#evDetail");
-  $("#liveMD").classList.toggle("split",split);
-  lvRise(split);
+  const wide=lvWide(),split=wide&&!!lcCur(),pane=$("#evDetail"),md=$("#liveMD");
+  md.classList.toggle("split",split);md.classList.toggle("wk",wkPaneOn());$("#wkPane").hidden=!wkPaneOn();
   const cp=ev=>cpHTML(ev,{sel:split&&ev.id===lvOpen,away:!wide&&ev.id===lvOpen});
   /* 原位更新（morph.js）：沒變的膠囊、正在打字的欄位都是同一個節點，焦點、捲動、正在播的動畫都留著。新增鈕是右下角的浮動圓鈕（nav.js 的 fabSync） */
   /* 會長收藏的別的部門的即時回報（收藏那一頁）：名稱右邊寫部門；點了跟自己的卡片一樣打開，但唯讀（lcFavHTML） */
-  const fav=favs.map(x=>{const key=fvKey(x),on=key===fvOpen;return `<button type="button" class="cp fav-cp${split&&on?" sel":""}${!wide&&on?" away":""}" data-cp="${esc(key)}" data-st="${esc(evStatus(x.e))}"${split&&on?' aria-current="true"':""}><span class="live-dot" aria-hidden="true"></span><b>${esc(evName(x.e))}</b><span class="cp-d">${esc(deptName(x.dept))}</span></button>`}).join("");
+  const fav=favs.map(x=>{const key=fvKey(x),on=key===fvOpen;return `<button type="button" class="cp fav-cp${split&&on?" sel":""}${!wide&&on?" away":""}" data-cp="${esc(key)}" data-st="${esc(evStatus(x.e))}"${split&&on?' aria-current="true"':""}><span class="live-dot" aria-hidden="true"></span><b>${esc(evName(x.e))}</b><span class="cp-d">${esc(deptName(x.dept))}</span></button>`}).join("")+(fvw?favDoneHTML():"");
   morphTo($("#events"),live.length||fav?`<div class="cps">${rep.map(cp).join("")}${rep.length&&rest.length?'<span class="sepr" aria-hidden="true"></span>':""}${rest.map(cp).join("")}${fav}</div>`:`<p class="empty">${fvw?"目前沒有收藏的即時回報。":"目前沒有即時回報。"}</p>`);
-  if(split){morphTo(pane,fv?lcFavHTML(fv,{ids:fids}):lcLiveHTML(live.find(e=>e.id===lvOpen),{k:"live",ids}));pane.hidden=false}else{pane.textContent="";pane.hidden=true}
+  if(split){morphTo(pane,fv?lcFavHTML(fv,{ids:fids}):dnOpen?doneCardHTML(dnOpen,false):lcLiveHTML(live.find(e=>e.id===lvOpen),{k:"live",ids}));pane.hidden=false}else{pane.textContent="";pane.hidden=true}
+  lvRise();
   document.body.classList.toggle("lc-lock",split&&editing&&!!kp);   /* 寬螢幕編輯中：鎖住整頁捲動（卡片內容自己捲） */
   lvDrag.check();lcFullSync();Anim.syncPings();fabSync();
 }
@@ -173,19 +217,21 @@ function lcFullSync(){
   let host=$("#lcFull");
   const ev=!lvWide()&&lvOpen&&state.events.find(e=>e.id===lvOpen&&!e.doneAt);
   const fv=!ev&&!lvWide()&&fvFind(fvOpen);
-  const html=ev?lcLiveHTML(ev,{k:"live",ids:liveOrder().map(e=>e.id),full:true}):fv?lcFavHTML(fv,{ids:favItems().live.map(fvKey),full:true}):!lvWide()&&dnOpen&&typeof doneCardHTML==="function"?doneCardHTML(dnOpen,true):"";
+  const html=ev?lcLiveHTML(ev,{k:"live",ids:liveShown().map(e=>e.id),full:true}):fv?lcFavHTML(fv,{ids:favItems().live.map(fvKey),full:true}):!lvWide()&&dnOpen?doneCardHTML(dnOpen,true):"";
   if(!html){if(host&&!host.hidden){host.textContent="";host.hidden=true}return}
   if(!host){document.body.insertAdjacentHTML("beforeend",'<div id="lcFull" class="lc-host" role="dialog" aria-modal="true" aria-label="即時回報卡片" hidden></div>');host=$("#lcFull")}
   morphTo(host,html);host.hidden=false;
 }
 
 /* ===== 打開、收回、上一張／下一張（容器轉化：DESIGN-next 第五節） ===== */
-const lcHostOf=k=>lvWide()?$(k==="done"?"#doneDetail":"#evDetail"):$("#lcFull");
-const lcCard=k=>{const h=lcHostOf(k);return h&&h.querySelector(":scope>.lc")};
-const lcPill=(k,id)=>id&&document.querySelector(`${k==="done"?"#doneList":"#events"} [data-cp="${CSS.escape(id)}"]`);
+const lcHostOf=()=>$(lvWide()?"#evDetail":"#lcFull");
+const lcCard=()=>{const h=lcHostOf();return h&&h.querySelector(":scope>.lc")};
+/* 這張卡片從哪裡長出來、縮回哪裡：清單上的膠囊；拉上來的報告開著時（手機）＝報告裡的那一行；完成的只在報告那一欄（週報的一行，或下面的膠囊） */
+const lcPill=(k,id)=>{if(!id)return null;const wr=h=>h&&[...h.querySelectorAll(`[data-wr="${k==="done"?"done":"live"}:${CSS.escape(id)}"]`)].find(x=>x.offsetParent);
+  return (wsOn?wr($("#wkSheet")):k==="done"?wr($("#wkPane")):document.querySelector(`#events [data-cp="${CSS.escape(id)}"]`))||null};
 const lcCap=el=>{if(!el)return null;const r=el.getBoundingClientRect(),b=el.querySelector(".lc-title,b");return r.width?{r,tr:b?b.getBoundingClientRect():null,rad:parseFloat(getComputedStyle(el).borderRadius)||0}:null};
 const lcSet=(k,id)=>{if(id)lvOpen=dnOpen=fvOpen=null;if(k==="live")lvOpen=id;else if(k==="done")dnOpen=id;else fvOpen=id};
-const lcKind=cp=>cp.closest("#doneList")?"done":cp.classList.contains("fav-cp")?"fav":"live";   /* 點到的膠囊是哪一種 */
+const lcKind=cp=>cp.classList.contains("fav-cp")?"fav":"live";   /* 點到的膠囊是哪一種 */
 /* 卡片被資料變動收掉（結案、被刪、別人改了）而不是使用者收的：Back 的「card」那一層也要拿掉，不然左上角還顯示「上一頁」、按了沒有任何反應 */
 const lcGone=()=>{if(!lcCur())Back.closed("card")};
 const lcCur=()=>lvOpen?["live",lvOpen]:dnOpen?["done",dnOpen]:fvOpen?["fav",fvOpen]:null;
@@ -220,18 +266,19 @@ function lcGhost(el){
   Object.assign(g.style,{position:"fixed",left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px",margin:"0",zIndex:el.closest("#lcFull")?"47":"30"});
   document.body.append(g);return g;
 }
-/* 打開或收回 k（live／done）那一張：id＝null 收回。全螢幕時推一筆瀏覽紀錄（系統返回鍵先關卡片） */
-function lcShow(k,id){
+/* 打開或收回 k（live／done／fav）那一張：id＝null 收回；el＝從哪一個東西長出來（沒給＝lcPill）。全螢幕時推一筆瀏覽紀錄（系統返回鍵先關卡片） */
+function lcShow(k,id,el0){
   const cur=lcCur(),was=cur&&cur[0]===k?cur[1]:null;if(was===id&&id)return;
   if(id||cur)Sfx.play(id?"enter":"back");   /* 打開卡片＝進入，收回＝返回 */
-  const wide=lvWide(),oldEl=cur&&lcCard(cur[0]),from=id&&!wide?lcCap(lcPill(k,id)):null,oldCap=oldEl&&lcCap(oldEl),g=oldEl&&!reduceMotion()?lcGhost(oldEl):null;
+  const wide=lvWide(),oldEl=cur&&lcCard(),from=id&&!wide?lcCap(el0&&el0.isConnected?el0:lcPill(k,id)):null,oldCap=oldEl&&lcCap(oldEl),g=oldEl&&!reduceMotion()?lcGhost(oldEl):null;
   if(cur&&cur[0]!==k)lcSet(cur[0],null);
   lcSet(k,id);if(kpSt&&kpSt.id!==id&&kpSt.st!=="saving")kpSt=null;
   render();
-  const el=id&&lcCard(k);
+  const el=id&&lcCard();
   if(g){if(!id&&!wide)lcShrink(g,lcPill(cur[0],cur[1]),oldCap);else g.animate([{opacity:1},{opacity:0}],{duration:MO.fast,easing:MO.in,fill:"forwards"}).onfinish=()=>g.remove()}
   if(el&&!reduceMotion()){if(wide)el.animate([{opacity:0,transform:"translateX(14px)"},{opacity:1,transform:"none"}],{duration:MO.base,easing:MO.out});else lcGrow(el,from)}
   if(!wide){if(id&&!cur)Back.opened("card",lcBack);else if(!id)Back.closed("card")}
+  else if(!id&&cur&&document.activeElement===document.body){const c=lcPill(cur[0],cur[1]);if(c)c.focus({preventScroll:true})}   /* 焦點原本在收掉的卡片上：回到清單的那一顆（鍵盤接著用） */
 }
 /* 系統返回鍵、卡片左上的返回鍵：編輯中先存檔（名稱空白等就留在原地），再縮回膠囊 */
 async function lcBack(){const cur=lcCur();if(!cur){lcGone();return}
@@ -247,12 +294,12 @@ async function lvEndEdit(){
 /* 上一張／下一張：卡片外框留在原地、高度滑到新的（手機不動高度），舊內容往一邊滑出、新內容從另一邊滑進，底部工具列不動 */
 async function lcStep(dir){
   const cur=lcCur();if(!cur)return;const [k,id]=cur;
-  const ids=k==="live"?liveOrder().map(e=>e.id):k==="fav"?favItems().live.map(fvKey):doneIds(),to=ids[ids.indexOf(id)+dir];if(!to)return;
+  const ids=k==="live"?liveShown().map(e=>e.id):k==="fav"?favItems().live.map(fvKey):doneIds(),to=ids[ids.indexOf(id)+dir];if(!to)return;
   Sfx.play("tab");   /* 上一張／下一張＝換頁 */
   if(!(await lvEndEdit()))return;
-  const el=lcCard(k),inn=el&&el.querySelector(".lc-in"),h0=el&&el.getBoundingClientRect().height,gi=inn&&!reduceMotion()?inn.cloneNode(true):null,top=inn&&inn.offsetTop;
+  const el=lcCard(),inn=el&&el.querySelector(".lc-in"),h0=el&&el.getBoundingClientRect().height,gi=inn&&!reduceMotion()?inn.cloneNode(true):null,top=inn&&inn.offsetTop;
   lcSet(k,to);kpSt=null;render();
-  const ne=lcCard(k),ni=ne&&ne.querySelector(".lc-in");if(!ne||!gi||!ni)return;
+  const ne=lcCard(),ni=ne&&ne.querySelector(".lc-in");if(!ne||!gi||!ni)return;
   gi.removeAttribute("id");gi.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));gi.setAttribute("aria-hidden","true");gi.inert=true;gi.classList.add("lc-in-ghost");
   Object.assign(gi.style,{position:"absolute",left:ni.offsetLeft+"px",top:top+"px",width:ni.offsetWidth+"px",pointerEvents:"none"});ne.append(gi);
   const dx=dir*48;
@@ -262,8 +309,8 @@ async function lcStep(dir){
   if(!ne.classList.contains("full")&&!isPhone()&&Math.abs(h1-h0)>1)ne.animate([{height:h0+"px",overflow:"clip"},{height:h1+"px",overflow:"clip"}],{duration:MO.layout,easing:"cubic-bezier(.25,1.12,.4,1)"});
 }
 /* 新增的卡片（events.js 的新增鈕）打開之後：浮上來、全螢幕時推一筆瀏覽紀錄 */
-function lcOpened(k){const el=lcCard(k);if(el)lcGrow(el,null);if(!lvWide())Back.opened("card",lcBack)}
-const doneIds=()=>typeof doneItems==="function"?doneItems().map(x=>x.id):[];
+function lcOpened(){const el=lcCard();if(el)lcGrow(el,null);if(!lvWide())Back.opened("card",lcBack)}
+const doneIds=()=>doneItems().map(x=>x.id);
 
 /* ===== 原位編輯（Keep 式；DESIGN-next 第七節「編輯規則」） =====
    - 開始：有編輯權限的人點名稱、一行、核取框（勾選同時切換）、「沒有說明」、工具列、母議題膠囊（kpStart → render.js 的 startEdit 記下 kp）。
@@ -275,8 +322,8 @@ const doneIds=()=>typeof doneItems==="function"?doneItems().map(x=>x.id):[];
 let kpSaving=false;
 const kpBusy=()=>kpSaving;   /* 這張原位編輯器自己的儲存還沒回來；看板其他修改的背景儲存（store.js）不擋 */
 const kpEv=()=>kp&&state.events.find(e=>e.id===kp.id);
-/* 每次改到逐行內容就同步 desc：其他存檔路徑以 blocks 為準，desc 一定要跟上（store-map.js 的 blocksOf 看到兩邊不同會照 desc 重建） */
-const kpSync=ev=>{ev.desc=StoreMap.descOf(ev.blocks);syncLink(ev)};   /* 母議題的處理紀錄（寫進母議題的時間）也跟著 */
+/* 每次改到逐行內容就同步 desc：其他存檔路徑以 blocks 為準，desc 一定要跟上（store-map.js 的 blocksOf 看到兩邊不同會照 desc 重建）；旁邊的每週報告跟著變（week.js 的 wkTouch） */
+const kpSync=ev=>{ev.desc=StoreMap.descOf(ev.blocks);syncLink(ev);wkTouch()};   /* 母議題的處理紀錄（寫進母議題的時間）也跟著 */
 /* 開始編輯 id 這張：o.focus＝行 id／"title"／""（第一行；沒有內容就新增一行）／null（不放游標），o.toggle＝要切換勾選的行 */
 async function kpStart(id,o={}){
   if(kpBusy())return false;
@@ -456,20 +503,20 @@ document.addEventListener("input",e=>{
   const a=e.target,ev=kp&&a.closest&&a.closest(".lc-ed")&&kpEv();if(!ev)return;
   if(a.tagName==="TEXTAREA"&&a.classList.contains("tx")&&a.dataset.kpgrp===undefined){if(/[\r\n]/.test(a.value)){const c=a.selectionStart;a.value=a.value.replace(/[\r\n]+/g," ");a.setSelectionRange(c,c)}kpFit(a)}   /* 貼上多行文字＝接成一行；高度跟著內容 */
   if(a.dataset.kpgrp!==undefined){kpGrpIn(a,ev);kpFit(a)}
-  else if(a.dataset.kptitle!==undefined)ev.name=a.value;
+  else if(a.dataset.kptitle!==undefined){ev.name=a.value;const b=document.querySelector(`#events .cp[data-cp="${CSS.escape(ev.id)}"]>b`);if(b)b.textContent=ev.name}   /* 清單那一顆跟著打的字變 */
   else if(a.dataset.kptx!==undefined){const b=ev.blocks.find(x=>x.id===a.dataset.kptx);if(b){b.text=a.value.replace(/[\r\n]+/g," ");const t=b.timeId&&ev.times.find(x=>x.id===b.timeId);if(t)t.label=b.text}}
   else if(a.dataset.kplb!==undefined){const t=ev.times.find(x=>x.id===a.dataset.kplb);if(t)t.label=a.value}
   else if(a.dataset.tepl!==undefined){const t=ev.times.find(x=>x.id===a.dataset.tepl);if(t)t.place=a.value}
   else if((a.dataset.e==="name"||a.dataset.e==="url")&&a.closest(".kp-lk")){const l=ev.links.find(x=>x.id===a.closest(".kp-lk").dataset.lk);if(l)l[a.dataset.e]=a.value}
   kpSync(ev);
 });
-/* 負責人（人頁的勾選膠囊） */
+/* 專員（人頁的勾選膠囊）：第三排的名字、清單上面那一排馬上跟著 */
 document.addEventListener("change",e=>{
   const a=e.target,box=kp&&a.closest&&a.closest(".lc-ed"),ev=box&&kpEv();if(!ev)return;
-  if(a.name==="kpStaff")ev.staff=[...box.querySelectorAll('input[name="kpStaff"]:checked')].map(x=>x.value);
+  if(a.name==="kpStaff"){ev.staff=[...box.querySelectorAll('input[name="kpStaff"]:checked')].map(x=>x.value);render()}
 });
 /* 時間頁：滾輪調整（指標在某一段上就選它） */
-/* 時間頁與時間膠囊（dialog.js 的 tsHTML：進度、完成紀錄、秘書處會議卡、對話框的日期時刻）的滾輪與上下滑：同一份。
+/* 時間頁與時間膠囊（dialog.js 的 tsHTML：進度、完成的卡片、秘書處會議卡、對話框的日期時刻）的滾輪與上下滑：同一份。
    sgAt＝事件落在哪一段：卡片時間頁（.lc-ed，原位編輯中）或時間膠囊（.ts-f）；sgStep＝調一格 */
 const sgAt=t=>{const sg=t&&t.closest&&t.closest(".sg[data-sg]");if(!sg)return null;
   const f=sg.closest(".ts-f");if(f)return {sg,f,k:sg.dataset.sg};
@@ -515,8 +562,8 @@ async function kpCommit(){
   if(!kpReady(ev))return false;
   const core=x=>JSON.stringify({...x,report:0,touched:0,touchedAt:0});
   const before=kp.before,was=before&&JSON.parse(before);
-  if(!was&&ev.name==="新的即時回報"&&!ev.blocks.some(b=>b.text)&&!ev.times.some(x=>x.label||x.place)&&!(ev.links||[]).length&&(!ev.issueId||ev.issueId===(projCur()||{}).id)&&!(ev.staff||[]).length&&!ev.report){   /* 新增後什麼都沒填（名稱、內容、時間、連結、母議題、負責人、報告都沒動）：不留 */
-    const cur=lcCur(),g=cur&&!reduceMotion()?lcGhost(lcCard(cur[0])):null;
+  if(!was&&ev.name==="新的即時回報"&&!ev.blocks.some(b=>b.text)&&!ev.times.some(x=>x.label||x.place)&&!(ev.links||[]).length&&(!ev.issueId||ev.issueId===(projCur()||{}).id)&&!(ev.staff||[]).some(id=>!whoSel||whoName(id)!==whoSel)&&!ev.report){   /* 新增後什麼都沒填（名稱、內容、時間、連結、母議題、專員、報告都沒動；正在看某個人時新卡片先標他，不算填了）：不留 */
+    const cur=lcCur(),g=cur&&!reduceMotion()?lcGhost(lcCard()):null;
     morph(()=>{state=normalize(JSON.parse(snapshot));editing=false;cardEdit="";dirty=false;kp=null;lvOpen=null;render()});
     if(g)g.animate([{opacity:1},{opacity:0,transform:"translateY(20px)"}],{duration:MO.base,easing:MO.in,fill:"forwards"}).onfinish=()=>g.remove();
     if(!lvWide())Back.closed("card");return true}
@@ -565,16 +612,17 @@ async function lvReport(ev,btn){
   const on=reportOn(ev),flip=()=>{ev.report=!on;if(ev.report)ev.reportAt=nowTaipei();else delete ev.reportAt};
   if(editing&&kp&&kp.id===ev.id){flip();render();return}
   if(editing)return;
+  wkNow(ev.id);
   await settingSave(flip,on?"已取消報告標記":"已標記會議要報告");
 }
 
 /* ===== 點擊 =====
-   捕獲階段：編輯中點卡片外面＝存檔並離開編輯（對話框、下拉選單、提示訊息、編輯紀錄、新手引導的氣泡不算外面）；點的是別的膠囊＝存好後打開那一張。
-   冒泡階段：膠囊（打開／收回）、卡片上的東西、沒在編輯時點外面＝卡片收回（寬螢幕；全螢幕的卡片蓋住整頁，用返回鍵）。 */
+   捕獲階段：編輯中點卡片外面＝存檔並離開編輯（對話框、下拉選單、提示訊息、編輯紀錄、新手引導的氣泡不算外面；右邊的每週報告也不算——邊改邊捲、換週都不打斷，點其中一行才換卡片，week.js 的 wkOpen）；點的是別的膠囊＝存好後打開那一張。
+   冒泡階段：膠囊（打開／收回）、專員的名字、卡片上的東西、沒在編輯時點外面＝卡片收回（寬螢幕；全螢幕的卡片蓋住整頁，用返回鍵）。 */
 let lvJust=null;
 document.addEventListener("click",e=>{
   if(!kp||!editing||cardEdit!=="e:"+kp.id)return;
-  const t=e.target;if(!t.closest||t.closest("#dlg,.csel-list,#toast,#logOv,#tour"))return;
+  const t=e.target;if(!t.closest||t.closest("#dlg,.csel-list,#toast,#logOv,#tour,#wkPane"))return;
   if(t.closest(`[data-edbox="e:${CSS.escape(kp.id)}"]`))return;
   lvJust=e;const cp=t.closest("[data-cp]"),p=kpCommit();
   if(cp){e.preventDefault();e.stopPropagation();const k=lcKind(cp),id=cp.dataset.cp;
@@ -583,11 +631,12 @@ document.addEventListener("click",e=>{
 document.addEventListener("click",async e=>{
   const t=e.target;if(!t.closest)return;
   const cp=t.closest("[data-cp]");
-  if(cp&&cp.closest("#events,#doneList")){e.preventDefault();if(editing)return;const k=lcKind(cp),id=cp.dataset.cp,c=lcCur();lcShow(k,c&&c[0]===k&&c[1]===id?null:id);return}
-  const card=t.closest(".lc:not(.lc-ghost)");
+  if(cp&&cp.closest("#events")){e.preventDefault();if(editing)return;const k=lcKind(cp),id=cp.dataset.cp,c=lcCur();lcShow(k,c&&c[0]===k&&c[1]===id?null:id);return}
+  const card=t.closest(".lc:not(.lc-ghost)"),who=t.closest("[data-who]");
+  if(who&&!(editing&&card)){e.preventDefault();whoPick(who.dataset.who,!!card);return}
   if(!card){
     if(lvJust===e||editing||!lcCur()||!lvWide())return;
-    if(t.closest("#dlg,.csel-list,#toast,#logOv,#setOv,#notiPage,#calPage,#todayOv,#tabbar,.dhead,#dSearch,#boardRes,#addEvent,a,input,textarea"))return;
+    if(t.closest("#dlg,.csel-list,#toast,#logOv,#setOv,#notiPage,#calPage,#todayOv,#tabbar,.dhead,#dSearch,#boardRes,#addEvent,#wkPane,a,input,textarea"))return;
     const c=lcCur();lcShow(c[0],null);return}
   if(t.closest("[data-lcback]")){e.preventDefault();lcBack();return}
   const st=t.closest("[data-lcstep]");if(st){e.preventDefault();if(!st.disabled)lcStep(+st.dataset.lcstep);return}
@@ -598,7 +647,7 @@ document.addEventListener("click",async e=>{
   const id=card.dataset.ev,ev=state.events.find(x=>x.id===id);if(!ev)return;
   const rep=t.closest("[data-evrep]");if(rep){lvReport(ev,rep);return}
   if(t.closest("[data-lcdel]")){if(!editing&&canEdit())lvDelete(ev);return}   /* 卡片上的「刪除」鈕：跟拖到左上角同一條流程 */
-  if(editing&&kp&&kp.id===id){lvEdClick(t,ev);return}
+  if(editing&&kp&&kp.id===id){if(who)lvTool(ev,"staff");else lvEdClick(t,ev);return}
   if(editing||!canEdit())return;
   /* 檢視中：點名稱、一行、核取框（同時切換勾選）、「沒有說明」、工具列、母議題＝原位進入編輯 */
   const ck=t.closest("[data-kpck]");if(ck){e.preventDefault();const ln=ck.closest(".ln");await kpStart(id,{toggle:ck.dataset.kpck,focus:ln&&ln.dataset.k!=="time"?ck.dataset.kpck:null});
@@ -739,7 +788,8 @@ function lvComplete(ev,el,s){
   lvCelebrate();
   setTimeout(async()=>{if(el)el.style.visibility="hidden";document.documentElement.classList.remove("ev-drag-on");
     if(lvOpen===ev.id){lcSet("live",null);lcGone()}
-    const ok=await settingSave(()=>{ev.doneAt=today();evTouch(ev);syncLink(ev)},parentOf(ev)?`已結案，並記錄到「${parentOf(ev).title}」`:"已結案，移到完成紀錄");
+    wkNow(ev.id);
+    const ok=await settingSave(()=>{ev.doneAt=today();evTouch(ev);syncLink(ev)},parentOf(ev)?`已完成，並記錄到「${parentOf(ev).title}」`:projCur()?"已完成":"已完成，寫進每週報告");
     if(ok===false&&el){el.style.visibility="";lvUnpin(el);el.getAnimations().forEach(a=>a.cancel());el.style.transform="";el.style.backgroundColor=""}},rm?0:300);
 }
 /* 完成的慶祝（約兩秒、不擋操作）：右上角漫開一圈光暈（規格明寫的例外）、彩帶從那一角噴出再落下、一段上行的音（設定的音效開關）。減少動態時只有聲音 */
