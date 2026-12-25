@@ -73,21 +73,22 @@ async function agCloudAsk(){
   if(v==="alt")return {pick:true};
   const id=v?Drive.folderId(v.url):"";return !id?null:was&&was.folder===id?was:{folder:id,folderName:""};   /* 貼的就是現在那個：名稱照舊 */
 }
-/* 傳上去：這一場在這個資料夾已經有檔（f.drive）就更新它，沒有就建新的。被 Google 擋（還沒點選過）就跳一次選取視窗再傳 */
-async function agCloudSend(t,{drive:d,...f},to){
+/* 傳上去：這一場在這個資料夾已經有檔（f.drive）就更新它，沒有就建新的。被 Google 擋（還沒點選過）就跳一次選取視窗再傳。off＝已經由新按的那一次接手，這一次不傳、回 null */
+async function agCloudSend(t,{drive:d,...f},to,off){
   let id=d.id&&d.folder===to.folder?d.id:"",asked=false;
   for(;;){
     try{
-      const r=await busyRun(()=>Drive.send(t,{...f,folder:to.folder,id}),"存到雲端…");
+      const r=await agCloudRun(()=>Drive.send(t,{...f,folder:to.folder,id}),"存到雲端…");
       if(id&&r.trashed){id="";continue}   /* 原本那個檔被丟進垃圾桶：另存一份 */
       return {id:r.id,uid:id?d.uid||"":acct.user.uid,folder:to.folder,folderName:to.folderName||""};
     }catch(e){
       if(e.code!=="pick")throw e;
       if(id&&d.uid===acct.user.uid){id="";continue}   /* 自己存的檔一定碰得到，找不到＝已經刪掉：另存一份 */
       if(asked)throw Drive.fail("deny");
-      asked=true;const p=await Drive.pick(t,id||to.folder,!!id);
+      asked=true;const p=await Drive.pick(t,id||to.folder,!!id);if(off())return null;
       if(id){if(p)continue;
         if(!(await ask("另存一份新的？",[],{note:"雲端原本那一份是別人存的，要在 Google 的視窗點選它才能更新。"})))throw Drive.fail("cancel");
+        if(off())return null;
         id="";asked=false}
       else if(p)to={folder:p.id,folderName:p.name};
       else throw Drive.fail("none");
@@ -100,32 +101,28 @@ async function agCloudKeep(date,drive){
   const a=(state.agendas||[]).find(x=>x.date===date);
   return a&&agSave({...agCopy(a),drive},"","儲存失敗，請稍後再試","沒有權限，沒有儲存",cur=>({...(cur||a),drive}));
 }
-/* 要放進文件、資料卻還沒讀到的部門：紙上會整段不見 */
-const agMiss=()=>(window.BOARD_DEPTS||[]).filter(d=>!mnData(d.id)&&(d.id!==AG_PRES||agPresOn(AG.doc))&&(MT.depts.get(d.id)||{}).err!=="還沒有資料").map(d=>d.name);
-/* 存上去之前：各部門還在讀就等它讀完（讀完 mtLoadAll 會重畫、帶入週報），上次沒讀到的再讀一次；回傳還是讀不到的部門 */
-async function agReady(){
-  while(MT.loading)await new Promise(r=>setTimeout(r,80));
-  if(agMiss().length){MT.at=0;await mtLoadAll()}
-  return agMiss();
-}
-let agCloudN=0,agCloudOn=0;   /* 第幾次按；進行中的是哪一次（0＝沒有） */
-/* 按「存到雲端」；change＝先換資料夾。等 Google 視窗的時候不蓋「處理中」（跟登入一樣，不知道使用者會看多久），這時再按一次＝重新開視窗，由新的那一次接手；其他步驟有處理中或對話框擋著，按不到 */
+let agCloudN=0,agCloudOn=0,agCloudGo=false;   /* 第幾次按；進行中的是哪一次（0＝沒有）；那一次是不是正在讀部門、做 PDF、上傳、記下來 */
+/* 這幾步蓋著「處理中」跑，並記下正在跑。慢的時候（超過 12 秒）可以按「先關掉」，關掉後動作還在繼續 */
+async function agCloudRun(fn,label){agCloudGo=true;try{return await busyRun(fn,label)}finally{agCloudGo=false}}
+/* 按「存到雲端」；change＝先換資料夾。等 Google 視窗的時候不蓋「處理中」（跟登入一樣，不知道使用者會看多久），這時再按一次＝重新開視窗，由新的那一次接手（舊的那一次在 off() 停下來，不傳）；
+   已經在做 PDF、上傳（使用者按了「先關掉」）的時候再按，不重新開始：兩次都傳的話，第一次存的那一場雲端會多一份 */
 async function agCloud(change){
+  if(agCloudGo){toast("還在存到雲端，請等一下");return}
   const my=agCloudOn=++agCloudN,date=AG.doc.date,off=()=>agCloudOn!==my,same=()=>{if(AG.doc.date!==date)throw Drive.fail("cancel")};let next=false;   /* same：等的時候切到別場會議了，不把那一場傳上去 */
   try{
     if(window.CouncilApp){if(await ask("用 Chrome 或電腦存到雲端",[],{note:"App 裡開不了 Google 的確認視窗。",alt:"存成 PDF"})==="alt")agPrint();return}
     if(!(await agLogin()))return;if(navigator.onLine===false)throw Drive.fail("net");
     let to=change?null:agCloudTo();if(!to&&!(to=await agCloudAsk()))return;
     const t=await Drive.token();if(off())return;same();
-    if(to.pick){const p=await Drive.pick(t);if(!p)throw Drive.fail("cancel");to={folder:p.id,folderName:p.name}}
-    const f=await busyRun(async()=>{
+    if(to.pick){const p=await Drive.pick(t);if(off())return;if(!p)throw Drive.fail("cancel");to={folder:p.id,folderName:p.name}}
+    const f=await agCloudRun(async()=>{
       const miss=await agReady();same();if(!(await agSaveNow()))return null;same();
-      if(miss.length)throw Object.assign(Drive.fail("dept"),{note:`讀不到${miss.join("、")}的資料，現在存的話 PDF 會少掉${miss.length>1?"這些":"這個"}部門。等一下再按一次，會重新讀取。`});
+      if(miss.length)throw Object.assign(Drive.fail("dept"),{note:agMissMsg(miss,"存的話 PDF 會")+"等一下再按一次，會重新讀取。"});
       const p=document.createElement("div");p.innerHTML=agDocHTML();   /* 檢查碼跟 PDF 用同一刻的內容 */
       return {sig:agPaperSig(p),drive:AG.doc.drive||{},name:agFileName(AG.doc)+".pdf",blob:await agPdfBlob()}},"做成 PDF…");
     if(!f)return;   /* 系統這邊沒存成：agSave 已經說明原因 */
-    const r=await agCloudSend(t,f,to);
-    if(!(await busyRun(()=>agCloudKeep(date,{...r,at:nowStr(),sig:f.sig}),"存到雲端…"))){await ask("檔案已在雲端，但系統沒記下來",[],{note:"再按一次「更新雲端」就會補上，不會多一份。"});return}
+    const r=await agCloudSend(t,f,to,off);if(!r)return;
+    if(!(await agCloudRun(()=>agCloudKeep(date,{...r,at:nowStr(),sig:f.sig}),"存到雲端…"))){await ask("檔案已在雲端，但系統沒記下來",[],{note:"再按一次「更新雲端」就會補上，不會多一份。"});return}
     toast(f.drive.id&&!change?"雲端的檔案已更新":`已存到雲端${r.folderName?`「${r.folderName}」`:""}`);
   }catch(e){
     const c=(e&&(e.code||e.message))||"";if(off())return;
