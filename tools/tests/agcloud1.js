@@ -1,7 +1,7 @@
 /* 會議資料存到雲端（2026-12-25，DievE：會議資料編輯完可以直接上傳到指定的雲端位置）：Auth＋Firestore 模擬器、正式規則；Google 雲端硬碟與選取視窗用假的（不連 Google）。
    第一次貼資料夾連結 → Google 確認（真的走 Firebase 的 reauthenticateWithPopup，模擬器的帳號視窗）→ 被擋就跳選取視窗點一次 → 上傳 PDF（檔名、內容、字型）；
    再按＝更新同一個檔；另一台、另一個人看得到同一份、更新前要點選一次；改過內容狀態列會說；丟進垃圾桶、刪掉、過期、沒權限、沒開通、空間滿、沒網路、關掉視窗、換資料夾、下一場沿用資料夾、安卓 App、跳脫；
-   各部門資料還沒讀完、有部門讀不到、傳上去但系統沒記成、沒有編輯權限的人看不到按鈕。
+   各部門資料還沒讀完、有部門讀不到、傳上去但系統沒記成、很慢的時候又按一次只傳一份、沒有編輯權限的人看不到按鈕。
    執行（會自己開模擬器與網站）：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/agcloud1.js"
    要有 poppler（pdftotext、pdffonts）。SHOTS＝截圖資料夾（沒設就不截）。 */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');const os=require('os');const {execFileSync}=require('child_process');
@@ -19,13 +19,13 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
 const ALL=['rights','president','secretariat','marketing','finance','events','affairs','pr','works'];
 const FOLDER='1AbCdEfGhIjKlMnOpQrStUvWxYz012345',FOLDER2='1ZyXwVuTsRqPoNmLkJiHgFeDcBa98765',XSS='<img src=x onerror="window.__xss=1">';
 /* 假的雲端硬碟：每個人（權杖）只碰得到自己建立的、或在選取視窗點過的（跟 drive.file 一樣） */
-const G={files:new Map(),calls:[],seen:{},writable:new Set([FOLDER,FOLDER2]),next:null,n:0};
+const G={files:new Map(),calls:[],seen:{},writable:new Set([FOLDER,FOLDER2]),next:null,hold:null,n:0};   /* hold：先不回應，等它完成（很慢的上傳） */
 const see=who=>G.seen[who]||(G.seen[who]=new Set());
 const err=(code,reason)=>({status:code,contentType:'application/json',body:JSON.stringify({error:{code,message:reason,errors:[{domain:'global',reason,message:reason}]}})});
 async function drive(r,who){
   const q=r.request(),u=new URL(q.url()),id=decodeURIComponent(u.pathname.split('/files/')[1]||''),buf=q.postDataBuffer(),bound=/boundary=(.+)$/.exec(q.headers()['content-type'])[1];
   const s=buf.toString('latin1'),parts=s.split('--'+bound),meta=JSON.parse(Buffer.from(parts[1].split('\r\n\r\n').slice(1).join('\r\n\r\n').trimEnd(),'latin1').toString('utf8')),at=s.indexOf('%PDF'),pdf=buf.subarray(at,s.lastIndexOf('\r\n--'+bound));
-  const c={m:q.method(),id,meta,pdf,who,auth:q.headers().authorization,all:u.searchParams.get('supportsAllDrives')};G.calls.push(c);
+  const c={m:q.method(),id,meta,pdf,who,auth:q.headers().authorization,all:u.searchParams.get('supportsAllDrives')};G.calls.push(c);if(G.hold)await G.hold;
   if(G.next){const n=G.next;G.next=null;c.res=n;return n==='abort'?r.abort():r.fulfill(err(...n))}
   if(!id){const f=meta.parents[0];if(!see(who).has(f))return r.fulfill(err(404,'notFound'));if(!G.writable.has(f))return r.fulfill(err(403,'insufficientFilePermissions'));
     const x={id:'FILE_'+(++G.n)+'_'+'x'.repeat(20),name:meta.name,folder:f,pdf,trashed:false};G.files.set(x.id,x);see(who).add(x.id);return r.fulfill({contentType:'application/json',body:JSON.stringify({id:x.id,trashed:false})})}
@@ -202,6 +202,19 @@ const GAPI_JS=GAPI+`;{const m=/[?&]onload=([^&]+)/.exec(document.currentScript.s
     await pa.click('#agDrive');await until(()=>dlg(pa));const x=await dlg(pa);await shot(pa,'8_keep');ok(/^檔案已在雲端，但系統沒記下來 再按一次「更新雲端」/.test(x)&&!pa.toasts.some(t=>/^已存到雲端/.test(t))&&G.files.size===n+1&&(await ag(d))&&!(await ag(d)).drive,'傳上去但系統沒記成：說清楚，不說「已存到雲端」 '+x);await act(pa,'cancel');await idle(pa);
     const id=last().m==='POST'&&[...G.files.keys()].pop();ok((await btn(pa)).t==='更新雲端','按鈕是「更新雲端」');await pa.click('#agDrive');await idle(pa);ok(last().m==='PATCH'&&last().id===id&&G.files.size===n+1&&(await ag(d)).drive.id===id,'再按一次：更新同一個檔並記下來，沒有多一份');
     await admin(D=>D.doc(`meetingMinutes/${d}`).delete());G.files.delete(id);await pa.evaluate(d=>{state.agendas=state.agendas.filter(a=>a.date!==d)},d);await pa.click('[data-md-pick=""]')}
+
+  /* 很慢的時候按了「先關掉」又再按一次（讀部門、上傳兩段都試）：前一次還在跑，不重新開始，雲端只有一份 */
+  const fresh=async n=>{const d=await pa.evaluate(n=>{const d=addDays(today(),n);AG.doc=agDraftOf(d);renderAgenda();agItemOf('rights').text='權益部';return d},n);pa.toasts.length=0;return d},
+    clean=async d=>{const x=await ag(d);await admin(D=>D.doc(`meetingMinutes/${d}`).delete());G.files.delete(x&&x.drive&&x.drive.id);await pa.evaluate(d=>{state.agendas=state.agendas.filter(a=>a.date!==d)},d);await pa.click('[data-md-pick=""]')};
+  {await pa.evaluate(()=>{window.__hold={wait:['works']};window.__go=false;MT.at=0;mtLoadAll()});const d=await fresh(28),n=G.calls.length,m=G.files.size;let free;G.hold=new Promise(r=>free=r);
+    const again=async()=>{await until(()=>pa.evaluate(()=>Busy.n===1));pa.toasts.length=0;await pa.evaluate(()=>$('#busy .busy-x').click());await pa.click('#agDrive');await pa.waitForTimeout(400);return [pa.toasts.join(),G.calls.length-n].join('|')};
+    await pa.click('#agDrive');const r1=await again();await pa.evaluate(()=>{window.__go=true});await until(()=>G.calls.length>n);const r2=await again();free();G.hold=null;await idle(pa);await pa.waitForTimeout(300);
+    ok(r1==='還在存到雲端，請等一下|0'&&r2==='還在存到雲端，請等一下|1','很慢、按了「先關掉」又再按「存到雲端」：說還在存，不重新開始 '+JSON.stringify([r1,r2]));
+    ok(G.calls.length===n+1&&last().m==='POST'&&G.files.size===m+1&&(await ag(d)).drive.id===[...G.files.keys()].pop()&&pa.toasts.some(t=>/^已存到雲端/.test(t)),'前一次照樣跑完：只傳一次、雲端只有一份，也記下來了 '+JSON.stringify([G.calls.length-n,G.files.size-m,pa.toasts]));await clean(d)}
+  /* Google 的選取視窗開著的時候又按一次：由新的那一次接手，舊的視窗再點也不傳 */
+  {const d=await fresh(29),n=G.calls.length,m=G.files.size,pks=()=>pa.evaluate(()=>document.querySelectorAll('#fakePick').length),tap=i=>pa.evaluate(i=>document.querySelectorAll('#fakePick')[i].querySelector('#fpOk').click(),i);see('seca').delete(FOLDER);
+    await pa.click('#agDrive');await until(async()=>await pks()===1);await pa.evaluate(()=>{agCloud()});await until(async()=>await pks()===2);await tap(1);await idle(pa);const k=[G.calls.length-n,G.files.size-m];await tap(0);await pa.waitForTimeout(800);
+    ok(k.join()==='3,1'&&G.calls.length===n+3&&G.files.size===m+1&&!(await dlg(pa)),'選取視窗開著時又按一次：由新的那一次傳，舊的視窗再點也不傳 '+JSON.stringify([k,G.calls.length-n,G.files.size-m]));await clean(d)}
 
   /* 8. 檔案被丟進垃圾桶、刪掉：另存一份新的 */
   f.trashed=true;await pa.click('#agDrive');await idle(pa);a=await ag();const f2=G.files.get(a.drive.id);ok(f2&&f2.id!==f.id&&f2.folder===FOLDER&&G.files.size===2,'雲端的檔在垃圾桶：另存一份新的');
