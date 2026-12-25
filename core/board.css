@@ -1227,7 +1227,7 @@ body.fab-room .wk-bar{right:calc(var(--bm) + 71px)}
 .lc-wk.on+.lc-tools{border-top-color:var(--hair)}
 @media print{
   .wk-bar,.ws,.lc-wk,.wr-ar,.wr-sel svg,[data-wrcopy],.wr-tools{display:none}   /* 第幾週照印，換週的箭頭不印 */
-  .wk-pane{position:static;display:block;height:auto;padding:0;box-shadow:none}
+  .wk-pane{position:static;display:block;height:auto;margin-top:16px;padding:16px 20px;box-shadow:none}
   .wr-b{overflow:visible;-webkit-mask-image:none;mask-image:none}
   .wr-l{break-inside:avoid}
 }
@@ -2939,7 +2939,7 @@ body.intro :is(.card,.ev,.g-row)[data-intro]{animation:rise .5s var(--ease) both
 @keyframes grow{from{width:0}}
 
 /* ===== 設定檔：關閉的區塊 ===== */
-body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec="progress"]{display:none!important}
+body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec="progress"]{display:none}
 
 /* ===== 列印 ===== */
 @media print{

@@ -126,6 +126,11 @@ let wkRaf=0;
 function wkTouch(){if(!wkRaf)wkRaf=requestAnimationFrame(()=>{wkRaf=0;renderWeek()})}
 
 /* ===== 換週、打開一張 ===== */
+/* 從別的地方（搜尋）打開一張完成的卡片時看哪一週：正在看的報告就寫著它＝不換；不然是它完成後那一週的報告（週一開會講上週做的）；都沒寫＝它完成的那一週 */
+function wkOf(it){
+  const w=wkStart(it.d),has=x=>wkDocs(x).some(d=>d.rows.some(r=>wkKey(r.src)===wkKey(it.o)));
+  return [wkCur(),addDays(w,7)].find(has)||w;
+}
 function wkGo(w){
   const all=doneWeeks(doneItems()).map(x=>x[0]);if(!all.includes(w)||w===wkCur())return false;
   const dir=w>wkCur()?1:-1;wkSel=w===repWeek()?null:w;

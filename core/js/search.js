@@ -64,7 +64,7 @@ function hsClear(){const q=$("#boardQ");if(!q)return;q.value=HS.q="";HS.on=-1;hs
 function hsGo(x){
   if(!x)return;$("#boardQ").blur();hsClear();
   if(notiOpen)closeNoti(true);if(setOpen)closeSettings(true);
-  if(x.k==="done"){const it=doneItems().find(y=>y.id===x.id);if(it&&lvWide())wkSel=wkStart(it.d)}   /* 已完成的：每週報告換到它完成的那一週（week.js） */
+  if(x.k==="done"){const it=doneItems().find(y=>y.id===x.id);if(it&&lvWide())wkSel=wkOf(it)}   /* 已完成的：每週報告換到寫著它的那一週（week.js） */
   else if(x.k==="live"&&whoSel&&!whoHas(state.events.find(e=>e.id===x.id)||{}))whoSel="";   /* 正在只看某個人的、找到的是別人的：回到全部 */
   const sec=secOf(x.k==="issue"?"progress":x.k);if(typeof setSection==="function"&&secTab(sec))setSection(sec);
   setTimeout(()=>{
