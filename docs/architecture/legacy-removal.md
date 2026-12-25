@@ -71,7 +71,7 @@ F(){ git grep -nF  "$1" "${X[@]}"; }    # 固定字串：localStorage key、網�
 |---|---|---|---|
 | 3.1 | `tools/tests/pv1.js` | 刪 | 主題是開通部門（provision.js）與舊登入提示。**不確定**：檔頭說也測「錯誤視窗」（`dialog.js` validate 紅字），刪之前確認 `acc1.js` 或其他測試有涵蓋，沒有的話把那段搬過去 |
 | 3.2 | `tools/tests/td3.js` | 刪 | 主題是全會密碼、自動開通、水果部重置 |
-| 3.3 | `tools/tests/td2.js` | 刪「記住這台裝置」那一半，留今日層收合 | `remSave`、`remRead`（19–22 行） |
+| 3.3 | `tools/tests/td2.js` | 整支刪掉（2026-12-25 起只剩「記住這台裝置」，今日層已拿掉） | `remSave`、`remRead` |
 | 3.4 | `tools/tests/v2.js` | 刪記住密碼／自動登入（約 69–88 行，`REM_KEY`），其餘改寫 | 舊身分登入、`kdf` |
 | 3.5 | `tools/tests/v2b.js` | 刪「身分與專員」「忘記裝置」（`remSave` 51、`REM_KEY` 54），其餘改寫 | 同上 |
 | 3.6 | `tools/tests/sp1.js` | 改寫：鎖頭登入改 Google；編輯紀錄改 D3 來源；拿掉 `siteadmin`／網站管理 | 混了舊登入與 commits |

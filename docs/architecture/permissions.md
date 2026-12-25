@@ -6,7 +6,9 @@
 |---|---|---|
 | L0 公開 | 任何人，不用登入 | `departments`（部門名稱與外觀）、`org/config`、**06 起：看板內容** `cards`（不含永久刪除中）、`issues`、`weeks`、`labels`、`events`、`deptSettings` |
 | L1 內部 | **任何已登入的 Google 帳號，不需審核**（02A 定案，取代 01A-R 的已授權檢視者，見第 2.1 節） | 看板內容：`deptSettings`、`cards`（`open`／`done`）、`cards/{id}/versions`（只限 `open`／`done` 的卡片）、`issues`、`weeks`、`labels`、`events`（全部非公開的）、`profiles`、`legacyIdentities`、`grants`、`calendars`、`openWindows`、`slots`（只有忙／閒） |
-| 本人 | 登入者自己 | `users/{自己}`、`roles/{自己}`、自己的 `roleRequests`、自己的 `bookings`、`bookingQuota` |
+| 本人 | 登入者自己 | `users/{自己}`、`roles/{自己}`、自己的 `roleRequests`、自己的 `bookings`、`bookingQuota`、**自己的 `personalTimes`（2026-12-25；總管理員也讀不到）** |
+| 核准過的成員（2026-12-25） | 至少有一個部門的角色，或總管理員（規則的 `calMember()`） | 全部部門的 `deptMembers`、別人的 `freeBusy`（只有沒空的起訖，逐一 get）；見 [calendar.md](calendar.md) |
+| 約時間的兩邊（2026-12-25） | 發起人、被約的人、被約部門的編輯者以上 | 那一份 `meetInvites`（總管理員不是當事人就讀不到） |
 | L2 部門 | 該部門管理員／編輯者 | 該部門**刪除中**的卡片（`state == 'purging'`）與它的版本，只給前端接續清除用（02A 修正：沒有「已刪除、可復原」的卡片了，見第 5.1 節） |
 | L3 秘書處授權 | 秘書處管理員／編輯者、總管理員（`attendance*` 另有會長室管理員／編輯者：讀、開新的點名、點人，2026-12-15） | `meetingMinutes`、`attendance*` |
 | L4 會長室 | 總管理員 | 全部 `roles`、`roleRequests`、`invitations`、`auditLogs`、`migrations`、`users` |
@@ -57,7 +59,7 @@ R＝讀、C＝新增、U＝修改、D＝硬刪；「部門」＝文件的 `deptI
 | `deptSettings` | | R | R | RU（部門） | RCUD | |
 | `users/{uid}` | | 本人 RCU | 本人 | 本人 | R | 信箱必須等於登入信箱 |
 | `profiles/{uid}` | | R；本人 CU | 同左 | 同左 | RU | |
-| `deptMembers/{dept}__{uid}`（03 F3） | | 本人那一份 get、D | R（部門）；本人 C、D；過期的 D | 同左 | RCD | 部門、uid、role（05 起）（專員名單），名字從 `profiles`；見第 5.1h、5.1i 節 |
+| `deptMembers/{dept}__{uid}`（03 F3） | | 本人那一份 get、D | R（**全部部門**，2026-12-25 起；原本只有同部門）；本人 C、D；過期的 D | 同左 | RCD | 部門、uid、role（05 起）（專員名單），名字從 `profiles`；見第 5.1h、5.1i 節 |
 | `roles/{uid}` | | 本人 R；核銷邀請時本人 CU | 同左 | 同左 | RCU（不能動自己的 `super`） | 見 [invitations-roles-audit.md](invitations-roles-audit.md) |
 | `roleRequests` | | 本人 RC、本人撤回、再申請（只能申請部門的 `admin`／`editor`；04：每人每個部門一份） | 同左 | 同左 | RU（核准要同批改 `roles`） | |
 | `invitations` | | 知道權杖者 get；核銷 U | 同左 | 同左（D3 開放則可對自己部門 C） | RCU | 不能 list |
@@ -66,7 +68,10 @@ R＝讀、C＝新增、U＝修改、D＝硬刪；「部門」＝文件的 `deptI
 | `cards` | | R（`open`／`done`） | RCU（部門）＋D（部門，永久刪除流程）＋讀刪除中 | 同左 | RCU＋D（永久刪除流程或遷移回復） | 秘書處授權期間可 U 報告事項，不能刪；D 的條件見第 5.1 節（02A 修正） |
 | `cards/{id}/versions` | | R（**只限卡片可讀時**） | R 同卡片；C（隨卡片）；D（只限永久刪除，由新往舊） | 同左 | R、C；D 同左 | 不能 U；不能單獨 D；跨卡片查詢（collection group）只限本部門或總管理員 |
 | `issues`、`weeks`、`labels` | | R | RCU（部門） | RCUD（部門） | RCUD | D 一定要同批寫刪除紀錄（管理員、總管理員都一樣；遷移失敗回復除外），第 5.1g 節（02D D-d） |
-| `events` | R（`public`） | R | RCU（部門）；屬於卡片的 D（隨永久刪除，或同批從卡片 `timeIds` 拿掉） | 同左 | RCUD | 全會範圍、公開見第 2 節 |
+| `events` | R（`public`） | R | RCU（部門）；屬於卡片的 D（隨永久刪除，或同批從卡片 `timeIds` 拿掉）；不屬於卡片、不公開、不是匯入的 D（2026-12-25） | 同左 | RCUD | 全會範圍、公開見第 2 節；約時間的發起人取消時可以拿掉對方部門那一筆，見 [calendar.md](calendar.md) |
+| `personalTimes/{uid}/items`（2026-12-25） | | 本人 R、D | 本人 RCUD | 同左 | 本人 RCUD（**別人的讀不到**） | 個人時間；別人只看得到 `freeBusy` |
+| `freeBusy/{uid}`（2026-12-25） | | 本人 R、D | get 任何人的；本人 CUD；不能列出 | 同左 | 同左 | 只收「星期-時」「起-迄」兩種格式的字串 |
+| `meetInvites/{id}`（2026-12-25） | | — | C；當事人 R；被約的一邊改 accepted／declined；發起人改 cancelled；沒有 D | 同左 | 同左（不是當事人讀不到） | 時間、名稱、對象送出後不能改 |
 | `grants/meetingEdit` | | R | R | R | RCU | |
 | `meetingMinutes` | | | 秘書處 RCU | 秘書處 RCU | RCUD | |
 | `attendance*` | | | 秘書處 RCU；會長室 R＋點名紀錄 CU＋場次 C | 秘書處 RCU；會長室 R＋點名紀錄 CU＋場次 C | RCUD | 07 定稿；2026-12-15 會長室可點名（名冊 `attendanceMembers` 只讀、既有場次不能改） |
@@ -322,7 +327,7 @@ D1 時規則沒有改（02D 審查加了文件 ID 限制，第 5.1e 節）；網
 網頁測試：`tools/tests/dv1.js`（登入補名單、編輯者的專員選項、別部門與沒有角色的人讀不到、撤權後對齊、打開人員清掉過期的）。
 
 ### 5.1i 05 部門成員名單、部長管理、舊身分清除（`backend/tests/rules-05-members.test.js`，N5-01～N5-40）
-- `deptMembers` 多一個可有可無的 `role`（admin／editor，要等於 roles 裡該部門的角色）；本人、總管理員、該部門管理員可建立與更新（更新只換 role、at）。名單的讀取範圍不變（同部門編輯者以上、總管理員）。
+- `deptMembers` 多一個可有可無的 `role`（admin／editor，要等於 roles 裡該部門的角色）；本人、總管理員、該部門管理員可建立與更新（更新只換 role、at）。名單的讀取範圍不變（同部門編輯者以上、總管理員；2026-12-25 起改成核准過的成員都讀得到全部部門，約時間選人用，[calendar.md](calendar.md)）。
 - 部長（部門管理員）：可發自己部門「編輯者」的 QR 邀請（不能發管理員、不能綁舊身分、不能發別的部門）；可撤銷自己發的邀請、看得到自己發的邀請後來的狀態；可把本部門的編輯者從 roles 拿掉（`lastVia: dept`、`lastRef`＝部門，同一批寫稽核與刪名單）。不能動自己、其他管理員、總管理員、別的部門，不能新增角色或升管理員（升管理員仍只有總管理員）。
 - 部長讀 `roles/{uid}`（為了帶 rev 寫入）：只限對方在「我是管理員的部門」有角色、且對方不是總管理員；列出全部、讀 users（信箱）、稽核紀錄照舊只有總管理員。
 - 舊身分（legacyIdentities）刪除沿用 04：只有總管理員。刪除後卡片上指定給它的負責人顯示「（已移除）」。
@@ -410,7 +415,8 @@ match /events/{id} {
                            || isSuper(); }
   function visOk()   { return request.resource.data.visibility == 'internal'
                            || ((isEditor('events') || isSuper()) && publicShape()); }   // D4
-  allow delete: if isSuper() || withCard();   // 02A：屬於卡片的事件隨永久刪除，或同批從卡片 timeIds 拿掉
+  allow delete: if isSuper() || withCard()   // 02A：屬於卡片的事件隨永久刪除，或同批從卡片 timeIds 拿掉
+      || (soloTime() && deptWriter(resource.data.deptId)) || (signedIn() && meetGone());   // 2026-12-25 日曆：不屬於卡片的部門時間、約時間取消（calendar.md）
 }
 ```
 
@@ -446,7 +452,7 @@ match /events/{id} {
 
 ### 5.1j 06 對外公開讀取（`backend/tests/rules-06-public.test.js`，N6-01～N6-07）
 - 看板內容不用登入就讀得到：卡片（永久刪除中的除外，list 要帶 `state in [open, done]`）、議題、完成紀錄（卡片 done）、週報、標籤、部門設定、部門名稱與 org。**時間事件（行事曆）不公開**（DievE 2026-11-20 決定）：`events` 的 get、list 都要登入（任何登入的帳號，不要求部門角色，public 與 internal 一樣），未登入讀不到（測試 N6-08）；畫面顯示「登入後才看得到」。這些在切換前本來就是公開 repo 裡的資料檔。
-- 一律不公開：users（信箱）、roles、invitations、roleRequests、deptMembers、legacyIdentities、profiles（顯示名稱）、auditLogs、卡片版本歷史（編輯紀錄）、meetingMinutes 與秘書處其他資料、grants、預約相關（calendars、openWindows、slots、busyBlocks、bookings）。拿不準的不公開。
+- 一律不公開：users（信箱）、roles、invitations、roleRequests、deptMembers、legacyIdentities、profiles（顯示名稱）、auditLogs、卡片版本歷史（編輯紀錄）、meetingMinutes 與秘書處其他資料、grants、預約相關（calendars、openWindows、slots、busyBlocks、bookings）、日曆的 personalTimes、freeBusy、meetInvites。拿不準的不公開。
 - 寫入不變：未登入、沒有角色的登入者都不能寫。internal 的時間事件不能帶 title、summary（events 要登入才讀，這條仍保留，登入的人看到的 internal 事件一樣不夾帶文字）。
 - 畫面：沒登入時看板照常顯示，負責人（舊身分、帳號名稱）不顯示（名字在 profiles、舊身分，要登入）。
 

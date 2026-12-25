@@ -65,8 +65,12 @@
 | store-firestore `versionsSince` | 會長室編輯量、編輯紀錄的稽核部分、回復檢查 | CG `versions` deptId ==, at >=, order by at | CG `deptId ASC, at ASC` | 有 | 正常 |
 | store-firestore `versionsPage` | 設定 → 編輯紀錄 | CG `versions` deptId ==, order by at, endBefore, **limitToLast** | CG `deptId ASC, at DESC` | **缺，這次補** | **failed-precondition** |
 | store-firestore `auditSince` | 編輯紀錄、會長室編輯量、回復檢查 | `auditLogs` at >=, order by at | 單一欄位 | 自動 | 正常 |
-| store-firestore `eventsByScope`（登入） | 行事曆「活動」「會議」 | `events` scope ==, start >=、<, order by start | `scope ASC, start ASC` | 有 | 還沒測（只有測試部門切換，#81 讓它不查） |
-| store-firestore `eventsByScope`（沒登入） | 主頁全會行事曆 | `events` visibility == public, start >=、<, order by start | `visibility ASC, start ASC` | 有 | 還沒測（同上） |
+| cal-fs `events`（2026-12-25，取代 `eventsByScope`） | 主頁的日曆，一個月一次 | `events` start >=、< | 單一欄位 | 自動 | 模擬器測過 |
+| cal-fs `mine` | 日曆「我的」 | `personalTimes/{uid}/items` start >= | 單一欄位 | 自動 | 模擬器測過 |
+| cal-fs `inbox`、`watch` | 等我回覆的、有人沒空的 | `meetInvites` toUid（或 toDept、from）==, status == | 兩個等號，免複合 | — | 模擬器測過 |
+| cal-fs `meets`、`watch` | 日曆上約好的 | `meetInvites` from（或 toUid）==, ym == | 兩個等號，免複合 | — | 模擬器測過 |
+| cal-fs `cancel` | 取消整次約 | `meetInvites` from ==, meetId == | 兩個等號，免複合 | — | 模擬器測過 |
+| cal-fs `people` | 約時間選人 | `deptMembers` 整個集合；`profiles` 文件 ID in | 不用 | — | 模擬器測過 |
 | store-write `resumeUnits` | 接續中斷的永久刪除 | `cards` deptId ==, state == purging | 兩個等號，免複合 | — | 還沒遇到 |
 | store-write `resumeUnits` | 同上 | `events` cardId == | 單一欄位 | 自動 | 還沒遇到 |
 | store-write `resumeUnits` | 同上 | `cards/{id}/versions` 全部 | 不用 | — | — |

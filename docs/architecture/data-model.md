@@ -64,7 +64,7 @@
 | `updatedAt`、`updatedBy` | | |
 沒有 `roles` 文件、或 `super` 不是 true 且 `depts` 為空的登入者＝一般登入者：讀得到 L0、L1，不能寫，可以申請部門角色（02A 定案；01A-R 的 `viewer` 欄位取消，規則不接受這個欄位）。
 
-### `deptMembers/{deptId}__{uid}`：專員名單（03 F3）；同部門的編輯者、管理員與總管理員讀，本人或總管理員寫
+### `deptMembers/{deptId}__{uid}`：專員名單（03 F3）；核准過的成員讀（2026-12-25 起全部部門，原本只有同部門），本人或總管理員寫
 
 `{deptId, uid, at}`，沒有其他欄位（沒有信箱、角色等級、名字）。用途：選專員時列出同部門全部有角色的人，名字照舊從 `profiles` 讀。為什麼另外一份：`roles/{uid}` 裡有 `super`、其他部門、`lastRef`（邀請雜湊）等不能給別人看的欄位，規則不能只開放其中一個欄位，所以改用只含部門與 uid 的名單（使用者 2026-11-17：只開放名稱，不開放信箱與其他欄位）。
 - 誰寫：本人登入時替自己有角色的部門補上（`fb-account.js` 的 `rosterSelf`；建立時規則用 `getAfter(roles/本人)` 確認真的有那個部門的編輯者／管理員）；總管理員改角色、核准申請、撤權之後替那個人對齊，打開「人員」時整份對齊（`rosterSync`）。
@@ -148,8 +148,12 @@
 ### `meetingMinutes/{YYYY-MM-DD}`：L3
 舊 `minutes[]` 的結構原樣保留：`date`、`by`、`items[]`。會議資料放在同一份的 `agenda`（2026-12-25 起多一個選填的 `agenda.drive`＝`{id 雲端檔案, uid 建立那個檔的帳號, folder, folderName, at 最後一次存的時間, sig 那時紙上文字的檢查碼}`，存到 Google 雲端硬碟之後才有；只存 ID，連結在畫面上組，權杖不存）。
 
+### `personalTimes/{uid}/items/{id}`、`freeBusy/{uid}`、`meetInvites/{id}`：日曆與約時間（2026-12-25）
+個人時間（只有本人）、有空沒空（成員看得到，沒有名稱）、約時間的邀請。欄位見 [calendar.md](calendar.md) 第 1 節。在日曆直接加的部門時間是 `events` 裡 `cardId: null` 的文件。
+
 ## 4. 預約（06）
 
+2026-12-25 起畫面併進日曆的「約時間」，這些集合沒有前端在用（規則與資料保留）。
 見 [booking.md](booking.md)。集合：`calendars/{ownerId}`（L1 讀設定、管理者寫）、`openWindows/{id}`（L1）、`slots/{ownerId}_{格號}`（L1，只有忙／閒）、`bookings/{id}`（申請人本人與管理者）、`busyBlocks/{id}`（只有管理者；有 `status`、`rev`，不能硬刪）、`bookingQuota/{ownerId}_{uid}`（本人與管理者）。
 
 ## 5. 點名（07）
@@ -190,6 +194,6 @@
 | 未登入開總覽 | `departments` 10＋公開活動（本月）約 0～20 |
 | 登入開一個部門看板（進行中） | `deptSettings` 1＋進行中卡片約 5～15＋議題 0～5＋標籤＋本月 `events` 約 0～20 |
 | 開「已完成」頁 | 每頁 20 筆，切過去才讀 |
-| 全會行事曆 | `events` 依月份範圍查 |
+| 主頁的日曆 | `events` 依月份範圍查，加自己的個人時間與邀約；實測見 [calendar.md](calendar.md) 第 5 節 |
 | 即時監聽 | 只有變動的文件計讀取 |
 以每天 300 次開啟估算低於 3 萬次讀取，在 Spark 每天 5 萬次讀取內〔文件：免費額度為每天 5 萬讀、2 萬寫、2 萬刪、1 GiB 儲存、每月 10 GiB 流出；每日在太平洋時間午夜重置；每次查詢至少算 1 次讀取〕。
