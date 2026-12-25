@@ -154,7 +154,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   const iid=await ed.evaluate(()=>(state.issues.find(i=>i.title==='FW 新議題')||{}).id);
   const is=iid&&await read(`issues/${DEPT}__${iid}`);ok(is&&is.rev===1&&is.updatedBy===edUid,'新增議題：issues 文件（rev 1）');
   /* g. 新增週報（2026-12-19 起畫面沒有「新增」鈕，週報只走自動產生；這裡直接走同一條儲存路徑測 weeks 文件寫入） */
-  await ed.evaluate(()=>{setSection('done',{instant:true});doneWeekShow(wkStart(today()),{instant:true})});await ed.waitForTimeout(700);   /* 每週報告在完成紀錄的週頁最上方 */
+  await ed.evaluate(()=>setSection('live',{instant:true}));await ed.waitForTimeout(700);   /* 每週報告在即時回報那一頁（2026-12-25） */
   await ed.evaluate(()=>settingSave(()=>{state.weeks.push({id:uid("w"),date:today(),text:'FW 週報內容'})},'已儲存'));await settled(ed);
   const wid=await ed.evaluate(()=>(state.weeks.find(w=>w.text==='FW 週報內容')||{}).id);
   const wk=wid&&await read(`weeks/${DEPT}__${wid}`);ok(wk&&wk.createdAt&&wk.updatedBy===edUid,'新增週報：weeks 文件');
@@ -212,11 +212,12 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
     const il=await delLogs('issues');
     ok(!(await read(`issues/${DEPT}__${iid}`))&&il.length===1&&il[0].id===`issues_${DEPT}__${iid}_delete_${iBefore.updatedAt.toMillis()}`&&il[0].actor===adUid&&il[0].before.title==='FW 新議題'&&il[0].before.deptId===DEPT,
       '管理員刪除議題：文件不在、同一批寫了刪除紀錄（誰、標題、部門）');
-    await openSet(ad);await ad.click('[data-set="report"]');await ad.waitForTimeout(800);await ad.click('[data-hub="week"]');await ad.waitForTimeout(900);
-    ok(await ad.evaluate(id=>!!document.querySelector(`[data-week="${id}"] [data-delweek]`),wid),'管理員：週報有刪除鈕');
-    await ad.click(`[data-week="${wid}"] [data-delweek]`);await dlg(ad);await dlgAct(ad,'delete');await settled(ad);await closeSet(ad);
+    await ad.evaluate(()=>{setSection('live',{instant:true});wsOpen();wkGo(wkStart(today()))});await ad.waitForTimeout(900);   /* 這一頁寬 900＝不是三欄：每週報告在底部拉上來的那一張（2026-12-25） */
+    ok(await ad.evaluate(id=>!!document.querySelector(`#wkSheet [data-week="${id}"] [data-delweek]`),wid),'管理員：週報有刪除鈕');
+    await ad.click(`#wkSheet [data-week="${wid}"] [data-delweek]`);await dlg(ad);await dlgAct(ad,'delete');await settled(ad);
     const wl=await delLogs('weeks');
     ok(!(await read(`weeks/${DEPT}__${wid}`))&&wl.length===1&&wl[0].before.title===wBefore.date&&wl[0].actor===adUid,'管理員刪除週報：文件不在、刪除紀錄的標題是週報日期');
+    await ad.evaluate(()=>wsClose(true));   /* 收起報告，才按得到設定 */
     await openSet(ad);await ad.click('[data-set="labels"]');await ad.waitForSelector('[data-x="open"][data-k="人"]',{timeout:8000});
     ok(await ad.evaluate(id=>!!document.querySelector(`#dlgForm [data-x="del"][data-id="${id}"]`),lid),'管理員：標籤有刪除鈕');
     await ad.click(`#dlgForm [data-x="del"][data-id="${lid}"]`);await ad.click('[data-set="labels"]');await settled(ad);await closeSet(ad);

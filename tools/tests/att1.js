@@ -6,7 +6,7 @@
    5. 切換場次：每場各自的結果；重新整理後還在；四個數字對得上
    6. 寫入失敗（沒有權限）：畫面換回原狀並提示
    7. 整理名冊（名冊鈕進整理模式）：一筆一筆新增（驗證、同名擋下、職稱預設部員）、編輯職稱／姓名／部門、「在名冊中」取消＝停用（不刪、紀錄還在、不再出現在點名）、勾回來＝恢復；部門膠囊只看一個部門；複製結果文字；別部門被規則拒絕
-   8. 會長室（2026-12-15）：編輯者看得到點名、長按完成紀錄有「點名」、能點人；名冊只看；一般成員看不到；直接改名冊被規則拒絕
+   8. 會長室（2026-12-15）：編輯者看得到點名、長按即時回報有「點名」、能點人；名冊只看；一般成員看不到；直接改名冊被規則拒絕
    執行（會自己開模擬器與網站）：cd backend && npm run test:web */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
 const {createRequire}=require('module');
@@ -324,8 +324,8 @@ const upload=async(p,name,buffer)=>{const [fc]=await Promise.all([p.waitForEvent
   const pm=await open('president','presmem');await setRole(await uidOf(pm),{president:'member'});
   await until(()=>pp.evaluate(()=>fsRole()==='editor'));await attOpen(pp);await attOpen(pm);
   ok(await vis(pp)&&!(await vis(pm)),'會長室：編輯者看得到「點名」，一般成員看不到');
-  ok(await pp.evaluate(()=>EXT_SECS.map(x=>x[0]).join()==='attend'&&tbMenuItems('done').map(o=>o.t).join()==='自己,收藏,點名'&&tbMenuItems('live').map(o=>o.t).join()==='自己,收藏'),'會長室：長按「完成紀錄」＝自己、收藏、點名；即時回報照舊');
-  ok(await pp.evaluate(()=>curSec==='attend'&&tbMenuItems('done').find(o=>o.t==='點名').on&&!tbMenuItems('done').find(o=>o.t==='自己').on),'在點名頁時：選單標的是「點名」');
+  ok(await pp.evaluate(()=>EXT_SECS.map(x=>x[0]).join()==='attend'&&tbMenuItems('live').map(o=>o.t).join()==='自己,收藏,點名'&&!tbMenuItems('progress').some(o=>o.t==='點名')),'會長室：長按「即時回報」＝自己、收藏、點名');
+  ok(await pp.evaluate(()=>curSec==='attend'&&tbMenuItems('live').find(o=>o.t==='點名').on&&!tbMenuItems('live').find(o=>o.t==='自己').on),'在點名頁時：選單標的是「點名」');
   ok(await pp.evaluate(()=>AT.members.length>0&&!$('#attPanel [data-at=upload]')&&!$('#attPanel [data-at=import]')&&!$('#attPanel [data-at=add]')),'會長室點名頁：有名單、沒有上傳／貼上／新增');
   const pid=await pp.evaluate(()=>atSorted()[0].id);await tap(pp,pid);
   await until(async()=>{const r=(await list('attendanceRecords')).find(x=>x.memberId===pid&&x.updatedBy===pUid);return r&&r.status==='present'});

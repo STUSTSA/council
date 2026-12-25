@@ -8,7 +8,7 @@ for(const [w,h,sc,tc] of [[1300,900,'light',false],[412,860,'light',true]]){c.q=
  const st=()=>p.evaluate(()=>{const a=document.querySelector('.dh-home');return {up:a.classList.contains('up'),l:a.getAttribute('aria-label'),i:!!a.querySelector('.i-back'),set:setOpen,sub:subOpen,noti:notiOpen,card:!!lvOpen,prog:!!progOpen,depth:Back.depth()}});
  const click=async()=>{await p.click('.dh-home');await p.waitForTimeout(1100)};
  let s=await st();A(!s.up&&s.l==='首頁'&&!s.i,w+' 主頁是首頁鍵');
- await p.evaluate(()=>setSection('done'));await p.waitForTimeout(700);A(!(await st()).up,w+' 切分頁不算更深');
+ await p.evaluate(()=>setSection('progress'));await p.waitForTimeout(700);A(!(await st()).up,w+' 切分頁不算更深');
  /* 設定 → 子頁 */
  await p.click('#setBtn');await p.waitForTimeout(900);s=await st();A(s.up&&s.l==='上一頁'&&s.i&&s.set,w+' 設定開著＝上一頁');
  await p.click('#setOv [data-set]');await p.waitForTimeout(1200);s=await st();

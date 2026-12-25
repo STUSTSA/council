@@ -15,15 +15,15 @@ const mf=await q.evaluate(async()=>(await fetch(document.querySelector('link[rel
 ok(mf.start_url==='../../index.html?d=finance'&&mf.background_color==='#ffffff','manifest 開財務部、白底');
 await q.goto('http://127.0.0.1:8300/index.html');await q.waitForTimeout(600);
 ok(await q.$eval('link[rel=manifest]',l=>l.getAttribute('href'))==='manifest.webmanifest','權益部用根目錄 manifest');
-/* 2. 權益部 App：打開 → 在 App 裡換到財務部、切到「完成紀錄」→ 關掉 */
+/* 2. 權益部 App：打開 → 在 App 裡換到財務部、切到「進度」→ 關掉 */
 let p=await open('index.html');
 ok(!!(await p.$('#splash')),'App 打開有開場動畫');
 await p.goto('http://127.0.0.1:8300/index.html?d=finance');await p.waitForTimeout(1200);
-await p.evaluate(()=>setSection('done',{instant:true}));await p.waitForTimeout(300);await p.close({runBeforeUnload:true});
-/* 3. 重開權益部 App：回到財務部、完成紀錄，開場動畫照放 */
+await p.evaluate(()=>setSection('progress',{instant:true}));await p.waitForTimeout(300);await p.close({runBeforeUnload:true});
+/* 3. 重開權益部 App：回到財務部、進度，開場動畫照放 */
 p=await open('index.html');
 ok(p.url().endsWith('index.html?d=finance'),'重開回到財務部：'+p.url());
-ok(await p.evaluate(()=>curSec)==='done','重開回到完成紀錄');
+ok(await p.evaluate(()=>curSec)==='progress','重開回到進度');
 ok(!!(await p.$('#splash')),'重開仍有開場動畫');
 /* 4. 同一次開著時重新整理：不再跳 */
 await p.evaluate(()=>setSection('live',{instant:true}));await p.reload();await p.waitForTimeout(1000);

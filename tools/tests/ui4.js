@@ -56,7 +56,7 @@ const vis=(p,sel)=>p.evaluate(s=>{const e=document.querySelector(s);return !!e&&
 
   /* 3. 換分頁：標題列同一個節點 */
   {await p.evaluate(()=>{document.querySelector('.dhead').__m=1});
-    for(const t of ['progress','done','live']){await p.click(`#tabbar .tab[data-tab="${t}"]`);await p.waitForTimeout(700)}
+    for(const t of ['progress','cal','live']){await p.click(`#tabbar .tab[data-tab="${t}"]`);await p.waitForTimeout(700)}
     await p.click('#setBtn');await p.waitForTimeout(900);await p.click('#setBtn');await p.waitForTimeout(900);
     await p.click('#notiBtn');await p.waitForTimeout(900);await p.click('#notiBtn');await p.waitForTimeout(900);   /* ui-06：通知是部門內的一頁，再按通知鈕回原分頁 */
     ok(await p.evaluate(()=>document.querySelector('.dhead').__m===1&&document.querySelectorAll('.dhead').length===1),'換分頁、進出設定與通知：標題列是同一個節點');}
@@ -111,14 +111,14 @@ const vis=(p,sel)=>p.evaluate(s=>{const e=document.querySelector(s);return !!e&&
     await p.evaluate(()=>cancelEdit());await p.waitForTimeout(800);}
 
   /* 7. 圖示動作、沒有 title */
-  {const sels=['#tabbar .tab[data-tab="progress"]','#tabbar .tab[data-tab="done"]','#tabbar .tab[data-tab="live"]','#setBtn','.dhead .dh-home','#notiBtn'];
+  {const sels=['#tabbar .tab[data-tab="progress"]','#tabbar .tab[data-tab="cal"]','#tabbar .tab[data-tab="live"]','#setBtn','.dhead .dh-home','#notiBtn'];
     const res=[];
     for(const s of sels){await p.dispatchEvent(s,'pointerdown',{pointerType:'touch',isPrimary:true});await p.waitForTimeout(80);
       res.push(await p.evaluate(s=>{const h=document.querySelector(s);return h.getAnimations({subtree:true}).filter(a=>/^ico/.test(a.animationName||'')&&a.playState==='running').map(a=>a.animationName).join('+')},s))}
     for(const s of sels)await p.dispatchEvent(s,'pointerup',{pointerType:'touch',isPrimary:true});   /* 放開（設定鍵按下時會放大 4px） */
     ok(res.every(Boolean),`按下圖示當下就開始動作：${res.join('、')}`);
-    const want={0:/icoGrow/,1:/icoDraw/,2:/icoPop.*icoWave|icoWave.*icoPop/,3:/icoK1.*icoK2|icoK2.*icoK1/,4:/icoRoof/,5:/icoBell/};
-    ok(res.every((r,i)=>want[i].test(r)),'進度三條線、完成紀錄打勾、即時回報圓點與波紋、設定滑鈕、首頁整顆跳、通知鈴鐺搖');
+    const want={0:/icoGrow/,1:/icoPop/,2:/icoPop.*icoWave|icoWave.*icoPop/,3:/icoK1.*icoK2|icoK2.*icoK1/,4:/icoRoof/,5:/icoBell/};
+    ok(res.every((r,i)=>want[i].test(r)),'進度三條線、行事曆的日期格、即時回報圓點與波紋、設定滑鈕、首頁整顆跳、通知鈴鐺搖');
     const t=await p.evaluate(()=>{const h=document.querySelector('#tabbar .tab[data-tab="progress"]');const a=h.getAnimations({subtree:true}).filter(a=>a.animationName==='icoGrow');render();renderTabbar();const a2=h.getAnimations({subtree:true}).filter(a=>a.animationName==='icoGrow');return a.length>0&&a2.length===a.length&&a2.every((x,i)=>x===a[i])});
     ok(t,'重畫不打斷正在播的圖示動作');
     await p.waitForTimeout(2000);
@@ -187,9 +187,9 @@ const vis=(p,sel)=>p.evaluate(s=>{const e=document.querySelector(s);return !!e&&
     await s.evaluate(()=>{localStorage.clear();localStorage.setItem('workboard:ghtoken','T')});await s.reload();await s.waitForTimeout(2000);await D.login(s);await s.waitForTimeout(600);
     const fab=()=>s.evaluate(()=>!$('#addEvent').hidden&&$('#addEvent')._tgl===true);
     const f0=await fab();
-    await s.evaluate(()=>doneWeekFor('D1'));await s.click('#doneList .cp[data-cp="D1"]');await s.waitForTimeout(700);const f1=await fab();
+    await c.openDone(s,'D1');const f1=await fab();
     await s.evaluate(()=>{state.events.find(e=>e.id==='D1').doneAt=null;render()});await s.waitForTimeout(600);const f2=await fab();
-    await s.evaluate(()=>doneWeekFor('D2'));await s.click('#doneList .cp[data-cp="D2"]');await s.waitForTimeout(700);const f3=await fab();
+    await c.openDone(s,'D2');const f3=await fab();
     await s.evaluate(()=>{state.events=state.events.filter(e=>e.id!=='D2');render()});await s.waitForTimeout(600);const f4=await fab();
     ok(f0&&!f1&&f2&&!f3&&f4,`P1-1 秘書處：完成卡打開時圓鈕不出現（${f1}），移回即時回報（${f2}）、刪除之後（${f4}）圓鈕回來`);
     ok(!s.errs.length,'秘書處沒有錯誤'+(s.errs.length?'：'+s.errs.slice(0,3).join(' | '):''));
@@ -268,8 +268,8 @@ const vis=(p,sel)=>p.evaluate(s=>{const e=document.querySelector(s);return !!e&&
     ok(p0===p1&&p1===p2,`P2-8b 圓鈕出現、消失時底部留白不變（${p0}／${p1}／${p2}）`);
     ok(!r.ro&&r.tag&&r.fab,`P2-8c bfcache 回來（pageshow persisted）唯讀檢視重設為關（${JSON.stringify(r)}）`);
     /* 一次只顯示一區（手機）：方向左右，跟底部工具列一致 */
-    const f1=await secFx(q,'done');await q.waitForTimeout(900);const s1=await shown(q);const f2=await secFx(q,'progress');await q.waitForTimeout(900);const s2=await shown(q);
-    ok(s1.join()==='done'&&s2.join()==='progress'&&f1.out.includes('translate(-60px,0px)')&&f1.inn.includes('translate(60px,0px)')&&f2.out.includes('translate(60px,0px)')&&f2.inn.includes('translate(-60px,0px)'),
+    const f1=await secFx(q,'cal');await q.waitForTimeout(900);const s1=await shown(q);const f2=await secFx(q,'progress');await q.waitForTimeout(900);const s2=await shown(q);
+    ok(s1.join()==='cal'&&s2.join()==='progress'&&f1.out.includes('translate(-60px,0px)')&&f1.inn.includes('translate(60px,0px)')&&f2.out.includes('translate(60px,0px)')&&f2.inn.includes('translate(-60px,0px)'),
       `412：一次只顯示一區，往右邊的分頁＝舊的往左退、新的從右邊進；往左反過來（${JSON.stringify([s1,s2,f1.out,f1.inn,f2.out,f2.inn])}）`);
     const sw=await q.evaluate(()=>{const pg=$('#pageMain');return pg.scrollWidth<=pg.clientWidth+1});
     ok(sw,'412：換分頁時沒有橫向捲動');
@@ -286,9 +286,9 @@ const vis=(p,sel)=>p.evaluate(s=>{const e=document.querySelector(s);return !!e&&
     await q.evaluate(()=>{roView=false;$('#boardQ').value='停車';$('#boardQ').dispatchEvent(new Event('input'));$('#boardQ').value='';$('#boardQ').dispatchEvent(new Event('input'));render()});
     const r=await q.evaluate(()=>({an:window.__an.length,run:document.getAnimations().filter(a=>a.playState==='running'&&!(a instanceof CSSTransition)).length}));
     ok(icoN===0&&r.an===0&&r.run===0,`關掉動態：圖示沒有動作（${icoN}）、搜尋與重畫沒有動畫（${r.an}、${r.run}）`);
-    await q.evaluate(()=>{window.__an=[];document.querySelector('#tabbar .tab[data-tab="done"]').click()});
+    await q.evaluate(()=>{window.__an=[];document.querySelector('#tabbar .tab[data-tab="cal"]').click()});
     const rs=await q.evaluate(()=>({an:window.__an.length,run:document.getAnimations().filter(a=>a.playState==='running'&&!(a instanceof CSSTransition)).length,shown:[...document.querySelectorAll('.layout>.sgroup')].filter(g=>getComputedStyle(g).display!=='none').map(g=>g.dataset.sec).join()}));
-    ok(rs.an===0&&rs.run===0&&rs.shown==='done',`關掉動態：換分頁直接換，沒有位移動畫（${JSON.stringify(rs)}）`);
+    ok(rs.an===0&&rs.run===0&&rs.shown==='cal',`關掉動態：換分頁直接換，沒有位移動畫（${JSON.stringify(rs)}）`);
     await ctx.close()}
 
   ok(!p.errs.length,'沒有錯誤'+(p.errs.length?'：'+p.errs.slice(0,3).join(' | '):''));

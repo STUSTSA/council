@@ -98,14 +98,23 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   ok(await p.evaluate(()=>state.weeks.filter(wkLive).length===1),'畫面上只有一份自動的報告');
   const snap=await p.evaluate(()=>{const e=state.events.find(x=>x.id==='wkC'),keep=e.blocks;e.blocks=[...keep,{id:'c2',text:'這週才勾的',check:true}];const t=weekLive().text;e.blocks=keep;return t});
   ok(snap.includes('舊的清單：這週才勾的')&&!snap.includes('很久以前勾的'),'七天內沒存過版本的卡片：之後新勾的行算這週的，原本就勾著的不算');
-  /* 完成紀錄電腦版三欄（2026-12-06，DievE）：右欄除了這週完成的卡片，還列這週勾起來的行（weekly.js 的 wkChecks：比週一 00:00 與現在），標明來自哪張卡；點了打開那張卡 */
-  await p.setViewportSize({width:1366,height:850});await p.evaluate(()=>{setSection('done',{instant:true});doneWeekShow(wkStart(today()),{instant:true})});
-  const ck=await until(async()=>{const v=await p.$$eval('#doneList .cp.ck',x=>x.map(e=>e.querySelector('b').textContent+'@'+e.querySelector('.cp-d').textContent));return v.length?v:null},15000)||[];
-  ok(ck.includes('訂場地@校慶攤位')&&ck.includes('借音響@校慶攤位')&&ck.includes('問卷題目定稿@期末問卷')&&!ck.some(x=>/很久以前|買海報紙|發公告|只是說明/.test(x)),'三欄右欄列出這週勾的行、標明來自哪張卡：'+ck.join('|'));
-  ok(await p.evaluate(()=>{const a=document.querySelector('#doneRep').getBoundingClientRect(),b=document.querySelector('#doneList').getBoundingClientRect(),h=document.querySelector('#doneList .cps-h');return a.right<=b.left&&!!h&&/勾選項目/.test(h.textContent)}),'勾選項目在右欄、在「勾選項目」小標下面；週報在中間');
-  if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/wkc1_tri_1366.png'});
-  await p.evaluate(()=>[...document.querySelectorAll('#doneList .cp.ck')].find(e=>/借音響/.test(e.textContent)).click());await p.waitForTimeout(1200);
-  ok(await p.evaluate(()=>curSec==='live'&&lvOpen==='wkA'),'點勾選項目＝到即時回報打開那張卡');
+  /* 電腦右欄的每週報告（2026-12-25）：這一輪勾起來的行寫在報告裡（「卡片：」下面各一行）；看過去的週，報告下面另列那一週勾的行（weekly.js 的 wkChecks：比週一 00:00 與下週一 00:00），標明來自哪張卡。
+     點了都打開那張卡、卡片裡的同一行亮一下 */
+  await p.setViewportSize({width:1366,height:850});await p.evaluate(()=>setSection('live',{instant:true}));await p.waitForTimeout(900);
+  const sub=await p.$$eval('#wkPane .wr-l.lv3 .wr-x',x=>x.map(e=>e.textContent));
+  ok(sub.includes('訂場地')&&sub.includes('借音響')&&!sub.some(x=>/很久以前|買海報紙|發公告|只是說明/.test(x)),'右欄的報告：這一輪勾的行各一行：'+sub.join('|'));
+  await p.click('#wkPane .wr-l.lv3:has-text("借音響")');await p.waitForTimeout(1200);
+  ok(await p.evaluate(()=>curSec==='live'&&lvOpen==='wkA'&&/借音響/.test([...document.querySelectorAll('.lc .ln')].map(e=>(e.querySelector('.tx')||{}).textContent||(e.querySelector('.tx')||{}).value||'').join('|'))),'點報告裡勾選的那一行＝在中間打開那張卡');
+  await p.keyboard.press('Escape');await p.waitForTimeout(700);
+  /* 上一週：把這一週當成過去（報告歸下一輪）來看勾選項目 */
+  const wkA=await p.evaluate(()=>wkStart(today())),past=await p.evaluate(()=>wkStart(today())!==repWeek());
+  if(past){await p.evaluate(w=>{if(!doneWeeks(doneItems()).some(([x])=>x===w))state.weeks.push({id:'wold1',date:w,text:'測試用的舊報告'});wkGo(w)},wkA)}
+  const ck=past?await until(async()=>{const v=await p.$$eval('#wkPane .cp.ck',x=>x.map(e=>e.querySelector('b').textContent+'@'+e.querySelector('.cp-d').textContent));return v.length?v:null},15000)||[]:await p.evaluate(async()=>{const w=wkStart(today());wkChecks(w);for(let i=0;i<50&&!wkChecks(w);i++)await new Promise(r=>setTimeout(r,200));return (wkChecks(w)||[]).map(x=>x.text+'@'+evName(x.ev))});
+  ok(ck.includes('訂場地@校慶攤位')&&ck.includes('借音響@校慶攤位')&&ck.includes('問卷題目定稿@期末問卷')&&!ck.some(x=>/很久以前|買海報紙|發公告|只是說明/.test(x)),'那一週勾的行、標明來自哪張卡：'+ck.join('|'));
+  if(past){ok(await p.evaluate(()=>[...document.querySelectorAll('#wkPane .cps-h')].some(h=>/勾選項目/.test(h.textContent))),'過去的週：在「勾選項目」小標下面');
+    if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/wkc1_past_1366.png'});
+    await p.evaluate(()=>[...document.querySelectorAll('#wkPane .cp.ck')].find(e=>/借音響/.test(e.textContent)).click());await p.waitForTimeout(1200);
+    ok(await p.evaluate(()=>curSec==='live'&&lvOpen==='wkA'),'點勾選項目＝在中間打開那張卡');await p.keyboard.press('Escape');await p.waitForTimeout(500)}
   ok(p.errs.length===0,'編輯者頁面沒有錯誤 '+p.errs.join('|'));
 
   /* ---------- 3. 一般登入者：照舊生成，不出錯 ---------- */

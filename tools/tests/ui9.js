@@ -124,7 +124,7 @@ const fresh=async(w,sc='light')=>{const S=await c.setup(),touch=w<700,p=await S.
       /* 卡片存檔：不跳「已儲存並同步到雲端」提示 */
       const c0=p.__S.st.commits.length;await p.evaluate(()=>{window.__toasts=[];const o=window.toast;const t=$('#toast');new MutationObserver(()=>window.__toasts.push(t.textContent)).observe(t,{childList:true,characterData:true,subtree:true})});
       await p.click('#events .cp, #events [data-ev]').catch(()=>{});await p.waitForTimeout(900);
-      await p.click('[data-kpgo="title"]').catch(()=>{});await p.waitForTimeout(400);await p.keyboard.press('End');await p.keyboard.type('Z');await p.click('#evH');await p.waitForTimeout(2600);
+      await p.click('[data-kpgo="title"]').catch(()=>{});await p.waitForTimeout(400);await p.keyboard.press('End');await p.keyboard.type('Z');await p.click('#evH',{position:{x:20,y:12}});await p.waitForTimeout(2600);
       r=await p.evaluate(()=>({toasts:window.__toasts.join('|'),st:(document.querySelector('.kp-st')||{}).textContent||''}));
       ok(p.__S.st.commits.length===c0+1&&!/同步到雲端/.test(r.toasts)&&/已儲存/.test(r.st),`卡片存檔：寫了一筆 commit、卡片上「${r.st}」、沒有跳同步提示（${r.toasts||'無提示'}）`);
       /* 時間頁的名稱：平面字 */
