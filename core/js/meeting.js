@@ -341,8 +341,33 @@ function agTitle(d){
   const n=d&&/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")&&typeof wkNo==="function"?wkNo(wkStart(d.date)):0;
   return n?`第${agCn(n-1)}次行政會議`:"行政會議";
 }
+/* 要放進文件、資料卻還沒讀到的部門：紙上會整段不見；複製的文字只剩之前帶入、存過的（沒有就整段不見） */
+const agMiss=()=>(window.BOARD_DEPTS||[]).filter(d=>!mnData(d.id)&&(d.id!==AG_PRES||agPresOn(AG.doc))&&(MT.depts.get(d.id)||{}).err!=="還沒有資料").map(d=>d.name);
+const agMissMsg=(miss,what)=>`讀不到${miss.join("、")}的資料，現在${what}少掉${miss.length>1?"這些":"這個"}部門。`;
+/* 整份拿出去之前（存到雲端、存成 PDF、複製文字）：各部門還在讀就等它讀完（讀完 mtLoadAll 會重畫、帶入週報），上次沒讀到的再讀一次；回傳還是讀不到的部門 */
+async function agReady(){
+  for(const t=Date.now();MT.loading&&Date.now()-t<6e4;)await new Promise(r=>setTimeout(r,80));   /* 最多等一分鐘，還沒好就當成讀不到 */
+  if(agMiss().length){MT.at=0;await mtLoadAll()}
+  return agMiss();
+}
+/* 存成 PDF、複製文字要等的時候：有部門讀不到就問要不要照樣做（只影響自己拿到的這一份；存到雲端會蓋掉完整的檔，所以那邊直接不傳）。
+   回傳 "ok"＝都讀好了、"ask"＝使用者說照樣做、""＝不做（按取消；等的時候關掉頁面、切到別場，或按「先關掉」後又按了一次，只做最後那一次）。validate＝按「確定」當下要做的事（dialog.js 的 ask） */
+let agWaitN=0;
+async function agWait(title,what,validate){
+  const my=++agWaitN,date=AG.doc.date,gone=()=>my!==agWaitN||$("#agOv").hidden||AG.doc.date!==date,miss=await busyRun(agReady,"讀取各部門週報…");
+  if(gone())return "";if(!miss.length)return "ok";
+  return await ask(title,[],{note:agMissMsg(miss,what)+"先按取消、等一下再按一次，會重新讀取。",validate})&&!gone()?"ask":"";
+}
+/* 複製文字：都讀好了就馬上複製，中間不能等（iPhone 只准在點按的當下寫進剪貼簿）；所以有部門讀不到時在按「確定」的當下複製，等完才複製不進去就請使用者再按一次 */
+async function agCopyAll(){
+  const put=()=>navigator.clipboard.writeText(agDocText(AG.doc)).then(()=>{toast("已複製議程與會議紀錄");return ""},()=>"複製失敗"),wait=MT.loading||agMiss().length>0;
+  if(wait&&await agWait("照樣複製？","複製的話可能",put)!=="ok")return;
+  const no=await put();if(no)toast(wait?"都讀好了，再按一次「複製文字」":no);
+}
 /* 存 PDF 前等網頁字型（Noto Sans TC，Google Fonts）都到了才印，不然 PDF 會是別的字型。最多等 8 秒 */
 async function agPrint(){
+  if((MT.loading||agMiss().length)&&!(await agWait("照樣存成 PDF？","存的話 PDF 會")))return;
+  void $("#agDoc").offsetHeight;   /* 剛補上的部門先排版，瀏覽器才知道還要載哪些字 */
   try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,8000))])}catch(_){}
   printDoc(agFileName(AG.doc));
 }
@@ -859,7 +884,7 @@ document.addEventListener("click",async e=>{
   const xd=t.closest("[data-md-xdel]");if(xd){if(!(await agLogin()))return;const it=agItemOf(xd.dataset.mdXdel);if(it&&it.extra)it.extra.splice(+xd.dataset.j,1);agChanged();renderAgenda();return}
   if(t.closest("#agDrive")){agCloud();return}   /* 存到雲端、換資料夾：drive.js */
   if(t.closest("[data-ag-folder]")){agCloud(true);return}
-  if(t.closest("#agCopy")){navigator.clipboard.writeText(agDocText(AG.doc)).then(()=>toast("已複製議程與會議紀錄"),()=>toast("複製失敗"));return}
+  if(t.closest("#agCopy")){agCopyAll();return}
   if(t.closest("#agGo")){clearTimeout(AG.t);agSaveDoc(false);return}
   if(t.closest("#agPull")){agPull();return}
   const ts=t.closest("#agDoc [data-agtset]");if(ts){if(!(await agLogin()))return;   /* 加上時間（預設 12:00）／加上結束時刻（開始後一小時） */
