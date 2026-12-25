@@ -334,11 +334,11 @@ async function agPull(){
    檔名照秘書處正式檔的命名（DievE 2026-12-07 給的範例）：【第八次行政會議｜會議資料】 南臺科大學生會 STUSTSA；會議名稱就是封面上的標題（沒改過＝行政會議） */
 const agFileName=d=>`【${agTitle(d).replace(/[\\/:*?"<>|]/g," ").trim()||"行政會議"}｜會議資料】 南臺科大學生會 STUSTSA`;
 /* 會議名稱（2026-12-15，DievE：上面沒寫第幾次會議，可以從第幾週抓）：沒改過（空的或預設的「行政會議」）＝依會議日期是開學第幾週，寫「第○次行政會議」
-   （週次跟完成紀錄同一個算法 views.js 的 wkNo，開學日在設定頁；正式檔 10/27＝第八次，開學 9/7 起算正好第 8 週；新資料庫照會議那天所在的學期算 term.js 的 Term.week，換學期後上學期的會議還是原本的次數）；算不出來（沒設開學日、超出範圍）就寫「行政會議」。
+   （週次跟完成紀錄同一個算法 views.js 的 wkNo，開學日在設定頁；正式檔 10/27＝第八次，開學 9/7 起算正好第 8 週）；算不出來（沒設開學日、超出範圍）就寫「行政會議」。
    秘書處在封面點名稱改過就照他寫的；改成跟自動算的一樣＝存回預設，之後換日期照樣跟著週次 */
 function agTitle(d){
   const t=String(d&&d.title||"").trim();if(t&&t!=="行政會議")return t;
-  const n=d&&/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")&&typeof wkNo==="function"?(fsMode()?Term.week(d.date):wkNo(wkStart(d.date))):0;
+  const n=d&&/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")&&typeof wkNo==="function"?wkNo(wkStart(d.date)):0;
   return n?`第${agCn(n-1)}次行政會議`:"行政會議";
 }
 /* 存 PDF 前等網頁字型（Noto Sans TC，Google Fonts）都到了才印，不然 PDF 會是別的字型。最多等 8 秒 */

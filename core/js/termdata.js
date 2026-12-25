@@ -1,13 +1,13 @@
 /* 核心｜學期資料（2026-12-25，DievE：「到下學期開學前的資料會自動歸納成上學期的檢視區域，歸納成檢視區域前可選取需保留的部份」）
    學期怎麼分、現行畫面從哪一天讀起在 term.js（window.Term）；這裡是畫面，只有新資料庫（firestore）的部門有：
    - 設定 →「學期資料」（termPanel）：過去的學期一週一塊（每週報告、完成的卡片、結案的議題），點一項在原地打開看內容，只能檢視。
-     開學前：部長與總管理員在同一頁先勾要保留的。收起來之後：打開一項可以「放回現行畫面」，也可以再收回來。
+     開學前：部長與總管理員在同一頁先勾要保留的。收起來之後：打開一項可以「放回原本的畫面」，也可以再收回來。
    - 系統管理 →「開學日」（termDays，總管理員）：改這學期、下學期的開學日；往後改＝已經收起來的全部回到現行畫面。
    - 其他入口都開同一頁（termOpen）：看板搜尋結果的最後一列（termFindHTML）、開學前後各一次的提示（termNotice）、
      termLinkHTML()（一顆膠囊，給完成紀錄的週清單放在最後面）。
    資料沒有搬、沒有刪，也不在卡片上做記號：保留的項目記在部門自己的 deptSettings.follows（store-write.js 的 setKeep），其他的只是現行畫面不讀（store-firestore.js 的 loadDept）。
    誰看得到：跟卡片、每週報告一樣對外公開（時間要登入才有）；能勾保留的只有那個部門的部長與總管理員（規則把關）。 */
-const TD={p:null,term:"",q:"",ask:{},data:new Map(),keep:new Set(),open:new Set(),seen:new Set(),queue:new Map(),run:null,timer:0};
+const TD={p:null,term:"",q:"",ask:{},data:new Map(),keep:new Set(),open:new Set(),seen:new Set(),html:new Map(),shown:"",queue:new Map(),run:null,timer:0};
 const tdKey=(k,id)=>k+"|"+id;
 const tdOn=()=>fsMode()&&!!storeFsBase&&!PROJ_ID;
 const tdPast=()=>tdOn()?Term.past():[];
@@ -71,7 +71,7 @@ async function tdSave(batch){
     /* 已經收起來的學期：放回、收回都要重新讀這個部門，現行畫面才會跟著變 */
     if(b&&b.src.from&&list.some(f=>f.d<b.src.from)){
       if(editing||dirty||fsNext||fsRun)toast("已儲存，重新整理後看得到");
-      else{storeFsUse(await storeFsLoad(true));render();toast(list.every(f=>f.on)?"已放回現行畫面":list.some(f=>f.on)?"已更新":"已收回學期資料")}
+      else{storeFsUse(await storeFsLoad(true));render();toast(list.every(f=>f.on)?"已放回原本的畫面":list.some(f=>f.on)?"已更新":"已收回學期資料")}
     }
   }catch(e){
     batch.forEach(([key,f])=>{if(!TD.queue.has(key))f.on?TD.keep.delete(key):TD.keep.add(key)});
@@ -112,22 +112,39 @@ function tdDraw(){
   const {terms,t,pick,c,xs}=tdNow();if(!t){p.end();return}   /* 沒有東西可看了（開學日往後改、權限被撤） */
   if(!pick&&!c)tdLoad(t);
   const q=TD.q.trim(),ql=q.toLowerCase(),end=Term.list()[t.i+1],kept=xs.filter(x=>TD.keep.has(x.key)).length;
-  const html=withState((c&&c.s)||state,()=>{
+  const [top,secs]=withState((c&&c.s)||state,()=>{
     const hits=xs.map(x=>({x,sub:tdHit(x,ql)})).filter(h=>h.sub!==null),wks=new Map();
     hits.forEach(h=>{const w=h.x.d&&Term.mon(h.x.d.slice(0,10));if(!wks.has(w))wks.set(w,[]);wks.get(w)[h.x.k==="week"?"unshift":"push"](h)});
     const row=({x,sub},t)=>{const key=esc(x.key),on=TD.open.has(x.key),k=TD.keep.has(x.key);
       return `<div class="trm-i${on?" on":""}" data-key="${key}">${pick?`<label class="fld-check trm-ck"><input type="checkbox" data-tdk="${key}"${k?" checked":""} aria-label="保留「${esc(t)}」"></label>`:""}<button type="button" class="trm-b" data-tdo="${key}" aria-expanded="${on}"><span class="trm-t"><b>${hsHL(t,q)}</b>${sub?`<small>${hsHL(sub,q)}</small>`:""}</span>${x.k==="issue"?`<span class="acct-chip">${ISS}</span>`:""}${!pick&&k?`<span class="acct-chip on">保留中</span>`:""}${SR_CHEV}</button><div class="trm-d"${on?"":" inert"}><div>${TD.seen.has(x.key)?`<div class="trm-in">${tdBody(x,pick,k)}</div>`:""}</div></div></div>`};
     const wk=([w,hs])=>{const two=hs.filter(h=>h.x.k==="week").length>1,name=x=>x.k==="week"&&two?`${x.t} ${fmt(x.d).slice(5)}`:x.t;   /* 同一週有兩份報告：名稱後面接日期才分得出來 */
       const n=w&&Term.week(w),o=w&&pick&&Term.list().find(y=>Term.has(y,w)),pre=o&&o.id!==t.id?tdName(o)+"・":"";
-      return `<section class="trm-wk" data-key="w${esc(w)}"><h3><b>${esc(pre)}${!w?"沒有日期":n?`第 ${n} 週`:`${esc(fmt(w).slice(5))} 當週`}</b>${w?`<span class="num">${esc(wkRange(w))}</span>`:""}</h3><div class="trm-l">${hs.map(h=>row(h,name(h.x))).join("")}</div></section>`};
-    return `${terms.length>1?`<div class="chips" role="group" aria-label="學期">${terms.map(x=>`<button type="button" class="te-chip" data-tdt="${esc(x.id)}" data-key="t${esc(x.id)}" aria-pressed="${x.id===t.id}">${esc(tdName(x))}</button>`).join("")}</div>`:""}
+      return `<h3><b>${esc(pre)}${!w?"沒有日期":n?`第 ${n} 週`:`${esc(fmt(w).slice(5))} 當週`}</b>${w?`<span class="num">${esc(wkRange(w))}</span>`:""}</h3><div class="trm-l">${hs.map(h=>row(h,name(h.x))).join("")}</div>`};
+    return [`${terms.length>1?`<div class="chips" role="group" aria-label="學期">${terms.map(x=>`<button type="button" class="te-chip" data-tdt="${esc(x.id)}" data-key="t${esc(x.id)}" aria-pressed="${x.id===t.id}">${esc(tdName(x))}</button>`).join("")}</div>`:""}
       <div class="acct-me"><div class="acct-person"><b>${esc(t.name)}</b><small>${pick?`${esc(fmt(end.from))} 開學後收進這裡，只能檢視。勾起來的保留在原本的畫面，還沒完成的不會收。`:`${esc(fmt(t.from))} – ${esc(fmt(Term.add(end.from,-1)))}・只能檢視`}</small></div>
         ${xs.length?`<span class="acct-chips"><span class="acct-chip">共 ${xs.length} 項</span>${pick||kept?`<span class="acct-chip${kept?" on":""}">保留 ${kept} 項</span>`:""}</span>`:""}</div>
       ${xs.length?`<div class="trm-q"><label class="dsearch"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="搜尋" aria-label="搜尋學期資料" data-tdq value="${esc(TD.q)}"><button type="button" class="ds-x" aria-label="清除搜尋"${TD.q?"":" hidden"}>${ico("close","solo")}</button></label></div>`:""}
       ${!c||!c.s&&!c.err?`<p class="set-p acct-empty" role="status">讀取中…</p>`:c.err?`<p class="acct-err" role="alert">${esc(c.err)}</p><button type="button" class="ghost" data-tdretry="${esc(t.id)}">再讀一次</button>`
-        :hits.length?`<div class="trm-ws">${[...wks].map(wk).join("")}</div>`:`<p class="dr-none">${q?"沒有符合的":"沒有完成的資料"}</p>`}`;
+        :hits.length?"":`<p class="dr-none">${q?"沒有符合的":"沒有完成的資料"}</p>`}`,[...wks].map(x=>["w"+x[0],wk(x)])];
   });
-  p.html=p.head(html);
+  tdPaint(p.box,p.head(top),secs,q);
+}
+/* 上面一塊（標題、概況、搜尋）跟一週一塊分開更新，內容跟上次一樣的那一週不動：一學期三四百項時整頁比對，慢的手機要 0.3 秒以上，勾一格、打一個字都會頓。
+   secs＝[[代號, 內容]…]，順序就是畫面上的順序。搜尋字變了（標示的字整片都換）就直接重放，比逐個比對快好幾倍；其他（勾選、展開）原位更新，才有過渡 */
+function tdPaint(box,top,secs,q){
+  let [head,ws]=box.children;
+  if(!ws||ws.className!=="trm-ws"){box.innerHTML=`<div class="trm-top"></div><div class="trm-ws"></div>`;[head,ws]=box.children;TD.html=new Map()}
+  morphTo(head,top);
+  const fresh=TD.shown!==q,want=new Map(secs),has=new Map([...ws.children].map(x=>[x.dataset.key,x]));
+  has.forEach((x,k)=>{if(!want.has(k))x.remove()});
+  let at=ws.firstElementChild;
+  secs.forEach(([k,html])=>{
+    let x=has.get(k);
+    if(!x){x=document.createElement("section");x.className="trm-wk";x.dataset.key=k;x.innerHTML=html}
+    else if(TD.html.get(k)!==html){if(fresh)x.innerHTML=html;else morphTo(x,html)}
+    if(x===at)at=x.nextElementSibling;else ws.insertBefore(x,at);
+  });
+  TD.html=want;TD.shown=q;
 }
 /* 打開一項的內容（唯讀）。畫的時候 state 是那一份資料（withState）：負責人、母議題的名稱才對得到 */
 function tdBody(x,pick,kept){
@@ -138,7 +155,7 @@ function tdBody(x,pick,kept){
       +(o.markers.length?`<ul class="trm-mk">${sortedMarkers(o).map(m=>`<li>${m.date?`${day(m.date)} `:""}${m.stage?`【${esc(m.stage)}】`:""}${esc(m.text)}</li>`).join("")}</ul>`:"")
       +(o.links.length?`<div class="lnks">${o.links.map(doneLink).join("")}</div>`:"");
   const ops=(x.k==="week"?`<button type="button" class="ghost" data-tdcopy="${esc(x.key)}">複製文字</button>`:"")
-    +(!pick&&fsAdmin()?`<button type="button" class="ghost" data-tdback="${esc(x.key)}">${kept?"收回學期資料":"放回現行畫面"}</button>`:"");
+    +(!pick&&fsAdmin()?`<button type="button" class="ghost" data-tdback="${esc(x.key)}">${kept?"收回學期資料":"放回原本的畫面"}</button>`:"");
   return main+(ops?`<div class="trm-ops">${ops}</div>`:"");
 }
 
@@ -160,7 +177,7 @@ async function termDays(){
   const n=Term.now(),nx=Term.next()||{y:n.y+(n.s==="down"),s:n.s==="up"?"down":"up",from:""},M={up:"8 月到 12 月",down:"1 月到 7 月"};
   const bad=(t,d)=>{const y=+d.slice(0,4)-1911,m=+d.slice(5,7);return Term.ok(d)&&(t.s==="up"?y===t.y&&m>=8:y===t.y+1&&m<8)?"":`${tdName(t)}的開學日要在 ${t.y+1911+(t.s==="down")} 年 ${M[t.s]}`};
   const v=await ask("開學日",[{name:"now",label:tdName(n),type:"date",value:n.from},{name:"next",label:tdName(nx),type:"date",value:nx.from}],
-    {note:`到了${tdName(nx)}開學那天，各部門完成的資料會收進「學期資料」，只能檢視。日期往後改，已經收起來的會回到原本的畫面。`,validate:o=>bad(n,o.now)||(o.next||nx.from?bad(nx,o.next):"")});
+    {note:`到了 ${tdName(nx)}開學那天，各部門完成的資料會收進「學期資料」，只能檢視。日期往後改，已經收起來的會回到原本的畫面。`,validate:o=>bad(n,o.now)||(o.next||nx.from?bad(nx,o.next):"")});
   if(!v||v.now===n.from&&v.next===nx.from)return;
   const days=[...new Set([...Term.days().filter(d=>d!==n.from&&d!==nx.from),v.now,v.next].filter(Boolean))].sort();
   if(await acctTry(async()=>{await (await storeWriteGet()).setTermDays(CFG.firebase,days);Term.learn(days);TD.data.clear();await acctReload()},"已更新開學日"))renderSettings();
@@ -183,8 +200,8 @@ async function termNotice(){
     const x=termNoteDue();if(!x)return;
     if(!ntHold()&&!ntBlocked()){
       try{localStorage.setItem(TD_SEEN,x.k)}catch(_){}
-      const what="完成的卡片、每週報告和結案的議題",v=await (x.pre
-        ?ask(`${fmt(x.t.from).slice(5)} 開學，先挑要保留的`,[],{ok:"挑要保留的",cancel:"先不用",note:`開學那天，${tdName(x.from)}${what}會收進設定裡的「學期資料」，只能檢視。勾起來的保留在原本的畫面，還沒完成的不會收。`})
+      const what=`完成的卡片、每週報告和結案的${ISS}`,v=await (x.pre
+        ?ask("先挑要保留的資料",[],{ok:"挑要保留的",cancel:"先不用",note:`${fmt(x.t.from).slice(5)} 開學那天，${tdName(x.from)}${what}會收進設定裡的「學期資料」，只能檢視。勾起來的保留在原本的畫面，還沒完成的不會收。`})
         :ask(`${tdName(x.from)}的資料收好了`,[],{ok:"去看看",cancel:"知道了",note:`${what}在設定裡的「學期資料」，隨時可以看。還沒完成的都留在原本的畫面。`}));
       if(v)termOpen("",x.pre?x.from.id:"");return;
     }

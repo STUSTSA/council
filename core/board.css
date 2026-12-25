@@ -2589,18 +2589,21 @@ input.lbl-add{width:9em;font-size:13.5px;text-align:center}   /* 新增中：虛
 
 /* ===== 學期資料（設定的一頁，termdata.js）=====
    過去的學期一週一塊，只能檢視；開學前在同一頁勾要保留的。外框、概況卡、膠囊、搜尋欄、核取、學期切換沿用 .set-hub、.acct-me、.acct-chip、.dsearch、.fld-check、.te-chip；
-   這裡是那一頁自己的排版：由新的一週往下排，一週裡一項一塊色塊、電腦版一排兩三塊填滿右側面板，手機一欄；點開在原地往下展開（高度 0fr→1fr）。
-   搜尋列黏在最上面、只有下面的清單在捲（跟部門頁的 .dsrow 同一種：底色蓋住滑過去的內容、下緣一段淡出）；-14px＝蓋到捲動容器的上內距（.set-pane 14px、.set-sub-body 10px） */
+   這裡是那一頁自己的排版：由新的一週往下排，一週裡一項一塊色塊、電腦版一排兩三塊，不足一排的放寬填滿右側面板，手機一欄；點開在原地往下展開（高度 0fr→1fr）。
+   搜尋列黏在最上面、只有下面的清單在捲（跟部門頁的 .dsrow 同一種：底色蓋住滑過去的內容、下緣一段淡出）；-14px＝蓋到捲動容器的上內距（.set-pane 14px、.set-sub-body 10px）；
+   左右蓋到捲動容器的邊（--q-x：內距 2px＋柔光的陰影內距 --set-sx），色塊的陰影不會從兩側露出來 */
 .trm{max-width:none;grid-template-columns:minmax(0,1fr)}
-.trm-q{--ds-k:1;position:sticky;top:-14px;z-index:2;margin:-10px -4px 0;padding:10px 4px 0;background:var(--bg)}
+.trm-q{--ds-k:1;--q-x:calc(2px + var(--set-sx));position:sticky;top:-14px;z-index:2;margin:-10px calc(-1*var(--q-x)) 0;padding:10px var(--q-x) 0;background:var(--bg)}
 .trm-q::after{content:"";position:absolute;left:0;right:0;top:100%;z-index:-1;height:12px;background:linear-gradient(var(--bg) 20%,color-mix(in srgb,var(--bg) 0%,transparent));pointer-events:none}
 .trm-q .dsearch{margin:0}
+.trm-top{display:contents}   /* 上面一塊只是為了跟下面的清單分開更新（termdata.js 的 tdPaint），不佔一層：搜尋列才會黏在整頁最上面 */
 .trm-ws{display:grid;gap:26px;margin-top:10px}
+.trm-ws:empty{display:none}
 .trm-wk{display:grid;gap:10px;min-width:0}
 .trm-wk h3{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin:0;padding:0 4px;font-size:17px;font-weight:700;letter-spacing:.06em}
 .trm-wk h3 .num{font-size:13px;font-weight:400;letter-spacing:.04em;color:var(--muted)}
-.trm-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:8px 10px;align-items:start}
-.trm-i{display:flex;flex-wrap:wrap;min-width:0;border-radius:var(--r-md);background:var(--blk);box-shadow:var(--blk-sh);transition:background-color .2s}
+.trm-l{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-start}
+.trm-i{flex:1 1 min(100%,340px);display:flex;flex-wrap:wrap;min-width:0;border-radius:var(--r-md);background:var(--blk);box-shadow:var(--blk-sh);transition:background-color .2s}
 .trm-ck{flex:none;justify-content:center;width:50px;padding-left:4px}   /* 核取的可按範圍：整列高、50px 寬 */
 .trm-b{flex:1;display:flex;align-items:center;justify-content:flex-start;gap:12px;min-width:0;min-height:52px;padding:10px 18px;border:0;border-radius:inherit;text-align:left;white-space:normal}
 .trm-ck+.trm-b{padding-left:0}
