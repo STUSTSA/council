@@ -281,7 +281,8 @@ async function reportDialog(){
   const t=today(),pick=[termCfg().termStart,CFG.term.start].find(x=>x&&x<=t)||addDays(t,-90);
   const v=await ask("匯出工作報告",[{name:"from",label:"期間開始",type:"date",value:pick},{name:"to",label:"期間結束",type:"date",value:t}]);
   if(!v)return;let a=v.from||pick,b=v.to||t;if(a>b)[a,b]=[b,a];
-  openReport(a,b);
+  let all;try{all=await storeAll(addDays(a,-rptDays(a,b)))}catch(e){fsReadErr("工作報告",e);toast("讀取失敗，請再試一次");return}   /* 期間（含「上期」）有一部分在上學期：把上學期的也讀回來算 */
+  withState(all||state,()=>openReport(a,b));
 }
 function openReport(from,to,doc){
   closeReport(true);rptRange={from,to};rptDoc=doc||null;const L=doc?doc.label:"工作報告";

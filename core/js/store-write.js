@@ -318,24 +318,47 @@ async function setMeetGrant(cfg, until, by) {
     }, { maxAttempts: 3 });
   } catch (e) { throw e && e.code ? e : fail("error"); }
 }
-/* 會長室的「收藏」（2026-11-23）：會長在別的部門看板按收藏＝把那一項加進（或拿掉）會長室的追蹤清單（deptSettings/president 的 follows，規則本來就允許會長室管理員與總管理員改；
-   不新增欄位、不改規則）。一筆 {id, dept, kind, ref（新資料庫的文件 ID）}；同一個部門同一個 ref 只留一筆。rev +1＋同一批稽核紀錄 */
-async function setFavorite(cfg, f) {
+/* 部門設定的 follows 清單（最多 100 筆 {id, dept, kind, ref（新資料庫的文件 ID）}，同一個部門同一個 ref 只留一筆；規則本來就允許那個部門的管理員與總管理員改，不新增欄位）：
+   交易裡讀現在的清單、交給 edit 算出新的，有變才寫（rev +1＋同一批稽核紀錄）。回傳寫完的 {follows, rev} */
+async function editFollows(cfg, owner, edit) {
   await authReady(cfg);
   const fx = fb(cfg);
   db = fx.db; me = fx.auth.currentUser && fx.auth.currentUser.uid;
   if (!me) throw fail("permission-denied");
-  const ref = M().nid(f.dept, f.ref);
+  try {
+    return await runTransaction(db, async tx => {
+      const r = doc(db, "deptSettings", owner), s = await tx.get(r);
+      if (!s.exists()) throw fail("permission-denied");
+      const cur = Array.isArray(s.data().follows) ? s.data().follows : [], follows = edit(cur), rev = (s.data().rev || 0) + 1;
+      if (stable(follows) === stable(cur)) return { follows, rev: rev - 1 };
+      if (follows.length > 100) throw fail("full");
+      tx.update(r, { follows, rev, ...stamp() });
+      tx.set(doc(db, "auditLogs", `deptSettings_${owner}_${rev}`), { col: "deptSettings", docId: owner, rev, action: "update", actor: me, at: serverTimestamp(), before: {}, after: { fields: ["follows"] }, ref: "" });
+      return { follows, rev };
+    }, { maxAttempts: 3 });
+  } catch (e) { throw e && e.code ? e : fail("error"); }
+}
+/* 清單裡加進（on）或拿掉一項；已經是那樣就原樣 */
+function followSet(cur, f) {
+  const ref = M().nid(f.dept, f.ref), hit = x => !!x && x.dept === f.dept && x.ref === ref;
+  return cur.some(hit) === !!f.on ? cur : f.on ? cur.concat([{ id: "f" + rand(6), dept: f.dept, kind: f.kind, ref }]) : cur.filter(x => !hit(x));
+}
+/* 會長室的「收藏」（2026-11-23）：會長在別的部門看板按收藏＝把那一項加進（或拿掉）會長室自己的 follows */
+const setFavorite = (cfg, f) => editFollows(cfg, "president", cur => followSet(cur, f));
+/* 學期資料（2026-12-25，termdata.js）：部門自己的 follows 裡、dept 是自己的＝收進學期資料之後還要留在現行畫面的舊項目（kind：done 卡片／issue 議題／week 每週報告）。
+   list＝這次改的幾項 [{kind, ref（畫面上的 ID）, on}]，一起寫 */
+const setKeep = (cfg, dept, list) => editFollows(cfg, dept, cur => list.reduce((a, f) => followSet(a, { ...f, dept }), cur));
+/* 開學日（2026-12-25）：org/config 的 termStart 存每學期一個的日期陣列（term.js；規則只有總管理員能寫）。學年名稱與甘特圖預設學期照現在的留著；文件還沒有就建一份 */
+async function setTermDays(cfg, days) {
+  await authReady(cfg);
+  const fx = fb(cfg);
+  db = fx.db; me = fx.auth.currentUser && fx.auth.currentUser.uid;
+  if (!me) throw fail("permission-denied");
   try {
     await runTransaction(db, async tx => {
-      const r = doc(db, "deptSettings", "president"), s = await tx.get(r);
-      if (!s.exists()) throw fail("permission-denied");
-      const cur = Array.isArray(s.data().follows) ? s.data().follows : [], rev = (s.data().rev || 0) + 1;
-      const has = cur.some(x => x && x.dept === f.dept && x.ref === ref);
-      if (!!f.on === has) return;
-      const follows = f.on ? cur.concat([{ id: "f" + rand(6), dept: f.dept, kind: f.kind, ref }]) : cur.filter(x => !(x && x.dept === f.dept && x.ref === ref));
-      tx.update(r, { follows, rev, ...stamp() });
-      tx.set(doc(db, "auditLogs", `deptSettings_president_${rev}`), { col: "deptSettings", docId: "president", rev, action: "update", actor: me, at: serverTimestamp(), before: {}, after: { fields: ["follows"] }, ref: "" });
+      const r = doc(db, "org", "config"), s = await tx.get(r);
+      if (s.exists()) tx.update(r, { termStart: days, ...(["up", "down", ""].includes(s.data().semester) ? {} : { semester: "" }), ...stamp() });   /* 規則要求 semester 一定要有 */
+      else tx.set(r, { yearLabel: "", semester: "", termStart: days, ...stamp() });
     }, { maxAttempts: 3 });
   } catch (e) { throw e && e.code ? e : fail("error"); }
 }
@@ -423,5 +446,5 @@ async function run(units) {
   return { batches: committed };
 }
 
-window.BoardStoreWrite = { saveDept, saveMeeting, setMeetGrant, setFavorite, saveMinutes, saveAgenda, watchAgenda, setAgendaLive };
+window.BoardStoreWrite = { saveDept, saveMeeting, setMeetGrant, setFavorite, setKeep, setTermDays, saveMinutes, saveAgenda, watchAgenda, setAgendaLive };
 dispatchEvent(new Event("board-store-write-ready"));

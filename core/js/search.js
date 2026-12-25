@@ -51,8 +51,8 @@ function hsRender(){
   HS.items=secs.flatMap(s=>s[3]);if(HS.on>=HS.items.length||HS.on<0)HS.on=HS.items.length?0:-1;
   let n=0;
   const row=x=>{const i=n++;return `<button type="button" class="dr-item${x.k==="done"?" done":""}${i===HS.on?" on":""}" data-hs="${i}" data-fk="${esc(x.k+":"+x.id)}">${x.k==="issue"?"":`<span class="dr-dot" data-st="${esc(x.st)}" aria-hidden="true"></span>`}<b>${hsHL(x.title,q)}</b>${x.sub?`<small>${hsHL(x.sub,q)}</small>`:""}</button>`};
-  const html=secs.filter(s=>s[3].length).map(([k,en,t,xs])=>`<section class="dr-sec" data-key="${k}"><div class="dr-h"><b><span class="dh-en">${en}</span>${t}</b><span class="num">${xs.length}</span></div><div class="dr-list">${xs.map(row).join("")}</div></section>`).join("")
-    ||`<p class="dr-none num" data-key="none">0</p>`;
+  const html=(secs.filter(s=>s[3].length).map(([k,en,t,xs])=>`<section class="dr-sec" data-key="${k}"><div class="dr-h"><b><span class="dh-en">${en}</span>${t}</b><span class="num">${xs.length}</span></div><div class="dr-list">${xs.map(row).join("")}</div></section>`).join("")
+    ||`<p class="dr-none num" data-key="none">0</p>`)+termFindHTML(q);   /* 最後一列：過去學期的去學期資料找（termdata.js） */
   const was=HS.mode,flip=was?Anim.capture():null;
   morphTo(box,html,"sres");hsMode(true);
   if(was)Anim.play(flip);
