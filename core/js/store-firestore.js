@@ -19,9 +19,11 @@ const many = async (q, o) => (await getDocs(q).then(r => { stats.docs += Math.ma
 
 /* 一個部門的資料。過了下一個開學日（term.js 的 cut）就只讀這學期的：還沒完成的全部、這學期完成的、部門勾了留下的；之前的在「設定 → 學期資料」（loadTerm）。
    all＝不管學期，全部讀（活動專案頁、匯出備份、期間比這學期早的工作報告）。
-   先照這台裝置記得的開學日讀；連線讀完才知道總管理員改過開學日（loadDeptNet 的 learn）時，照新的再讀一次（每台裝置改一次只會多讀這一次） */
+   先照這台裝置記得的開學日讀；連線讀完才知道總管理員改過開學日（loadDeptNet 的 learn）時，照新的再讀一次（每台裝置改一次只會多讀這一次）。
+   force（寫入之後、衝突檢查、刷新）：這台裝置存著的這個部門每一份（這學期的、全部的、學期資料的）先一起作廢。只換自己那一份的話，部門頁存檔後，活動專案頁拿到的還是寫入前的 */
 async function loadDept(cfg, dept, force, all) {
   await authReady(cfg);
+  if (force) await dropDept(cfg, dept);
   const from = all ? "" : window.Term.cut();
   const r = await cached(`${uidOf(cfg)}|dept|${dept}${from && "|" + from}`, dept === "president" ? TTL_PRES : TTL_DEPT, () => loadDeptNet(cfg, dept, from), T, force);
   return all || window.Term.cut() === from ? r : loadDept(cfg, dept, true);

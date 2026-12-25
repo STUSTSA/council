@@ -33,8 +33,8 @@ function tdHit(x,ql){
 }
 async function tdLoad(t){
   if(TD.data.has(t.id))return;
-  TD.data.set(t.id,{});let v;
-  try{const src=await (await storeFsGet()).loadTerm(CFG.firebase,CFG.deptId,t.lo,t.hi);v={src,s:normalize(StoreMap.toState(CFG.deptId,src))}}
+  TD.data.set(t.id,{});let v;const base=storeFsBase;
+  try{const src=await (await storeFsGet()).loadTerm(CFG.firebase,CFG.deptId,t.lo,t.hi);v={src,s:normalize(StoreMap.toState(CFG.deptId,src)),base}}
   catch(e){fsReadErr("學期資料",e);v={err:acctErr(e)}}
   TD.data.set(t.id,v);tdDraw();
 }
@@ -84,6 +84,7 @@ async function tdSave(batch){
 function termPanel(){
   return acctPanel("學期資料",p=>{
     TD.p=p;TD.q=TD.ask.q||"";TD.term=TD.ask.t||"";TD.ask={};TD.open.clear();TD.seen.clear();TD.keep=tdKept();TD.queue.forEach((f,key)=>f.on?TD.keep.add(key):TD.keep.delete(key));
+    TD.data.forEach((v,k)=>{if(v.base!==storeFsBase)TD.data.delete(k)});   /* 上次打開之後存過檔：放回原本的畫面的那幾項可能改過，重新拿 */
     p.box.classList.add("trm");p.onEnd(()=>{if(TD.p===p)TD.p=null;if(TD.queue.size)tdFlush()});
     const find=key=>tdNow().xs.find(x=>x.key===key);
     p.box.addEventListener("click",e=>{

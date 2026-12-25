@@ -12,11 +12,11 @@
 const MT={depts:new Map(),loading:false,at:0,own:null};   /* dept id → {data,base,sha,err,dirty,fs}；fs＝{src,orig}（firestore 的部門，寫回用）；own＝秘書處自己不管學期的全部資料（只有看上學期的會議資料時才讀，見 agOld） */
 function withState(s,fn){const keep=state;state=s;try{return fn()}finally{state=keep}}
 const mtOf=el=>{const b=el&&el.closest&&el.closest("[data-mtdept]");return b?MT.depts.get(b.dataset.mtdept):null};
-async function mtLoadAll(force){
+async function mtLoadAll(force,old=!!force&&agOld()){   /* old＝不管學期全部讀（看上學期的會議資料時按「刷新」、補讀沒讀到的部門，見 agOld） */
   if(!CFG.meeting||MT.loading||(!force&&Date.now()-MT.at<3e5&&MT.depts.size))return;
   if(editing&&[...MT.depts.values()].some(x=>x.dirty))return;   /* 改到一半不要被覆蓋 */
   MT.loading=true;renderMeet();
-  const cc=cloudCfg(),tok=ghToken(),old=!!force&&agOld();
+  const cc=cloudCfg(),tok=ghToken();
   await Promise.all((window.BOARD_DEPTS||[]).filter(d=>d.id!==CFG.deptId).map(async d=>{
     let data=null,sha=null,err="",fsr=null;
     if(deptSourceOf(d.id)==="firestore"){try{const r=await storeDeptFull(d.id,force,old);data=r.data;fsr={src:r.src,orig:r.orig}}catch(e){fsReadErr("讀部門 "+d.id,e);err=STORE_XERR(e)}}   /* 02D D-b：已切到新資料庫的部門讀 Firestore；src／orig 留著給 firestore 模式的會議編輯寫回。force（按「刷新」）＝不用這台裝置的快取、一定重讀（2026-12-15：部門剛更新，秘書處按刷新還是舊的） */
@@ -28,7 +28,7 @@ async function mtLoadAll(force){
     if(data)data=normalize(data);
     MT.depts.set(d.id,{id:d.id,name:d.name,data,base:data&&JSON.parse(JSON.stringify(data)),sha,err,dirty:false,fs:fsr});
   }));
-  MT.own=old?await storeAll().catch(()=>null):null;
+  MT.own=old?!force&&MT.own||await storeAll().catch(()=>null):null;
   MT.loading=false;MT.at=Date.now();render();
 }
 /* 會長室的授權：會長室資料的 meetGrant.date 是今天才算開放（過了那天自動失效） */
@@ -292,7 +292,7 @@ function agItems(){
    哪一輪：跟每週報告的紅點同一個算法（weekly.js 的 weekDue）——會議日期往前最近的週五起算七天，日期落在裡面的最新一份（週五到週日提前生成、歸在下週一的，與週一到會議前補交的都算）。
    沒交的部門不放舊週報：紙上那一段寫紅字、左邊膠囊照舊亮紅。秘書手動打的文字不會被蓋掉；文字跟最新週報不一樣（改過，或部門重新生成）先問要不要換。只動文件上的文字，不改部門資料。 */
 const agCycle=date=>addDays(date,-((pd(date).getDay()-WEEK_DUE_DAY+7)%7));
-/* 正在看的會議資料比現行畫面讀的還早（上學期的日期，term.js）：按「刷新」時各部門不管學期全部讀，才找得到那一輪的週報（mtLoadAll） */
+/* 正在看的會議資料比現行畫面讀的還早（上學期的日期，term.js）：按「刷新」、補讀沒讀到的部門（agReady）時不管學期全部讀，才找得到那一輪的週報（mtLoadAll） */
 const agOld=()=>fsMode()&&!!AG.doc&&agCycle(AG.doc.date)<Term.cut();
 /* 這一輪部門還沒有週報（部門編輯者這週還沒存過東西，自動週報沒建起來）、但有要報告的卡片或完成事項：用部門自己的資料當場排一份同格式的週報
    （weekly.js 的 weeklyText，跟部門的「每週報告」同一個產生器），所以每個部門在紙上都是「（一）完成事項，（二）週例行政工作回報、說明、編號」，
@@ -347,7 +347,7 @@ const agMissMsg=(miss,what)=>`讀不到${miss.join("、")}的資料，現在${wh
 /* 整份拿出去之前（存到雲端、存成 PDF、複製文字）：各部門還在讀就等它讀完（讀完 mtLoadAll 會重畫、帶入週報），上次沒讀到的再讀一次；回傳還是讀不到的部門 */
 async function agReady(){
   for(const t=Date.now();MT.loading&&Date.now()-t<6e4;)await new Promise(r=>setTimeout(r,80));   /* 最多等一分鐘，還沒好就當成讀不到 */
-  if(agMiss().length){MT.at=0;await mtLoadAll()}
+  if(agMiss().length){MT.at=0;await mtLoadAll(false,agOld())}
   return agMiss();
 }
 /* 存成 PDF、複製文字要等的時候：有部門讀不到就問要不要照樣做（只影響自己拿到的這一份；存到雲端會蓋掉完整的檔，所以那邊直接不傳）。

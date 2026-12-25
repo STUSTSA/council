@@ -4,11 +4,12 @@
       編輯者直接呼叫也寫不進去（規則）；之後存部門設定（文件清單）不會把勾的洗掉。
    2. 開學第一天（2027-02-22）：多留前一週。開學後（2027-03-10）：現行畫面只剩還沒完成的、這學期的、勾了保留的（連同時間標記），讀的份數變少；存一張舊的未完成卡片，時間標記不會不見。
    3. 學期資料：沒登入也看得到、只能看；搜尋；打開一項（登入才有時間）；部長「放回原本的畫面」「收回學期資料」；看板搜尋最後一列帶著字過去。
-   4. 備份、工作報告仍然有上學期的；秘書處翻到上學期的會議按「刷新」找得到那一輪的週報、會議名稱不變。
+   4. 備份、工作報告仍然有上學期的；秘書處翻到上學期的會議按「刷新」找得到那一輪的週報、會議名稱不變；有部門沒讀到，整份拿出去之前補讀也找得到。
    5. 總管理員改開學日：填錯擋下來；往後改＝全部回到現行畫面；部長寫不進去（規則）。資料一份都沒少。
    6. 提示：開學前 14 天內問部長、開學後告訴編輯者，每台裝置一次；活動專案頁不分學期。
    7. 兩台裝置同時各保留一項：兩項都在。
    8. 登入的人讀不到時間事件：缺索引＝退回全部讀、時間都在；其他原因＝整份失敗，不會放一份缺時間的進畫面（存檔會把時間弄丟）。
+   9. 讀過的存在這台裝置時（正式網站的樣子，fs-cache.js）：活動部的部門頁、活動專案頁來回改同一張卡片，開學前、開學後兩頁都是最新的、存得進去；學期資料也跟著；沒改的不多讀。
    執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/trm2.js" */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
 const {createRequire}=require('module');
@@ -57,12 +58,12 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
     card(d,'rights','d2','停車場公告',{done:'2026-12-18T10:00',text:'張貼在<b>一樓</b>公佈欄',issue:'i1',order:4}),
     week(d,'rights','w1','2026-10-05','權益部\n（一）完成事項\n1. 開學典禮攤位'),week(d,'rights','w2','2026-12-21','權益部\n（一）完成事項\n1. 停車場公告'),
     card(d,'pr','p1','公關上學期的卡片',{done:'2026-11-05T10:00'}),card(d,'pr','p2','公關還沒完成的',{}),
-    issue(d,'x1','校慶專案',{dept:'events',end:'2027-05-30'}),card(d,'events','x2','校慶上學期完成的',{done:'2026-11-20T10:00',issue:'x1'}),
+    issue(d,'x1','校慶專案',{dept:'events',end:'2027-05-30'}),card(d,'events','x2','校慶上學期完成的',{done:'2026-11-20T10:00',issue:'x1',order:1}),card(d,'events','x3','校慶還沒完成的',{issue:'x1',order:2}),
   ]));
 
   const b=await chromium.launch(),errs=[];
   const cfg=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/firebase: \{[^}]*\}/,`firebase: { apiKey: "demo-key", authDomain: "", projectId: "${PROJECT}", appId: "", emulator: { host: "${h}", port: ${pt}, auth: "http://${AEMU}", terms: true } }`);
-  /* now＝畫面上的現在；o：url、w、h、touch、real（不當成自動化瀏覽器，提示才會跳）、bad（window.__bad(條件數) 可以讓時間事件那個查詢失敗） */
+  /* now＝畫面上的現在；o：url、w、h、touch、real（不當成自動化瀏覽器，提示才會跳）、cache（讀過的存在這台裝置）、bad（window.__bad(條件數) 可以讓時間事件那個查詢失敗） */
   const open=async(now,o={})=>{
     const ctx=await b.newContext({viewport:{width:o.w||1366,height:o.h||850},hasTouch:!!o.touch,isMobile:!!o.touch,serviceWorkers:'block',timezoneId:'Asia/Taipei'});
     await ctx.addInitScript(at=>{const R=Date,off=at-R.now();class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off)}static now(){return R.now()+off}}window.Date=D},Date.parse(now+':00+08:00'));
@@ -71,7 +72,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
     await ctx.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop()),'utf8')}));
     await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
     if(o.bad)await ctx.route(`${BASE}/core/js/store-firestore.js*`,r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(ROOT,'core/js/store-firestore.js'),'utf8').replace('q = (c, ...w) => many(','q = (c, ...w) => c === "events" && window.__bad && window.__bad(w.length) || many(')}));
-    await ctx.route(`${BASE}/dept/config.js*`,r=>r.fulfill({contentType:'text/javascript',body:cfg}));
+    await ctx.route(`${BASE}/dept/config.js*`,r=>r.fulfill({contentType:'text/javascript',body:o.cache?cfg.replace('terms: true','terms: true, cache: true'):cfg}));
     const p=await ctx.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>errs.push(e.message));p.ready=()=>p.waitForFunction(()=>typeof storeFsBase!=='undefined'&&storeFsBase&&document.querySelector('#events'));
     await p.goto(`${BASE}/index.html?${o.url||'d=rights'}`);await p.ready();return p};
   /* 登入並給角色；重新載入後等角色讀到 */
@@ -161,6 +162,10 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   eq(await names(boss),kept,'匯出之後現行畫面還是只有這學期');
   eq(await sec.evaluate(async()=>{const T=d=>agTitle({date:d,title:'行政會議'});AG.doc=agDraftOf('2026-12-22');await mtLoadAll();const a=agWeekOf('rights','2026-12-22');await mtLoadAll(true);const w=agWeekOf('rights','2026-12-22');AG.doc=agDraftOf('2027-03-09');await mtLoadAll(true);
     return [!!a,!!w&&/停車場公告/.test(w.text),T('2026-12-22'),T('2027-03-09'),MT.depts.get('pr').data.events.map(e=>e.id).join()]}),[false,true,'第十六次行政會議','第三次行政會議','p2'],'秘書處：上學期的會議按「刷新」找得到週報、名稱照那個學期算；平常各部門只讀這學期的');
+  eq(await sec.evaluate(async()=>{const F=BoardFirestore,real=F.loadDept,all=[];AG.doc=agDraftOf('2026-12-22');
+    F.loadDept=(c,id,...a)=>id==='rights'?Promise.reject(Object.assign(new Error('test'),{code:'unavailable'})):real(c,id,...a);await mtLoadAll(true);const miss=agMiss();
+    F.loadDept=(c,id,force,x)=>{all.push(!!x);return real(c,id,force,x)};const left=await agReady(),w=agWeekOf('rights','2026-12-22');F.loadDept=real;AG.doc=agDraftOf('2027-03-09');await mtLoadAll(true);
+    return [miss,left,!!w&&/停車場公告/.test(w.text),all.every(x=>x)]}),[['權益部'],[],true,true],'秘書處：有部門沒讀到，存 PDF、複製、存到雲端之前補讀，上學期的週報照樣找得到');
 
   /* ---- 5. 總管理員改開學日（手機寬度） ---- */
   await sup.evaluate(()=>{termDays()});await sup.waitForSelector('#dlg input[name="next"]',{state:'attached'});
@@ -194,6 +199,28 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   eq(await bad.evaluate(async()=>{const no=code=>Promise.reject(Object.assign(new Error('test'),{code}));
     window.__bad=n=>n&&no('failed-precondition');const r=await storeFsLoad(true);window.__bad=()=>no('unavailable');
     return [r.src.from,r.data.events.flatMap(e=>e.times.map(x=>x.id)).sort().join(),await storeFsLoad(true).then(()=>'讀到了',e=>e.code)]}),['','t1,t2','unavailable'],'時間事件讀不到：缺索引退回全部讀、其他原因整份失敗');
+
+  /* ---- 9. 讀過的存在這台裝置：部門頁、活動專案頁、學期資料來回改 ---- */
+  const trip=async(now,when)=>{
+    const p=await open(now,{url:'d=events',cache:true});await login(p,'boss',{super:true});
+    p.go=async url=>{await p.goto(`${BASE}/index.html?${url}`);await p.ready();await p.waitForFunction(()=>acct.ready&&acct.user&&fsWriter())};
+    p.put=(id,v)=>p.evaluate(([id,v])=>{state.events.find(e=>e.id===id).name=v;return fsPersist('改名稱')},[id,v]);
+    const got=[],want=[];let last=(await read('cards/events__x3')).title;
+    for(const url of ['d=events&proj=x1','d=events','d=events&proj=x1','d=events']){
+      const next=`${when}改的第 ${got.length+1} 次`;await p.go(url);
+      got.push([await p.evaluate(()=>state.events.find(e=>e.id==='x3').name),await p.put('x3',next)]);want.push([last,true]);last=next;
+    }
+    eq(got,want,`${when}：部門頁、活動專案頁來回改同一張，每次看到的都是最新的、都存得進去`);
+    await p.go('d=events');eq(await p.evaluate(()=>[state.events.find(e=>e.id==='x3').name,BoardFirestore.stats.docs]),[last,0],`${when}：存完重新打開用這台裝置上存的，不再讀一次`);
+    return p};
+  await (await trip(PRE,'開學前')).context().close();
+  const far=await trip(POST,'開學後'),past=async()=>{await terms(far);const v=await row(far,'done|x2').locator('.trm-t').innerText();await far.evaluate(()=>closeSettings());return v};
+  const v0=await past();await far.go('d=events&proj=x1');await far.put('x2','專案頁改過的');await far.go('d=events');
+  eq([v0,await past()],['校慶上學期完成的','專案頁改過的'],'在活動專案頁改上學期的卡片：學期資料看到的是新的');
+  await terms(far);await row(far,'done|x2').locator('.trm-b').click();await row(far,'done|x2').locator('[data-tdback]').click();
+  await far.waitForFunction(()=>state.events.some(e=>e.id==='x2'));await far.evaluate(()=>closeSettings());await far.put('x2','部門頁改過的');
+  eq(await past(),'部門頁改過的','放回原本的畫面後改名，沒有重新整理就再打開學期資料：也是新的');
+  eq(await far.evaluate(async()=>{const F=BoardFirestore,L=(id,force)=>F.loadDept(CFG.firebase,id,force);await L('president');await L('pr',true);const h=F.stats.hits;await L('president');return F.stats.hits-h}),1,'一個部門重讀，別的部門存著的不受影響（代號開頭一樣的也是）');
 
   ok(!errs.length,'沒有頁面錯誤'+(errs.length?'：'+errs.slice(0,3).join(' | '):''));
   console.log(fails?`${fails} 項失敗`:'全部通過');
