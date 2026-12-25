@@ -15,7 +15,7 @@ const tdPick=()=>tdOn()&&fsAdmin()&&Term.next()?Term.now():null;   /* 這學期�
 const tdName=t=>`${t.y} ${t.s==="up"?"上":"下"}學期`;
 const termSec=()=>tdPick()||tdPast().length?setSec(setRow("terms","cap","學期資料")):"";   /* 設定清單那一列（account.js 的 acctSettingsInner） */
 const termLinkHTML=()=>{const t=tdPast()[0];return t?`<button type="button" class="ghost" data-term-open>${ico("cap")}看 ${esc(tdName(t))}</button>`:""};
-const termFindHTML=q=>tdPast().length?`<section class="dr-sec" data-key="terms"><div class="dr-list"><button type="button" class="dr-item" data-term-open="${esc(q)}">${ico("cap","solo")}<b>在學期資料找「${esc(q)}」</b>${SR_CHEV}</button></div></section>`:"";
+const termFindHTML=q=>{const t=tdPast()[0];return t?`<section class="dr-sec" data-key="terms"><div class="dr-list"><button type="button" class="dr-item" data-term-open="${esc(q)}">${ico("cap","solo")}<b>在 ${esc(tdName(t))}找「${esc(q)}」</b>${SR_CHEV}</button></div></section>`:""};
 
 /* ---------- 資料 ---------- */
 /* 一份部門資料裡完成的東西：k＝done 卡片／issue 結案的議題／week 每週報告，d＝完成日（報告日期），t＝名稱，o＝那一筆。

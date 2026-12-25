@@ -37,7 +37,7 @@ async function deptLists(d, dept, from) {
       q("cards", from ? where("state", "==", "open") : where("state", "in", ["open", "done"])),
       from ? q("cards", where("state", "==", "done"), where("doneAt", ">=", dayTs(from)), orderBy("doneAt", "desc")) : [],
       q("weeks", ...(from ? [where("date", ">=", from), orderBy("date", "desc")] : [])),
-      q("events", ...(from ? [where("start", ">=", dayTs(from)), orderBy("start")] : [])).catch(() => null),   /* 06：時間事件（行事曆）要登入才讀得到；讀不到（null）時卡片沒有時間、看板其餘照常 */
+      q("events", ...(from ? [where("start", ">=", dayTs(from)), orderBy("start")] : [])).catch(e => { if (e.code !== "permission-denied") throw e;return null; }),   /* 06：時間事件（行事曆）要登入才讀得到；沒登入（null）時卡片沒有時間、看板其餘照常。其他原因讀不到就整份失敗：放一份缺時間的進畫面，改卡片存檔時那些時間會不見 */
     ]);
     return { from, cards: open.concat(done), weeks, events, orig };
   } catch (e) {

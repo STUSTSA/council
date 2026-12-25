@@ -8,6 +8,7 @@
    5. 總管理員改開學日：填錯擋下來；往後改＝全部回到現行畫面；部長寫不進去（規則）。資料一份都沒少。
    6. 提示：開學前 14 天內問部長、開學後告訴編輯者，每台裝置一次；活動專案頁不分學期。
    7. 兩台裝置同時各保留一項：兩項都在。
+   8. 登入的人讀不到時間事件：缺索引＝退回全部讀、時間都在；其他原因＝整份失敗，不會放一份缺時間的進畫面（存檔會把時間弄丟）。
    執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/trm2.js" */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
 const {createRequire}=require('module');
@@ -61,7 +62,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
 
   const b=await chromium.launch(),errs=[];
   const cfg=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/firebase: \{[^}]*\}/,`firebase: { apiKey: "demo-key", authDomain: "", projectId: "${PROJECT}", appId: "", emulator: { host: "${h}", port: ${pt}, auth: "http://${AEMU}", terms: true } }`);
-  /* now＝畫面上的現在；o：url、w、h、touch、real（不當成自動化瀏覽器，提示才會跳） */
+  /* now＝畫面上的現在；o：url、w、h、touch、real（不當成自動化瀏覽器，提示才會跳）、bad（window.__bad(條件數) 可以讓時間事件那個查詢失敗） */
   const open=async(now,o={})=>{
     const ctx=await b.newContext({viewport:{width:o.w||1366,height:o.h||850},hasTouch:!!o.touch,isMobile:!!o.touch,serviceWorkers:'block',timezoneId:'Asia/Taipei'});
     await ctx.addInitScript(at=>{const R=Date,off=at-R.now();class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off)}static now(){return R.now()+off}}window.Date=D},Date.parse(now+':00+08:00'));
@@ -69,6 +70,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
     await ctx.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop()),'utf8')}));
     await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
+    if(o.bad)await ctx.route(`${BASE}/core/js/store-firestore.js*`,r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(ROOT,'core/js/store-firestore.js'),'utf8').replace('q = (c, ...w) => many(','q = (c, ...w) => c === "events" && window.__bad && window.__bad(w.length) || many(')}));
     await ctx.route(`${BASE}/dept/config.js*`,r=>r.fulfill({contentType:'text/javascript',body:cfg}));
     const p=await ctx.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>errs.push(e.message));p.ready=()=>p.waitForFunction(()=>typeof storeFsBase!=='undefined'&&storeFsBase&&document.querySelector('#events'));
     await p.goto(`${BASE}/index.html?${o.url||'d=rights'}`);await p.ready();return p};
@@ -186,6 +188,12 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   /* ---- 7. 兩台裝置同時改 ---- */
   await Promise.all([[boss,'d2'],[sup,'d3']].map(([p,ref])=>p.evaluate(ref=>storeWriteGet().then(w=>w.setKeep(CFG.firebase,'rights',[{kind:'done',ref,on:true}])),ref)));
   const both=await follows('rights');ok(['d2','d3'].every(x=>both.includes('rights/done/rights__'+x)),'兩台裝置同時各保留一項：兩項都在');
+
+  /* ---- 8. 時間事件讀不到 ---- */
+  const bad=await open(POST,{bad:true});await login(bad,'chief');
+  eq(await bad.evaluate(async()=>{const no=code=>Promise.reject(Object.assign(new Error('test'),{code}));
+    window.__bad=n=>n&&no('failed-precondition');const r=await storeFsLoad(true);window.__bad=()=>no('unavailable');
+    return [r.src.from,r.data.events.flatMap(e=>e.times.map(x=>x.id)).sort().join(),await storeFsLoad(true).then(()=>'讀到了',e=>e.code)]}),['','t1,t2','unavailable'],'時間事件讀不到：缺索引退回全部讀、其他原因整份失敗');
 
   ok(!errs.length,'沒有頁面錯誤'+(errs.length?'：'+errs.slice(0,3).join(' | '):''));
   console.log(fails?`${fails} 項失敗`:'全部通過');
