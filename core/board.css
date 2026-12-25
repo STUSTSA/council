@@ -3011,12 +3011,12 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 
 /* ===== 行政會議資料（meeting.js 的 renderAgenda；2026-11-23 第四版：白紙文件預覽＋左右工具，跟工作報告預覽同一個感覺） =====
    「會議」分頁只有「會議資料」「點名」兩個區塊（2026-12-06 起沒有「會議記錄」入口）：會議資料是入口卡（.ag-entry／.ag-peek，一張白紙縮圖），點了打開自己一頁（#agOv，外殼樣式跟工作報告預覽 .rpt-ov 同一條規則），頁裡有文件預覽與左右工具、下面是會議報告事項與各部門週報（.ag-more）。
-   頁首列：「複製文字」「存到雲端」「儲存」「關閉」。三欄（.ag-wrap）：左 .ag-left（切換會議、加入部門報告）、中 .ag-right（目前選到那一段的編輯）、右 .ag-paper（白紙，配色變數跟工作報告的白紙同一組，見「工作報告」段）；
+   頁首列：「存成 PDF」「複製文字」「存到雲端」「儲存」「關閉」。三欄（.ag-wrap）：左 .ag-left（切換會議、加入部門報告）、中 .ag-right（目前選到那一段的編輯）、右 .ag-paper（白紙，配色變數跟工作報告的白紙同一組，見「工作報告」段）；
    編輯頁排版照 DievE 畫的：最左窄欄（.ag-left：會議與部門膠囊）、中間編輯（.ag-right 裡的 .ag-rb：文字備註、卡片編輯）、最右白紙預覽（.ag-center／.ag-paper）；三欄各自捲動，高度跟視窗。
    （2026-12-08 DievE：文件應該在最右方預覽、編輯移到中間——shell.js 裡 .ag-right 排在 .ag-center 前面，格線照順序放；class 名稱沿用舊的位置名，沒改，免得動到程式與測試。）
    右邊兩塊平常 1:5，點哪一塊哪一塊放大（#agRight 的 data-focus，flex-grow 過渡）。要改的地方（.md-e）平常看起來就是文字，滑過淡底色提示、點了就地變輸入框（.md-in），點別處／Enter／Esc 收回。
    手機（1000px 以下）：單欄，左欄收成一列可展開的標題（.ag-tg，grid-template-rows 0fr↔1fr 展開），白紙在中間、編輯在白紙下面（用 order 排，跟 shell.js 的順序無關），不放大縮小。 */
-#agDrive[hidden]{display:none}   /* 還沒設定雲端硬碟時藏起來（.icon 的 display 會蓋過 hidden 屬性） */
+#agDrive[hidden]{display:none}   /* 不是 Google 登入的模式、會議記錄沒有這顆（.icon 的 display 會蓋過 hidden 屬性） */
 .ag-entry .panel-head{margin-bottom:10px}
 #agOv[data-mode="agenda"] .ag-cardbox,#agOv[data-mode="minutes"] :is(#agPull,#agPdf){display:none}   /* 會議資料（合併議程）只有一塊右欄；會議記錄才有卡片編輯 */
 /* 入口（2026-12-07 DievE 從四版挑 A；第三版：一張紙就好、排版接近參考圖的名片那塊、配色不要激進；第四版：線太複雜、再更簡單一點）：
@@ -3255,6 +3255,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
   .ag-left{order:1}.ag-center{order:2;overflow:visible;padding:0}.ag-right{order:3;padding-top:0}
   .ag-tools{overflow:visible;padding:10px 12px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--hair);-webkit-mask-image:none;mask-image:none}
   .ag-dp,.ag-pres{min-height:40px}   /* 手指點的高度 */
+  .ag-lk{padding-block:10px}
   .ag-tx{min-height:260px}
   .ag-tg{display:flex;min-height:28px}
   .ag-tools:not(.is-open) .ag-tb{grid-template-rows:0fr}
@@ -3268,8 +3269,8 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
   .ag-scroll{padding-top:10px;-webkit-mask-image:linear-gradient(transparent,#000 10px);mask-image:linear-gradient(transparent,#000 10px)}   /* 捲上去的字在分隔線下面淡出，不是被一刀切掉 */
 }
 @media (max-width:640px){
-  #agOv .anim-ctl{flex:1 1 100%;flex-wrap:nowrap;gap:6px}   /* 手機：頁首按鈕自己一整列、平分寬度，不換行也不超出右邊（不同手機字型寬度不同，2026-12-07） */
-  #agOv .anim-ctl>button{flex:1 1 0;min-width:0;padding-inline:2px}
+  #agOv .anim-ctl{flex:1 1 100%;flex-wrap:nowrap;gap:6px}   /* 手機：頁首按鈕自己一整列，不換行也不超出右邊（不同手機字型寬度不同，2026-12-07）；五顆（多了「存到雲端」），寬度照字數、剩下的平分，字才不會貼到框（2026-12-25） */
+  #agOv .anim-ctl>button{flex:1 1 auto;min-width:0;padding-inline:2px}
 }
 .md-sec{position:relative;margin:0 0 calc(14 * var(--pt))}
 .md-sec::before{content:"";position:absolute;left:calc(-17.5 * var(--pt));top:0;bottom:0;width:3px;border-radius:2px;background:var(--ink);opacity:0;transition:opacity var(--mo-base) var(--mo-out)}   /* 右邊工具現在對著哪一段 */
@@ -3284,18 +3285,22 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .md-ph{color:var(--muted)}
 .md-lab{display:block;margin:10px 0 2px;font-size:12px;color:var(--muted);letter-spacing:.06em}
 .md-in{width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.7;color:var(--ink)}
-.ag-st{flex:none;margin:12px 0 0;font-size:12.5px}
+/* 最下面一列：左＝存進系統的狀態（#agSt）、右＝雲端的狀態（#agDs：是不是最新、「開啟」「換資料夾」；drive.js 的 agCloudSt），放不下就換行 */
+.ag-foot{flex:none;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 24px;margin:12px 0 0}
+.ag-st{margin:0;font-size:12.5px}
+.ag-ds:not([hidden]),.ag-lks{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
+.ag-lk{min-height:0;padding:4px 0;border:0;background:none;color:var(--ink);font-size:inherit;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
 /* 列印（存成 PDF，meeting.js 的 agPrint）：只印白紙，A4；左右工具、頁首按鈕都不印。封面一頁、目錄一頁、內文接著排；選到那一段的標示與「加上…」的提示字不印，沒交的紅字照印。
    紙張邊界上 64pt、左右 42pt、下 56pt（2026-12-07 第六版），跟螢幕上的紙一樣。頁首、頁碼、標誌放在邊界框裡，每一頁都有：
    內容有會議名稱、日期，所以 @page 的邊界框由 meeting.js 的 agPageCss 產生（<style id="agPageCss">），這裡只放紙張大小與邊界。紙張與 html／body 的列印設定跟「工作報告」段共用 */
 @page agenda{size:A4;margin:64pt 42pt 56pt 42pt}
 @media print{
   body.ag-open{overflow:visible}
-  body.ag-open>:not(#agOv),#agOv>.anim-top,.ag-left,.ag-right,.ag-st,.ag-hd,.ag-ft,.ag-paper .md-ph,.md-hint,.md-sec::before,.ag-tadd,.ag-tag.dsh,.ag-cv-f .te-cx,.ag-tag .ico,.ag-tpop{display:none}
+  body.ag-open>:not(#agOv),#agOv>.anim-top,.ag-left,.ag-right,.ag-foot,.ag-hd,.ag-ft,.ag-paper .md-ph,.md-hint,.md-sec::before,.ag-tadd,.ag-tag.dsh,.ag-cv-f .te-cx,.ag-tag .ico,.ag-tpop{display:none}
   .ag-cv-f .te-pl,.ag-tag,.ag-cv-f .sg{padding:0;border:0;background:none;box-shadow:none;color:inherit}   /* 封面的時間、地點、主席：只印文字 */
   :root:has(body.ag-open){color-scheme:light}   /* 紙張邊界是瀏覽器照 color-scheme 畫的：深色主題也要白（2026-12-15，DievE：深色主題存出來的 PDF 四周是深色；工作報告同一招，見「列印：只印報告」） */
   body.ag-open #agOv{position:static;display:block;padding:0;background:#fff}   /* 例外：白紙（列印） */
-  .ag-scroll{display:block;overflow:visible;padding:0}
+  .ag-scroll{display:block;overflow:visible;padding:0;-webkit-mask-image:none;mask-image:none}   /* 手機版捲動用的上緣淡出不印（A4 寬算手機寬）：留著的話整份文件會變成遮罩圖層、每個字畫兩次（2026-12-25） */
   .ag-wrap{display:block;margin:0}
   .ag-center{overflow:visible;padding:0}
   .ag-paper{page:agenda;display:block;width:auto;max-width:none;margin:0;container-type:normal;--pt:1pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
