@@ -252,8 +252,9 @@ const Cal=(()=>{
   const shift=(d,how)=>{const dir=d>C.d0?1:-1;C.d0=d;C.mon=ymOf(d);paint(how===undefined?dir:how);load()};
 
   /* ---------- 新增、修改 ---------- */
-  /* 預設的開始：那天第一個沒有別的事的整點（今天＝下一個整點起，其他天＝10 點起） */
-  const freeHr=d=>{const c=[["u:"+me(),calOf("u:"+me())]],h0=d===today()?Math.min(23,new Date().getHours()+1):10;for(let h=h0;h<H1;h++)if(!busyNames(c,`${d} ${hr(h)}`,`${d} ${hr(h+1)}`).length)return hr(h);return hr(h0)};
+  /* 預設的開始：那天第一個沒有別的事的整點（今天＝下一個整點起、最晚 22 點，結束才不會跨到明天；其他天＝10 點起）。
+     沒指定哪一天時從今天起；晚上九點以後今天已經沒有整格的時段，改從明天 */
+  const freeHr=d=>{const c=[["u:"+me(),calOf("u:"+me())]],h0=d===today()?Math.min(H1,new Date().getHours()+1):10;for(let h=h0;h<H1;h++)if(!busyNames(c,`${d} ${hr(h)}`,`${d} ${hr(h+1)}`).length)return hr(h);return hr(h0)},dayFrom=()=>new Date().getHours()<H1-1?today():addDays(today(),1);
   /* 標題下面跟著時間變的紅字（撞到什麼事、誰沒空）：只提醒、不擋；text() 回空字串＝不出現 */
   function noteBind(f,text){const n=document.createElement("p");n.className="dlg-note cy-bz";n.setAttribute("aria-live","polite");f.querySelector(".sec-h").after(n);
     const show=()=>{n.textContent=text();n.hidden=!n.textContent};f.querySelectorAll("input").forEach(x=>x.addEventListener("change",show));show()}
@@ -270,7 +271,7 @@ const Cal=(()=>{
   async function edit(i,day){
     if(!F)return;const isMy=i&&i.k==="my",isD=i&&i.k==="dept",ds=edits();
     if(!i&&!DB.on&&!ds.length)return deadNow();
-    const d=day||(C.d0>today()?C.d0:today()),t=freeHr(d),[ed,et]=i?[i.e,i.t1]:segEnd(d,t),own=mine(),who=[...(DB.on?[["me","我自己"]]:[]),...(own.length?own:ds).map(x=>[x,dn(x)])];
+    const d=day||(C.d0>today()?C.d0:dayFrom()),t=freeHr(d),[ed,et]=i?[i.e,i.t1]:segEnd(d,t),own=mine(),who=[...(DB.on?[["me","我自己"]]:[]),...(own.length?own:ds).map(x=>[x,dn(x)])];
     const fs=[...(!i&&who.length>1?[{name:"who",label:"誰的行程",type:"pick",value:C.lastWho&&who.some(w=>w[0]===C.lastWho)?C.lastWho:who[0][0],options:who}]:[]),
       {name:"title",label:"名稱",value:i?(isD?i.r.title:i.title):""},
       {type:"when",label:"時間",parts:[{kind:"date",name:"sd",value:i?i.s:d,label:"日期"},{kind:"time",name:"st",value:i?i.t0:t,label:"開始"},"–",{kind:"date",name:"ed",value:ed,label:"結束日期",cls:"ts-ed"},{kind:"time",name:"et",value:et,label:"結束",clear:true}],checks:[["all","整天",i&&!i.t0],["multi","好幾天",ed!==(i?i.s:d)]]},

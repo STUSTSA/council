@@ -170,6 +170,10 @@ const OLD=[['match /personalTimes/','match /x1/'],['match /freeBusy/','match /x2
   await A.click(`[data-cynew="${D1}"]`);await dlg(A);ok(await A.inputValue('#dlgForm [name=st]')==='11:00'&&await A.evaluate(()=>document.querySelector('#dlgForm .cy-bz').hidden),'新增：10 點已經有事，預設 11 點開始');
   await A.evaluate(()=>{const x=document.querySelector('#dlgForm [name=st]');tsSet(x.closest('.ts-f'),'10:00');x.dispatchEvent(new Event('change',{bubbles:true}))});ok(/這時候有「斷線時寫的」/.test(await A.textContent('#dlgForm .cy-bz')),'選到已經有事的時間：寫出是哪一件');
   await A.goBack();await shut(A);await sleep(200);ok(await A.evaluate(()=>!!document.getElementById('hmCal')&&history.state.hmLayer==='cal'),'視窗開著按返回：只關視窗，日曆還在');
+  /* 深夜新增：不預設成跨到明天的「好幾天」 */
+  const dft=async(h,sel)=>{await A.evaluate(h=>{Date.prototype.getHours=()=>h},h);await A.click(sel);await dlg(A);const r=await A.evaluate(()=>[...['sd','st','ed','et'].map(n=>document.querySelector(`#dlgForm [name=${n}]`).value),document.querySelector('#dlgForm [name=multi]').checked].join(' '));await A.click('#dlg [data-act=cancel]');await shut(A);return r};
+  await A.evaluate(()=>{window.__gh=Date.prototype.getHours});const n1=await dft(22,'.cy-add'),n2=await dft(23,`[data-cynew="${day(0)}"]`),n3=await dft(15,'.cy-add');await A.evaluate(()=>{Date.prototype.getHours=__gh});
+  ok(n1.startsWith(D1)&&n1.endsWith('false')&&n2===`${day(0)} 22:00 ${day(0)} 23:00 false`&&n3.startsWith(day(0))&&n3.endsWith('false'),`晚上十點後按新增＝明天；點今天＝22～23 點，不跨日；下午＝今天（${n1}｜${n2}｜${n3}）`);
   await A.goBack();await A.waitForFunction(()=>!document.getElementById('hmCal'));ok(true,'再按一次返回：關掉日曆');
   /* 全會只看一個部門；搜尋不受影響 */
   await B.click('.cy-seg [data-k=all]');ok(await has(B,D2,'法規討論'),'全會：全部部門的時間');await B.click('[data-cydep=events]');await until(async()=>!(await its(B)).some(x=>x.includes('權益部')));ok(!(await its(B)).some(x=>/權益部/.test(x)),'全會按「活動部」：別的部門收起來');
