@@ -62,7 +62,7 @@ const GRAB=()=>{
     await p.evaluate(()=>{const c=document.querySelector('#events .cp');c&&c.click()});await W(1300);await scan(p,'卡片',tag);
     await close(p);await p.evaluate(()=>{const b=document.querySelector('#evDetail [data-lcback]');b&&b.click()});await W(900);
     await p.click('#notiBtn').catch(()=>{});await W(1500);await scan(p,'通知頁',tag);await close(p);await W(600);
-    await p.click('#tabbar .tab[data-tab="cal"]').catch(()=>{});await W(1500);await scan(p,'行事曆分頁',tag);await p.click('#tabbar .tab[data-tab="live"]').catch(()=>{});await W(900);
+    await p.click('#tabbar .tab[data-tab="cal"]').catch(()=>{});await W(1500);await scan(p,'未來一週',tag);await p.click('#tabbar .tab[data-tab="live"]').catch(()=>{});await W(900);
     await p.click('#setBtn').catch(()=>{});await W(1300);await scan(p,'設定頁',tag);await close(p);
     await p.click('#tabbar .tab[data-tab="progress"]').catch(()=>{});await W(1400);await scan(p,'進度頁',tag);
     /* 綠底 --ok 上的字（--ok-ink：今天膠囊、狀態「進行中」「完成」、已複製）、學生會黃上的字（--st-go-ink）：十三組主題都 ≥ 4.5:1 */

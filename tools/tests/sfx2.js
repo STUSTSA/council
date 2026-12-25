@@ -46,30 +46,30 @@ const sound=async(p,sel,ms=220)=>{const a=(await st(p)).starts;await p.click(sel
     await ctx.addInitScript(STUB);const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));await p.goto(U+'home.html');await p.waitForTimeout(3300);return p};
   const p=await mk();
   /* 1 */
-  ok(await sound(p,'#hmPub'),'1. 第一次點擊（全會行事曆）有聲');
+  ok(await sound(p,'#hmCalBtn'),'1. 第一次點擊（日曆）有聲');
   let s=await st(p);ok(s.made===1&&s.state==='running','1. 只建立一個 context、狀態 running：'+JSON.stringify(s));
   await p.keyboard.press('Escape');await p.waitForTimeout(500);
   /* 2：模擬從部門返回＋系統暫停 */
   await p.evaluate(()=>{window.__ac.list[0].set('interrupted');window.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:true}))});await p.waitForTimeout(100);
-  ok(await sound(p,'#hmPub',300),'2. 返回主頁（pageshow persisted、context 被暫停）後第一下點擊有聲');
+  ok(await sound(p,'#hmCalBtn',300),'2. 返回主頁（pageshow persisted、context 被暫停）後第一下點擊有聲');
   s=await st(p);ok(s.made===1,'2. 沒有為了還原頁面重建 context：'+JSON.stringify(s));
   await p.keyboard.press('Escape');await p.waitForTimeout(500);
   /* 3：背景再回前景 */
   await p.evaluate(()=>{const c=window.__ac.list[0];c.set('suspended');Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));
     setTimeout(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'))},300)});await p.waitForTimeout(600);
-  ok(await sound(p,'#hmPub',300),'3. 背景再回前景後點擊有聲');
+  ok(await sound(p,'#hmCalBtn',300),'3. 背景再回前景後點擊有聲');
   await p.keyboard.press('Escape');await p.waitForTimeout(500);
   /* 4：連續點 30 次 */
   let miss=0;const a0=(await st(p)).starts;
-  for(let i=0;i<30;i++){const a=(await st(p)).starts;await p.click('#hmPub');await p.waitForTimeout(90);if((await st(p)).starts===a)miss++;await p.keyboard.press('Escape');await p.waitForTimeout(380);}
+  for(let i=0;i<30;i++){const a=(await st(p)).starts;await p.click('#hmCalBtn');await p.waitForTimeout(90);if((await st(p)).starts===a)miss++;await p.keyboard.press('Escape');await p.waitForTimeout(380);}
   s=await st(p);ok(miss===0&&s.made===1,`4. 連續 30 次開關：每次有聲（缺席 ${miss} 次）、context 沒有增加（${s.made}）`);
   /* 6：卡死 */
   await p.evaluate(()=>{window.__ac.mode='hang';window.__ac.list[0].set('suspended')});
-  for(let i=0;i<40;i++){await p.click('#hmPub').catch(()=>{});await p.waitForTimeout(30);await p.keyboard.press('Escape');await p.waitForTimeout(30)}
+  for(let i=0;i<40;i++){await p.click('#hmCalBtn').catch(()=>{});await p.waitForTimeout(30);await p.keyboard.press('Escape');await p.waitForTimeout(30)}
   s=await st(p);ok(s.errs===0&&s.live<=6,`6. resume 卡死連點 40 次：沒有丟 context 上限例外（${s.errs}）、同時開著 ${s.live} 個、共建立 ${s.made} 個`);
   await p.waitForTimeout(2200);await p.evaluate(()=>{window.__ac.mode='ok'});
-  await p.click('#hmPub').catch(()=>{});await p.waitForTimeout(400);await p.keyboard.press('Escape');await p.waitForTimeout(500);
-  ok(await sound(p,'#hmPub',400),'6. 卡死恢復後（重建）點擊又有聲');
+  await p.click('#hmCalBtn').catch(()=>{});await p.waitForTimeout(400);await p.keyboard.press('Escape');await p.waitForTimeout(500);
+  ok(await sound(p,'#hmCalBtn',400),'6. 卡死恢復後（重建）點擊又有聲');
   s=await st(p);ok(s.live<=2&&s.state==='running',`6. 恢復後只留一個在跑：${JSON.stringify(s)}`);
   ok(p.errs.length===0,'主頁沒有 JS 錯誤：'+p.errs.join('|'));
   /* 5：進部門再返回（真實換頁） */
@@ -81,11 +81,11 @@ const sound=async(p,sel,ms=220)=>{const a=(await st(p)).starts;await p.click(sel
   let ok5=false;for(const sel of ['#tabbar .tab:nth-child(2)','#tabbar .tab']){const a=(await st(q)).starts;await q.click(sel).catch(()=>{});await q.waitForTimeout(300);if((await st(q)).starts>a){ok5=true;break}}
   ok(ok5,'5. 進部門（index.html）後點分頁有聲');
   await q.goBack();await q.waitForTimeout(2500);
-  ok(await sound(q,'#hmPub',400),'5. 瀏覽器返回回到主頁後點擊有聲：'+JSON.stringify(await st(q)));
+  ok(await sound(q,'#hmCalBtn',400),'5. 瀏覽器返回回到主頁後點擊有聲：'+JSON.stringify(await st(q)));
   await q.keyboard.press('Escape');await q.waitForTimeout(500);
-  ok(await sound(q,'#hmPub',400),'5. 返回後再點一次還是有聲');
+  ok(await sound(q,'#hmCalBtn',400),'5. 返回後再點一次還是有聲');
   /* 7 */
-  const w=await mk();await w.click('#hmPub');await w.waitForTimeout(300);await w.keyboard.press('Escape');await w.waitForTimeout(3300);
+  const w=await mk();await w.click('#hmCalBtn');await w.waitForTimeout(300);await w.keyboard.press('Escape');await w.waitForTimeout(3300);
   await w.evaluate(()=>window.__ac.list[0].set('suspended'));await w.mouse.move(195,400);
   let a=(await st(w)).starts;await w.mouse.wheel(0,120);await w.waitForTimeout(500);
   ok((await st(w)).starts>a,'7. context 被暫停後，只靠滾輪（不點）也能喚醒、有聲：'+JSON.stringify(await st(w)));
@@ -93,10 +93,10 @@ const sound=async(p,sel,ms=220)=>{const a=(await st(p)).starts;await p.click(sel
   s=await st(w);ok(s.made===1&&s.errs===0,'7. 連續滾輪 25 格沒有重建、沒有例外：'+JSON.stringify(s));
   await w.evaluate(()=>{window.__ac.list[0].deadOut=true});await w.waitForTimeout(1000);
   await w.mouse.wheel(0,120);await w.waitForTimeout(1000);await w.mouse.wheel(0,120);await w.waitForTimeout(1000);
-  await w.click('#hmPub');await w.waitForTimeout(400);await w.keyboard.press('Escape');await w.waitForTimeout(500);
-  ok(await sound(w,'#hmPub',400)&&(await st(w)).made===2,'7. 輸出裝置死掉（running 但 currentTime 不走）：重建一個新的後點擊有聲：'+JSON.stringify(await st(w)));
+  await w.click('#hmCalBtn');await w.waitForTimeout(400);await w.keyboard.press('Escape');await w.waitForTimeout(500);
+  ok(await sound(w,'#hmCalBtn',400)&&(await st(w)).made===2,'7. 輸出裝置死掉（running 但 currentTime 不走）：重建一個新的後點擊有聲：'+JSON.stringify(await st(w)));
   /* 8 */
-  const r=await mk({off:true});await r.click('#hmPub').catch(()=>{});await r.waitForTimeout(400);
+  const r=await mk({off:true});await r.click('#hmCalBtn').catch(()=>{});await r.waitForTimeout(400);
   ok((await st(r)).made===0,'8. 音效關閉：沒有建立 context');
   /* 9：還沒操作過就滾滾輪（電腦） */
   const mkD=async(o={})=>{const ctx=await b.newContext({viewport:{width:1366,height:768},serviceWorkers:'block'});
@@ -115,7 +115,7 @@ const sound=async(p,sel,ms=220)=>{const a=(await st(p)).starts;await p.click(sel
   await d2.waitForTimeout(2300);
   s=await st(d2);ok(s.made===1&&s.starts===0&&s.errs===0&&d2.errs.length===0,'9. 瀏覽器不放行：只試一次、不出聲、不出錯：'+JSON.stringify(s));
   await d2.evaluate(()=>{window.__ac.mode='ok'});
-  ok(await sound(d2,'#hmPub',400),'9. 不放行之後第一次點擊有聲');
+  ok(await sound(d2,'#hmCalBtn',400),'9. 不放行之後第一次點擊有聲');
   s=await st(d2);ok(s.made===1&&s.state==='running','9. 點擊喚醒的是同一個 context（沒有重建）：'+JSON.stringify(s));
   await d2.keyboard.press('Escape');await d2.waitForTimeout(500);a=(await st(d2)).starts;await d2.mouse.move(650,430);await d2.mouse.wheel(0,-120);await d2.waitForTimeout(400);
   ok((await st(d2)).starts>a,'9. 之後滾輪有聲');

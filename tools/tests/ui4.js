@@ -3,7 +3,7 @@
    1. 標題列：首頁鍵（連到 home.html、五邊形房子沒有門）、部門標誌、英文小標 STUDENT RIGHTS、部門名；登入後有眼睛鈕、通知鈕；通知鈕的數字＝逾期數
    2. 唯讀檢視（眼睛鈕）：出現「唯讀」標籤，新增圓鈕、通知鈕、設定鍵消失、沒有編輯鈕；再按一次回來。看板被鎖（沒有權限）：唯讀標籤、沒有眼睛鈕與通知鈕
    3. 換分頁、進出設定與通知：標題列是同一個節點
-   4. 搜尋：輸入後內容換成分區結果（即時回報、完成紀錄、議題），點結果打開那一項；Esc、×、換分頁清掉；會長室的「會長室」分頁沒有搜尋列
+   4. 搜尋：輸入後內容換成分區結果（即時回報、完成紀錄、議題），點結果打開那一項；Esc、×、換分頁清掉；通知頁沒有搜尋列
    5. 工具列：412 寬在底部置中、離底 14、寬＝畫面寬減 24（最寬 480）、鏡片 56×30、設定鍵 62；1300 寬在左側距左 14、垂直置中、鏡片 50×44、只有圖示
    6. 新增圓鈕：只在即時回報分頁、沒有搜尋、沒有卡片打開時出現；點了新增一張；舊的「+ 新增即時回報」小字不在清單裡
    7. 圖示：按下工具列與標題列的圖示有動作（getAnimations）；沒有 title 屬性
@@ -158,11 +158,11 @@ const vis=(p,sel)=>p.evaluate(s=>{const e=document.querySelector(s);return !!e&&
     ok(mx.off>0.5&&mx.off<=4.01,`拖過左端：整條列偏移最多 4px（${mx.off.toFixed(2)}）`);
     await c2.b.close()}
 
-  /* 會長室：即時回報有搜尋列，行事曆分頁沒有（同一個位置換成搜尋事件；2026-12-13 起會長室沒有自己的頁） */
+  /* 會長室：即時回報、未來一週都有搜尋列（2026-12-25 起搜尋事件那一條拿掉，找時間在主頁的日曆），通知頁沒有 */
   {const q=await (async()=>{c.q='?d=president';const x=await mk(412,860,'light',true);c.q='';return x})();
     const a=await vis(q,'#dSearch');await q.evaluate(()=>setSection('cal',{instant:true}));await q.waitForTimeout(400);const bb=await vis(q,'#dSearch');
     const en=await q.evaluate(()=>$('#dhEn').textContent);
-    ok(a&&!bb&&en==='PRESIDENT',`會長室：即時回報有搜尋列、行事曆分頁沒有（${a} ${bb}），英文小標 ${en}`);
+    ok(a&&bb&&en==='PRESIDENT',`會長室：即時回報、未來一週都有搜尋列（${a} ${bb}），英文小標 ${en}`);
     await q.context().close()}
   {c.q='?d=fruit';const q=await mk(412,860,'light',true);c.q='';
     ok(await q.evaluate(()=>$('#dhEn').textContent===''&&$('#dhEn').hidden&&$('#dhName').textContent==='水果部'),'對照表上沒有的部門（水果部）：不放英文小標');

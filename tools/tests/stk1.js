@@ -1,9 +1,9 @@
 /* stk1：工具列長按浮出的選項（2026-12-13，DievE：「放棄智慧堆疊的呈現」；取代 2026-12-06 的翻面換套組；nav.js 的 tbMenu、config.js 的 EXT_SECS、follow.js 的 FAVV）。
-   1. 一般部門（權益部）：四格（即時回報、完成紀錄、進度、行事曆），沒有一格有選項；長按不浮出東西、照舊換頁
+   1. 一般部門（權益部）：四格（即時回報、完成紀錄、進度、未來一週），沒有一格有選項；長按不浮出東西、照舊換頁
    2. 秘書處手機：長按「完成紀錄」浮出「會議資料」「點名」（role=menu）；選了到那一頁、鏡片停在完成紀錄；放開那一下不算點完成紀錄；點背景收起、焦點回到那一格
    3. 秘書處鍵盤：完成紀錄上按往右鍵（桌面直立列；手機橫排是往上鍵）打開、上下鍵移動、Enter 選、Esc 收起；桌面選單在那一格右邊
    4. 會長室：四格，前三格長按浮出「自己」「收藏」（menuitemradio）；選收藏＝那一區換成收藏（標題、自己才用的面板藏起來、+ 圓鈕不出現）；選自己回來；
-      預約審核在行事曆分頁左欄；舊網址 ?tab=book、?tab=fav、?tab=ext 照樣開得了；行事曆那一格沒有選項
+      自己的頁只有點名；舊網址 ?tab=book、?tab=fav、?tab=ext 照樣開得了；未來一週那一格沒有選項（2026-12-25：會長預約的審核頁拿掉，約時間在主頁的日曆）
    5. 沒有 console 錯誤
    node stk1.js [截圖資料夾] */
 const c=require('./common');c.serveDept=true;const out=process.argv[2];
@@ -19,7 +19,7 @@ const menu=p=>p.evaluate(()=>{const m=document.getElementById('tbMenu');if(!m||m
 const pick=async(p,t)=>{await p.evaluate(t=>[...document.querySelectorAll('#tbMenu .tbm-opt')].find(o=>o.textContent.trim()===t).click(),t);await p.waitForTimeout(800)};
 /* 1 一般部門 */
 {const p=await open('rights',390,844,true);
- ok(await tabs(p)==='live,done,progress,cal','權益部：四格（即時回報、完成紀錄、進度、行事曆）');
+ ok(await tabs(p)==='live,done,progress,cal','權益部：四格（即時回報、完成紀錄、進度、未來一週）');
  ok(await p.evaluate(()=>!document.querySelector('#tabbar .tab[aria-haspopup]')),'權益部：沒有一格有選項');
  await hold(p,'done');ok(!(await menu(p))&&await p.evaluate(()=>curSec)==='done','權益部：長按完成紀錄不浮出選項，照舊到完成紀錄');
  ok(p.errs.length===0,'權益部沒有錯誤 '+p.errs.join('|'));await p.close()}
@@ -62,9 +62,9 @@ const pick=async(p,t)=>{await p.evaluate(t=>[...document.querySelectorAll('#tbMe
  ok(p.errs.length===0,'秘書處桌面沒有錯誤 '+p.errs.join('|'));await p.close()}
 /* 4 會長室 */
 {const p=await open('president',390,844,true);
- ok(await tabs(p)==='live,done,progress,cal','會長室：四格（即時回報、完成紀錄、進度、行事曆）');
- ok(await p.evaluate(()=>['live','done','progress'].every(k=>document.querySelector(`#tabbar .tab[data-tab=${k}]`).getAttribute('aria-haspopup')==='menu')&&!document.querySelector('#tabbar .tab[data-tab=cal]').hasAttribute('aria-haspopup')),'前三格有選項，行事曆沒有');
- ok(await p.evaluate(()=>!!document.querySelector('#calPage .calp-l #bkPanel')&&[...document.querySelectorAll('.sgroup-x')].map(g=>g.dataset.sec).join()==='attend'),'預約審核在行事曆分頁左欄；自己的頁只有點名（2026-12-15）');
+ ok(await tabs(p)==='live,done,progress,cal','會長室：四格（即時回報、完成紀錄、進度、未來一週）');
+ ok(await p.evaluate(()=>['live','done','progress'].every(k=>document.querySelector(`#tabbar .tab[data-tab=${k}]`).getAttribute('aria-haspopup')==='menu')&&!document.querySelector('#tabbar .tab[data-tab=cal]').hasAttribute('aria-haspopup')),'前三格有選項，未來一週沒有');
+ ok(await p.evaluate(()=>[...document.querySelectorAll('.sgroup-x')].map(g=>g.dataset.sec).join()==='attend'),'自己的頁只有點名（2026-12-15）');
  await hold(p,'live');const m=await menu(p);
  ok(m&&m.items.join()==='自己,收藏'&&m.roles.every(r=>r==='menuitemradio')&&m.checked.join()==='true,false','長按即時回報：「自己」「收藏」，自己勾著');
  await pick(p,'自己');await hold(p,'done');{const d=await menu(p);ok(d&&d.items.join()==='自己,收藏,點名','長按完成紀錄：多一項「點名」（2026-12-15）');}await pick(p,'點名');
@@ -85,6 +85,4 @@ const pick=async(p,t)=>{await p.evaluate(t=>[...document.querySelectorAll('#tbMe
 for(const [q,want] of [['&tab=book','cal'],['&tab=fav','live'],['&tab=ext','cal']]){const p=await open('president',390,844,true,q);
  ok(await p.evaluate(()=>curSec)===want,`會長室舊網址 ${q}：到 ${want}`);ok(p.errs.length===0,'沒有錯誤 '+p.errs.join('|'));await p.close()}
 {const p=await open('secretariat',390,844,true,'&tab=ext');ok(await p.evaluate(()=>curSec)==='agenda','秘書處舊網址 ?tab=ext：到第一個自己的頁（會議資料）');await p.close()}
-{const fs=require('fs');const src=fs.readFileSync(__dirname+'/../../core/js/home.js','utf8')+fs.readFileSync(__dirname+'/../../core/js/booking.js','utf8');
- ok(!/tab=ext|tab=book/.test(src)&&/tab=cal&cal=pres/.test(src),'首頁與預約卡的連結改成行事曆分頁')}
 await b.close();console.log(bad?'FAILED '+bad:'ALL OK');process.exit(bad?1:0)})();

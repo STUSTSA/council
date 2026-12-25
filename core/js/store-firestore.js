@@ -9,9 +9,9 @@ import { doc, getDoc, getDocs, collection, collectionGroup, query, where, orderB
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const plain = v => window.StoreMap.plain(v);                 /* Timestamp → {__ts}（store-map.js） */
-/* 讀取量（2026-11-23，Spark 每日 5 萬次）：部門資料、版本歷史、行事曆事件讀過就存在這台裝置（fs-cache.js），
+/* 讀取量（2026-11-23，Spark 每日 5 萬次）：部門資料、版本歷史讀過就存在這台裝置（fs-cache.js），
    在期限內重新整理、進出部門都不再連線讀。寫入之後與寫入前的衝突檢查傳 force＝一定重讀。stats.docs＝這個分頁實際讀了幾份文件（量測用）。 */
-const TTL_PRES = 2 * 60e3, /* 會長室含「開放秘書處會議編輯」的授權，要比較即時 */ TTL_DEPT = 10 * 60e3, TTL_HIST = 5 * 60e3, TTL_EVENTS = 10 * 60e3;
+const TTL_PRES = 2 * 60e3, /* 會長室含「開放秘書處會議編輯」的授權，要比較即時 */ TTL_DEPT = 10 * 60e3, TTL_HIST = 5 * 60e3;
 const uidOf = cfg => (fb(cfg).auth.currentUser || {}).uid || "anon";
 const T = Timestamp;
 const one = async (ref, o) => { const s = await getDoc(ref); stats.docs += 1; if (!s.exists()) return null; if (o) o[s.id] = s.data(); return { id: s.id, ...plain(s.data()) }; };
@@ -32,7 +32,7 @@ async function loadDeptNet(cfg, dept) {
     many(query(collection(d, "issues"), by()), orig.issues),
     many(query(collection(d, "weeks"), by()), orig.weeks),
     many(query(collection(d, "labels"), by()), orig.labels),
-    many(query(collection(d, "events"), by()), orig.events).catch(() => []),   /* 06：時間事件（行事曆）要登入才讀得到；沒登入時卡片沒有時間、看板其餘照常 */
+    many(query(collection(d, "events"), by()), orig.events).catch(() => []),   /* 06：時間事件要登入才讀得到；沒登入時卡片沒有時間、看板其餘照常 */
     many(query(collection(d, "legacyIdentities"), by())).catch(() => []),   /* 06：舊身分（歷史卡片負責人的名字）要登入才讀得到；沒登入時負責人不顯示（team.js staffName） */
     /* 秘書處的會議紀錄（2026-11-20）：只有秘書處與總管理員讀得到；其他人讀不到就當成沒有（不影響看板） */
     dept === "secretariat" ? many(collection(d, "meetingMinutes")).catch(() => null) : null,
@@ -86,29 +86,16 @@ async function auditSince(cfg, since) {
   });
 }
 
-/* ui-06：行事曆「活動」「會議」與主頁的全會行事曆：scope 是 all-activity／all-meeting 的時間事件（索引 Q13：scope＋start）。
-   讀取量：只讀 [from, to) 開始的那幾筆（呼叫端給一個月份前後的範圍，讀過的留在記憶體）；只讀不寫。回傳 {id, ...時間值換成 __ts}。
-   06：行事曆（時間事件）要登入才讀（DievE 2026-11-20 決定）：沒登入直接回 permission-denied，畫面顯示「登入後才看得到」（notify.js）。
-   沒有 scope＋visibility＋start 的複合索引，所以用總覽／全會行事曆（未登入）已經有的索引 Q2（visibility＋start），scope 在這裡篩 */
-async function eventsByScope(cfg, scope, from, to, o = {}) {
+/* 某個部門的議題（2026-11-24）：主頁的專案卡片、日曆的活動專案（活動部的專案＝issues 裡 deptId 是 events 的那幾筆）。只讀這一個集合，不讀整個部門；
+   議題本來就對外公開，沒登入也讀。期限短（2 分鐘），剛建立的專案回主頁很快就看得到 */
+async function issuesOf(cfg, dept) {
   await authReady(cfg);
-  const { db, auth } = fb(cfg);
-  if (!auth.currentUser) throw Object.assign(new Error("login required"), { code: "permission-denied" });
-  const range = [where("start", ">=", Timestamp.fromMillis(from)), where("start", "<", Timestamp.fromMillis(to)), orderBy("start")];
-  return cached(`${auth.currentUser.uid}|scope|${scope}|${from}|${to}`, TTL_EVENTS, () => many(query(collection(db, "events"), where("scope", "==", scope), ...range)), T);
-}
-/* 行事曆「活動」的活動專案（2026-11-24）：活動部的專案＝issues 裡 deptId 是 events 的那幾筆（名稱、起訖）。只讀這一個集合，不讀整個部門。
-   跟行事曆其他內容一樣要登入才讀；期限短（2 分鐘），剛建立的專案回主頁很快就看得到 */
-async function issuesOf(cfg, dept, o = {}) {   /* o.open＝主頁的專案卡片：議題本來就對外公開，沒登入也讀；行事曆不帶（行事曆要登入） */
-  await authReady(cfg);
-  const { db, auth } = fb(cfg);
-  if (!auth.currentUser && !o.open) throw Object.assign(new Error("login required"), { code: "permission-denied" });
-  return cached(`${uidOf(cfg)}|issues|${dept}`, TTL_PRES, () => many(query(collection(db, "issues"), where("deptId", "==", dept))), T);
+  return cached(`${uidOf(cfg)}|issues|${dept}`, TTL_PRES, () => many(query(collection(fb(cfg).db, "issues"), where("deptId", "==", dept))), T);
 }
 /* 登出、換帳號：這台裝置上存的讀取結果全部清掉（不留給下一個人） */
 const clearCache = async () => { await drop(""); return wipePersistence(); };   /* 回傳 true＝連 Firestore 的離線快取也清了（連線已終止，呼叫端要重新載入頁面） */
-/* 設定的「強制刷新」：這個登入身分在這台裝置上存的讀取結果全部作廢（別的部門、行事曆、名單下次用到時才重讀；目前的部門由呼叫端立刻強制重讀） */
+/* 設定的「強制刷新」：這個登入身分在這台裝置上存的讀取結果全部作廢（別的部門、名單下次用到時才重讀；目前的部門由呼叫端立刻強制重讀） */
 const dropCache = () => drop("");
 
-window.BoardFirestore = { loadDept, versionsSince, versionsPage, checkedBefore, auditSince, eventsByScope, issuesOf, clearCache, dropCache, stats };
+window.BoardFirestore = { loadDept, versionsSince, versionsPage, checkedBefore, auditSince, issuesOf, clearCache, dropCache, stats };
 dispatchEvent(new Event("board-firestore-ready"));

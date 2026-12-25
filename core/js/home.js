@@ -1,14 +1,15 @@
 /* 核心｜主頁（home.html；DESIGN-next 第六節「主頁」、第五節「整頁過場」「彈簧與回彈」「部門標誌」）
-   主頁只有：左上橫式學生會標誌、時間、設定、部門色塊、下排。工具列、通知、逾期數字都要進部門才看得到。
+   主頁只有：左上橫式學生會標誌、時間、日曆、設定、部門色塊、下排。工具列、通知、逾期數字都要進部門才看得到。
    - 桌面（641px 以上）：一排橫向色塊，焦點那塊放大，整列共用一個焦點框（.hm-ring）滑到新的那張；滾輪、方向鍵、點擊切換；點焦點那張＝進部門。
    - 手機（640px 以下）：錢包式卡片堆（見下面 WAL）。
    - 色塊內容：英文小標、部門名、部門標誌（dept/icons/dept-代號.svg 放進頁面裡，零件才能動；被選到時小人做一次動作，board.css「部門標誌」段）、
      進行中的即時回報張數（進主頁時讀一次，見 hmCounts）。
-   - 下排：全會行事曆圓鈕、「預約會長」膠囊鈕（進你的部門看板、打開行事曆的會長室模式（沒記到部門時到會長室頁））、個人常用連結（只存這台裝置的 localStorage「stustsa-links」）、「+」編輯（見「下排」那一段）。
+   - 右上角「日曆」（2026-12-25，DievE：「日曆功能完全獨立出來放在主頁右上角」）：打開整層的日曆（cal.js；取代下排的全會行事曆與預約會長），鈕上的數字＝等我回覆的邀約。
+   - 下排：個人常用連結（只存這台裝置的 localStorage「stustsa-links」）、「+」編輯（見「下排」那一段）。
    - 「部門／專案」切換（2026-11-24，上排中間的分段切換 #hmSeg）：專案＝活動部「專案」分頁裡的專案，分三區：進行中、已結案（最近 6 個）、最後一張「管理專案」（資料是活動部的議題，對外公開、沒登入也讀；
      切到「專案」才讀、讀過 2 分鐘內不重讀）。專案卡片跟部門色塊是同一個元件（桌面一排、手機卡片堆、同一套焦點與進場動作），
      內容換成：目前階段＋倒數（小字）、專案名稱、開始日期（大數字，有結束日的後面接小字）、活動部替這個專案挑的圖示（議題的 icon，放在部門標誌的位置；沒挑就不放）；點焦點那張＝進這個專案自己的專案頁（index.html?d=events&proj=ID，config.js 的 PROJ_ID）；從專案頁回來停在「專案」這一排。
-   這個檔不依賴看板的 state、store、登入（主頁只載入 config、util、morph、anim、icons，與行事曆用的 store、follow、notify）。 */
+   這個檔不依賴看板的 state、store、登入（主頁只載入 config、util、morph、anim、icons，與日曆用的 store、dialog、cal）。 */
 (()=>{
   const D=[...(window.BOARD_DEPTS||[])].sort((a,b)=>(b.id==="president")-(a.id==="president")||(b.id==="secretariat")-(a.id==="secretariat"));   /* 會長室、秘書處排最前面，其他照設定檔 */
   const PHONE=matchMedia("(max-width:640px)"),$id=id=>document.getElementById(id);
@@ -29,6 +30,7 @@
 
   /* ---------- 左上的學生會標誌、時間、設定鈕 ---------- */
   $id("hmMe").innerHTML=suLogoH("hm-su");
+  $id("hmCalBtn").innerHTML=ico("calendar","solo")+`<span>日曆</span><b class="hm-cn num" id="hmCalN" hidden></b>`;
   $id("hmSet").innerHTML=ico("sliders","solo");   /* 設定（2026-12-13 起帳號、使用說明、安裝、外觀都在這裡；圖示跟看板工具列的設定鍵同一個） */
   const clock=$id("hmClock");let clockT=0;
   function tick(){const d=new Date();clock.textContent=`${pad(d.getHours())}:${pad(d.getMinutes())}`;clearTimeout(clockT);if(!document.hidden)clockT=setTimeout(tick,60050-d.getSeconds()*1000-d.getMilliseconds())}
@@ -126,7 +128,7 @@
   function pjLoad(){
     if(PJ.st==="loading"||PJ.st==="ok"&&Date.now()-PJ.at<12e4)return;
     const had=PJ.st==="ok";PJ.st=had?"ok":"loading";
-    const p=PJ_DEPT.source==="firestore"?storeDeptIssues("events",{open:true}):fetch(PJ_DEPT.path,{cache:"no-cache"}).then(r=>r.ok?r.json():Promise.reject(new Error("http"))).then(j=>j.issues);
+    const p=PJ_DEPT.source==="firestore"?storeDeptIssues("events"):fetch(PJ_DEPT.path,{cache:"no-cache"}).then(r=>r.ok?r.json():Promise.reject(new Error("http"))).then(j=>j.issues);
     Promise.resolve(p).then(is=>{PJ.items=pjItems(is);PJ.st="ok";PJ.at=Date.now()},e=>{if(!had){PJ.st="err";console.warn("主頁專案讀取失敗",e)}})
       .then(()=>{if(H.view!=="proj"||H.busy)return;L=PJ.items;H.i=Math.max(0,Math.min(L.length-1,H.i));paint()});
   }
@@ -246,7 +248,7 @@
     if(document.documentElement.classList.contains("pfx-arrive"))hmCollapse();
   });
 
-  /* ---------- 下排：全會行事曆圓鈕、個人常用連結（DESIGN-next 第六節「下排」，ui-08） ----------
+  /* ---------- 下排：個人常用連結（DESIGN-next 第六節「下排」，ui-08） ----------
      連結只存在這台裝置這個瀏覽器：localStorage「stustsa-links」＝[{u:網址, n:名稱}]（最多 LK_MAX 個；名稱可空＝顯示網域；最長 LK_NAME 字）。
      不存進帳號、不上傳，別的裝置、別的瀏覽器、別人都看不到。讀不到、壞掉、不是 http(s) 的一律略過（當成沒有）；localStorage 不能用時照樣能加，只是不會記住。
      網址只收 http(s)（沒寫通訊協定＝https；javascript:、data: 等其他協定不收）；名稱與網址進畫面一律經過 esc，打開用新分頁、不帶 opener 與 referrer。
@@ -287,7 +289,6 @@
     LK.list=nx;return true;
   }
   const LK={list:lkRead(),ed:false},DKN=new Map(),dk=$id("hmDk"),dkIn=$id("hmDkIn"),dkBg=[dk.querySelector(".hm-dk-l>span"),dk.querySelector(".hm-dk-r>span")];
-  DKN.set("pub",$id("hmPub"));DKN.set("bk",$id("hmBk"));
   /* 網站圖示：依序試 網站自己的 /favicon.ico → Google 圖示服務（只送 hostname，encodeURIComponent；要 64px）→ 都沒有就留著首字母圓鈕。
      Google 拿不到圖示時回一張 16×16 的預設地球（狀態可能是 404，瀏覽器照樣 load）：要 64 卻回兩邊都不超過 16 的圖＝當成沒有。
      （網站真的只有 16px 圖示、又不放在 /favicon.ico 時也會被當成沒有，顯示首字母；見交接說明一百零五。）
@@ -346,14 +347,13 @@
     let n=DKN.get(k);if(n)return n;
     const x=LK.list.find(l=>l.k===k);
     if(x)n=lkNode(x);
-    else{n=document.createElement(k==="dv"?"i":k==="form"?"span":"button");n.dataset.k=k;
-      if(k==="dv"){n.className="hm-dv";n.setAttribute("aria-hidden","true")}
-      else if(k==="add"){n.type="button";n.className="hm-lkadd";n.setAttribute("aria-label","編輯常用連結");n.innerHTML=ico("plus","solo")}
+    else{n=document.createElement(k==="form"?"span":"button");n.dataset.k=k;
+      if(k==="add"){n.type="button";n.className="hm-lkadd";n.setAttribute("aria-label","編輯常用連結");n.innerHTML=ico("plus","solo")}
       else if(k==="back"){n.type="button";n.className="hm-lkb";n.setAttribute("aria-label","結束編輯");n.innerHTML=ico("back","solo")}
       else{n.className="hm-lkf";n.innerHTML=`<input class="hm-lku" id="hmLkU" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="https://" aria-label="網址"><input class="hm-lkn" id="hmLkN" type="text" autocomplete="off" maxlength="${LK_NAME}" enterkeyhint="done" placeholder="名稱" aria-label="名稱"><button type="button" class="primary hm-lkok">加入</button>`}}
     DKN.set(k,n);return n;
   }
-  const dkKeys=()=>{const full=LK.list.length>=LK_MAX;return ["pub",...(D.some(d=>d.id==="president")?["bk"]:[]),"dv",...LK.list.map(x=>x.k),...(LK.ed?["back",...(full?[]:["form"])]:full?[]:["add"])]};
+  const dkKeys=()=>{const full=LK.list.length>=LK_MAX;return [...LK.list.map(x=>x.k),...(LK.ed?["back",...(full?[]:["form"])]:full?[]:["add"])]};
   /* 畫下排：沿用節點（照代號），只增減有變的；anim＝寬度與位置用動畫滑過去，show＝這一個要捲進可見範圍（手機、編輯中放不下時） */
   function dkPaint(anim,show){
     const keys=dkKeys(),R=anim&&!reduceMotion(),r0=new Map();let w0=0;
@@ -389,7 +389,7 @@
     if(!on){lkSync();const f=DKN.get("form");if(f)f.querySelectorAll("input").forEach(i=>{i.value="";i.removeAttribute("aria-invalid")})}
     dkPaint(true,on?"back":"add");
     if(on){const u=$id("hmLkU");(u||DKN.get("back")).focus({preventScroll:true})}
-    else if(had)(dkIn.contains(DKN.get("add"))?DKN.get("add"):$id("hmPub")).focus({preventScroll:true});
+    else if(had)(dkIn.contains(DKN.get("add"))?DKN.get("add"):dkIn.querySelector(".hm-lkc")).focus({preventScroll:true});   /* 連結滿了沒有「+」：回到第一個連結 */
   }
   function lkAdd(){
     const ui=$id("hmLkU"),ni=$id("hmLkN");if(!ui)return;
@@ -463,72 +463,68 @@
   addEventListener("resize",()=>{tipHide();dkIn.classList.remove("sc");if(dkIn.scrollWidth>dkIn.clientWidth+1)dkIn.classList.add("sc")});
   dkPaint(false);
 
-  /* ---------- 疊層：全會行事曆（下排圓鈕）、設定（設定鈕） ----------
+  /* ---------- 疊層：日曆（日曆鈕）、設定（設定鈕） ----------
      在主頁上蓋一層畫面；打開推一筆瀏覽紀錄，關閉鈕、Esc、系統返回鍵都關掉（關閉鈕與 Esc 走 history.back，由 popstate 真的關）。
-     全會行事曆＝notify.js 的公共版 calMount(host)（全部／活動／會議，沒有今日／明日與逾期），關掉時 calUnmount(host) 拆掉
-     （從 CALS 移除、拆掉分段切換的 LiquidSeg 與它的 resize 監聽、清空 host），整層也拿掉，下次打開重建。
+     日曆＝cal.js 的 Cal.mount(host)：整個畫面、標題列自己畫（有自己的 .hm-ly-x），關掉時 Cal.unmount() 拆掉、整層拿掉，下次打開重建。
+     它在手機的「約時間」第二步會再推一筆 {hmLayer:"cal",sub:1}：返回鍵先回到選人（Cal.back），關閉鈕一次退兩筆。網址 home.html?cal=1＝一開頁就打開日曆（邀約傳給對方的連結、部門頁「未來一週」的「日曆」；從部門頁來的，關掉就回那個部門頁＝LY.ret）。
      設定（2026-12-13 DievE：「總體設定放在主頁選部門那邊」）：上面三列帳號、使用說明、安裝成 App（已經從主畫面打開、在我們的 Android App 裡＝不列），下面外觀（theme.js 的 lookHTML：主題、深淺色、音效），整層留著下次再用。
      三列的內容在看板的設定程式裡（account.js、guide.js、pwa.js）：點了進你的部門看板（還不知道＝權益部）、直接打開那一頁（?set=，app.js、nav.js 的 setShared），看完退回這一層。
      部門看板設定最後一列「帳號與共用設定在主頁」連到 home.html?set=1＝一開頁就打開這一層 */
-  const LYS={},LBL={cal:"全會行事曆",set:"設定"};let LY=null;
+  const LYS={},LBL={cal:"日曆",set:"設定"};let LY=null;
   const SET_ROWS=[["acct","people","帳號"],["push","bell","通知提醒"],["guide","help","使用說明"],["device","download","安裝成 App"]];   /* 通知提醒（2026-12-21）：push.js */
   const setHTML=()=>`<div class="set-list hm-set">${SET_ROWS.filter(([k])=>k!=="device"||!(pwaStandalone()||window.CouncilApp)).map(([k,ic,t])=>`<button type="button" class="set-row" data-hmset="${k}"><span class="sr-ico">${ico(ic,"solo")}</span><b class="sr-t">${t}</b>${SR_CHEV}</button>`).join("")}</div>${lookHTML(true)}`;
   function hmLayerOpen(){return !!LY}
-  /* nopush：瀏覽紀錄已經有這一層（從看板退回來、這一頁重新載入）＝不再推一筆 */
-  function layerOpen(kind,opener,nopush){
+  /* nopush：瀏覽紀錄已經有這一層（從看板退回來、這一頁重新載入）＝不再推一筆；auto：不是在這一頁按出來的＝焦點放在整層，不在關閉鈕畫出框 */
+  function layerOpen(kind,opener,nopush,auto){
     if(LY)return;lkEdit(false);
     let L=LYS[kind];
     if(!L){
-      const el=document.createElement("div");el.className="hm-ly";el.id=kind==="cal"?"hmCal":"hmSetLy";el.hidden=true;
+      const el=document.createElement("div"),cal=kind==="cal";el.className="hm-ly"+(cal?" cy-ly":"");el.id=cal?"hmCal":"hmSetLy";el.hidden=true;el.tabIndex=-1;
       el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",LBL[kind]);
-      el.innerHTML=`<div class="hm-ly-in"><div class="hm-ly-bar"><button type="button" class="hm-round hm-ly-x" aria-label="關閉">${ico("close","solo")}</button></div><div class="hm-ly-body"></div></div>`;
+      el.innerHTML=cal?`<div class="hm-ly-body"></div>`:`<div class="hm-ly-in"><div class="hm-ly-bar"><button type="button" class="hm-round hm-ly-x" aria-label="關閉">${ico("close","solo")}</button></div><div class="hm-ly-body"></div></div>`;
       document.body.append(el);L=LYS[kind]={el,host:el.querySelector(".hm-ly-body")};
-      el.querySelector(".hm-ly-x").addEventListener("click",()=>layerClose());
+      el.addEventListener("click",e=>{if(e.target.closest(".hm-ly-x"))layerClose()});
       el.hidden=false;
-      if(kind==="cal")calMount(L.host);else{L.host.innerHTML=setHTML();lookMount(L.host)}
+      if(cal)Cal.mount(L.host);else{L.host.innerHTML=setHTML();lookMount(L.host)}
     }else L.el.hidden=false;
-    LY={kind,opener,...L};$id("hm").inert=true;Sfx.play("open");
+    LY={kind,opener:auto?null:opener,ret:!!(history.state&&history.state.ret),...L};$id("hm").inert=true;Sfx.play("open");
     if(!nopush)try{history.pushState({hmLayer:kind},"")}catch(_){}
     if(!reduceMotion()){L.el.animate([{opacity:0},{opacity:1}],{duration:MO.base,easing:MO.out});L.el.firstElementChild.animate([{transform:"translateY(28px)"},{transform:"none"}],{duration:MO.layout,easing:"cubic-bezier(.25,1.12,.4,1)"})}
-    L.el.querySelector(".hm-ly-x").focus({preventScroll:true});
+    (auto?L.el:L.el.querySelector(".hm-ly-x")).focus({preventScroll:true});
   }
   /* 關閉：fromPop＝瀏覽紀錄已經退了（popstate）；其他（關閉鈕、Esc）先退一筆，等 popstate 再關。
      返回音在使用者操作的當下響一次（關閉鈕的點擊預設音也是返回，同一個工作裡併成一次）；等到的 popstate 不再響（不管隔多久），系統返回鍵才在 popstate 響 */
   function layerClose(fromPop){
     if(!LY)return;
-    if(!fromPop&&history.state&&history.state.hmLayer){if(LY.bk)return;LY.bk=true;Sfx.play("back");history.back();return}   /* 已經在退了：連按不再多退一筆 */
+    if(!fromPop&&history.state&&history.state.hmLayer){if(LY.bk)return;LY.bk=true;Sfx.play("back");const n=history.state.sub?-2:-1;if(LY.ret)PageFx.leave(()=>history.go(n),true);else history.go(n);return}   /* 已經在退了：連按不再多退一筆 */
     const L=LY;LY=null;$id("hm").inert=false;if(!L.bk)Sfx.play("back");
-    const done=()=>{L.el.hidden=true;if(L.kind==="cal"){calUnmount(L.host);L.el.remove();delete LYS.cal}};
+    const done=()=>{L.el.hidden=true;if(L.kind==="cal"){Cal.unmount();L.el.remove();delete LYS.cal}};
     if(reduceMotion())done();
     else{L.el.animate([{opacity:1},{opacity:0}],{duration:MO.fast,easing:MO.in,fill:"forwards"}).finished.then(a=>{done();},()=>done()).then(()=>L.el.getAnimations().forEach(a=>a.cancel()));
       L.el.firstElementChild.animate([{transform:"none"},{transform:"translateY(16px)"}],{duration:MO.fast,easing:MO.in})}
     if(L.opener)L.opener.focus({preventScroll:true});
   }
-  addEventListener("popstate",()=>{if(LY)layerClose(true)});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&LY){e.preventDefault();layerClose()}});   /* 行事曆的月份選單開著時，它自己在捕獲階段先關選單（notify.js） */
-  $id("hmPub").innerHTML=ico("calendar","solo");
-  $id("hmBk").innerHTML=ico("clock","solo")+"<span>預約會長</span>";
-  $id("hmBk").addEventListener("click",()=>{if(H.busy)return;H.busy=true;lkEdit(false);tipHide();Sfx.play("enter");hmWarm();   /* 直接進你的部門看板、打開行事曆的會長室模式：下排先退場再換頁，不做色塊放大（焦點不一定在會長室） */
-    let mine="";try{mine=localStorage.getItem("stustsa-mydept")||""}catch(_){}
-    const to=D.some(d=>d.id===mine)?mine:"president";   /* 你的部門看板的行事曆「會長室」模式；還不知道你的部門時到會長室看板（同一個模式，下面接預約審核） */
-    try{sessionStorage.setItem("hm-dept",to)}catch(_){}
-    const go=()=>{location.href=`index.html?d=${to}&tab=cal&cal=pres`};
-    if(reduceMotion()){go();return}dockMove(false);setTimeout(go,MO.base)});
-  $id("hmPub").addEventListener("click",e=>layerOpen("cal",e.currentTarget));
+  addEventListener("popstate",()=>{if(!LY)return;
+    if(LY.fw){LY.fw=false;if(history.state&&history.state.hmLayer===LY.kind)return}
+    const dg=document.querySelector("dialog[open]");if(dg&&!LY.bk){LY.fw=true;if(!Busy.n)dg.close("cancel");history.forward();return}   /* 視窗開著時按返回：先關視窗（正在儲存就等它），這一層留著、瀏覽紀錄走回原來那一筆 */
+    if(!LY.bk&&history.state&&history.state.hmLayer===LY.kind){if(LY.kind==="cal")Cal.back();return}layerClose(true)});   /* 還停在這一層的紀錄上（日曆的第二步退回來、新手引導從日曆上面收掉）＝不關 */
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&LY&&!e.isComposing&&!document.querySelector("dialog[open]")){e.preventDefault();layerClose()}});   /* 對話視窗開著時 Esc 是關它，不關這一層；注音選字中的 Esc 給輸入法 */
+  $id("hmCalBtn").addEventListener("click",e=>layerOpen("cal",e.currentTarget));
   $id("hmSet").addEventListener("click",e=>layerOpen("set",e.currentTarget));
   /* 設定層的三列：進你的部門看板、直接打開那一頁（換頁照一般進部門，不做色塊放大） */
   document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest("[data-hmset]");if(!r||H.busy)return;H.busy=true;Sfx.play("enter");hmWarm();
     let mine="";try{mine=localStorage.getItem("stustsa-mydept")||""}catch(_){}
     const to=D.some(d=>d.id===mine)?mine:"rights";
     PageFx.leave(`index.html?d=${encodeURIComponent(to)}&set=${r.dataset.hmset}`)});
-  addEventListener("pageshow",e=>{if(e.persisted)H.busy=false});   /* 從看板退回來（瀏覽器留著這一頁）：可以再點 */
-  /* 一開頁：網址帶 ?set=1（部門設定的「帳號與共用設定在主頁」）＝打開設定層；瀏覽紀錄停在設定層（從看板退回來但這一頁重新載入了）＝照樣打開、不再推一筆 */
-  {let q=false;try{const u=new URL(location.href);q=u.searchParams.get("set")==="1";if(q){u.searchParams.delete("set");history.replaceState(history.state,"",u.pathname+u.search+u.hash)}}catch(_){}
-    const st=history.state&&history.state.hmLayer;
-    if(st==="set")layerOpen("set",$id("hmSet"),true);else if(q)layerOpen("set",$id("hmSet"))}
+  addEventListener("pageshow",e=>{if(!e.persisted)return;H.busy=false;if(LY)LY.bk=false});   /* 從看板退回來（瀏覽器留著這一頁）：可以再點 */
+  /* 一開頁：網址帶 ?set=1（部門設定的「帳號與共用設定在主頁」）、?cal=1（部門頁的「日曆」、邀約的連結）＝打開那一層；瀏覽紀錄停在那一層（從看板退回來但這一頁重新載入了）＝照樣打開、不再推一筆 */
+  {const K={set:"hmSet",cal:"hmCalBtn"};let q="";try{const u=new URL(location.href);q=Object.keys(K).find(k=>u.searchParams.get(k)==="1")||"";if(q){u.searchParams.delete(q);history.replaceState(history.state,"",u.pathname+u.search+u.hash)}}catch(_){}
+    const st=history.state&&history.state.hmLayer,ret=q==="cal"&&history.length>1&&/\/(index\.html)?(\?|$)/.test(document.referrer)&&document.referrer.startsWith(location.origin+"/");
+    if(ret&&!st)history.replaceState({hmLayer:q,ret:1},"");   /* 從部門頁來的：這一筆紀錄就是這一層，關掉＝回部門頁 */
+    if(K[st]){if(history.state.sub)history.replaceState({hmLayer:st},"");layerOpen(st,$id(K[st]),true,true)}else if(q)layerOpen(q,$id(K[q]),ret,true)}
 
   paint();hmCounts();
-  setTimeout(()=>(window.requestIdleCallback||setTimeout)(storePreload),2500);   /* 開場與主頁動畫都過了、閒下來才提前下載 Firebase 模組（進部門時才下載會多等好幾趟網路來回；下載一次之後瀏覽器會留著） */
+  setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>{storePreload();Cal.badge()}),2500);   /* 開場與主頁動畫都過了、閒下來才提前下載 Firebase 模組（進部門時才下載會多等好幾趟網路來回；下載一次之後瀏覽器會留著）；登入過的裝置順便查有沒有等我回覆的邀約（cal.js） */
   swReg(D.map(d=>deptLogo(d.id)));   /* 安裝成 App、離線打開：主頁也註冊 Service Worker，並把主頁用到的檔案與九個部門標誌收進離線備份（util.js） */
   if(backToProj())preGone();else if(FROM>=0&&document.documentElement.classList.contains("pfx-arrive"))hmCollapse();else preGone();
   splashOut(null,null,$id("hmMe").querySelector(".su-emb"));   /* 開場播完（字型好了、至少 0.6 秒）才收：兩個小人縮到左上角的標誌上（core/js/splash.js） */

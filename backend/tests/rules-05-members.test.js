@@ -62,10 +62,10 @@ describe('N5-01～N5-05 名單的 role 欄位', () => {
     await put('rights', 'ed2');
     await assertFails(db('nb').doc('deptMembers/rights__ed2').set(ent('rights', 'ed2', { role: 'editor' })));
   });
-  it('N5-05 名單的讀取範圍不變：別部門、沒有角色、未登入都讀不到', async () => {
+  it('N5-05 名單的讀取範圍：核准過的成員（2026-12-25 起不限部門）；沒有角色、未登入都讀不到', async () => {
     await put('rights', 'ed', 'editor');
-    for (const x of [db('evAdm'), db('nb'), anon(t)]) await assertFails(x.collection('deptMembers').where('deptId', '==', 'rights').get());
-    for (const u of ['ed', 'adm', 'boss']) {
+    for (const x of [db('nb'), anon(t)]) await assertFails(x.collection('deptMembers').where('deptId', '==', 'rights').get());
+    for (const u of ['ed', 'adm', 'boss', 'evAdm']) {
       const s = await assertSucceeds(db(u).collection('deptMembers').where('deptId', '==', 'rights').get());
       assert.deepEqual(s.docs.map(d => d.data().role), ['editor']);
     }

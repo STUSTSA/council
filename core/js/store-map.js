@@ -260,6 +260,11 @@
     return { docs, report };
   }
 
+  /* 時間文件（events）→ 畫面上的一筆時間：原本輸入的時間文字（startRaw／endRaw）合格式才用，否則照時間戳記排出來；endRaw 空字串＝沒有結束時間。
+     卡片上的（toState）與在日曆直接加的部門時間（notify.js 的「未來一週」）都用這一個 */
+  const timeOf = (dept, e) => ({ id: oid(dept, e.id), label: e.label, start: isWhen(e.startRaw) ? e.startRaw : fmtTaipei(e.start.__ts, e.allDay),
+    end: e.endRaw === "" || isWhen(e.endRaw) ? e.endRaw : fmtTaipei(e.end.__ts, e.allDay), place: e.place || "", toIssue: !!e.toIssue });
+
   /* ===== 新 → 舊（網頁讀 Firestore 時用；回傳 schemaVersion 13 的部門資料，交給 normalize） =====
      src：{settings, org, grant, cards, issues, weeks, labels, events, legacy}，每份文件是 {id, ...data}，時間值是 {__ts} */
   function toState(dept, src0, base) {
@@ -303,9 +308,7 @@
       return clean({ id: oid(dept, c.id), name: c.title, desc: descOf(blocks), blocks,
         issueId: c.issueId ? oid(dept, c.issueId) : null, staff: arr(c.staff).map(x => fromStaff(dept, x)),
         labels: arr(c.labels).map(x => oid(dept, x)), links: linksIn(c.links), report: !!c.report, reportAt: c.report && c.reportAt ? c.reportAt : undefined,
-        /* 原本輸入的時間文字（startRaw／endRaw）合格式才用，否則照時間戳記排出來；endRaw 空字串＝沒有結束時間 */
-        times: ev.map(e => ({ id: oid(dept, e.id), label: e.label, start: isWhen(e.startRaw) ? e.startRaw : fmtTaipei(e.start.__ts, e.allDay),
-          end: e.endRaw === "" || isWhen(e.endRaw) ? e.endRaw : fmtTaipei(e.end.__ts, e.allDay), place: e.place || "", toIssue: !!e.toIssue })),
+        times: ev.map(e => timeOf(dept, e)),
         createdAt: c.createdAt ? strOf(c.createdAt) : undefined, doneAt: c.state === "done" ? strOf(c.doneAt) : null,
         round: c.round, roundAt: c.roundAt, touched: copy(c.touched), touchedAt: c.touchedAt, fromEv: c.fromEv ? oid(dept, c.fromEv) : undefined });
     });
@@ -380,7 +383,7 @@
   const plain = v => Array.isArray(v) ? v.map(plain) : v && typeof v === "object"
     ? (typeof v.toMillis === "function" ? { __ts: v.toMillis() } : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]))) : v;
 
-  const api = { parseTaipei, fmtTaipei, toDocs, toState, desired, nid, oid, plain, SAFE_ID, BLK_MAX, TXT_MAX, LNK_MAX, descOf, lineOf, blocksOf, blocksFromDesc, fromFsBlocks, tidy, isDay, isWhen };
+  const api = { parseTaipei, fmtTaipei, toDocs, toState, timeOf, desired, nid, oid, plain, SAFE_ID, BLK_MAX, TXT_MAX, LNK_MAX, descOf, lineOf, blocksOf, blocksFromDesc, fromFsBlocks, tidy, isDay, isWhen };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.StoreMap = api;
 })(typeof window !== "undefined" ? window : globalThis);

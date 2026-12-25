@@ -88,7 +88,7 @@ const Onboard=(()=>{
     if(!isOpen())return;cleanStep();
     const o=rd();if(o.st!=="wait")wr({st:"seen"});
     ss(FLOW,null);
-    const hm=document.getElementById("hm");if(hm)hm.inert=false;
+    const hm=document.getElementById("hm");if(hm)hm.inert=!!document.querySelector(".hm-ly:not([hidden])");   /* 從日曆上面打開的：收掉後還在日曆，主頁仍然不能點 */
     if(!fromPop&&history.state&&history.state.ob){popOwn=true;history.back()}
     const done=()=>{el.hidden=true;inn.textContent="";step=""};
     if(reduceMotion()){done();return}
@@ -122,7 +122,7 @@ const Onboard=(()=>{
   const SLIDES=[
     {en:"WELCOME",t:"學生會的工作看板",p:"南臺科大學生會各部門在這裡回報手上的工作、排時間、準備開會。",vis:()=>`<div class="ob-fan">${[["rights","STUDENT RIGHTS"],["events","EVENTS"],["secretariat","SECRETARIAT"]].map(([id,en],i)=>`<span class="ob-fc" style="--i:${i}"><small>${en}</small><b>${esc(dName(id))}</b><i></i><i></i></span>`).join("")}</div>`},
     {en:"REPORT",t:"每件事一張卡片",p:"有進度就更新，期限前更新過亮綠燈，卡住太久會變紅，大家一眼就知道。",vis:()=>`<div class="ob-phone"><div class="gd-bar"><b>即時回報</b></div><div class="gd-cps">${[["社團博覽會場地","ok"],["校車時刻調整","stall"],["期中問卷","ok"]].map(([t,st],i)=>`<span class="gd-cp ob-cp" data-st="${st}" style="--i:${i}"><i class="gd-dot"></i><b>${t}</b></span>`).join("")}</div></div>`},
-    {en:"SCHEDULE",t:"排時間、找空檔",p:"活動、會議和每個人的時間都在行事曆上，可以直接找出大家都有空的時段。",vis:()=>{const B=[[0,0,2],[1,1,1],[3,0,1],[4,2,2],[0,3,1],[2,3,1],[3,2,1],[1,3,1],[4,0,1]];
+    {en:"SCHEDULE",t:"排時間、約人",p:"主頁右上角的日曆放大家的時間，選好要約的人，點一格都有空的時間就送出邀約。",vis:()=>{const B=[[0,0,2],[1,1,1],[3,0,1],[4,2,2],[0,3,1],[2,3,1],[3,2,1],[1,3,1],[4,0,1]];
       return `<div class="ob-cal">${["一","二","三","四","五"].map((d,i)=>`<b style="grid-column:${i+1}">${d}</b>`).join("")}${B.map(([c,r,h],i)=>`<i class="ob-bz" style="grid-column:${c+1};grid-row:${r+2}/span ${h};--i:${i}"></i>`).join("")}<span class="ob-free" style="grid-column:3;grid-row:2/span 2">大家都有空</span></div>`}},
     {en:"MEETING",t:"開會資料自動整理",p:"每週報告自動排好，秘書處一鍵生成行政會議資料，不用再一個一個收。",vis:()=>`<div class="ob-paper"><b>行政會議資料</b>${["會長室","秘書處","權益部","活動部"].map((n,i)=>`<span class="ob-pl" style="--i:${i}"><i class="ob-ck">${ico("check","solo")}</i><em>${n}</em><s></s></span>`).join("")}</div>`}];
   const introHTML=()=>{const S=SLIDES[slide],last=slide===SLIDES.length-1;
@@ -188,18 +188,22 @@ const Onboard=(()=>{
   let deciding=false;
   async function afterSign(){
     if(deciding||!U.user||!intent)return;deciding=true;ss(FLOW,null);const k=intent;intent="";
-    try{
-      await known();
-      let mine=[],pm=null;
-      try{[mine,pm]=await Promise.all([A.requestsMine().catch(()=>[]),A.projectMine().catch(()=>null)])}catch(_){}
-      const q=mine.find(x=>x.status==="pending"),p=pm&&pm.status==="pending"?pm:null;
-      if(k==="login"&&canEdit()){go("back");return}
-      const o=rd();
-      if(q){toWait({k:"dept",d:q.deptId,role:q.role,rank:q.rank,rq:q.id});return}
-      if(p){toWait({k:"proj",pid:o.k==="proj"&&o.uid===U.user.uid?o.pid||"":"",pn:o.k==="proj"&&o.pn?o.pn:String(p.note||"").replace(NOTE,"")});return}
-      go("pick");
-    }finally{deciding=false}
+    try{go(await nextStep(k))}finally{deciding=false}
   }
+  /* 有待審的申請＝等那一份；已經有權限的登入＝歡迎回來；其他＝選部門或專案 */
+  async function nextStep(k){
+    await known();
+    let mine=[],pm=null;
+    try{[mine,pm]=await Promise.all([A.requestsMine().catch(()=>[]),A.projectMine().catch(()=>null)])}catch(_){}
+    const q=mine.find(x=>x.status==="pending"),p=pm&&pm.status==="pending"?pm:null;
+    if(k==="login"&&canEdit())return "back";
+    const o=rd();
+    if(q)return waitFor({k:"dept",d:q.deptId,role:q.role,rank:q.rank,rq:q.id});
+    if(p)return waitFor({k:"proj",pid:o.k==="proj"&&o.uid===U.user.uid?o.pid||"":"",pn:o.k==="proj"&&o.pn?o.pn:String(p.note||"").replace(NOTE,"")});
+    return "pick";
+  }
+  /* 已經登入、還沒加入部門的人從日曆按「選部門」（cal.js）：先查好再打開，直接停在該做的那一步 */
+  const apply=()=>busyRun(()=>watchUser().then(()=>new Promise(ok=>{const f=()=>{if(U.user===undefined)return;subs.delete(f);ok()};subs.add(f);f()})).then(()=>U.user?nextStep("register"):"auth")).then(open,()=>toast("沒有連上網路，稍後再試"));
   subs.add(()=>{if(step==="signing"&&U.user&&intent)afterSign()});
 
   /* ---------- 選部門或專案 ---------- */
@@ -222,7 +226,7 @@ const Onboard=(()=>{
   function pjLoad(){
     if(PJ.st==="loading"||PJ.st==="ok")return;PJ.st="loading";
     const ev=deptOf("events");
-    const p=ev&&ev.source==="firestore"?storeDeptIssues("events",{open:true}):fetch(ev?ev.path:"data-events.json",{cache:"no-cache"}).then(r=>r.ok?r.json():Promise.reject(new Error("http"))).then(j=>j.issues);
+    const p=ev&&ev.source==="firestore"?storeDeptIssues("events"):fetch(ev?ev.path:"data-events.json",{cache:"no-cache"}).then(r=>r.ok?r.json():Promise.reject(new Error("http"))).then(j=>j.issues);
     Promise.resolve(p).then(is=>{PJ.list=(Array.isArray(is)?is:[]).filter(i=>i&&!i.doneAt).sort((x,y)=>String(x.start||"9").localeCompare(String(y.start||"9")))
         .map(i=>{const a=pjDay(i.start),b=pjDay(i.end);return {id:String(i.id).replace(/^events__/,""),name:String(i.title||"（未命名）"),icon:i.icon||"",when:a?(b&&b!==a?`${a}～${b}`:a):""}});PJ.st="ok"},
       ()=>{PJ.st="err"}).then(()=>{if(step==="pick"&&pick.k==="proj")listPaint()});
@@ -258,7 +262,8 @@ const Onboard=(()=>{
 
   /* ---------- 等待審核、核准、沒通過、歡迎回來 ---------- */
   let W=null,Wst="";   /* 正在等的那一份；Wst＝這一份申請的狀態（pending／rejected／cancelled…，即時監聽） */
-  function toWait(w){W={...w,uid:U.user.uid};Wst="pending";wr({st:"wait",...W});ss(SHOWN,"1");go(isOk(W)?"ok":"wait")}
+  function waitFor(w){W={...w,uid:U.user.uid};Wst="pending";wr({st:"wait",...W});ss(SHOWN,"1");return isOk(W)?"ok":"wait"}
+  const toWait=w=>go(waitFor(w));
   const whoHTML=w=>w.k==="proj"?`活動部部長`:w.role==="admin"?"總管理員":boss(w.d);
   const whatHTML=w=>w.k==="proj"?`參與<b>${esc(w.pn||"活動部的專案")}</b>`:`加入<b>${esc(dName(w.d))}</b>（${esc(rankT(w.rank||(w.role==="admin"?"minister":"member"),w.d))}）`;
   const waitHTML=()=>`<div class="ob-vis ob-holdv" aria-hidden="true">${embSVG("ob-hold")}<span class="ob-dots3"><i></i><i></i><i></i></span></div>
@@ -359,5 +364,5 @@ const Onboard=(()=>{
     }
   }
   boot();
-  return {open:s=>{slide=0;watchUser().catch(()=>{});open(s||"intro")},close:()=>close(),autoOk,isOpen,step:()=>step};
+  return {open:s=>{slide=0;watchUser().catch(()=>{});open(s||"intro")},close:()=>close(),autoOk,isOpen,step:()=>step,inApp,apply};
 })();

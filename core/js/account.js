@@ -38,7 +38,7 @@ function acctLoad(){
   if(!acctMod)acctMod=storeModLoad("fb-account.js","board-account-ready","BoardAccount").then(A=>A.init(CFG.firebase));   /* 載入方式同 store.js */
   return acctMod;
 }
-/* 記下這台裝置上「你有部門角色」的部門代號（只存代號、不是機密）：首頁的「預約會長」靠它進你的部門行事曆（home.js）。總管理員與沒有角色的不記 */
+/* 記下這台裝置上「你有部門角色」的部門代號（只存代號、不是機密）：主頁設定層的「帳號」「使用說明」靠它進你的部門（home.js）。總管理員與沒有角色的不記 */
 function acctMyDept(r){try{if(r&&r.depts&&r.depts[CFG.deptId]&&CFG.deptId!=="president")localStorage.setItem("stustsa-mydept",CFG.deptId)}catch(_){}}
 const acctSuper=()=>!!(acct.roles&&acct.roles.super);
 const acctDepts=()=>(acct.roles&&acct.roles.depts)||{};
@@ -124,7 +124,7 @@ function acctSettingsInner(){
     +homeSec();
 }
 /* 強制刷新（2026-11-23）：平常用這台裝置存的讀取結果（fs-cache.js）省讀取量；趕資料（催交、開會前）按一下就作廢本裝置的快取、立刻重讀目前這個部門。
-   只立刻讀目前的部門（一次讀取量＝這個部門的文件數）；別的部門、行事曆、名單下次用到時才重讀。有未儲存的修改時不動，免得蓋掉。 */
+   只立刻讀目前的部門（一次讀取量＝這個部門的文件數）；別的部門、名單下次用到時才重讀。有未儲存的修改時不動，免得蓋掉。 */
 const refreshSec=()=>setSec(`<button type="button" class="set-row" data-fb-refresh><span class="sr-ico">${ico("refresh","solo sr-spin")}</span><b class="sr-t">強制刷新</b></button>`);
 let acctRefreshing=false;
 async function acctRefresh(btn){

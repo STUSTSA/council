@@ -1,0 +1,191 @@
+/* cal1：主頁右上角的日曆與約時間、部門頁的「未來一週」（2026-12-25；cal.js、cal-fs.js、notify.js；設計見 docs/architecture/calendar.md）。
+   Auth 模擬器＋Firestore 模擬器、正式規則；部門資料用遷移程式匯入，人與時間是虛構的。
+   A. 沒登入：日曆只有登入鈕、看不到任何時間；登入但還沒有部門：看得到全會的時間，個人時間與約時間要先加入部門
+   B. 我的：加、改、刪個人時間；別人只看得到有沒有空（freeBusy 沒有名稱、地點）；加部門時間（不屬於卡片）；名稱帶 HTML 照字面顯示
+   C. 約時間：從主頁到送出，手機最多 6 下、電腦最多 5 下；沒空的格子不寫時間、點了會寫誰沒空；一次約人和部門
+   B 也包含：斷線時按存＝視窗留著、寫的字還在，連上再按一次就好
+   D. 回覆：部門頁「日曆」鈕有數字、點了到日曆，部門答應＝多一筆部門時間、回部門頁看得到；被約的人答應＝放進日曆、他的沒空跟著更新；說沒空、發起人取消
+   F. 新手試用後改的：日曆開著時邀約與回覆自己出現；回覆過的卡片留著、可以改；撞到別的事有紅字、預設時刻避開；視窗開著按返回只關視窗；全會只看一個部門；課表寫在每一天
+   E. 規則還沒發布（拿掉 2026-12-25 新增的規則）：部門時間照常看、照常加；個人時間、邀約不出現，沒有錯誤
+   執行（會自己開模擬器與網站）：cd backend && npm run test:web */
+const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
+const {createRequire}=require('module');
+const ROOT=path.resolve(__dirname,'..','..');const breq=createRequire(path.join(ROOT,'backend','package.json'));
+const EMU=process.env.FIRESTORE_EMULATOR_HOST,AEMU=process.env.FIREBASE_AUTH_EMULATOR_HOST;
+if(!EMU||!AEMU){console.error('要在模擬器裡跑（firestore＋auth）：cd backend && npm run test:web');process.exit(1)}
+const PORT=8323,BASE=`http://127.0.0.1:${PORT}`,PROJECT='demo-stustsa-board';
+const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
+const srv=http.createServer((q,r)=>{const p=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(!p.startsWith(ROOT)||!fs.existsSync(p)||fs.statSync(p).isDirectory()){r.writeHead(404);return r.end()}
+  r.writeHead(200,{'Content-Type':MIME[path.extname(p)]||'application/octet-stream','Date':new Date().toUTCString()});if(q.method==='HEAD')return r.end();fs.createReadStream(p).pipe(r)});
+let fails=0,passes=0;const ok=(c,m)=>{console.log((c?'通過 ':'失敗 ')+m);if(c)passes++;else fails++};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const until=async(fn,ms=9000)=>{const t0=Date.now();for(;;){const v=await fn();if(v)return v;if(Date.now()-t0>ms)return v;await sleep(150)}};
+const XSS='<img src=x onerror="window.__xss=1">';
+const pad=n=>String(n).padStart(2,'0'),day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10),dow=d=>new Date(d+'T00:00:00Z').getUTCDay()||7;
+const RULES=fs.readFileSync(path.join(ROOT,'backend/firestore.rules'),'utf8');
+/* 還沒發布的樣子：新集合都沒有規則（預設拒絕）、名單只有同部門看得到、不屬於卡片的部門時間不能刪 */
+const cut=(s,a,b)=>{if(!s.includes(a))throw new Error('規則裡找不到：'+a);return s.replace(a,b)};
+const OLD=[['match /personalTimes/','match /x1/'],['match /freeBusy/','match /x2/'],['match /meetInvites/','match /x3/'],
+  ['allow get: if mine() || calMember();','allow get: if mine() || isSuper() || isEditor(resource.data.deptId);'],['allow list: if calMember();','allow list: if isSuper() || isEditor(resource.data.deptId);'],
+  [' || (soloTime() && deptWriter(resource.data.deptId)) || (signedIn() && meetGone())','']].reduce((s,[a,b])=>cut(s,a,b),RULES);
+
+(async()=>{
+  await new Promise(r=>srv.listen(PORT,'127.0.0.1',r));
+  const {initializeTestEnvironment}=breq('@firebase/rules-unit-testing');const firebase=breq('firebase/compat/app');breq('firebase/compat/firestore');
+  const [h,pt]=EMU.split(':'),env=rules=>initializeTestEnvironment({projectId:PROJECT,firestore:{host:h,port:+pt,rules}});
+  const t=await env(RULES);await t.clearFirestore();
+  await fetch(`http://${AEMU}/emulator/v1/projects/${PROJECT}/accounts`,{method:'DELETE'});
+  const TS=firebase.firestore.Timestamp,admin=fn=>t.withSecurityRulesDisabled(async c=>fn(c.firestore()));
+  const tok=uid=>({sub:uid,user_id:uid,email:uid+'@example.test',email_verified:true,firebase:{sign_in_provider:'google.com',identities:{}}});
+  await admin(d=>d.doc('roles/su').set({super:true,depts:{},rev:1,lastVia:'manual',lastRef:'bootstrap',updatedBy:'su',updatedAt:TS.now()}));
+  const mig=await import(path.join(ROOT,'backend/migrate/run.js'));
+  await mig.runImport(t.authenticatedContext('su',tok('su')).firestore(),firebase.firestore.FieldValue,TS,mig.loadSources(),{batch:'cal-test',uid:'su'});
+  /* 人：林小美（權益部部長）、陳柏宇（活動部）、李宜蓁（秘書處處長）、還沒加入部門的人 */
+  const idp=async sub=>(await (await fetch(`http://${AEMU}/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=demo-key`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({postBody:'id_token='+encodeURIComponent(JSON.stringify({sub,email:sub+'@example.test',email_verified:true,name:sub}))+'&providerId=google.com',requestUri:'http://localhost',returnSecureToken:true})})).json()).localId;
+  const U={},D1=day(1),D2=day(2),D3=day(3);
+  for(const [k,n,dept,role] of [['amy','林小美','rights','admin'],['ben','陳柏宇','events','editor'],['eve','李宜蓁','secretariat','admin']]){const u=U[k]=await idp(k);
+    await admin(async d=>{await d.doc('roles/'+u).set({super:false,depts:{[dept]:role},rev:1,lastVia:'manual',lastRef:'bootstrap',updatedAt:TS.now(),updatedBy:'su'});await d.doc('profiles/'+u).set({displayName:n,updatedAt:TS.now()});
+      await d.doc(`deptMembers/${dept}__${u}`).set({deptId:dept,uid:u,role,at:TS.now()})})}
+  await admin(d=>d.doc('freeBusy/'+U.ben).set({week:[`${dow(D1)}-10`],busy:[],updatedAt:TS.now()}));
+  const read=async p=>{let v;await admin(async d=>{v=(await d.doc(p).get()).data()});return v},all=async c=>{let v;await admin(async d=>{v=(await d.collection(c).get()).docs.map(x=>({id:x.id,...x.data()}))});return v};
+
+  const b=await chromium.launch();const cfgSrc=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/firebase: \{[^}]*\}/,`firebase: { apiKey: "demo-key", authDomain: "", projectId: "${PROJECT}", appId: "", emulator: { host: "${h}", port: ${pt}, auth: "http://${AEMU}" } }`);
+  const pages=[];
+  const open=async(url,phone,sub)=>{
+    const ctx=await b.newContext({viewport:phone?{width:412,height:860}:{width:1366,height:768},isMobile:!!phone,hasTouch:!!phone,serviceWorkers:'block',timezoneId:'Asia/Taipei',reducedMotion:'reduce'});
+    await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));await ctx.route('https://apis.google.com/**',r=>r.abort());
+    await ctx.route('https://www.gstatic.com/firebasejs/**',r=>{const f=path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop());r.fulfill({contentType:'text/javascript',body:fs.readFileSync(f,'utf8')})});
+    await ctx.route(`${BASE}/dept/config.js*`,r=>r.fulfill({contentType:'text/javascript',body:cfgSrc}));
+    const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));pages.push(p);
+    await p.goto(`${BASE}/${url}`,{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>typeof CFG!=='undefined');
+    if(sub)await sign(p,sub);return p};
+  const sign=(p,sub)=>p.evaluate(async sub=>{const fbm=await import('/core/js/fb-app.js');await fbm.authReady(CFG.firebase);const m=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
+    await m.signInWithCredential(fbm.fb(CFG.firebase).auth,m.GoogleAuthProvider.credential(JSON.stringify({sub,email:`${sub}@example.test`,email_verified:true,name:sub})))},sub);
+  const its=(p,d)=>p.evaluate(d=>[...document.querySelectorAll(d?`.cy-d[data-cyday="${d}"] .cy-it`:'.cy-days .cy-it')].map(x=>x.querySelector('b').textContent+'｜'+[...x.querySelectorAll('small')].map(s=>s.textContent).join('｜')),d);
+  const has=(p,d,s)=>until(async()=>(await its(p,d)).some(x=>x.includes(s))),dlg=p=>p.waitForSelector('#dlg[open]',{timeout:8000}),okBtn=async p=>{await p.click('#dlg [data-act=ok]')},shut=p=>p.waitForFunction(()=>!document.querySelector('#dlg[open]'),null,{timeout:8000});
+  const ready=p=>p.waitForSelector('#hmCal .cy-days',{timeout:12000});
+
+  /* A. 沒登入、沒有部門 */
+  const A=await open('home.html',true);await A.waitForSelector('#hmCalBtn');await A.click('#hmCalBtn');
+  await A.waitForSelector('.cy-gate [data-cy=login]',{timeout:12000});
+  ok(await A.evaluate(()=>/用 Google 登入/.test(document.querySelector('.cy-gate').textContent)&&!document.querySelector('.cy-it,.cy-days')&&document.querySelector('.cy-seg').hidden),'沒登入：日曆只有「用 Google 登入」，看不到任何時間');
+  const N=await open('home.html?cal=1',false,'nobody');await ready(N);
+  ok(await until(()=>N.evaluate(()=>document.querySelector('.cy-seg [aria-selected=true]').textContent==='全會')),'還沒加入部門：先看全會的時間');
+  await N.click('.cy-seg [data-k=my]');await N.waitForSelector('.cy-gate [data-cy=apply]');ok(!(await N.$('.cy-days')),'還沒加入部門：個人時間要先「選部門」');await N.context().close();
+
+  /* B. 我的（手機） */
+  await sign(A,'amy');await ready(A);
+  await A.click(`[data-cynew="${D1}"]`);await dlg(A);
+  ok(await A.evaluate(()=>document.querySelector('#dlgForm [name=who]:checked').value==='me'),'點日期旁的 ＋：預設加在自己的個人時間');
+  await okBtn(A);ok(await A.evaluate(()=>!!document.querySelector('#dlg[open]')&&document.querySelector('.dlg-err').textContent==='請寫名稱'),'沒寫名稱：視窗裡寫出來、不關');
+  await A.fill('#dlgForm [name=title]','看牙醫');await A.fill('#dlgForm [name=place]','中華路');await okBtn(A);await shut(A);
+  ok(await has(A,D1,'看牙醫'),'加上去後就在那一天');
+  const fb=await until(async()=>{const f=await read('freeBusy/'+U.amy);return f&&f.busy.length&&f}),key=D1.replace(/-/g,'');
+  ok(fb&&JSON.stringify(fb.busy)===JSON.stringify([`${key}1000-${key}1100`])&&Object.keys(fb).sort().join()==='busy,updatedAt,week'&&!/牙|中華/.test(JSON.stringify(fb)),`別人看得到的只有沒空的起訖，沒有名稱、地點（${fb&&fb.busy}）`);
+  await A.click('.cy-it.k-my');await dlg(A);await A.fill('#dlgForm [name=title]',XSS);await okBtn(A);await shut(A);
+  ok(await has(A,D1,'<img src=x')&&await A.evaluate(()=>!window.__xss&&!document.querySelector('.cy-it img')),'改名稱；帶 HTML 的照字面顯示、沒有執行');
+  await A.click('.cy-add');await dlg(A);await A.click('#dlgForm .chip:has([name=who][value=rights])');await A.fill('#dlgForm [name=title]','法規討論');await A.evaluate(d=>tsSet(document.querySelector('#dlgForm [name=sd]').closest('.ts-f'),d),D2);await okBtn(A);await shut(A);
+  const solo=await until(async()=>(await all('events')).find(e=>e.label==='法規討論'));
+  ok(await has(A,D2,'法規討論')&&solo&&solo.deptId==='rights'&&solo.cardId===null&&/^rights__c/.test(solo.id),`「新增」選權益部：加成部門時間，不屬於卡片（${solo&&solo.id}）`);
+
+  /* C. 約時間（手機，一次約陳柏宇和秘書處） */
+  let n=0;const tap=async(p,s)=>{n++;await p.click(s)};
+  await A.click('.cy-seg [data-k=meet]');await A.click(`[data-cypk="u:${U.ben}"]`);await A.click('[data-cypk="d:secretariat"]');
+  ok(/陳柏宇、秘書處/.test(await A.textContent('.cy-go')),'選了人和部門：下面的鈕寫「看…有空的時間」');await A.click('.cy-go');
+  const cell=(p,a)=>p.evaluate(a=>{const c=document.querySelector(`[data-cyc="${a}"]`);return c&&{ok:c.classList.contains('ok'),t:c.textContent.trim(),l:c.getAttribute('aria-label')}},a);
+  await until(async()=>{const c=await cell(A,D1+' 10:00');return c&&/陳柏宇/.test(c.l)});
+  const bz=await cell(A,D1+' 10:00'),fr=await cell(A,D3+' 14:00');
+  ok(bz&&!bz.ok&&!bz.t&&/陳柏宇/.test(bz.l)&&/你/.test(bz.l),`有人沒空的格子不寫時間（${bz&&bz.l}）`);ok(fr&&fr.ok&&fr.t==='14:00',`都有空的格子寫時間（${fr&&fr.l}）`);
+  await A.click(`[data-cyc="${D1} 10:00"]`);await dlg(A);ok(/陳柏宇/.test(await A.textContent('#dlgForm .cy-bz')),'點有人沒空的格子：送出前寫誰這時候有事');await A.click('#dlg [data-act=cancel]');await shut(A);
+  await A.click(`[data-cyc="${D3} 14:00"]`);await dlg(A);await okBtn(A);
+  await A.waitForFunction(()=>/送出了/.test(document.querySelector('#dlgForm').textContent),null,{timeout:9000});
+  const iv=(await all('meetInvites'));ok(iv.length===2&&new Set(iv.map(x=>x.meetId)).size===1&&iv.some(x=>x.toUid===U.ben)&&iv.some(x=>x.toDept==='secretariat')&&iv.every(x=>x.status==='pending'&&x.from===U.amy&&x.fromDept==='rights'),'送出：一個對象一份，都等回覆');
+  await A.click('#dlg [data-act=cancel]');await shut(A);ok(await has(A,D3,'回覆'),'我的日曆那天多一筆，寫著等誰回覆');
+
+  /* D-1. 秘書處：部門頁的「日曆」鈕有數字 → 日曆 → 可以 → 回部門頁看得到 */
+  const E=await open('index.html?d=secretariat&tab=cal',false);await E.waitForSelector('#nxList [data-fb-login]',{timeout:12000});ok(!(await E.$('.nx-c')),'部門頁的未來一週：沒登入只有登入鈕');
+  await sign(E,'eve');ok(await until(()=>E.evaluate(()=>{const x=document.getElementById('nxN');return !!x&&!x.hidden&&x.textContent==='1'}),12000),'部門頁「日曆」鈕：1 個約時間等秘書處回覆');
+  await E.click('[data-nxcal]');await E.waitForURL(/home\.html/);await E.waitForSelector('.cy-iv',{timeout:12000});
+  ok(/林小美（權益部） 約秘書處/.test(await until(async()=>{const s=await E.textContent('.cy-iv');return /林小美/.test(s)&&s})),'到主頁的日曆：最上面是等秘書處回覆的邀約');
+  await E.click('.cy-iv [data-cyans="1"]');const sid=iv.find(x=>x.toDept).id,ev=await until(()=>read(`events/secretariat__meet_${sid}`));
+  ok(ev&&ev.deptId==='secretariat'&&ev.cardId===null&&(await read('meetInvites/'+sid)).status==='accepted','秘書處按「可以」：多一筆部門時間');
+  await E.waitForSelector('.cy-iv.done');
+  await E.click('.hm-ly-x');await E.waitForURL(/index\.html\?.*d=secretariat/,{timeout:9000});
+  ok(await until(()=>E.evaluate(()=>typeof curSec!=='undefined'&&curSec==='cal'&&[...document.querySelectorAll('.nx-c .nx-t b')].some(x=>x.textContent==='開會')),12000),'關掉日曆：回到部門頁的未來一週，剛答應的在裡面');
+  ok(await E.evaluate(()=>document.getElementById('nxN').hidden),'回覆完：「日曆」鈕上的數字不見');
+
+  /* D-2. 陳柏宇（電腦）：主頁的數字、可以、沒空的時段跟著更新；再數一次電腦版要點幾下 */
+  const B=await open('home.html',false,'ben');await B.evaluate(()=>localStorage.setItem('board-ensured:'+'x','1'));await B.reload();
+  ok(await until(()=>B.evaluate(()=>{const x=document.getElementById('hmCalN');return !x.hidden&&x.textContent==='1'}),12000),'主頁的日曆鈕：1 個約時間等我回覆');
+  await B.click('#hmCalBtn');await B.waitForSelector('.cy-iv');await B.click('.cy-iv [data-cyans="1"]');ok(await has(B,D3,'開會'),'按「可以」：放進我的日曆');
+  const k3=D3.replace(/-/g,''),bf=await until(async()=>{const f=await read('freeBusy/'+U.ben);return f.busy.length&&f});ok(bf&&bf.busy[0]===`${k3}1400-${k3}1500`&&bf.week.length===1,'我的沒空跟著更新，課表沒有被蓋掉');
+  await B.keyboard.press('Escape');await B.waitForFunction(()=>!document.getElementById('hmCal'));
+  n=0;await tap(B,'#hmCalBtn');await ready(B);await tap(B,'.cy-seg [data-k=meet]');await B.waitForSelector(`[data-cypk="u:${U.amy}"]`);await tap(B,`[data-cypk="u:${U.amy}"]`);await B.waitForSelector(`.cy-c.ok[data-cyc="${D3} 16:00"]`);await tap(B,`[data-cyc="${D3} 16:00"]`);await dlg(B);await tap(B,'#dlg [data-act=ok]');
+  await B.waitForFunction(()=>/送出了/.test(document.querySelector('#dlgForm').textContent),null,{timeout:9000});ok(n<=5,`電腦：從主頁到送出邀約 ${n} 下`);
+
+  /* D-3. 林小美（手機）：回絕陳柏宇的；取消自己約的 → 秘書處那筆部門時間一起拿掉；再數一次手機要點幾下 */
+  await A.click('.hm-ly-x');await A.waitForFunction(()=>!document.getElementById('hmCal'));await A.reload();await A.waitForSelector('#hmCalBtn');await A.waitForTimeout(800);await A.click('#hmCalBtn');await A.waitForSelector('.cy-iv',{timeout:12000});
+  await A.click('.cy-iv [data-cyans="0"]');const back=await until(async()=>(await all('meetInvites')).find(x=>x.from===U.ben&&x.status==='declined'));ok(!!back&&!(await A.$('.cy-it.k-got')),'按「沒空」：不放進日曆');
+  ok(await until(()=>A.evaluate(()=>/大家都可以/.test((document.querySelector('.cy-it.k-sent')||{}).textContent||''))),'我約的那筆：大家都可以');
+  await A.click('.cy-it.k-sent');await dlg(A);await A.click('#dlg [data-act=alt]');await A.waitForSelector('#dlg [data-act=delete]');await A.click('#dlg [data-act=delete]');
+  ok(await until(async()=>!(await read(`events/secretariat__meet_${sid}`))&&(await all('meetInvites')).filter(x=>x.from===U.amy).every(x=>x.status==='cancelled')),'取消這次約：每一份都取消、秘書處那筆部門時間一起拿掉');
+  ok(await until(()=>A.evaluate(()=>!document.querySelector('.cy-it.k-sent'))),'取消後我的日曆上也沒有了');
+  await A.click('.cy-it.k-my');await dlg(A);await A.click('#dlg [data-act=delete]');await A.waitForSelector('#dlg .danger-solid');await A.click('#dlg .danger-solid');
+  ok(await until(async()=>!(await read('freeBusy/'+U.amy)).busy.length)&&!(await A.$('.cy-it.k-my')),'刪掉個人時間：沒空的時段跟著拿掉');
+  await A.click('.hm-ly-x');await A.waitForFunction(()=>!document.getElementById('hmCal'));
+  n=0;await tap(A,'#hmCalBtn');await ready(A);await tap(A,'.cy-seg [data-k=meet]');await A.waitForSelector(`[data-cypk="u:${U.eve}"]`);await tap(A,`[data-cypk="u:${U.eve}"]`);await tap(A,'.cy-go');await A.waitForSelector(`.cy-c.ok[data-cyc="${D2} 16:00"]`);await tap(A,`[data-cyc="${D2} 16:00"]`);await dlg(A);await tap(A,'#dlg [data-act=ok]');
+  await A.waitForFunction(()=>/送出了/.test(document.querySelector('#dlgForm').textContent),null,{timeout:9000});ok(n<=6,`手機：從主頁到送出邀約 ${n} 下`);
+  await A.click('#dlg [data-act=cancel]');await shut(A);
+  /* D-4. 陳柏宇（電腦）：有人沒空＝最上面寫出來，「換個時間」帶著同一批人和名稱，送出後舊的取消；約自己的部門直接放進日曆，取消時一起拿掉；「知道了」收起來 */
+  await B.reload();await B.waitForSelector('.cy-iv [data-cyre]',{timeout:12000});ok(/林小美 沒空/.test(await until(async()=>{const s=await B.textContent('.cy-iv');return /林小美/.test(s)&&s})),'我約的有人說沒空：日曆最上面寫誰沒空');
+  await B.click('[data-cyre]');await B.waitForSelector(`.cy-c.ok[data-cyc="${D2} 18:00"]`);await B.click(`[data-cyc="${D2} 18:00"]`);await dlg(B);
+  ok(await B.evaluate(()=>document.querySelector('#dlgForm [name=title]').value==='開會'&&/約林小美/.test(document.querySelector('#dlgForm .sec-h').textContent)&&/取消原本/.test(document.querySelector('#dlgForm .dlg-note:not(.cy-bz)').textContent)),'「換個時間」：帶著同一批人和名稱，寫明會取消原本那次');
+  await okBtn(B);await B.waitForFunction(()=>/送出了/.test(document.querySelector('#dlgForm').textContent),null,{timeout:9000});const re=(await all('meetInvites')).filter(x=>x.from===U.ben);
+  ok(re.length===2&&re.some(x=>x.status==='cancelled')&&re.some(x=>x.status==='pending'&&x.toUid===U.amy),`送出後：舊的取消、新的等回覆（${re.map(x=>x.status)}）`);await B.click('#dlg [data-act=cancel]');await shut(B);ok(!(await B.$('.cy-iv')),'換好時間：最上面那張不見');
+  await B.click('.cy-seg [data-k=meet]');await B.click('[data-cypk="d:events"]');await B.click(`[data-cypk="u:${U.eve}"]`);await B.click(`[data-cyc="${D2} 20:00"]`);await dlg(B);await B.fill('#dlgForm [name=title]','部門一起');await okBtn(B);await B.waitForFunction(()=>/送出了/.test(document.querySelector('#dlgForm').textContent),null,{timeout:9000});
+  const oe=(await all('events')).find(e=>e.label==='部門一起'),om=(await all('meetInvites')).filter(x=>x.title==='部門一起');ok(oe&&om.length===1&&oe.id==='events__c'+om[0].meetId.slice(1)&&/活動部已放進日曆/.test(await B.textContent('#dlgForm')),'約自己的部門：不用問，直接放進部門時間');
+  await B.click('#dlg [data-act=cancel]');await shut(B);ok((await its(B,D2)).filter(x=>x.includes('部門一起')).length===1,'我的日曆只有一筆，不會同一件事兩張');
+  await B.click('.cy-it:has-text("部門一起")');await dlg(B);await B.click('#dlg [data-act=alt]');await B.waitForSelector('#dlg [data-act=delete]');await B.click('#dlg [data-act=delete]');ok(await until(async()=>!(await read('events/'+oe.id))),'取消這次約：直接放進去的那筆部門時間一起拿掉');await shut(B);
+  await A.click('.hm-ly-x');await A.waitForFunction(()=>!document.getElementById('hmCal'));await A.click('#hmCalBtn');await A.waitForSelector('.cy-iv');await A.click('.cy-iv [data-cyans="0"]');await until(async()=>(await all('meetInvites')).some(x=>x.from===U.ben&&x.status==='declined'));await B.reload();await B.waitForSelector('[data-cyhu]',{timeout:12000});await B.click('[data-cyhu]');
+  ok(await B.evaluate(()=>!document.querySelector('.cy-iv')&&document.getElementById('hmCalN').hidden),'按「知道了」：收起來，主頁的數字也不見');await B.reload();await ready(B);await sleep(900);ok(!(await B.$('.cy-iv')),'重新打開也不再出現');
+  /* 斷線 */
+  await A.click(`[data-cynew="${D1}"]`);await dlg(A);await A.fill('#dlgForm [name=title]','斷線時寫的');await A.context().setOffline(true);await okBtn(A);await A.waitForSelector('.dlg-err:not([hidden])');
+  ok(/沒有連上網路/.test(await A.textContent('.dlg-err'))&&await A.inputValue('#dlgForm [name=title]')==='斷線時寫的','斷線時按存：視窗留著、寫的字還在');await A.context().setOffline(false);await okBtn(A);await shut(A);ok(await has(A,D1,'斷線時寫的'),'連上後再按一次就好');
+  /* 手機的第二步：系統返回鍵回到選人，不是整層關掉 */
+  await A.click('.cy-seg [data-k=meet]');await A.click(`[data-cypk="u:${U.ben}"]`);await A.click('.cy-go');await A.waitForSelector('.cy-g');await A.goBack();await A.waitForSelector('.cy-who');ok(await A.evaluate(()=>!!document.getElementById('hmCal')),'手機：看時間那一步按返回＝回到選人');
+  await A.click('.hm-ly-x');await A.waitForFunction(()=>!document.getElementById('hmCal'));
+
+  /* F. 兩邊的日曆都開著：約了、回了，對方的畫面自己更新 */
+  ok(await B.evaluate(d=>document.querySelector(`.cy-d[data-cyday="${d}"] .cy-wt`).textContent,D1)==='沒空 10–11','我的：每一天寫著課表裡沒空的時段');
+  await A.click('#hmCalBtn');await ready(A);await A.click('.cy-seg [data-k=meet]');await A.waitForSelector(`[data-cypk="u:${U.ben}"]`);if(await A.getAttribute(`[data-cypk="u:${U.ben}"]`,'aria-pressed')!=='true')await A.click(`[data-cypk="u:${U.ben}"]`);await A.click('.cy-go');await A.waitForSelector(`.cy-c.ok[data-cyc="${D3} 11:00"]`);await A.click(`[data-cyc="${D3} 11:00"]`);await dlg(A);await A.fill('#dlgForm [name=title]','即時更新');await okBtn(A);
+  await A.waitForFunction(()=>/送出了/.test(document.querySelector('#dlgForm').textContent),null,{timeout:9000});await A.waitForTimeout(300);ok(!!(await A.$('#dlg[open]')),'手機：送出後「送出了」留在畫面上（退掉第二步的紀錄不會把它關掉）');await A.click('#dlg [data-act=cancel]');await shut(A);
+  ok(await until(()=>B.evaluate(()=>/即時更新/.test((document.querySelector('.cy-iv')||{}).textContent||''))),'對方的日曆開著：新的邀約自己出現');
+  const card=()=>B.evaluate(()=>[...document.querySelectorAll('.cy-iv.done .cy-ans>*')].map(x=>x.tagName[0]+x.textContent).join()),live=async s=>{const x=(await all('meetInvites')).find(x=>x.title==='即時更新');return x&&x.status===s},sent=()=>A.evaluate(()=>[...document.querySelectorAll('.cy-it.k-sent')].map(x=>x.textContent).find(x=>x.includes('即時更新'))||'');
+  await B.click('.cy-iv [data-cyans="1"]');ok(await until(async()=>await card()==='S已回覆可以,B改成沒空')&&await live('accepted')&&await B.evaluate(()=>document.getElementById('hmCalN').hidden),'回覆後卡片留在原位：寫「已回覆可以」，另一格是「改成沒空」，數字已經減掉');
+  ok(await until(async()=>/陳柏宇 可以/.test(await sent())),'我約的那筆自己變成「可以」，不用關掉重開');
+  await B.click('.cy-iv [data-cyans="0"]');ok(await until(async()=>await card()==='B改成可以,S已回覆沒空')&&await live('declined')&&!(await has(B,D3,'即時更新').then(x=>x&&until(async()=>!(await its(B,D3)).some(x=>x.includes('即時更新')),3000).then(y=>!y))),'按錯可以馬上改成「沒空」，日曆上的那筆跟著拿掉');
+  ok(await until(()=>A.evaluate(()=>/陳柏宇 沒空/.test((document.querySelector('.cy-iv')||{}).textContent||''))),'我的日曆最上面自己出現「陳柏宇 沒空」');
+  await B.click('.cy-iv [data-cyans="1"]');ok(await until(()=>live('accepted'))&&await until(()=>A.evaluate(()=>!document.querySelector('.cy-iv'))),'改回「可以」：發起人那張提醒自己收掉');
+  /* 視窗開著按返回：只關視窗；預設時刻避開已有的事，撞到了寫出來 */
+  await A.click(`[data-cynew="${D1}"]`);await dlg(A);ok(await A.inputValue('#dlgForm [name=st]')==='11:00'&&await A.evaluate(()=>document.querySelector('#dlgForm .cy-bz').hidden),'新增：10 點已經有事，預設 11 點開始');
+  await A.evaluate(()=>{const x=document.querySelector('#dlgForm [name=st]');tsSet(x.closest('.ts-f'),'10:00');x.dispatchEvent(new Event('change',{bubbles:true}))});ok(/這時候有「斷線時寫的」/.test(await A.textContent('#dlgForm .cy-bz')),'選到已經有事的時間：寫出是哪一件');
+  await A.goBack();await shut(A);await sleep(200);ok(await A.evaluate(()=>!!document.getElementById('hmCal')&&history.state.hmLayer==='cal'),'視窗開著按返回：只關視窗，日曆還在');
+  await A.goBack();await A.waitForFunction(()=>!document.getElementById('hmCal'));ok(true,'再按一次返回：關掉日曆');
+  /* 全會只看一個部門；搜尋不受影響 */
+  await B.click('.cy-seg [data-k=all]');ok(await has(B,D2,'法規討論'),'全會：全部部門的時間');await B.click('[data-cydep=events]');await until(async()=>!(await its(B)).some(x=>x.includes('權益部')));ok(!(await its(B)).some(x=>/權益部/.test(x)),'全會按「活動部」：別的部門收起來');
+  await B.fill('[data-cyq]','法規討論');await B.click('.cy-res .cy-it');ok(await has(B,D2,'法規討論')&&await B.evaluate(()=>document.querySelector('.cy-ds [aria-pressed=true]').textContent==='全部'),'搜到別的部門的事：回到「全部」，直接看到那一筆');
+
+  /* E. 規則還沒發布 */
+  const t2=await env(OLD);
+  const F=await open('home.html?cal=1',false,'amy');await ready(F);await sleep(1200);
+  const e1=await F.evaluate(()=>({wk:!!document.querySelector('.cy-wkb'),iv:!!document.querySelector('.cy-iv'),seg:document.querySelectorAll('.cy-seg [data-k]').length,add:!document.querySelector('.cy-add').hidden,err:/沒有連上|沒有權限/.test(document.querySelector('.cy').textContent)}));
+  ok(!e1.wk&&!e1.iv&&e1.add&&!e1.err&&await has(F,D2,'法規討論'),`規則還沒發布：部門時間照常、個人時間與邀約不出現、沒有錯誤字樣（${JSON.stringify(e1)}）`);
+  await F.click('.cy-add');await dlg(F);ok(!(await F.$('#dlgForm [name=who][value=me]')),'規則還沒發布：新增時沒有「我自己」');await F.fill('#dlgForm [name=title]','舊規則也能加');await okBtn(F);await shut(F);
+  ok(!!(await until(async()=>(await all('events')).find(e=>e.label==='舊規則也能加'))),'規則還沒發布：照樣加得了部門時間');
+  await F.click('.cy-seg [data-k=meet]');await F.waitForSelector('.cy-pks');ok(/還沒開通/.test(await F.textContent('.cy-pks')),'規則還沒發布：約時間寫著還沒開通');
+  const G=await open('index.html?d=rights&tab=cal',true,'amy'),nx=()=>G.evaluate(()=>({has:[...document.querySelectorAll('.nx-c .nx-t b')].some(x=>x.textContent==='法規討論'),n:document.getElementById('nxN').hidden?'':document.getElementById('nxN').textContent}));
+  ok(await until(async()=>{const x=await nx();return x.has&&!x.n},20000),`規則還沒發布：部門頁的未來一週照常、沒有數字（${JSON.stringify(await nx())}）`);
+  const errs=pages.flatMap(p=>p.errs);ok(!errs.length,'全程沒有頁面錯誤 '+errs.slice(0,3).join('｜'));
+  await b.close();await (await env(RULES)).cleanup();await t2.cleanup().catch(()=>{});await t.cleanup().catch(()=>{});srv.close();
+  console.log(fails?`失敗 ${fails} 項（通過 ${passes}）`:`全部通過（${passes} 項）`);process.exit(fails?1:0);
+})().catch(e=>{console.error('失敗 例外',e);process.exit(1)});

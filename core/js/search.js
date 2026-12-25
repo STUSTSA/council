@@ -27,11 +27,8 @@ function hsIndex(ql){
   return [["live","LIVE","即時回報",live],["done","ARCHIVE","完成紀錄",done],["issue",ISS==="專案"?"PROJECTS":"ISSUES",ISS,issue]].filter(([k])=>secTab(secOf(k==="issue"?"progress":k)));
 }
 const hsHL=(s,q)=>{const t=String(s||"");const i=t.toLowerCase().indexOf(q.toLowerCase());return i<0||!q?esc(t):esc(t.slice(0,i))+`<mark>${esc(t.slice(i,i+q.length))}</mark>`+esc(t.slice(i+q.length))};
-/* 搜尋列在所有分頁都有（行事曆分頁換成「搜尋事件」，通知頁沒有搜尋列）；不顯示時順便清掉 */
-const hsCal=()=>!notiOpen&&curSec==="cal";
-const hsHere=()=>!notiOpen&&curSec!=="cal";   /* 會長室、秘書處自己的分頁也有同一條，搜的範圍一樣是這個單位的即時回報、完成紀錄、議題 */
-function hsBar(){const bar=$("#dSearch");if(!bar)return;const on=hsHere();bar.hidden=!on;if(!on&&HS.q)hsClear();
-  const cb=$("#dSearchCal");if(cb){cb.hidden=!hsCal();if(hsCal())calBarSync()}}   /* 行事曆分頁：同一個位置換成「搜尋事件」（notify.js） */
+/* 搜尋列在所有分頁都有（會長室、秘書處自己的分頁也是同一條，搜的範圍一樣是這個單位的即時回報、完成紀錄、議題）；通知頁沒有，不顯示時順便清掉 */
+function hsBar(){const bar=$("#dSearch");if(!bar)return;bar.hidden=notiOpen;if(notiOpen&&HS.q)hsClear()}
 /* 有沒有在搜尋：看板內容（.layout）換成結果清單。換的時候新的一塊一塊由下浮上來 */
 function hsMode(on){
   if(HS.mode===on)return;HS.mode=on;
@@ -84,9 +81,9 @@ function hsGo(x){
   });
   $("#dSearch .ds-x").addEventListener("click",e=>{e.preventDefault();hsClear();q.focus()});
   /* 搜尋中按 Esc（焦點不在搜尋欄也算）：清掉搜尋。在 document 的捕獲階段先處理，排在「收起右側詳情」（events.js）之前；
-     有對話框、設定、通知與行事曆、今日層、報告預覽、編輯紀錄開著時不管（各自的 Esc 先關它們） */
+     有對話框、設定、通知、報告預覽、編輯紀錄開著時不管（各自的 Esc 先關它們） */
   document.addEventListener("keydown",e=>{
-    if(e.key!=="Escape"||!HS.mode||$("#dlg").open||setOpen||notiOpen||todayOpen||rptOpen||($("#logOv")&&!$("#logOv").hidden))return;
+    if(e.key!=="Escape"||!HS.mode||$("#dlg").open||setOpen||notiOpen||rptOpen||($("#logOv")&&!$("#logOv").hidden))return;
     e.preventDefault();e.stopImmediatePropagation();hsClear();
   },true);
   document.addEventListener("click",e=>{const it=e.target.closest&&e.target.closest("#boardRes [data-hs]");if(it)hsGo(HS.items[+it.dataset.hs])});

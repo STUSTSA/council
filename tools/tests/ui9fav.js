@@ -3,7 +3,7 @@
    412 與 1300 各跑一次：
    1. 網站有圖示：顯示網站自己的圖，沒有向 Google 要
    2. 網站沒有、Google 有（64×64）：顯示 Google 的圖；Google 請求只含網域（網址帶路徑與查詢字串也一樣）、沒有 Referer
-   3. 兩邊都沒有（網站 404、Google 回 16×16 預設圖並附 404 狀態）：首字母圓鈕跟下排其他圓鈕（全會行事曆）同寬高、是圓的、
+   3. 兩邊都沒有（網站 404、Google 回 16×16 預設圖並附 404 狀態）：首字母圓鈕跟下排的「+」同寬高、是圓的、
       字形實際墨跡（字色改透明前後的截圖相減，deviceScaleFactor 4）的中心在圓鈕中心 1px 內（基線對齊整數 px，最好也差 0.5px）
    4. 首字是 HTML 字元（&、"）時照字面顯示、名稱含 <img onerror> 不執行
    5. 結果只記在記憶體（LK_ICO）：已知兩邊都沒有的網站再加一個連結，新節點從頭就沒有 <img>；已知用 Google 圖示的，新節點第一個 src 就是 Google 那個網址
@@ -75,8 +75,8 @@ const LAN=[{u:'http://192.168.1.1/admin',ch:'1'},{u:'http://localhost:3000/',ch:
       let x0=W,x1=-1,y0=H,y1=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(d[y*W+x]>mx*.5){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
       return mx?{x0,x1,y0,y1,W,H}:null},[s1,s2]);
     if(!bb)return null;return {dx:((bb.x0+bb.x1+1)/2-bb.W/2)/dsf,dy:((bb.y0+bb.y1+1)/2-bb.H/2)/dsf,w:(bb.x1-bb.x0+1)/dsf,h:(bb.y1-bb.y0+1)/dsf}};
-  const read=p=>p.evaluate(()=>{const pub=document.getElementById('hmPub').getBoundingClientRect();
-    return {pub:{w:pub.width,h:pub.height},xss:window.__xss||0,imgs:[...document.querySelectorAll('#hmDk img')].every(i=>i.classList.contains('hm-lki')),
+  const read=p=>p.evaluate(()=>{const add=document.querySelector('.hm-dk-in>.hm-lkadd,.hm-dk-in>.hm-lkb').getBoundingClientRect();
+    return {add:{w:add.width,h:add.height},xss:window.__xss||0,imgs:[...document.querySelectorAll('#hmDk img')].every(i=>i.classList.contains('hm-lki')),
       links:[...document.querySelectorAll('.hm-dk-in>.hm-lk')].map(l=>{const i=l.querySelector('img'),c=l.querySelector('.hm-lkl'),cs=getComputedStyle(c),o=l.querySelector('.hm-lkc'),os=getComputedStyle(o),r=o.getBoundingClientRect();   /* 圓（大小、圓角、底色）在 .hm-lkc（ui-10 起首字母與圖示共用） */
         return {nm:l.dataset.nm,ico:l.classList.contains('fav'),src:i&&i.getAttribute('src'),nw:i&&i.naturalWidth,rp:i&&i.referrerPolicy,ivis:i?getComputedStyle(i).opacity:null,
           ch:c.textContent,html:c.innerHTML,kids:c.children.length,disp:cs.display,w:r.width,h:r.height,br:os.borderRadius,brPx:parseFloat(os.borderTopLeftRadius)||0,bg:os.backgroundColor}})}});
@@ -99,7 +99,7 @@ const LAN=[{u:'http://192.168.1.1/admin',ch:'1'},{u:'http://localhost:3000/',ch:
     /* 3. 兩邊都沒有 */
     const c=L('c.example');
     ok(g.some(x=>x.d==='c.example')&&!c.ico&&!c.src&&c.disp!=='none'&&c.ch==='C',`${T} 兩邊都沒有（Google 回 16×16 預設圖、404）：顯示首字母「${c.ch}」`);
-    ok(Math.abs(c.w-r.pub.w)<.01&&Math.abs(c.h-r.pub.h)<.01,`${T} 首字母圓鈕跟全會行事曆圓鈕同寬高（${c.w}×${c.h} vs ${r.pub.w}×${r.pub.h}）`);
+    ok(Math.abs(c.w-r.add.w)<.01&&Math.abs(c.h-r.add.h)<.01,`${T} 首字母圓鈕跟「+」同寬高（${c.w}×${c.h} vs ${r.add.w}×${r.add.h}）`);
     ok((c.br==='50%'||c.brPx>=c.w/2-.01)&&c.w===c.h,`${T} 首字母圓鈕是圓的（border-radius ${c.br}）`);
     /* 墨跡置中：另開一頁只放這一個連結（下排不捲、不動），deviceScaleFactor 4。字的基線會對齊到整數 px，44px 圓鈕裡 11px 高的大寫字最好也差 0.5px，所以門檻 1px（見交接說明一百零五「審查修正」） */
     {const q=await mk(w,h,{dsf:4,links:[{u:'https://c.example/',n:''}]});await q.goto(U+'home.html');await settled(q,1);await q.waitForTimeout(300);
@@ -121,7 +121,7 @@ const LAN=[{u:'http://192.168.1.1/admin',ch:'1'},{u:'http://localhost:3000/',ch:
     await p.click('.hm-dk-in>.hm-lkadd');await p.waitForTimeout(150);
     await p.fill('#hmLkU','https://c.example/other?z=1');await p.fill('#hmLkN','丙二');await p.press('#hmLkU','Enter');
     await p.fill('#hmLkU','https://b.example/again');await p.fill('#hmLkN','乙二');await p.press('#hmLkU','Enter');await p.waitForTimeout(400);
-    await p.keyboard.press('Escape');await p.waitForTimeout(300);
+    await p.keyboard.press('Escape');await p.keyboard.press('Escape');await p.waitForTimeout(300);
     r=await read(p);const c2=L('丙二'),b2=L('乙二'),fc=await first(p,'丙二'),fb=await first(p,'乙二');
     ok(!fc.length&&!c2.ico&&!c2.src&&c2.ch==='C'&&c2.disp!=='none',`${T} 已知兩邊都沒有的網站再加一個連結：新節點從頭就沒有 <img>、直接是首字母（插入時的 src：${fc.join('、')||'無'}）`);
     ok(fb.length===1&&fb[0]===G+'b.example&sz=64'&&b2.ico&&b2.src===G+'b.example&sz=64',`${T} 已知用 Google 圖示的網站再加一個連結：新節點第一個 src 就是快取的 Google 網址（${fb.join('、')||'無'}）`);
@@ -160,7 +160,7 @@ const LAN=[{u:'http://192.168.1.1/admin',ch:'1'},{u:'http://localhost:3000/',ch:
     await p.fill('#hmLkU','https://slow.example/');await p.press('#hmLkU','Enter');await p.waitForTimeout(200);
     const fs2=await first(p,'slow.example'),s1=site.filter(x=>x.host==='slow.example').length;
     ok(fs2[0]==='https://slow.example/favicon.ico'&&s1===s0+1,`載入中刪掉的結果沒有寫進快取：再加回來會重新向網站要（插入時的 src：${fs2.join('、')||'無'}；網站多收到 ${s1-s0} 次）`);
-    await p.keyboard.press('Escape');ok(await settled(p,1),'再加回來的連結照常走完後援（網站 404 → Google 預設圖 → 首字母）');
+    await p.keyboard.press('Escape');await p.keyboard.press('Escape');ok(await settled(p,1),'再加回來的連結照常走完後援（網站 404 → Google 預設圖 → 首字母）');
     ok(!net.extra.length,`載入中刪掉連結：沒有預期外的外部請求（${net.extra.join('、')||'無'}）`);
     ok(!p.errs.length,'載入中刪掉連結：沒有錯誤 '+p.errs.join(' | '));
     await p.ctx.close()}
@@ -182,7 +182,7 @@ const LAN=[{u:'http://192.168.1.1/admin',ch:'1'},{u:'http://localhost:3000/',ch:
     /* 從輸入框打中文網址（原始輸入含非 ASCII） */
     await p.click('.hm-dk-in>.hm-lkadd');await p.waitForTimeout(150);
     await p.fill('#hmLkU','測試.tw');await p.fill('#hmLkN','<b>粗</b>');await p.press('#hmLkU','Enter');await p.waitForTimeout(300);
-    await p.keyboard.press('Escape');ok(await settled(p,CJK.length+1),'從輸入框加的中文網域連結也有結果');
+    await p.keyboard.press('Escape');await p.keyboard.press('Escape');ok(await settled(p,CJK.length+1),'從輸入框加的中文網域連結也有結果');
     const e=await p.evaluate(()=>{const l=[...document.querySelectorAll('.hm-dk-in>.hm-lk')].pop(),c=l.querySelector('.hm-lkl');return {ch:c.textContent,html:c.innerHTML,kids:c.children.length,u:l.querySelector('a').getAttribute('href')}});
     ok(e.ch==='<'&&e.html==='&lt;'&&!e.kids&&/xn--/.test(e.u),`從輸入框打中文網址：首字照名稱第一個字、照字面（${e.u}「${e.ch}」${e.html}）`);
     /* 中文字的墨跡也在圓鈕正中（行框裁到大寫字高到基線，中文字比大寫字高、略低於基線，兩邊抵掉；門檻同上 1px） */

@@ -25,8 +25,8 @@ let storeFsMod=null;
 function storeModLoad(file,ev,name){
   return new Promise((ok,no)=>{
     if(window[name])return ok(window[name]);
-    addEventListener(ev,()=>ok(window[name]),{once:true});
-    const s=document.createElement("script");s.type="module";s.src="core/js/"+file;s.onerror=()=>no(new Error("load"));
+    const done=()=>ok(window[name]);addEventListener(ev,done,{once:true});
+    const s=document.createElement("script");s.type="module";s.src="core/js/"+file;s.onerror=()=>{removeEventListener(ev,done);no(new Error("load"))};   /* 沒載到（斷線）：監聽拆掉，再試一次才不會越掛越多 */
     document.head.append(s);
   });
 }
@@ -48,7 +48,7 @@ if(document.getElementById("state")&&fsMode()&&location.protocol!=="file:"&&CFG.
   storePreload();
   storeFsPre=storeFsGet().then(fs=>fs.loadDept(CFG.firebase,CFG.deptId));storeFsPre.catch(()=>{});   /* 失敗也要等 boot.js 拿去處理，這裡只是避免「沒人接的錯誤」警告 */
 }
-/* 02D D-b：跨部門讀取（會長室追蹤、秘書處讀各部門、讀秘書處學年設定、行事曆的「會長室」「其他」）跟著那個部門的資料來源：
+/* 02D D-b：跨部門讀取（會長室追蹤、秘書處讀各部門、讀秘書處學年設定）跟著那個部門的資料來源：
    firestore 的部門讀新資料庫（跟它自己的看板同一組查詢；要登入才讀得到＝permission-denied），github／frozen 的部門照舊讀資料檔（呼叫端）。
    回傳 schemaVersion 13 格式的部門資料（還沒 normalize） */
 function storeDeptFull(id,force){   /* {data, src, orig}：秘書處的會議編輯要留著 src／orig 才能寫回（meeting.js） */
@@ -56,13 +56,8 @@ function storeDeptFull(id,force){   /* {data, src, orig}：秘書處的會議編
   return storeFsGet().then(fs=>fs.loadDept(CFG.firebase,id,force));
 }
 const storeDeptData=id=>storeDeptFull(id).then(r=>r.data);
-/* ui-06：行事曆的「活動」「會議」（scope 是 all-activity／all-meeting 的時間事件）。只有新資料庫有 scope：
-   有部門已切到 firestore 時才讀（要登入）；都還在 github／frozen 時讀不到這一類（storeScopeOn 為假，畫面顯示空的）。
-   測試部門（test:true，例如實測 Google 登入時的水果部）切到 firestore 不算：不讓一個測試部門改變其他部門與主頁全會行事曆的行為（2026-11-19） */
-const storeScopeOn=()=>!!(CFG.firebase&&CFG.firebase.projectId)&&BOARD_DEPTS.some(d=>d.source==="firestore"&&!d.test);
-function storeScopeEvents(scope,from,to,o){return storeFsGet().then(fs=>fs.eventsByScope(CFG.firebase,scope,from,to,o))}   /* o.pub＝公共版（沒登入時只查公開事件） */
 const storeCheckedBefore=since=>storeFsGet().then(fs=>fs.checkedBefore(CFG.firebase,CFG.deptId,since));   /* 生成週報：這段期間開始前各卡片已經勾起來的行（weekly.js 的 weeklyBuild） */
-const storeDeptIssues=(id,o)=>storeFsGet().then(fs=>fs.issuesOf(CFG.firebase,id,o));   /* 某個部門的議題（行事曆「活動」讀活動部的專案用，要登入；主頁的專案卡片帶 {open:true}，沒登入也讀） */
+const storeDeptIssues=id=>storeFsGet().then(fs=>fs.issuesOf(CFG.firebase,id));   /* 某個部門的議題（主頁的專案卡片、日曆的活動專案；議題本來就對外公開，沒登入也讀） */
 /* 讀取新資料庫失敗時把原始錯誤記到 console（2026-11-20：開發專案缺索引時畫面只寫「讀取失敗」、查不到原因）。畫面照舊只顯示簡短原因：
    原始訊息可能含專案網址與建索引的連結，不放上畫面。沒登入或沒權限（permission-denied）是預期中會發生的，用 warn */
 const fsReadErr=(where,e)=>{(e&&e.code==="permission-denied"?console.warn:console.error)(`Firestore 讀取失敗（${where}）`,e)};

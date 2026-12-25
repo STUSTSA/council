@@ -1,7 +1,7 @@
 /* vs1：秘書處完成紀錄頁上方的切換鈕、工具列長按格子的小弧、第一次進看板的導覽（2026-12-13，DievE：「秘書處的會議資料那邊介面怎麼沒了」「你最好給每個第一次用這邊的帳號都來個教學」）。
    nav.js 的 extSegSync（.sx-seg 裡的 .lseg＋LiquidSeg）、board.css 的 .tab[aria-haspopup] .tab-ind::after、tour.js 的 NT（看一遍的導覽）。固定 8300 埠，github 模式（沒登入＝guest）。
    1. 秘書處手機：完成紀錄、會議資料、點名三頁最上面都有同一排「完成紀錄｜會議資料｜點名」（role=tablist／tab），選到的是那一頁；點一下換頁；長按選單照舊
-   2. 有長按選單的那一格（完成紀錄）圖示右下有小弧，別格沒有；會長室前三格有、行事曆沒有
+   2. 有長按選單的那一格（完成紀錄）圖示右下有小弧，別格沒有；會長室前三格有、未來一週沒有
    3. 導覽：第一次進看板自動出現（自動化旗標蓋掉）、依序指著工具列各格、鈴鐺（看得到才講）、長按的那一格（秘書處講切換鈕、會長室講自己／收藏與點名、權益部不講）、首頁鈕；
       看完記在 localStorage「workboard:tour-nav1:guest」，重新整理不再出現；略過、Esc 也記下；自動化瀏覽器（webdriver）不自動跑；設定裡的使用說明「重看導覽」從頭再看
    4. 同一次開頁看完導覽後登入：不連跑、這次不問「跟著做一次」，重新整理後照舊問
@@ -34,7 +34,7 @@ const hint=(p,k)=>p.evaluate(k=>{const i=document.querySelector(`#tabbar .tab[da
  ok(await p.evaluate(()=>!document.querySelector('#tour')||!/跟著做一次/.test(document.querySelector('#tour .tour-t').textContent)),'導覽中不問「跟著做一次」');
  const all=[s,...(await walk(p)).slice(1)];const txt=all.map(x=>x.txt);
  ok(['live','done','progress','cal'].every((k,i)=>all[i]&&all[i].hl.join()===k),'依序指著工具列四格 '+all.map(x=>x.hl.join()).join('>'));
- ok(/約時間/.test(txt[3])&&/撞期/.test(txt[3])&&/新增行程/.test(txt[3]),'行事曆那一步：約時間、看撞期、+ 新增行程');
+ ok(/七天/.test(txt[3])&&/日曆/.test(txt[3])&&/約人/.test(txt[3]),'未來一週那一步：七天內要做的事、排時間與約人按右上角的「日曆」');
  const long=all.find(x=>/長按/.test(x.txt));ok(long&&long.hl.join()==='done'&&/會議資料/.test(long.txt)&&/點名/.test(long.txt)&&/切換鈕/.test(long.txt),'長按那一步指著完成紀錄：長按或點切換鈕到會議資料、點名 '+(long&&long.txt));
  const bell=all.find(x=>/鈴鐺/.test(x.txt)),bellShown=await p.evaluate(()=>{const b=document.getElementById('notiBtn');return !!b&&!b.hidden&&!!b.getClientRects().length});
  ok(bellShown?!!bell&&bell.hl.join()==='notiBtn':!bell,'鈴鐺：看得到才講（'+(bellShown?'看得到':'唯讀看不到')+'）');
@@ -96,7 +96,7 @@ const hint=(p,k)=>p.evaluate(k=>{const i=document.querySelector(`#tabbar .tab[da
  ok(await until(p,async()=>!!(await tour(p))),'清掉記號：再出現');
  await p.keyboard.press('Escape');await p.waitForTimeout(400);ok(!(await tour(p))&&await mark(p)==='1','Esc＝略過，也記下');
  /* 重看：使用說明最上面 */
- await p.evaluate(()=>setShared('guide',true));await p.waitForTimeout(1200);
+ await p.evaluate(()=>{setShared('guide',true)});await p.waitForTimeout(1200);   /* 不等它：關掉設定才會結束 */
  ok(await p.locator('.gd-go [data-navtour-replay]').count()===1,'使用說明最上面有「重看導覽」');
  await p.click('.gd-go [data-navtour-replay]');await p.waitForTimeout(1500);
  let s=await tour(p);ok(s&&/^導覽 1／/.test(s.n)&&await p.evaluate(()=>!setOpen),'按「重看導覽」：設定收起、從第一步再看');
@@ -108,7 +108,7 @@ const hint=(p,k)=>p.evaluate(k=>{const i=document.querySelector(`#tabbar .tab[da
  ok(await until(p,async()=>!!(await tour(p))),'會長室：導覽自動出現');
  const all=await walk(p),long=all.find(x=>/長按/.test(x.txt));
  ok(long&&/自己/.test(long.txt)&&/收藏/.test(long.txt)&&long.hl.join()==='live'&&!/切換鈕/.test(long.txt),'會長室：長按那一步講自己／收藏、指著即時回報 '+(long&&long.txt));
- ok((await hint(p,'live'))&&(await hint(p,'done'))&&(await hint(p,'progress'))&&!(await hint(p,'cal')),'會長室：前三格有小弧、行事曆沒有');
+ ok((await hint(p,'live'))&&(await hint(p,'done'))&&(await hint(p,'progress'))&&!(await hint(p,'cal')),'會長室：前三格有小弧、未來一週沒有');
  ok(await p.evaluate(()=>[...document.querySelectorAll('.sx-seg')].every(x=>[...x.querySelectorAll('[role=tab]')].map(b=>b.textContent).join()==='完成紀錄,點名')&&!!document.querySelector('.sgroup[data-sec=done] .sx-seg')),'會長室：完成紀錄頁上方切換鈕＝完成紀錄｜點名（2026-12-15）');
  await p.click('#tour [data-tournext]');await p.waitForTimeout(300);
  ok(p.errs.length===0,'會長室沒有錯誤 '+p.errs.join('|'));await p.close()}
