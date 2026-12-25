@@ -192,6 +192,6 @@ function importing() {
 | `sync`（含 `tokenAll`、`tokenEnc`、`resetAt`）、`pwKdf`、`pwHash`、`members[].kdf`、`members[].tok` | 不搬（V6）；寫回 GitHub 時沿用原本的值 |
 | `minutes` | 搬到 `meetingMinutes`，看板 `firestore` 模式不讀；寫回 GitHub 時沿用原本的值 |
 | `yearLabel`、`termStart`、`semester`（秘書處以外） | 匯出的是全會共用的 `org/config`（取自秘書處檔） |
-| `meetGrant`、`follows`（會長室以外） | 只有會長室有這兩個功能 |
+| `meetGrant`、`follows`（會長室以外） | `meetGrant` 只有會長室有；其他部門的 `follows` 是學期資料保留的項目（2026-12-25），只在新資料庫有作用，資料檔用不到 |
 | 缺值 ⇄ 看板補上的預設值 | 例如 `round` 缺＝1、舊身分角色不是 `admin`＝`member`、`range` 缺＝今天算出的預設範圍（`state.js` 的 `defaultRange`） |
 | 週報的順序 | 新資料庫沒有週報順序；依日期＋ID 排序後比 |
