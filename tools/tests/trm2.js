@@ -7,6 +7,7 @@
    4. 備份、工作報告仍然有上學期的；秘書處翻到上學期的會議按「刷新」找得到那一輪的週報、會議名稱不變。
    5. 總管理員改開學日：填錯擋下來；往後改＝全部回到現行畫面；部長寫不進去（規則）。資料一份都沒少。
    6. 提示：開學前 14 天內問部長、開學後告訴編輯者，每台裝置一次；活動專案頁不分學期。
+   7. 兩台裝置同時各保留一項：兩項都在。
    執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/trm2.js" */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
 const {createRequire}=require('module');
@@ -181,6 +182,10 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   await n1.click('#dlg [data-act="ok"]');await n1.waitForSelector('.trm-ck');ok(true,'「挑要保留的」直接到勾選的那一頁');
   await n2.click('#dlg [data-act="cancel"]');await n2.reload();await n2.ready();eq(await dlg(n2),'','看過就不再出現');
   eq(await proj.evaluate(()=>[storeFsBase.src.from,state.events.some(e=>e.id==='x2'),tdOn()]),['',true,false],'活動專案頁：不分學期，全部都在');
+
+  /* ---- 7. 兩台裝置同時改 ---- */
+  await Promise.all([[boss,'d2'],[sup,'d3']].map(([p,ref])=>p.evaluate(ref=>storeWriteGet().then(w=>w.setKeep(CFG.firebase,'rights',[{kind:'done',ref,on:true}])),ref)));
+  const both=await follows('rights');ok(['d2','d3'].every(x=>both.includes('rights/done/rights__'+x)),'兩台裝置同時各保留一項：兩項都在');
 
   ok(!errs.length,'沒有頁面錯誤'+(errs.length?'：'+errs.slice(0,3).join(' | '):''));
   console.log(fails?`${fails} 項失敗`:'全部通過');

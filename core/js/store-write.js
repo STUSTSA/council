@@ -14,7 +14,7 @@
      跟上次讀到的不同就整批不寫（conflict），不會蓋掉別人剛存的內容。
    錯誤一律丟出帶 code 的 Error（conflict、permission-denied、unavailable、badtime…）；e.committed＝失敗前已經寫入的批數。 */
 import { fb, authReady } from "./fb-app.js";
-import { doc, collection, query, where, getDocs, runTransaction, serverTimestamp, Timestamp, onSnapshot, setDoc, deleteField }
+import { doc, collection, query, where, getDoc, getDocs, runTransaction, serverTimestamp, Timestamp, onSnapshot, setDoc, deleteField }
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const MAX_READS = 20;
@@ -325,18 +325,23 @@ async function editFollows(cfg, owner, edit) {
   const fx = fb(cfg);
   db = fx.db; me = fx.auth.currentUser && fx.auth.currentUser.uid;
   if (!me) throw fail("permission-denied");
-  try {
+  const r = doc(db, "deptSettings", owner), revOf = s => s.data().rev || 0;let seen;
+  for (let n = 0; ; n++) try {
     return await runTransaction(db, async tx => {
-      const r = doc(db, "deptSettings", owner), s = await tx.get(r);
+      const s = await tx.get(r);
       if (!s.exists()) throw fail("permission-denied");
-      const cur = Array.isArray(s.data().follows) ? s.data().follows : [], follows = edit(cur), rev = (s.data().rev || 0) + 1;
-      if (stable(follows) === stable(cur)) return { follows, rev: rev - 1 };
+      const cur = Array.isArray(s.data().follows) ? s.data().follows : [], follows = edit(cur), rev = (seen = revOf(s)) + 1;
+      if (stable(follows) === stable(cur)) return { follows, rev: seen };
       if (follows.length > 100) throw fail("full");
       tx.update(r, { follows, rev, ...stamp() });
       tx.set(doc(db, "auditLogs", `deptSettings_${owner}_${rev}`), { col: "deptSettings", docId: owner, rev, action: "update", actor: me, at: serverTimestamp(), before: {}, after: { fields: ["follows"] }, ref: "" });
       return { follows, rev };
     }, { maxAttempts: 3 });
-  } catch (e) { throw e && e.code ? e : fail("error"); }
+  } catch (e) {
+    /* 兩台裝置同時改：晚到的那一筆版本號對不上，規則回的是「沒有權限」（不是衝突），SDK 不會自己重試。讀一次版本，真的被別人先改了就照最新的清單再算一次 */
+    const now = n < 3 && e && e.code === "permission-denied" ? await getDoc(r).then(s => s.exists() ? revOf(s) : seen, () => seen) : seen;
+    if (now === seen) throw e && e.code ? e : fail("error");
+  }
 }
 /* 清單裡加進（on）或拿掉一項；已經是那樣就原樣 */
 function followSet(cur, f) {
