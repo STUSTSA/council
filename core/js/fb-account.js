@@ -5,7 +5,7 @@
    畫面（account.js）只呼叫 window.BoardAccount，錯誤一律回傳代碼（不是 Firebase 原始訊息）。 */
 import { fb } from "./fb-app.js";
 import { cached, drop } from "./fs-cache.js";
-import { onAuthStateChanged, signInWithPopup, signInWithRedirect, signInWithCredential, GoogleAuthProvider, signOut as fbSignOut }
+import { onAuthStateChanged, signInWithPopup, signInWithRedirect, signInWithCredential, reauthenticateWithPopup, GoogleAuthProvider, signOut as fbSignOut }
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { doc, getDoc, getDocs, setDoc, collection, query, where, orderBy, limit, startAfter, onSnapshot, runTransaction, writeBatch,
          serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
@@ -71,6 +71,16 @@ async function signIn() {
   }
 }
 async function signOut() { await fbSignOut(auth); }
+/* 雲端硬碟的臨時權限（會議資料「存到雲端」，drive.js）：請登入中的這個帳號再確認一次、多同意 drive.file 一項；選了別的帳號 Firebase 會擋（auth/user-mismatch），登入狀態不變。
+   權杖交給 drive.js 留在記憶體，這裡不存、不印。again＝上次沒有打勾，請 Google 重新問 */
+async function driveToken(again) {
+  const u = auth.currentUser, p = new GoogleAuthProvider();
+  if (!u) return { err: "signed-out" };
+  p.addScope("https://www.googleapis.com/auth/drive.file");
+  p.setCustomParameters({ login_hint: u.email || "", ...(again ? { prompt: "consent" } : {}) });
+  try { const c = GoogleAuthProvider.credentialFromResult(await reauthenticateWithPopup(u, p)); return c && c.accessToken ? { tok: c.accessToken } : { err: "no-token" }; }
+  catch (e) { return { err: codeOf(e) }; }
+}
 /* 個人資料的圖片網址：規則只收 null 或 https 網址（最多 500 字、可見的 ASCII 字元）；不合的當成沒有，不要讓整批（連同 users）寫不進去 */
 const photoOf = u => typeof u === "string" && u.length <= 500 && /^https:\/\/[!-~]+$/.test(u) ? u : null;
 /* 第一次登入：同一批建 users（信箱＝登入信箱）＋ profiles（名稱取 Google 名稱，最多 40 字）。之後登入只更新 lastLoginAt；
@@ -471,7 +481,7 @@ async function projectRevoke(target) {
   });
 }
 
-const api = { init, onUser, ensured, signIn, signOut, onRoles, setName, profiles, legacyList, roster, rosterFull, rosterSelf, rosterSync, deptRemove,
+const api = { init, onUser, ensured, signIn, signOut, driveToken, onRoles, setName, profiles, legacyList, roster, rosterFull, rosterSelf, rosterSync, deptRemove,
   inviteCreate, inviteRevoke, inviteRegen, inviteList, invitePreview, inviteRedeem, inviteWatch,
   rolesList, usersList, roleWrite, requestCreate, requestsMine, requestsPending, requestsDept, requestDecide, requestApprove, requestWatch,
   projectMine, onProjectGrant, projectWatch, projectRequestCreate, projectPending, projectHolders, projectDecide, projectApprove, projectRevoke,
