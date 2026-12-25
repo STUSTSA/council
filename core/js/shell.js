@@ -65,7 +65,7 @@ const SHELL_HTML=`<div class="pager" id="pager">
             </aside>
             <div class="ag-center"><article class="md-doc ag-paper" id="agDoc" spellcheck="false"></article></div>
           </div>
-          <p class="sub ag-st" id="agSt"></p>
+          <div class="ag-foot"><p class="sub ag-st" id="agSt"></p><p class="sub ag-st ag-ds" id="agDs" hidden></p></div>
         </div>
       </div>
       <!-- 2026-12-06（DievE：這裡全刪除，後續慢慢打磨）：「會議報告事項」（#meetEdPanel）與「各部門週報」（#wkPanel）兩塊從畫面拿掉，由會議資料頁的一鍵生成取代；
