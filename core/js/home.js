@@ -465,7 +465,7 @@
 
   /* ---------- 疊層：日曆（日曆鈕）、設定（設定鈕） ----------
      在主頁上蓋一層畫面；打開推一筆瀏覽紀錄，關閉鈕、Esc、系統返回鍵都關掉（關閉鈕與 Esc 走 history.back，由 popstate 真的關）。
-     日曆＝cal.js 的 Cal.mount(host)：整個畫面、標題列自己畫（有自己的 .hm-ly-x），關掉時 Cal.unmount() 拆掉、整層拿掉，下次打開重建。
+     日曆＝cal.js 的 Cal.mount(host)：整個畫面、標題列自己畫（有自己的 .hm-ly-x），關掉時 Cal.unmount() 拆掉、淡出後整層拿掉，下次打開重建。
      它在手機的「約時間」第二步會再推一筆 {hmLayer:"cal",sub:1}：返回鍵先回到選人（Cal.back），關閉鈕一次退兩筆。網址 home.html?cal=1＝一開頁就打開日曆（邀約傳給對方的連結、部門頁「未來一週」的「日曆」；從部門頁來的，關掉就回那個部門頁＝LY.ret）。
      設定（2026-12-13 DievE：「總體設定放在主頁選部門那邊」）：上面三列帳號、使用說明、安裝成 App（已經從主畫面打開、在我們的 Android App 裡＝不列），下面外觀（theme.js 的 lookHTML：主題、深淺色、音效），整層留著下次再用。
      三列的內容在看板的設定程式裡（account.js、guide.js、pwa.js）：點了進你的部門看板（還不知道＝權益部）、直接打開那一頁（?set=，app.js、nav.js 的 setShared），看完退回這一層。
@@ -487,18 +487,21 @@
       el.hidden=false;
       if(cal)Cal.mount(L.host);else{L.host.innerHTML=setHTML();lookMount(L.host)}
     }else L.el.hidden=false;
-    LY={kind,opener:auto?null:opener,ret:!!(history.state&&history.state.ret),...L};$id("hm").inert=true;Sfx.play("open");
+    LY={kind,opener:auto?null:opener,ret:!!(history.state&&history.state.ret),...L};lyLock(LY,false);$id("hm").inert=true;Sfx.play("open");
     if(!nopush)try{history.pushState({hmLayer:kind},"")}catch(_){}
     if(!reduceMotion()){L.el.animate([{opacity:0},{opacity:1}],{duration:MO.base,easing:MO.out});L.el.firstElementChild.animate([{transform:"translateY(28px)"},{transform:"none"}],{duration:MO.layout,easing:"cubic-bezier(.25,1.12,.4,1)"})}
     (auto?L.el:L.el.querySelector(".hm-ly-x")).focus({preventScroll:true});
   }
+  /* 關閉的途中（等瀏覽紀錄退、正在淡出）裡面的東西都不能按：不然連點兩下會在主頁上跳出日曆的視窗。整層還蓋著，也不會按到底下的主頁 */
+  const lyLock=(L,v)=>{L.el.firstElementChild.inert=v};
   /* 關閉：fromPop＝瀏覽紀錄已經退了（popstate）；其他（關閉鈕、Esc）先退一筆，等 popstate 再關。
      返回音在使用者操作的當下響一次（關閉鈕的點擊預設音也是返回，同一個工作裡併成一次）；等到的 popstate 不再響（不管隔多久），系統返回鍵才在 popstate 響 */
   function layerClose(fromPop){
     if(!LY)return;
-    if(!fromPop&&history.state&&history.state.hmLayer){if(LY.bk)return;LY.bk=true;Sfx.play("back");const n=history.state.sub?-2:-1;if(LY.ret)PageFx.leave(()=>history.go(n),true);else history.go(n);return}   /* 已經在退了：連按不再多退一筆 */
-    const L=LY;LY=null;$id("hm").inert=false;if(!L.bk)Sfx.play("back");
-    const done=()=>{L.el.hidden=true;if(L.kind==="cal"){Cal.unmount();L.el.remove();delete LYS.cal}};
+    if(!fromPop&&history.state&&history.state.hmLayer){if(LY.bk)return;LY.bk=true;lyLock(LY,true);Sfx.play("back");const n=history.state.sub?-2:-1;if(LY.ret)PageFx.leave(()=>history.go(n),true);else history.go(n);return}   /* 已經在退了：連按不再多退一筆 */
+    const L=LY,cal=L.kind==="cal";LY=null;$id("hm").inert=false;lyLock(L,true);if(!L.bk)Sfx.play("back");
+    if(cal){Cal.unmount();delete LYS.cal}
+    const done=()=>{if(cal)L.el.remove();else if(!LY||LY.el!==L.el)L.el.hidden=true};
     if(reduceMotion())done();
     else{L.el.animate([{opacity:1},{opacity:0}],{duration:MO.fast,easing:MO.in,fill:"forwards"}).finished.then(a=>{done();},()=>done()).then(()=>L.el.getAnimations().forEach(a=>a.cancel()));
       L.el.firstElementChild.animate([{transform:"none"},{transform:"translateY(16px)"}],{duration:MO.fast,easing:MO.in})}
@@ -516,7 +519,7 @@
     let mine="";try{mine=localStorage.getItem("stustsa-mydept")||""}catch(_){}
     const to=D.some(d=>d.id===mine)?mine:"rights";
     PageFx.leave(`index.html?d=${encodeURIComponent(to)}&set=${r.dataset.hmset}`)});
-  addEventListener("pageshow",e=>{if(!e.persisted)return;H.busy=false;if(LY)LY.bk=false});   /* 從看板退回來（瀏覽器留著這一頁）：可以再點 */
+  addEventListener("pageshow",e=>{if(!e.persisted)return;H.busy=false;if(LY){LY.bk=false;lyLock(LY,false)}});   /* 從看板退回來（瀏覽器留著這一頁）：可以再點 */
   /* 一開頁：網址帶 ?set=1（部門設定的「帳號與共用設定在主頁」）、?cal=1（部門頁的「日曆」、邀約的連結）＝打開那一層；瀏覽紀錄停在那一層（從看板退回來但這一頁重新載入了）＝照樣打開、不再推一筆 */
   {const K={set:"hmSet",cal:"hmCalBtn"};let q="";try{const u=new URL(location.href);q=Object.keys(K).find(k=>u.searchParams.get(k)==="1")||"";if(q){u.searchParams.delete(q);history.replaceState(history.state,"",u.pathname+u.search+u.hash)}}catch(_){}
     const st=history.state&&history.state.hmLayer,ret=q==="cal"&&history.length>1&&/\/(index\.html)?(\?|$)/.test(document.referrer)&&document.referrer.startsWith(location.origin+"/");

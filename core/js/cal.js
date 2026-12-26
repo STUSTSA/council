@@ -338,8 +338,9 @@ const Cal=(()=>{
     const c=i.r.cardId&&DB.cards.get(i.r.cardId),ok=canEdit(i.dept),v=await ask(i.title,[],{en:"DETAIL",body:info(line("時間",whenT(i)),line("地點",i.place),line("部門",dn(i.dept)),line("卡片",c&&c!==i.title?c:"")),ok:ok?"到部門頁改":DB.on?`約${dn(i.dept)}`:"知道了",cancel:ok||DB.on?"關閉":"",focus:false});
     if(!v)return;if(ok)return toDept(i.dept);if(DB.on)meetWith(["d:"+i.dept]);
   }
+  /* 補名稱要連線：等的時候日曆關掉了（C.host 空的）就不再跳視窗 */
   async function openGot(x){
-    await extras();const own=x.from===me();if(await ask(x.title,[],{en:"MEETING",body:invLines(x),ok:"知道了",cancel:"",alt:own?"":"改成沒空",focus:false})==="alt")reply(x,false);
+    await extras();if(!C.host)return;const own=x.from===me();if(await ask(x.title,[],{en:"MEETING",body:invLines(x),ok:"知道了",cancel:"",alt:own?"":"改成沒空",focus:false})==="alt")reply(x,false);
   }
   /* 帶著對象直接看有空的時間（全會的「約○○」、有人沒空的「換個時間」）；手機＝第二步 */
   function meetWith(pk,re=null){C.pk=pk;C.who="";if(narrow())stepWhen(true);setSeg("meet",re)}
@@ -347,7 +348,7 @@ const Cal=(()=>{
   const ST={pending:"等回覆",accepted:"可以",declined:"沒空",cancelled:"已取消"};
   async function openSent(i,fresh){
     const no=i.xs.some(x=>x.st==="declined"),wait=i.xs.some(x=>x.st==="pending");   /* 主要的那顆＝接下來最可能要做的：有人沒空＝換時間、還沒回＝提醒、都可以＝看完了 */
-    await extras();const v=await ask(fresh?"送出了":i.title,[],{en:fresh?"SENT":"MEETING",body:info(line("名稱",fresh?i.title:""),line("時間",whenT(i)),line("地點",i.place))+`<div class="cy-inf cy-sts">${i.xs.map(x=>`<p class="${esc(x.st)}"><b>${esc(toName(x))}</b><span>${ST[x.st]||""}</span></p>`).join("")}${ownOf(i).map(p=>`<p class="accepted"><b>${esc(tokName(p))}</b><span>已放進日曆</span></p>`).join("")}</div>`,ok:no?"換個時間":wait?SHARE()?"傳訊息提醒":"複製訊息":"知道了",cancel:no||wait?"關閉":"",alt:fresh?"":"取消這次約",focus:false});
+    await extras();if(!C.host)return fresh&&toast("送出了");const v=await ask(fresh?"送出了":i.title,[],{en:fresh?"SENT":"MEETING",body:info(line("名稱",fresh?i.title:""),line("時間",whenT(i)),line("地點",i.place))+`<div class="cy-inf cy-sts">${i.xs.map(x=>`<p class="${esc(x.st)}"><b>${esc(toName(x))}</b><span>${ST[x.st]||""}</span></p>`).join("")}${ownOf(i).map(p=>`<p class="accepted"><b>${esc(tokName(p))}</b><span>已放進日曆</span></p>`).join("")}</div>`,ok:no?"換個時間":wait?SHARE()?"傳訊息提醒":"複製訊息":"知道了",cancel:no||wait?"關閉":"",alt:fresh?"":"取消這次約",focus:false});
     if(v==="alt"){if(await ask("取消這次約時間？",[],{danger:"取消這次約",note:"對方的日曆上也會拿掉"})!=="delete")return;
       try{await busyRun(()=>F.cancel(cfg,i.xs[0].mid),"取消中…")}catch(e){return toast(errOf(e))}
       toast("已取消");await refresh(true);return}
@@ -393,6 +394,7 @@ const Cal=(()=>{
   /* ---------- 每週沒空的時段（課表）：點或按住滑過去塗滿 ---------- */
   async function weekEdit(){
     try{const x=await busyRun(()=>F.free(cfg,me(),true),"讀取中…");DB.free.set(me(),x)}catch(e){return toast(errOf(e))}   /* 另一台裝置可能剛改過：照最新的改 */
+    if(!C.host)return;
     const on=new Set((DB.free.get(me())||{week:[]}).week);let mode=true;
     const body=`<div class="cy-wg"><div class="cy-wgg" data-wg><span></span>${[..."一二三四五六日"].map(x=>`<b>${x}</b>`).join("")}${Array.from({length:H1-H0},(_,i)=>H0+i).map(h=>`<i class="num">${h}–${h+1}</i>${[1,2,3,4,5,6,7].map(d=>`<button type="button" data-w="${d}-${pad(h)}" aria-pressed="${on.has(`${d}-${pad(h)}`)}" aria-label="週${"一二三四五六日"[d-1]} ${hr(h)}"></button>`).join("")}`).join("")}</div></div>`;
     const save=async()=>{try{DB.free.set(me(),await busyRun(()=>F.setFree(cfg,{week:[...on].sort()}),"儲存中…"));return ""}catch(e){return errOf(e)}};
@@ -469,7 +471,7 @@ const Cal=(()=>{
     host.addEventListener("click",onClick);host.addEventListener("input",onInput);NARROW.addEventListener("change",onSize);document.addEventListener("visibilitychange",onSee);
     paint();if(FB)boot().then(()=>refresh(false,true)).catch(()=>{});
   }
-  function unmount(){if(!C.host)return;C.host.removeEventListener("click",onClick);C.host.removeEventListener("input",onInput);NARROW.removeEventListener("change",onSize);document.removeEventListener("visibilitychange",onSee);C.ls.destroy();C.ls=null;C.host.innerHTML="";C.host=null}
+  function unmount(){if(!C.host)return;C.host.removeEventListener("click",onClick);C.host.removeEventListener("input",onInput);NARROW.removeEventListener("change",onSize);document.removeEventListener("visibilitychange",onSee);C.ls.destroy();C.ls=null;C.host=null}   /* 畫面留著淡出，home.js 再整層拿掉 */
   /* 主頁日曆鈕上的數字＝等我回覆的邀約；登入過的裝置（fb-account.js 記的 board-ensured:UID）才在閒下來時去查 */
   function badgePaint(){const b=document.getElementById("hmCalN");if(!b)return;const n=DB.on?DB.inb.length:0;b.textContent=n||"";b.hidden=!n}
   function badge(){if(FB&&EVER)boot().catch(()=>{})}

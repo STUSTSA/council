@@ -9,7 +9,7 @@
       主頁開著（日曆沒打開）有人約，日曆鈕的數字自己出現；進到約時間時，別人有沒有空是最新的
    G. 部門頁與日曆互相改，兩邊都馬上看得到（含返回時瀏覽器直接拿出留著的那一頁）
       同一個人兩台裝置輪流改：手上是舊的那一台加一筆，不會把另一台剛填的課表、沒空蓋掉
-   H. 手機送出後按一次返回就關掉日曆（正在淡出的視窗不算開著）；三個多月前開始、還沒結束的部門時間與個人時間看得到；加在還沒讀過的月份，那個月別的事也在；用注音輸入法搜尋名字、行程，組到一半畫面重畫也不會散掉；開著過夜會換到新的今天
+   H. 手機送出後按一次返回就關掉日曆（正在淡出的視窗不算開著）；三個多月前開始、還沒結束的部門時間與個人時間看得到；加在還沒讀過的月份，那個月別的事也在；用注音輸入法搜尋名字、行程，組到一半畫面重畫也不會散掉；開著過夜會換到新的今天；正在關的時候點不到裡面的東西
    E. 規則還沒發布（拿掉 2026-12-25 新增的規則）：部門時間照常看、照常加；個人時間、邀約不出現，沒有錯誤
    執行（會自己開模擬器與網站）：cd backend && npm run test:web */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
@@ -216,7 +216,9 @@ const OLD=[['match /personalTimes/','match /x1/'],['match /freeBusy/','match /x2
   const M=await open('home.html',true,'fay');await M.click('#hmCalBtn');await ready(M);await M.click('.cy-seg [data-k=meet]');await M.waitForSelector(`[data-cypk="u:${U.eve}"]`);
   const nm=await ime(M,'[data-cywho]',['ㄌ','ㄌㄧ','ㄌㄧˇ'],'李'),ls=await M.evaluate(()=>[...document.querySelectorAll('[data-cypk^="u:"]')].map(x=>x.firstChild.textContent).join());ok(nm==='李'&&ls==='李宜蓁',`用注音搜尋名字：打得出字，清單跟著縮小（${nm}｜${ls}）`);await M.click(`[data-cypk="u:${U.eve}"]`);await M.click('.cy-go');await M.click(`[data-cyc="${D3} 18:00"]`);await dlg(M);await okBtn(M);
   await M.waitForFunction(()=>/送出了/.test(document.querySelector('#dlgForm').textContent),null,{timeout:9000});await M.click('#dlg [data-act=cancel]');await shut(M);await M.goBack();
-  ok(await until(()=>M.evaluate(()=>!document.getElementById('hmCal')),3000),'手機送出後按一次返回：關掉日曆');await M.context().close();
+  ok(await until(()=>M.evaluate(()=>!document.getElementById('hmCal')),3000),'手機送出後按一次返回：關掉日曆');
+  await M.click('#hmCalBtn');await ready(M);await sleep(700);const xy=await M.evaluate(()=>['.hm-ly-x','.cy-add'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}));
+  await M.mouse.click(...xy[0]);await M.mouse.click(...xy[1]);await sleep(900);ok(await M.evaluate(()=>!document.getElementById('hmCal')&&!document.querySelector('dialog[open]')),'日曆正在關的時候又點到「新增」：照樣關掉，主頁上不會跳出視窗');await M.context().close();
   await admin(async d=>{await d.doc('events/affairs__clong').set(prE('長期徵選',[day(-100)],[day(30)],true));await d.doc('events/affairs__cfar').set(prE('下學期的',[day(133),'10:00'],[day(133),'11:00'],false));
     await d.doc(`personalTimes/${fay}/items/plong`).set({title:'實習',place:'',start:far(day(-95)),end:far(day(20)),allDay:true,updatedAt:TS.now()})});
   const L=await open('home.html?cal=1',false,'fay');await ready(L);const bars=d=>L.evaluate(d=>document.querySelector(`.cy-d[data-cyday="${d}"]`)?[...document.querySelectorAll('.cy-bar b')].map(x=>x.textContent).join():'',d);   /* 好幾天的事是一條，畫在七天上面 */
