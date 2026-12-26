@@ -99,7 +99,7 @@ const Sfx=(()=>{
 
   /* 點擊的預設音：由上往下第一個符合的。""＝不響（功能自己決定，或等儲存結果） */
   const CLICK=[
-    [".hm-wc,.hm-tile,#dlg [data-act],[data-tlgo],[data-edsave],[aria-disabled='true']",""],
+    [".hm-wc,.hm-tile,#dlg [data-act],[data-tlgo],[data-edsave],[aria-disabled='true'],#wkBar,[data-lcwk],[data-wsx],[data-wrstep],[data-wr]",""],   /* 每週報告（week.js）：打開、收起、換週、打開卡片都由那邊的函式響 */
     ["#setBtn[aria-expanded='true'],#notiBtn[aria-pressed='true'],.csel.open>.csel-btn,.nx-h[aria-expanded='true'],[data-lcback],.hm-ly-x,.dh-home","back"],
     ["#tabbar .tab,#notiBtn,[role='tab'],[data-lctool],[data-lcstep],[data-kptm]","tab"],
     ["[data-cp],[data-jump],[data-set],[data-hub]","enter"],

@@ -279,7 +279,11 @@
       issues: Object.fromEntries(Object.entries(rbi && typeof rbi === "object" && !Array.isArray(rbi) ? rbi : {}).map(([k, v]) => [oid(dept, k), copy(v)])) } : null;
     s.docs = copy(Array.isArray(st.docs) ? st.docs : []);
     s.follows = (Array.isArray(st.follows) ? st.follows : []).filter(f => f && typeof f === "object").map(f => ({ ...copy(f), ref: oid(f.dept, f.ref) }));
-    if (src.org) { s.yearLabel = src.org.yearLabel; s.termStart = src.org.termStart; s.semester = src.org.semester; }
+    if (src.org) {
+      const t = src.org.termStart, day = fmtTaipei(Date.now(), true);   /* 開學日改過之後是每學期一個的陣列（term.js）：資料檔的格式是一個日期，放現在這個學期的（備份、還沒搬家的部門讀得懂） */
+      s.yearLabel = src.org.yearLabel; s.semester = src.org.semester;
+      s.termStart = Array.isArray(t) ? t.filter(x => isDay(x) && x <= day).sort().pop() || t.find(isDay) || "" : t;
+    }
     s.meetGrant = null;
     if (src.grant && src.grant.until) s.meetGrant = { date: fmtTaipei(src.grant.until.__ts - 86400000, true), by: src.grant.by || "",
       at: src.grant.at ? fmtTaipei(src.grant.at.__ts, false) : "" };
@@ -374,8 +378,9 @@
     });
 
     const rb = s.reportBase ? { date: s.reportBase.date || "", issues: Object.fromEntries(Object.entries(s.reportBase.issues || {}).map(([k, v]) => [nid(dept, k), copy(v)])) } : null;
+    /* follows：會長室的是收藏清單（畫面上可以改）；其他部門的是留在現行畫面的舊項目（termdata.js 自己寫），這裡照讀到的原樣帶著，存部門設定（整份寫）時才不會不見 */
     out.settings = clean({ title: String(s.title || ""), range: copy(s.range || null), reportBase: rb,
-      follows: dept === "president" ? (s.follows || []).map(f => ({ ...copy(f), ref: nid(f.dept, f.ref) })) : undefined, docs: copy(s.docs || []) });
+      follows: dept === "president" ? (s.follows || []).map(f => ({ ...copy(f), ref: nid(f.dept, f.ref) })) : copy(((raw && raw.settings) || {}).follows), docs: copy(s.docs || []) });
     return out;
   }
 

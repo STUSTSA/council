@@ -72,7 +72,7 @@ const R=p=>p.waitForTimeout(400);
  const kids=await p.$$eval('#cardDetail .kid-ev',x=>x.map(k=>k.textContent.trim()+':'+k.dataset.st));console.log('kid evs',JSON.stringify(kids));
  ok(kids.some(k=>k.startsWith(N)),'母議題詳情裡有這張的小膠囊');
  ok(!p.errs.length,'沒有錯誤 '+p.errs.join(' | '));
- await p.evaluate(()=>setSection('done',{instant:true}));await p.waitForTimeout(900);await p.screenshot({path:'ev_d_done.png'});
+ await p.evaluate(()=>setSection('live',{instant:true}));await p.waitForTimeout(900);await p.screenshot({path:'ev_d_live.png'});
 }
 /* 深色、手機：打開卡片不出錯 */
 for(const [w,h,sc,t,tag] of [[960,900,'dark',false,'dark'],[390,844,'light',true,'m']]){const p=await open(w,h,sc,t);await p.screenshot({path:`ev_${tag}.png`});

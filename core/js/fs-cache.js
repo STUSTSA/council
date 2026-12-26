@@ -50,11 +50,11 @@ export async function cached(key, ttl, fn, T, force) {
   try { await put(k, { at: Date.now(), v: enc(v) }); } catch (_) { /* 存不進去就算了 */ }
   return v;
 }
-/* 某個前綴的快取作廢（寫入之後讓其他讀取也重讀）；登出時全部清掉 */
-export async function drop(prefix) {
-  for (const k of [...mem.keys()]) if (k.startsWith(VER + "|" + prefix)) mem.delete(k);
+/* 一把鑰匙和它底下的（key、key|…）作廢（寫入之後讓其他讀取也重讀）；最後寫不寫 | 都一樣，空的＝全部（登出）。每次存檔都會跑到，所以照範圍直接刪，不把內容讀出來 */
+export async function drop(key) {
+  const k = VER + "|" + key, sub = k.endsWith("|") ? k : k + "|";
+  for (const x of [...mem.keys()]) if (x === k || x.startsWith(sub)) mem.delete(x);
   try {
-    const db = await open(); if (!db) return;
-    await run("readwrite", s => { const r = s.openCursor(); r.onsuccess = () => { const c = r.result; if (c) { if (String(c.key).startsWith(VER + "|" + prefix)) c.delete(); c.continue(); } }; return r; });
+    if (await open()) await run("readwrite", s => { s.delete(k); return s.delete(IDBKeyRange.bound(sub, sub + "\uffff")); });
   } catch (_) { /* 清不掉就等它過期 */ }
 }

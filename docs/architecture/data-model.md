@@ -34,14 +34,14 @@
 | `title` | 看板標題（`title`） |
 | `range` | `{start, end}` 時間軸範圍（`range`） |
 | `reportBase` | `{date, issues}` 週報基準（`reportBase`） |
-| `follows` | 會長室追蹤清單（只有 `president`；`follows[]`，`ref` 改成新文件 ID） |
+| `follows` | `[{id, dept, kind, ref}]`，`ref`＝文件 ID，≤ 100 筆。`president`＝會長室追蹤（收藏）清單；其他部門（2026-12-25）＝學期資料裡勾了保留的自己的項目（`dept`＝自己，`kind`＝`done` 卡片／`issue` 議題／`week` 週報），過了開學日還要讀進現行畫面的就是這幾筆 |
 | `docs` | 會長室文件連結 `[{id, name, url}]`（`docs[]`） |
 | `rev`、`updatedAt`、`updatedBy` | |
 
 02D：看板每次改部門設定都同批寫 `auditLogs/deptSettings_{deptId}_{rev}`（`action: 'update'`、`after.fields`＝改了哪些欄位）。
 
 ### `org/config`：L0 讀、L4 寫
-`yearLabel`、`termStart`、`semester`（來源：秘書處檔）。
+`yearLabel`、`termStart`、`semester`（來源：秘書處檔）。`termStart`（2026-12-25 起）可以是一個日期，或每學期一個日期的陣列（總管理員在「開學日」改過之後）；讀的時候一律經 `core/js/term.js`，資料檔格式（備份、匯出）仍是一個日期＝現在這個學期的。過了下一個開學日，看板只讀這學期的卡片、週報、時間事件，見 [讀取量.md](讀取量.md)。
 
 ### `users/{uid}`：本人與 L4
 | 欄位 | 說明 |

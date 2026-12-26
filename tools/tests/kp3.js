@@ -80,7 +80,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
     if(!md(p)&&await p.evaluate(()=>!!lvOpen&&!editing)){await p.keyboard.press('Escape');await p.waitForTimeout(800)}
     await p.click(cap(id));await p.waitForTimeout(md(p)?1000:900)};
   /* 點外面＝存檔並離開編輯（412 全螢幕卡片沒有外面，用 Esc：規格寫 Esc＝跟點外面一樣） */
-  const outside=async p=>{if(md(p))await p.click('#evH');else await p.keyboard.press('Escape');await settled(p)};
+  const outside=async p=>{if(md(p))await p.click('#evH',{position:{x:20,y:12}});else await p.keyboard.press('Escape');await settled(p)};
   const line=(p,id,n)=>`${S(p,id)} .lns .ln:nth-child(${n})`;
   /* 新增圓鈕（ui-04）只在即時回報分頁、沒有卡片打開時出現：點之前先回到即時回報、收回打開的卡片 */
   const liveTop=p=>p.evaluate(()=>{if(curSec!=="live")setSection("live",{instant:true});lvOpen=null;dnOpen=null;render()}).then(()=>p.waitForTimeout(400));
@@ -95,7 +95,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
     if(h){await p.click(`${T} [data-sg="h"]`);await p.keyboard.type(h);await p.click(`${T} [data-sg="m"]`);await p.keyboard.type(m)}
     if(eh){await p.click(`${T} [data-teset="e"]`);await p.waitForTimeout(200);await p.click(`${T} [data-sg="eh"]`);await p.keyboard.type(eh);await p.click(`${T} [data-sg="em"]`);await p.keyboard.type(em)}
     await p.waitForTimeout(200)};
-  const typeLines=async(p,id,lines)=>{await p.click(`${S(p,id)} [data-kpgo=""]`);await p.waitForTimeout(500);
+  const typeLines=async(p,id,lines)=>{await p.click(`${S(p,id)} .lc-body [data-kpgo]`);await p.waitForTimeout(500);
     for(let i=0;i<lines.length;i++){if(i)await p.keyboard.press('Enter');await p.keyboard.type(lines[i])}};
   const goLine=async(p,id,bid)=>{await show(p,id);await p.click(`${S(p,id)} [data-kpgo="${bid}"]`);await p.waitForTimeout(500)};
 
@@ -167,7 +167,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
     /* 4. 點外面儲存、復原這次修改 */
     await show(p,k1);const v4=(await read(C(k1))).version;
     await goLine(p,k1,(await evOf(p,k1)).blocks[2].id);await p.keyboard.type('（改）');
-    if(md(p))await p.click('#evH');else await p.keyboard.press('Escape');
+    if(md(p))await p.click('#evH',{position:{x:20,y:12}});else await p.keyboard.press('Escape');
     ok(await p.evaluate(()=>!editing&&!document.querySelector('.lc-ed')),`${T} 4：點外面（412：Esc）馬上離開編輯`);
     ok(await until(()=>p.evaluate(s=>{const x=document.querySelector(`${s} .lc-save .kp-st`);return x&&x.dataset.st==='ok'&&x.textContent==='已儲存'},S(p,k1))),`${T} 4：儲存回饋「已儲存」`);
     c=await read(C(k1));ok(c.version===v4+1&&c.blocks.text[2]==='丙（改）',`${T} 4：點外面寫入新的一版`);
@@ -193,7 +193,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
     ok(!!v5.par&&v5.par!=='母議題'&&v5.staff.length>0&&v5.links.includes('公文'),`${T} 5：重新載入後畫面有母議題、負責人、超連結（${JSON.stringify(v5)}）`);
     /* 超連結有網址沒名稱：不離開編輯 */
     await goLine(p,k2,(await evOf(p,k2)).blocks[1].id);await p.click(`${sc} [data-lctool=link]`);await p.waitForTimeout(300);
-    await p.fill(`${sc} .kp-lk:last-of-type [data-e=url]`,'https://example.com/b');if(md(p))await p.click('#evH');else await p.keyboard.press('Escape');await p.waitForTimeout(500);
+    await p.fill(`${sc} .kp-lk:last-of-type [data-e=url]`,'https://example.com/b');if(md(p))await p.click('#evH',{position:{x:20,y:12}});else await p.keyboard.press('Escape');await p.waitForTimeout(500);
     ok(await p.evaluate(()=>editing&&/請填按鈕名稱/.test((document.querySelector('.lc-ed .lc-save .kp-st')||{}).textContent||'')),`${T} 5：超連結沒有名稱＝「請填按鈕名稱」、不離開編輯`);
     await p.click(`${sc} .kp-lk:last-of-type [data-kplkdel]`);await p.waitForTimeout(300);await outside(p);
     ok(await p.evaluate(()=>!editing),`${T} 5：刪掉那一筆後點外面離開編輯`);
@@ -222,7 +222,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
     }
     /* 03 F1：全站不用瀏覽器內建提示（title 屬性）；即時回報、進度、甘特圖、設定、通知都畫過一次再數 */
     {const n=await p.evaluate(async()=>{const seen=new Set();const grab=()=>document.querySelectorAll('[title]').forEach(e=>seen.add(e.outerHTML.slice(0,80)));
-      for(const k of ['live','progress','timeline','done']){try{setSection(k,{instant:true})}catch(_){}await new Promise(r=>setTimeout(r,250));grab()}
+      for(const k of ['live','progress','cal']){try{setSection(k,{instant:true})}catch(_){}await new Promise(r=>setTimeout(r,250));grab()}
       try{await openSettings();await new Promise(r=>setTimeout(r,400));grab();closeSettings(true)}catch(_){}
       return [...seen]});
       ok(!n.length,`${T}：畫面上沒有 title 屬性（瀏覽器內建提示）${n.length?'：'+n.join(' | '):''}`);}

@@ -1,5 +1,5 @@
 /* hp2：專案頁（index.html?d=events&proj=專案 ID；2026-11-24）。github 模式（data_test.json 當成活動部的資料），固定 8300 埠。
-   1. 標題列是專案名稱＋PROJECT 小標（日期、倒數）；只有即時回報、完成紀錄、未來一週三個分頁，只列這個專案的；結案後唯讀
+   1. 標題列是專案名稱＋PROJECT 小標（日期、倒數）；只有即時回報（右邊是已完成的）與未來一週兩個分頁，只列這個專案的；結案後唯讀
    2. 沒帶 proj、proj 找不到：照一般的活動部看板（全部都列）
    3. 登入後在專案頁新增卡片：自動掛在這個專案底下
    4. 主頁的專案卡片連到專案頁；活動部看板的專案詳情有「進入專案頁」
@@ -14,11 +14,12 @@ const read=p=>p.evaluate(()=>({nm:$('#dhName').textContent,en:$('#dhEn').textCon
   c.q='?d=events&proj='+PID;
   {const S=await c.setup(),p=await S.mk(1366,900,'light',false);const a=await read(p);
     ok(a.nm==='六宿停車場雜物'&&/^PROJECT　3\/1　D[−+]\d+/.test(a.en)&&a.title==='六宿停車場雜物',`專案頁標題列：${a.nm}｜${a.en}`);
-    ok(a.live===1&&a.cp===1&&a.done===3&&a.act===1,`只列這個專案：即時回報 ${a.live}、完成紀錄 ${a.done}、進度 ${a.act}`);
+    ok(a.live===1&&a.cp===1&&a.done===3&&a.act===1,`只列這個專案：即時回報 ${a.live}、已完成 ${a.done}、進度 ${a.act}`);
     const lg=await p.evaluate(()=>{const l=document.querySelector('.dhead .dh-logo');return {pj:l.classList.contains('dh-pji'),k:l.dataset.k,ico:!!l.querySelector('svg.ico'),dg:!!l.querySelector('.dg')}});
     ok(lg.pj&&lg.k==='flag'&&lg.ico&&!lg.dg,`專案頁標題列是專案自己的圖示（沒挑＝${lg.k}），不是活動部標誌`);
     if(SHOT)await p.screenshot({path:'/mnt/project-files/home-projects/專案頁_電腦.png'});
-    ok(await p.evaluate(()=>SECS.join()==='live,done,cal'&&!document.querySelector('#tabbar [data-sec="progress"],.tb-main [data-sec="progress"]')),'只有即時回報、完成紀錄、未來一週三個分頁');
+    ok(await p.evaluate(()=>SECS.join()==='live,cal'&&[...document.querySelectorAll('#tabbar .tab')].map(t=>t.dataset.tab).join()==='live,cal'),'只有即時回報、未來一週兩個分頁');
+    ok(await p.evaluate(()=>$('#wkPane .sec-h').textContent==='已完成3'&&document.querySelectorAll('#wkPane .cp.done').length===3),'右邊列出這個專案已完成的三張');
     await S.login(p);await p.waitForTimeout(500);
     const n0=await p.evaluate(()=>state.events.length);
     await p.click('#addEvent').catch(()=>{});await p.waitForTimeout(500);await p.click('[data-fabadd]').catch(()=>{});await p.waitForTimeout(900);

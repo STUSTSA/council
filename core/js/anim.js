@@ -26,13 +26,13 @@ const Anim=(()=>{
   const ITEM_SEL=KEY_ATTRS.map(a=>`[data-${a}]`).join(",");
   const keyOf=el=>{for(const a of KEY_ATTRS){const v=el.dataset[a];if(v!=null&&v!=="")return a+":"+v}return null};
   const off=()=>reduced()||document.hidden||document.documentElement.matches(".motion-busy,.ev-drag-on")||document.body.matches(".intro");
-  /* 容器裡「最外層」的項目（項目裡面再包項目的不算，例如完成紀錄膠囊同時有 data-done 與 data-ev） */
+  /* 容器裡「最外層」的項目（項目裡面再包項目的不算，例如完成的膠囊同時有 data-done 與 data-ev） */
   function items(box){return [...box.querySelectorAll(ITEM_SEL)].filter(el=>{const p=el.parentElement&&el.parentElement.closest(ITEM_SEL);return !p||!box.contains(p)})}
-  /* render 前：記下每個 data-flip 容器裡項目的位置 */
-  function capture(){
+  /* render 前：記下每個 data-flip 容器裡項目的位置（root＝只看這一塊裡的，只重畫一小塊時用） */
+  function capture(root=document){
     if(off())return null;
     const snap=[];
-    document.querySelectorAll("[data-flip]").forEach(box=>{
+    root.querySelectorAll("[data-flip]").forEach(box=>{
       if(!box.offsetParent&&box!==document.body)return;
       const m=new Map();items(box).forEach(el=>{const k=keyOf(el);if(!k||m.has(k))return;const r=el.getBoundingClientRect();if(r.width&&r.height)m.set(k,{r,el})});
       snap.push({box,id:box.dataset.flip||box.id,m});

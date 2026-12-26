@@ -9,17 +9,17 @@
      只能改報告卡片的名稱、說明（逐行內容）、已有時間標記的內容（規則 cards 的 meetingEdit、events 的 meetingEditOfReportedCard）；
      會議紀錄寫進 meetingMinutes/{日期}（秘書處與總管理員讀得到）。
    - 「會議要報告」標記由各部門手動取消（生成週報不會清；週三自動清待規則更新）；這裡不改標記本身。 */
-const MT={depts:new Map(),loading:false,at:0};   /* dept id → {data,base,sha,err,dirty,fs}；fs＝{src,orig}（firestore 的部門，寫回用） */
+const MT={depts:new Map(),loading:false,at:0,own:null};   /* dept id → {data,base,sha,err,dirty,fs}；fs＝{src,orig}（firestore 的部門，寫回用）；own＝秘書處自己不管學期的全部資料（只有看上學期的會議資料時才讀，見 agOld） */
 function withState(s,fn){const keep=state;state=s;try{return fn()}finally{state=keep}}
 const mtOf=el=>{const b=el&&el.closest&&el.closest("[data-mtdept]");return b?MT.depts.get(b.dataset.mtdept):null};
-async function mtLoadAll(force){
+async function mtLoadAll(force,old=!!force&&agOld()){   /* old＝不管學期全部讀（看上學期的會議資料時按「刷新」、補讀沒讀到的部門，見 agOld） */
   if(!CFG.meeting||MT.loading||(!force&&Date.now()-MT.at<3e5&&MT.depts.size))return;
   if(editing&&[...MT.depts.values()].some(x=>x.dirty))return;   /* 改到一半不要被覆蓋 */
   MT.loading=true;renderMeet();
   const cc=cloudCfg(),tok=ghToken();
   await Promise.all((window.BOARD_DEPTS||[]).filter(d=>d.id!==CFG.deptId).map(async d=>{
     let data=null,sha=null,err="",fsr=null;
-    if(deptSourceOf(d.id)==="firestore"){try{const r=await storeDeptFull(d.id,force);data=r.data;fsr={src:r.src,orig:r.orig}}catch(e){fsReadErr("讀部門 "+d.id,e);err=STORE_XERR(e)}}   /* 02D D-b：已切到新資料庫的部門讀 Firestore；src／orig 留著給 firestore 模式的會議編輯寫回。force（按「刷新」）＝不用這台裝置的快取、一定重讀（2026-12-15：部門剛更新，秘書處按刷新還是舊的） */
+    if(deptSourceOf(d.id)==="firestore"){try{const r=await storeDeptFull(d.id,force,old);data=r.data;fsr={src:r.src,orig:r.orig}}catch(e){fsReadErr("讀部門 "+d.id,e);err=STORE_XERR(e)}}   /* 02D D-b：已切到新資料庫的部門讀 Firestore；src／orig 留著給 firestore 模式的會議編輯寫回。force（按「刷新」）＝不用這台裝置的快取、一定重讀（2026-12-15：部門剛更新，秘書處按刷新還是舊的） */
     else try{
       if(cc.owner&&cc.repo&&tok){const r=await fetch(apiURL({...cc,path:d.path})+`?ref=${encodeURIComponent(cc.branch)}&t=${Date.now()}`,{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+tok},cache:"no-store"});
         if(r.ok){const j=await r.json();sha=j.sha;data=JSON.parse(b64dec(j.content))}else if(r.status===404)err="還沒有資料"}
@@ -28,6 +28,7 @@ async function mtLoadAll(force){
     if(data)data=normalize(data);
     MT.depts.set(d.id,{id:d.id,name:d.name,data,base:data&&JSON.parse(JSON.stringify(data)),sha,err,dirty:false,fs:fsr});
   }));
+  MT.own=old?!force&&MT.own||await storeAll().catch(()=>null):null;
   MT.loading=false;MT.at=Date.now();render();
 }
 /* 會長室的授權：會長室資料的 meetGrant.date 是今天才算開放（過了那天自動失效） */
@@ -291,6 +292,8 @@ function agItems(){
    哪一輪：跟每週報告的紅點同一個算法（weekly.js 的 weekDue）——會議日期往前最近的週五起算七天，日期落在裡面的最新一份（週五到週日提前生成、歸在下週一的，與週一到會議前補交的都算）。
    沒交的部門不放舊週報：紙上那一段寫紅字、左邊膠囊照舊亮紅。秘書手動打的文字不會被蓋掉；文字跟最新週報不一樣（改過，或部門重新生成）先問要不要換。只動文件上的文字，不改部門資料。 */
 const agCycle=date=>addDays(date,-((pd(date).getDay()-WEEK_DUE_DAY+7)%7));
+/* 正在看的會議資料比現行畫面讀的還早（上學期的日期，term.js）：按「刷新」、補讀沒讀到的部門（agReady）時不管學期全部讀，才找得到那一輪的週報（mtLoadAll） */
+const agOld=()=>fsMode()&&!!AG.doc&&agCycle(AG.doc.date)<Term.cut();
 /* 這一輪部門還沒有週報（部門編輯者這週還沒存過東西，自動週報沒建起來）、但有要報告的卡片或完成事項：用部門自己的資料當場排一份同格式的週報
    （weekly.js 的 weeklyText，跟部門的「每週報告」同一個產生器），所以每個部門在紙上都是「（一）完成事項，（二）週例行政工作回報、說明、編號」，
    不會有的部門變成卡片清單加狀態小字（2026-12-07，DievE：秘書處的格式跟權益部不同）。只用在這一輪或之後的會議；過去的會議不補。 */
@@ -331,7 +334,7 @@ async function agPull(){
    檔名照秘書處正式檔的命名（DievE 2026-12-07 給的範例）：【第八次行政會議｜會議資料】 南臺科大學生會 STUSTSA；會議名稱就是封面上的標題（沒改過＝行政會議） */
 const agFileName=d=>`【${agTitle(d).replace(/[\\/:*?"<>|]/g," ").trim()||"行政會議"}｜會議資料】 南臺科大學生會 STUSTSA`;
 /* 會議名稱（2026-12-15，DievE：上面沒寫第幾次會議，可以從第幾週抓）：沒改過（空的或預設的「行政會議」）＝依會議日期是開學第幾週，寫「第○次行政會議」
-   （週次跟完成紀錄同一個算法 views.js 的 wkNo，開學日在設定頁；正式檔 10/27＝第八次，開學 9/7 起算正好第 8 週）；算不出來（沒設開學日、超出範圍）就寫「行政會議」。
+   （週次跟每週報告同一個算法 views.js 的 wkNo，開學日在設定頁；正式檔 10/27＝第八次，開學 9/7 起算正好第 8 週）；算不出來（沒設開學日、超出範圍）就寫「行政會議」。
    秘書處在封面點名稱改過就照他寫的；改成跟自動算的一樣＝存回預設，之後換日期照樣跟著週次 */
 function agTitle(d){
   const t=String(d&&d.title||"").trim();if(t&&t!=="行政會議")return t;
@@ -344,7 +347,7 @@ const agMissMsg=(miss,what)=>`讀不到${miss.join("、")}的資料，現在${wh
 /* 整份拿出去之前（存到雲端、存成 PDF、複製文字）：各部門還在讀就等它讀完（讀完 mtLoadAll 會重畫、帶入週報），上次沒讀到的再讀一次；回傳還是讀不到的部門 */
 async function agReady(){
   for(const t=Date.now();MT.loading&&Date.now()-t<6e4;)await new Promise(r=>setTimeout(r,80));   /* 最多等一分鐘，還沒好就當成讀不到 */
-  if(agMiss().length){MT.at=0;await mtLoadAll()}
+  if(agMiss().length){MT.at=0;await mtLoadAll(false,agOld())}
   return agMiss();
 }
 /* 存成 PDF、複製文字要等的時候：有部門讀不到就問要不要照樣做（只影響自己拿到的這一份；存到雲端會蓋掉完整的檔，所以那邊直接不傳）。
@@ -387,7 +390,7 @@ function agText(date,items,prev,title,when){
   const trk=prev&&prev.items&&prev.items.length?[`上次決議追蹤（${fmt(prev.date)}）\n`+prev.items.map(i=>`    ${i.deptName}：${i.decision}`).join("\n")]:[];
   return [`${title||"行政會議議程"}　${fmt(date)}${when?"　"+when:""}`,...trk,...items.filter(x=>String(x.text||"").trim()).map(x=>String(x.text).trim())].join("\n\n");
 }
-const mnData=id=>id===CFG.deptId?state:(MT.depts.get(id)&&MT.depts.get(id).data)||null;
+const mnData=id=>id===CFG.deptId?agOld()&&MT.own||state:(MT.depts.get(id)&&MT.depts.get(id).data)||null;
 const agCut=(v,n)=>String(v||"").slice(0,n);
 /* 封面的學年度學期預設值：設定頁的學年（例「114學年」）加學期（上學期＝第一學期），沒設就留白 */
 function agTermDefault(){const t=termCfg(),m=String(t.yearLabel||"").match(/\d+/);return m?`${m[0]} 學年度${t.semester==="up"?"第一學期":t.semester==="down"?"第二學期":""}`:""}

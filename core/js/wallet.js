@@ -1,4 +1,4 @@
-/* 錢包式卡片堆的動作引擎：手機主頁的部門卡片（home.js）與完成紀錄的週卡片（views.js）共用同一份，不各寫一套。
+/* 錢包式卡片堆的動作引擎：手機主頁的部門卡片（home.js）用這一份。
    只管位置、縮放、淡出、拖曳與彈簧；卡片要畫什麼、點了焦點卡要做什麼由呼叫的人給（onShow、onEnter）。
    卡片元素要有 class="hm-wc" 與 data-i（第幾張）。用法：const W=Wallet.make({onShow,onEnter}); W.bind(容器,起始張); W.f＝要停在哪張 */
 

@@ -1,5 +1,5 @@
 /* 核心｜整體重繪＋區塊切換 */
-let openWeeks=null,prevDone=null,doneWeek=null,editing=false,dirty=false,snapshot="",keepIds=new Set();
+let editing=false,dirty=false,snapshot="",keepIds=new Set();
 
 /* ---------- timeline math ---------- */
 /* 甘特圖看的範圍（2026-11-05）：「全部」＝設定的時間軸（state.range）；「上學期」＝8 月～隔年 1 月；「下學期」＝2 月～7 月。
@@ -21,7 +21,7 @@ function months(){const r=viewRange(),out=[],d=pd(r.start+"-01"),end=pd(r.end+"-
 
 /* 單卡編輯（2026-11-06 使用者：頁首的大「編輯」拿掉，全部改成卡片自己的小「編輯」鈕；登入狀態才看得到，即時回報要展開才看得到）
    cardEdit＝正在編輯的那一張，一次只能一張：
-     "e:id" 即時回報（含完成紀錄裡的）、"i:id" 議題（含結案的）、"s:區名" 整區（follow 會長室追蹤、meetedit 秘書處會議編輯、gantt 甘特圖時間軸）。
+     "e:id" 即時回報（含完成的）、"i:id" 議題（含結案的）、"s:區名" 整區（follow 會長室追蹤、meetedit 秘書處會議編輯、gantt 甘特圖時間軸）。
    editing＝有一張在編輯。那張卡片（或那一區）加 .sec-edit，裡面的 .edit-only 工具才出現（board.css 開頭），最下面一條「取消｜儲存」（editBarHTML）。
    「儲存」＝saveFlow（存整份資料、寫一筆編輯紀錄），「取消」＝還原到開始編輯前（snapshot）。
    編輯鈕（.card-edit-btn）一律畫出來，登入（body.authed）而且沒有別張在編輯時才顯示（board.css「單卡編輯」段）。 */
@@ -81,7 +81,7 @@ document.addEventListener("mousedown",e=>{
 });
 document.addEventListener("click",()=>{const k=keepFld;if(!k)return;keepBack();clearTimeout(k.t);k.t=setTimeout(()=>{keepBack();if(keepFld===k)keepFld=null},0)});
 document.addEventListener("change",keepBack);
-/* 固定在頁面上的整區（追蹤、會議編輯、甘特圖時間軸）：編輯中加 .sec-edit、最下面補上「取消｜儲存」；卡片本身（即時回報、議題、完成紀錄）每次重畫時自己帶 */
+/* 固定在頁面上的整區（追蹤、會議編輯、甘特圖時間軸）：編輯中加 .sec-edit、最下面補上「取消｜儲存」；卡片本身（即時回報、議題、完成的卡片）每次重畫時自己帶 */
 function renderSecEdit(){
   document.body.classList.toggle("authed",canEdit());
   if(fsMode())document.querySelectorAll('[data-edit="s:follow"],[data-edit="s:docs"]').forEach(b=>{b.hidden=!fsSecOk(b.dataset.edit)});   /* 甘特圖在 views.js、會議編輯在 meeting.js */
@@ -91,7 +91,7 @@ function renderSecEdit(){
 }
 
 /* 專案頁（config.js 的 PROJ_ID）：projCur＝這一頁的專案（議題），不是專案頁時是 null；inProj＝這張卡片屬於這一頁（一般看板全部都算）；
-   projIs＝這個議題就是這一頁的專案。各區塊的清單（即時回報、進度、完成紀錄、通知、搜尋）都經過這幾個，寫入仍然是整份部門資料 */
+   projIs＝這個議題就是這一頁的專案。各區塊的清單（即時回報、進度、每週報告、通知、搜尋）都經過這幾個，寫入仍然是整份部門資料 */
 const projCur=()=>PROJ_ID&&state.issues?state.issues.find(i=>i.id===PROJ_ID)||null:null;
 const inProj=e=>{const p=projCur();return !p||e.issueId===p.id};
 const projIs=i=>{const p=projCur();return !p||i.id===p.id};
@@ -106,7 +106,7 @@ function render(){
   try{
     document.body.classList.toggle("edit",editing);
     document.body.classList.toggle("locked",boardLocked());
-    renderHeader();renderTabbar();renderSections();renderSecEdit();renderGantt();renderEvents();renderCards();renderDone();renderDocs();renderMeet();renderGrant();renderCal();renderAttendance();renderProposals();layoutAll();flowWatch();
+    renderHeader();renderTabbar();renderSections();renderSecEdit();renderGantt();renderEvents();renderCards();renderWeek();renderDocs();renderMeet();renderGrant();renderCal();renderAttendance();renderProposals();layoutAll();flowWatch();
   }finally{rendering=false}
   kpFitAll();kpFocusSet(kf);
   Anim.play(flip);Anim.syncPings();
@@ -114,15 +114,16 @@ function render(){
 
 /* ---------- 區塊切換：工具列的分頁 ----------
    手機、桌面都一次只顯示一區（預設第一個分頁）；換分頁的動畫見下面的 setSection */
-const SECS=["live","progress","done","cal",...EXT_SECS.map(t=>t[0])].filter(k=>secTab(k)||isExt(k));   /* 未來一週（cal，notify.js 的 renderCal，各部門都有）、部門自己的頁（config.js 的 EXT_SECS，長按工具列浮出）也是區塊，切換同一套 */
-/* appStartSec：app.js 留下的初始區塊（網址的 ?tab=）。舊網址：?tab=ext＝部門自己的第一頁（會長室沒有了＝未來一週）；會長室的 ?tab=book（以前的預約審核）＝未來一週、?tab=fav（收藏一覽）＝即時回報（2026-12-13 起這兩頁拆掉） */
-const SEC_OLD={ext:CFG.follow?"cal":EXT_SECS.length?EXT_SECS[0][0]:"",book:"cal",fav:"live"};
+const SECS=["live","progress","cal",...EXT_SECS.map(t=>t[0])].filter(k=>secTab(k)||isExt(k));   /* 未來一週（cal，notify.js 的 renderCal，各部門都有）、部門自己的頁（config.js 的 EXT_SECS，長按工具列浮出）也是區塊，切換同一套 */
+/* appStartSec：app.js 留下的初始區塊（網址的 ?tab=）。舊網址：?tab=ext＝部門自己的第一頁（會長室沒有了＝未來一週）；會長室的 ?tab=book（以前的預約審核）＝未來一週、?tab=fav（收藏一覽）＝即時回報（2026-12-13 起這兩頁拆掉）；
+   ?tab=done（完成紀錄，2026-12-25 併進即時回報）＝即時回報 */
+const SEC_OLD={ext:CFG.follow?"cal":EXT_SECS.length?EXT_SECS[0][0]:"",book:"cal",fav:"live",done:"live"};
 let curSec=[appStartSec,SEC_OLD[appStartSec]].find(k=>k&&SECS.includes(k))||SECS[0]||"live",secTok=0;
 const isPhone=()=>matchMedia("(max-width:640px)").matches;
 /* 畫面上那一區：通知（notify.js 的 notiOpen）開著時是它，不然是工具列選到的分頁 */
 const secShown=()=>notiOpen?"noti":curSec;
 function renderSections(){const k=secShown();document.querySelectorAll(".layout>.sgroup").forEach(g=>g.classList.toggle("cur",g.dataset.sec===k))}
-let progOpen=null;   /* 進度：甘特圖／議題詳情切換（views.js 的 progShow）。即時回報、完成紀錄的左右兩欄在 live.js（lvWide） */
+let progOpen=null;   /* 進度：甘特圖／議題詳情切換（views.js 的 progShow）。即時回報、每週報告的分欄在 live.js（lvWide） */
 /* 換分頁（DESIGN-next 第一節「部門內一次只顯示一區」、第五節「部門內換分頁」）：手機、桌面都一次只顯示一區。
    舊內容往一邊退、新內容從另一邊進，方向跟工具列一致：桌面（左側直排）上下、900px 以下（底部橫排）左右；往工具列後面的分頁＝舊的往上／左退、新的從下／右進，往前反過來。
    桌面：舊區塊留成一層（.sg-out：原地絕對定位、不能點）淡出退開，結束後拿掉；新區塊裡的每一塊（面板）帶柔回彈滑進來，每塊錯開 30ms。
@@ -134,7 +135,7 @@ function secFxStop(groups){groups.forEach(g=>{g.getAnimations().forEach(a=>a.can
 function setSection(k,{instant}={}){
   if(!SECS.includes(k)||k===curSec)return;
   const prev=curSec,ord=TABS().map(t=>t[0]),at=x=>ord.indexOf(secOf(x)),dir=at(k)>=at(prev)?1:-1;   /* 部門自己的頁照它掛的那一格算 */
-  curSec=k;if(doneWeek&&k!==secOf("done"))doneWeekShow(null,{instant:true});homeSync();if(HS.q)hsClear();hsBar();renderTabbar();   /* 換分頁：搜尋清掉（search.js） */
+  curSec=k;wsClose(true);homeSync();if(HS.q)hsClear();hsBar();renderTabbar();   /* 換分頁：拉上來的報告先收（week.js）、搜尋清掉（search.js） */
   if(prev==="cal")calLeave();if(k==="cal")renderCal();   /* 未來一週：進來才畫（notify.js） */
   secSwap(prev,k,dir,instant);
 }

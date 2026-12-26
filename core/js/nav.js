@@ -10,10 +10,11 @@ const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==
      - 點分頁＝「按下 → 鏡片移過去（彈簧 1／1000）→ 接近目標或 400ms 後放開」
    設定鍵：按下放大 4px、被指標拖著微微偏移與拉伸（tanh 阻尼），放開彈回 */
 let setOpen=false;
-/* 分頁順序（2026-12-06 DievE：完成紀錄排在進度前面；2026-12-13 加行事曆，2026-12-25 改成「未來一週」，notify.js 的 renderCal；日曆在主頁）。換分頁的方向（render.js 的 setSection）也照這個順序。
+/* 分頁順序（2026-12-13 加行事曆，2026-12-25 改成「未來一週」，notify.js 的 renderCal；日曆在主頁；同一天完成紀錄併進即時回報，week.js）。換分頁的方向（render.js 的 setSection）也照這個順序。
+   即時回報那一格的紅點＝這一輪的每週報告還沒有內容（weekly.js 的 weekDotSync）。
    各部門都是這一組（2026-12-13 DievE：「放棄智慧堆疊的呈現」，拿掉翻面換套組）；部門自己的頁、會長室的自己／收藏改成長按那一格浮出選項（下面的 tbMenu） */
-const TABS=()=>[["live","即時回報","live"],["done","完成紀錄","done"],["progress",ISS==="專案"?"專案":"進度","progress"],["cal","未來一週","calendar"]].filter(([k])=>secTab(k));
-const tabBtns=tabs=>tabs.map(([k,t,ic])=>`<button type="button" class="tab" role="tab" data-tab="${k}" aria-label="${t}"${tbMenuItems(k).length?` aria-haspopup="menu" aria-expanded="false"`:""}><span class="tab-ind">${ico(ic,"solo")}</span><span class="tab-l">${t}</span>${k==="done"?'<span class="tb-due" aria-hidden="true"></span>':""}</button>`).join("");
+const TABS=()=>[["live","即時回報","live"],["progress",ISS==="專案"?"專案":"進度","progress"],["cal","未來一週","calendar"]].filter(([k])=>secTab(k));
+const tabBtns=tabs=>tabs.map(([k,t,ic])=>`<button type="button" class="tab" role="tab" data-tab="${k}" aria-label="${t}"${tbMenuItems(k).length?` aria-haspopup="menu" aria-expanded="false"`:""}><span class="tab-ind">${ico(ic,"solo")}</span><span class="tab-l">${t}</span>${k==="live"?'<span class="tb-due" aria-hidden="true"></span>':""}</button>`).join("");
 /* 設定打開時，分頁都不亮；點任一個就關掉並回到那一區。部門自己的頁（秘書處的會議資料、點名）亮它掛的那一格（config.js 的 secOf） */
 const tbActive=()=>setOpen?"":secOf(curSec);
 const RAIL_MQ=matchMedia("(min-width:900px)");
@@ -116,16 +117,15 @@ function renderTabbar(){
   const g=tb.querySelector("#setBtn");g.classList.toggle("on",setOpen);g.setAttribute("aria-expanded",setOpen);
   Anim.toggle(g,!roView,{collapse:true});   /* 唯讀檢視（render.js 的 roView）：設定鍵不出現（DESIGN-next 第十四節）。沒有權限的單位照舊有設定鍵：要用它登入 */
   requestAnimationFrame(()=>lensTo(act));
-  fabSync();extSegSync();
+  fabSync();wkBarSync();extSegSync();
 }
 /* ---------- 新增即時回報的浮動圓鈕（DESIGN-next 第六節「部門內」） ----------
    右下角 60 的圓鈕（主要動作色、加號）；手機在工具列上方。只在即時回報分頁、可以編輯（不是唯讀、不是唯讀檢視）、沒有卡片在編輯或打開、沒有在搜尋時出現。
    id 沿用 #addEvent：點了做原本「+ 新增即時回報」的同一件事（events.js 的主點擊監聽）。設定、通知疊層蓋在它上面（z-index 比疊層低） */
-const liveCardOpen=()=>!!lvOpen||!!fvOpen||(CFG.mergeDone&&!!dnOpen);   /* 即時回報的卡片打開（live.js）；會長室、秘書處併進來的完成紀錄、會長收藏的卡片打開也算 */
 function fabSync(){
   let fb=$("#addEvent");
   if(!fb){document.body.insertAdjacentHTML("beforeend",`<button type="button" class="fab" id="addEvent" aria-label="新增即時回報" aria-haspopup="menu" aria-expanded="false" hidden>${ico("plus","solo")}</button>`);fb=$("#addEvent")}
-  const on=secTab("live")&&curSec==="live"&&!notiOpen&&canEdit()&&!editing&&!HS.mode&&!liveCardOpen()&&!favOn("live");   /* 會長室的收藏那一頁不能新增 */
+  const on=secTab("live")&&curSec==="live"&&!notiOpen&&canEdit()&&!editing&&!HS.mode&&!lcCur()&&!favOn("live");   /* 會長室的收藏那一頁不能新增 */
   if(!on&&fabOn)fabClose(true);
   Anim.toggle(fb,on);
   tourSync(on);   /* 新手引導（tour.js）：圓鈕能出現＝可以引導 */
@@ -165,8 +165,8 @@ function fabClose(now,fromBack){
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&fabOn){e.preventDefault();e.stopPropagation();fabClose()}},true);
 /* ---------- 工具列長按浮出的選項（2026-12-13 DievE：取代智慧堆疊的翻面） ----------
-   秘書處長按「完成紀錄」＝會議資料、點名（config.js 的 EXT_SECS，掛在完成紀錄底下）；會長室長按即時回報、完成紀錄、進度＝自己、收藏（follow.js 的 favPick），
-   「完成紀錄」再多一項點名（2026-12-15，EXT_SECS）。在點名頁時標的是點名，自己／收藏都不標；在別格時照舊標那一格看的是自己或收藏。
+   秘書處長按「即時回報」＝會議資料、點名（config.js 的 EXT_SECS，掛在即時回報底下）；會長室長按即時回報、進度＝自己、收藏（follow.js 的 favPick），
+   「即時回報」再多一項點名（2026-12-15，EXT_SECS）。在點名頁時標的是點名，自己／收藏都不標；在別格時照舊標那一格看的是自己或收藏。
    跟圓鈕的選項同一套樣子與動畫（背景淡暗＋膠囊從那一格往外依序浮出，board.css「工具列長按選單」）。
    role="menu"：上下鍵移動、Home／End、Enter 或空白選、Esc／Tab／點背景／系統返回收起，收起後焦點回到那一格 */
 function tbMenuItems(k){
@@ -229,8 +229,8 @@ document.addEventListener("keydown",e=>{
 },true);
 addEventListener("resize",()=>tbMenuClose(true));
 /* ---------- 部門自己的頁上方的分段切換（2026-12-13，DievE：「秘書處的會議資料那邊介面怎麼沒了 跑去哪」「太不直覺了」） ----------
-   掛著部門自己的頁的那一格（config.js 的 EXT_HOST，秘書處＝完成紀錄）與那幾頁（EXT_SECS：會議資料、點名），每一頁最上面一排同一套的分段切換
-   （.lseg＋anim.js 的 LiquidSeg，跟日曆的切換、甘特圖範圍同一個元件）：完成紀錄｜會議資料｜點名，點一下或拖鏡片＝換到那一頁（setSection；設定與通知開著時這一排在底下看不到）。
+   掛著部門自己的頁的那一格（config.js 的 EXT_HOST，即時回報）與那幾頁（EXT_SECS：會議資料、點名），每一頁最上面一排同一套的分段切換
+   （.lseg＋anim.js 的 LiquidSeg，跟日曆的切換、甘特圖範圍同一個元件）：即時回報｜會議資料｜點名，點一下或拖鏡片＝換到那一頁（setSection；設定與通知開著時這一排在底下看不到）。
    長按工具列那一格的選單照舊。每一頁自己一排（跟著那一頁一起進出場），選到的＝那一頁自己；換進來時鏡片從上一頁的位置滑到這一頁（減少動態直接到位）。
    無障礙：role="tablist"＋每顆 role="tab"／aria-selected（LiquidSeg 的寫法）。會議資料打開後的全螢幕文件（#agOv）蓋住這一排：
    關閉（#agClose、Esc、系統返回）回到會議資料這一頁，切換鈕就在最上面。EXT_SECS 是空的部門（或掛的那一格不是分頁）不放 */
@@ -284,7 +284,7 @@ function setupTabbar(tb){
     const i=Math.round(clampV(lens.val.x,0,d.n-1)),k=tabEls()[i]&&tabEls()[i].dataset.tab;
     lens.vel.t=lens.vel.x;lens.off.t=0;lens.val.t=i;lensRelease();tbKick();
     if(d.moved&&k&&k!==tbActive())setTimeout(()=>tabGo(k),60);
-    else if(!d.moved&&k&&notiOpen)setTimeout(()=>tabGo(k),60);   /* 通知那一頁：按鏡片那一格（指標被整列接走，click 不會落在分頁上）＝回到原分頁 */
+    else if(!d.moved&&k&&(notiOpen||isExt(curSec)))setTimeout(()=>tabGo(k),60);   /* 通知那一頁、部門自己的頁（會議資料、點名）：按鏡片那一格（指標被整列接走，click 不會落在分頁上）＝回到那個分頁 */
   }
   main.addEventListener("pointerup",dragEnd);main.addEventListener("pointercancel",dragEnd);
   /* 觸控時瀏覽器會先把指標鎖在按下的那顆按鈕；改鎖到整列時，那顆按鈕送出的 lostpointercapture 會冒泡上來，不能當成放開 */
@@ -354,7 +354,7 @@ const homeSec=()=>setSec(`<a class="set-row set-home" href="home.html?set=1" dat
 const navTourRow=()=>`<button type="button" class="set-row" data-navtour-replay><span class="sr-ico">${ico("eye","solo")}</span><b class="sr-t">重看導覽</b></button>`;
 const tourSec=()=>setSec(navTourRow()+`<button type="button" class="set-row" data-tour-replay><span class="sr-ico">${ico("eye","solo")}</span><b class="sr-t">重看新手引導</b></button>`);
 /* 設定清單（2026-11-06 整理）：不寫小標題，用間距分成幾塊；同類的功能合成一列（點了進合併頁，見下面 SET_HUBS），部長用不到的不列。
-   登入前只有鎖頭（每週報告在完成紀錄的週頁裡，本來就公開看） */
+   登入前只有鎖頭（每週報告在即時回報那一頁，本來就公開看） */
 function settingsInner(){
   if(storeSource()==="firestore"||(storeSource()==="frozen"&&FB_ON))return acctSettingsInner();   /* 02B：新資料庫的部門用 Google 登入（account.js）；02D D-a：凍結中的部門也是（總管理員從這裡匯入） */
   /* 登入前：只有標題與按鈕，標題下不放說明句（ui-08） */
@@ -609,7 +609,7 @@ function elastic(sc,inner,skip){
   const back=()=>{if(!off)return;const from=off;set(0);if(reduceMotion())return;anim&&anim.cancel();anim=inner.animate([{transform:`translate3d(0,${from}px,0)`},{transform:"translate3d(0,0,0)"}],{duration:620,easing:"cubic-bezier(.16,1.35,.4,1)"})};
   const atTop=()=>sc.scrollTop<=0,atBot=()=>sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;
   sc.addEventListener("wheel",e=>{
-    if((skip&&skip())||e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.target.closest("[data-own-gesture]"))return;   /* 自己用滾輪／拖曳的區塊（完成紀錄的週方塊列、週卡堆）：頁面不跟著回彈，不然每滾一格整頁抖一下 */
+    if((skip&&skip())||e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.target.closest("[data-own-gesture]"))return;   /* 自己用滾輪／拖曳的地方（時刻的時、分）：頁面不跟著回彈，不然每滾一格整頁抖一下 */
     if((e.deltaY<0&&atTop())||(e.deltaY>0&&atBot())){anim&&anim.cancel();acc=Math.max(-260,Math.min(260,acc-e.deltaY*.45));set(rub(acc));clearTimeout(tm);tm=setTimeout(()=>{acc=0;back()},120)}
   },{passive:true});
   sc.addEventListener("touchstart",e=>{if((skip&&skip())||e.touches.length!==1||e.target.closest("[data-own-gesture]")){y0=null;return}y0=e.touches[0].clientY;x0=e.touches[0].clientX;axis="";base=null},{passive:true});

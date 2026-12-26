@@ -65,11 +65,17 @@ function migrate(s){
 /* 學年、開學日、甘特圖預設學期（2026-11-06 使用者：給秘書處管理，全會共用）：
    秘書處改自己資料裡的 yearLabel／termStart／semester（設定頁「學年與開學日」）；其他部門開頁時讀秘書處的資料檔（boot.js，follow.js 的 fwLoad，只讀），
    讀到了放在 termSrc。讀不到（離線、秘書處還沒有資料檔）就用自己資料裡原本的值（沒有的話 normalize 補 dept/config.js 的 term）。
-   用到這三個值的地方一律經 termCfg()，不要直接讀 state.yearLabel 等。 */
+   用到這三個值的地方一律經 termCfg()，不要直接讀 state.yearLabel 等。
+   新資料庫（2026-12-25）：這三個值在 org/config，每個部門讀自己的資料時就一起讀到（不用另外讀秘書處）；開學日照學期分界（term.js）的這個學期，
+   過了下一個開學日，學年與甘特圖預設的學期也跟著換（甘特圖沒指定學期的照舊看整年）。 */
 const TERM_OWNER="secretariat";
 const termOwn=()=>CFG.deptId===TERM_OWNER;
 let termSrc=null;
-function termCfg(){const s=(!termOwn()&&termSrc)||state;return {yearLabel:s.yearLabel||"",termStart:s.termStart||"",semester:["up","down"].includes(s.semester)?s.semester:""}}
+function termCfg(){
+  const s=(!termOwn()&&termSrc)||state,c={yearLabel:s.yearLabel||"",termStart:s.termStart||"",semester:["up","down"].includes(s.semester)?s.semester:""},t=fsMode()&&Term.now();
+  if(t){c.termStart=t.from;if(t.i){if((c.yearLabel.match(/\d+/)||[])[0]!==String(t.y))c.yearLabel=`${t.y}學年`;if(c.semester)c.semester=t.s}}
+  return c;
+}
 function normalize(s){
   s=StoreMap.tidy(migrate(StoreMap.tidy(s||{})));if(!s.id)s.id=CFG.boardId;   /* tidy：日期、時刻只收固定格式，型別不對的欄位換成空的（store-map.js）；遷移前後各一次（遷移假設陣列是陣列，遷移也會算出新的日期） */
   s.members=s.members||[];s.labels=s.labels||[];s.docs=s.docs||[];s.minutes=s.minutes||[];s.agendas=Array.isArray(s.agendas)?s.agendas.filter(a=>a&&typeof a==="object"&&Array.isArray(a.items)):[];s.meetGrant=s.meetGrant||null;s.semester=["up","down"].includes(s.semester)?s.semester:"";s.follows=s.follows||[];(s.events||[]).forEach(e=>{e.staff=e.staff||[];e.labels=e.labels||[];e.links=linksFix(e.links);e.times=e.times||[];e.times.forEach(t=>{t.place=t.place||""});e.round=+e.round||1;e.touched=e.touched||[];e.report=!!e.report;evBlocksFix(e)});
