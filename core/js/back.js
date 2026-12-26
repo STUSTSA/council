@@ -1,26 +1,31 @@
 /* 核心｜返回：系統返回鍵／返回手勢
-   - 打開一層（每週概述、設定、通知與行事曆那一頁、編輯紀錄、工作報告）時推一筆瀏覽紀錄：按返回／系統返回手勢先關掉最上面那層，不會直接離開網站。
+   - 打開一層（每週概述、設定、通知那一頁、編輯紀錄、工作報告）時推一筆瀏覽紀錄：按返回／系統返回手勢先關掉最上面那層，不會直接離開網站。
    - 關的時候播的是各層自己的關閉動畫（換頁動畫 core/js/pagefx.js：這一層往後退、底下那層從後面浮上來）。
    - 瀏覽器自己做了返回動畫（iOS Safari 邊緣滑動等，popstate 的 hasUAVisualTransition）就直接關，不再播一次。
    - 2026-11-05 使用者決定拿掉「預測返回」（手指往右拖、這一層縮小右移）與它的收尾動畫，程式已刪除。 */
 const Back=(()=>{
-  const stack=[];let skip=0;
+  const stack=[],wait=[];let skip=0;   /* skip＝自己退的還有幾筆沒到；wait＝等它們到了才推的（層的名字） */
+  const push=name=>history.pushState({bl:name},"");
   if(history.state&&history.state.bl)history.replaceState(null,"");   /* 重新整理後殘留的紀錄 */
+  /* 剛關掉一層（closed 退的那一筆還沒到）又打開一層：等那一退到了才推，不然晚到的那一退會把新的這一筆撤掉，之後按返回就直接離開這一頁 */
   function opened(name,close){
     if(stack.some(x=>x.name===name))return;
-    stack.push({name,close});history.pushState({bl:name},"");sync();
+    stack.push({name,close});if(skip)wait.push(name);else push(name);sync();
   }
   function closed(name){
     const i=stack.findIndex(x=>x.name===name);if(i<0)return;
-    stack.splice(i,1);sync();if(history.state&&history.state.bl){skip++;history.back()}   /* 最上面是我們推的紀錄就退一筆 */
+    stack.splice(i,1);sync();
+    const w=wait.indexOf(name);if(w>=0){wait.splice(w,1);return}   /* 還沒推出去：不用退 */
+    if(history.state&&history.state.bl){skip++;history.back()}   /* 最上面是我們推的紀錄就退一筆 */
   }
-  /* 把某一層的紀錄直接換成另一層（不用先退一筆再推一筆，避免兩個非同步的瀏覽紀錄操作打架）：每週概述 → 返回設定時用 */
+  /* 把某一層的紀錄直接換成另一層（同一個動作裡關一層、開一層時用，少退一次再推一次）：每週概述 → 返回設定時用 */
   function replace(name,next,close){
     const i=stack.findIndex(x=>x.name===name);if(i<0)return;
-    stack[i]={name:next,close};sync();if(history.state&&history.state.bl===name)history.replaceState({bl:next},"");
+    stack[i]={name:next,close};sync();
+    const w=wait.indexOf(name);if(w>=0)wait[w]=next;else if(history.state&&history.state.bl===name)history.replaceState({bl:next},"");
   }
   addEventListener("popstate",e=>{
-    if(skip){skip--;return}
+    if(skip){if(!--skip)wait.splice(0).forEach(push);return}
     const top=stack.pop();if(!top)return;
     Sfx.play("back");
     sync();top.close(!!e.hasUAVisualTransition);   /* true＝不要動畫（瀏覽器已經播過） */

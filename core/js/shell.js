@@ -21,18 +21,11 @@ const SHELL_HTML=`<div class="pager" id="pager">
       <div class="dsrow" id="dsRow">
       <!-- 搜尋列（每個分頁；search.js）：有輸入時內容換成分區的結果清單（#boardRes），點結果跳到那一項並打開 -->
       <label class="dsearch" id="dSearch"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="boardQ" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="搜尋" aria-controls="boardRes"><button type="button" class="ds-x" aria-label="清除搜尋" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></label>
-      <!-- 通知與行事曆頁的搜尋列（notify.js；「搜尋事件」）：跟上面那條同一個元件、同一個位置，只在通知頁顯示（search.js 的 hsBar 切換） -->
-      <label class="dsearch" id="dSearchCal" hidden><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="calBarQ" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="搜尋事件" aria-label="搜尋事件" aria-controls="calHRes"><button type="button" class="ds-x" id="calBarX" aria-label="清除搜尋" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></label>
       </div>
       <!-- 手機只有這一層捲動（board.css「手機固定頂部」）：標題列與搜尋列在它上面不動，只有下面的資訊自己捲、拖、回彈；電腦版這兩層是 display:contents，等於沒有 -->
       <div class="wrap-sc" id="wrapSc"><div class="wrap-in" id="wrapIn">
       <div class="dres" id="boardRes" role="region" aria-label="搜尋結果" data-flip="sres" hidden></div>
 
-      <!-- 會長室：會長預約（06，booking.js）：同學看「可預約時段」與「我的預約」，會長室管理員與總管理員看待審申請、已核准的預約、開放時段；所有人都看得到這張卡（沒登入、還沒啟用也寫明原因） -->
-      <section class="panel bk-panel" id="bkPanel" aria-labelledby="bkH" hidden>
-        <div class="panel-head"><h2 class="sec-h" id="bkH" data-en="BOOKING">跟會長預約</h2></div>
-        <div id="bkBody"></div>
-      </section>
       <!-- 會長室：文件連結（follow.js 的 renderDocs）。會長自己新增的超連結按鈕，點了用新分頁打開 -->
       <section class="panel docs-panel" id="docsPanel" data-edbox="s:docs" aria-labelledby="dcH" hidden>
         <div class="panel-head"><h2 class="sec-h" id="dcH" data-en="DOCS">文件</h2><button type="button" class="icon card-edit-btn" data-edit="s:docs">編輯</button></div>
@@ -106,8 +99,11 @@ const SHELL_HTML=`<div class="pager" id="pager">
           </section>
         </div>
 
-        <!-- 行事曆分頁（工具列的「行事曆」，各部門都有）：今日／明日、行事曆、撞期分析與約時間；內容由 notify.js 的 renderCal 畫 -->
-        <div class="sgroup sg-cal" data-sec="cal" id="calPage" role="region" aria-label="行事曆"><div class="calp-l"><div class="noti-days" id="calDays"></div></div><div class="calp-r" id="calR"></div></div>
+        <!-- 「未來一週」分頁（代號 cal，各部門都有）：今天起七天要做的事，一件一張卡片，點了展開；右上角「日曆」＝主頁的日曆。內容由 notify.js 的 renderCal 畫 -->
+        <div class="sgroup sg-cal" data-sec="cal" id="calPage" role="region" aria-label="未來一週">
+          <div class="panel-head"><h2 class="sec-h" data-en="NEXT 7 DAYS">未來一週</h2><button type="button" class="nx-cal" data-nxcal aria-label="日曆"><span>日曆</span><b class="num" id="nxN" hidden></b></button></div>
+          <div class="nx-l" id="nxList"></div>
+        </div>
         <!-- 通知（DESIGN-next 第九節）：標題列的通知鈕進到這一頁（不是工具列的分頁，鏡片留在原分頁），只有清點；內容由 notify.js 的 renderNoti 畫 -->
         <div class="sgroup sg-noti" data-sec="noti" id="notiPage" role="region" aria-label="通知"></div>
       </div>
@@ -150,9 +146,9 @@ function suLogoColor(label){
   if(vars&&!document.getElementById("dept-theme")){const st=document.createElement("style");st.id="dept-theme";st.textContent=`:root{${vars}}`;document.head.append(st)}
   const lay=document.querySelector(".layout");
   /* 部門自己的頁（config.js 的 EXT_SECS；秘書處長按「即時回報」浮出的會議資料、點名，會長室的點名）：每一頁自己一個區塊（.sgroup.sgroup-x[data-sec=代號]），面板搬進去。
-     會長室的面板（2026-12-13 起沒有自己的頁）：預約審核（#bkPanel）搬進行事曆分頁左欄今日／明日下面；文件（#docsPanel）、秘書處會議開關（#grantPanel）搬到即時回報的清單下面（「自己」才看得到，board.css「會長室的自己／收藏」）。
-     別的部門用不到的面板拿掉（各面板的 render 找不到自己就不畫：follow.js renderDocs、meeting.js renderGrant／renderAgenda、booking.js、attendance.js） */
-  const PAGES={attend:["#attPanel"],agenda:["#agEntry"]},PRES=["#bkPanel","#docsPanel","#grantPanel"];
+     會長室的面板（2026-12-13 起沒有自己的頁）：文件（#docsPanel）、秘書處會議開關（#grantPanel）搬到即時回報的清單下面（「自己」才看得到，board.css「會長室的自己／收藏」）。
+     別的部門用不到的面板拿掉（各面板的 render 找不到自己就不畫：follow.js renderDocs、meeting.js renderGrant／renderAgenda、attendance.js） */
+  const PAGES={attend:["#attPanel"],agenda:["#agEntry"]},PRES=["#docsPanel","#grantPanel"];
   const keep=new Set([...EXT_SECS.flatMap(([k])=>PAGES[k]||[]),...(CFG.follow?PRES:[])]);
   [...Object.values(PAGES).flat(),...PRES].forEach(q=>{const p=document.querySelector(q);if(p&&!keep.has(q))p.remove()});
   if(lay)EXT_SECS.forEach(([k])=>{if(lay.querySelector(`.sgroup[data-sec="${k}"]`))return;
@@ -160,8 +156,7 @@ function suLogoColor(label){
     lay.insertAdjacentHTML("beforeend",`<div class="sgroup sgroup-x" data-sec="${k}"><p class="empty sx-empty"></p></div>`);const x=lay.lastElementChild;
     x.firstChild.textContent=`要有${CFG.dept.name||"這個單位"}的權限才看得到這一頁`;
     (PAGES[k]||[]).forEach(q=>{const p=document.querySelector(q);if(p)x.append(p)})});
-  if(lay&&CFG.follow){const l=lay.querySelector("#liveMD .lv-l"),c=lay.querySelector("#calPage .calp-l"),bk=document.getElementById("bkPanel");
-    if(c&&bk)c.append(bk);if(l)["#docsPanel","#grantPanel"].forEach(q=>{const p=document.querySelector(q);if(p)l.append(p)})}
+  if(lay&&CFG.follow){const l=lay.querySelector("#liveMD .lv-l");if(l)PRES.forEach(q=>{const p=document.querySelector(q);if(p)l.append(p)})}
   const ov=document.getElementById("agOv");   /* 會議資料自己一頁：蓋在整個畫面上（不在分頁裡） */
   if(ov&&EXT_SECS.length)document.body.append(ov);
   /* 關閉的區塊 */

@@ -100,14 +100,14 @@ const Sfx=(()=>{
   /* 點擊的預設音：由上往下第一個符合的。""＝不響（功能自己決定，或等儲存結果） */
   const CLICK=[
     [".hm-wc,.hm-tile,#dlg [data-act],[data-tlgo],[data-edsave],[aria-disabled='true'],#wkBar,[data-lcwk],[data-wsx],[data-wrstep],[data-wr]",""],   /* 每週報告（week.js）：打開、收起、換週、打開卡片都由那邊的函式響 */
-    ["#setBtn[aria-expanded='true'],#notiBtn[aria-pressed='true'],.csel.open>.csel-btn,[data-calmon][aria-expanded='true'],[data-lcback],[data-tdclose],.hm-ly-x,.dh-home","back"],
+    ["#setBtn[aria-expanded='true'],#notiBtn[aria-pressed='true'],.csel.open>.csel-btn,.nx-h[aria-expanded='true'],[data-lcback],.hm-ly-x,.dh-home","back"],
     ["#tabbar .tab,#notiBtn,[role='tab'],[data-lctool],[data-lcstep],[data-kptm]","tab"],
     ["[data-cp],[data-jump],[data-set],[data-hub]","enter"],
-    ["#setBtn,.csel-btn,[data-calmon],[data-lcpa],[aria-haspopup],.nd-card.today,summary","open"],   /* 今日卡片：按壓回彈後才打開今日層，音在按下的當下響 */
+    ["#setBtn,.csel-btn,.nx-h,[data-lcpa],[aria-haspopup],summary","open"],
     ["[data-kpck],[role='checkbox'],[role='switch'],[role='radio'],input[type='checkbox'],input[type='radio'],.fld-check,.chip,[data-evrep],[data-teplc],[data-teiss]","check"],
     ["[data-evfx='ok'],[data-iffx='ok']","ok"],
     ["[data-evfx='cancel'],[data-iffx='cancel'],[data-edcancel],[data-evfx='del'],[data-iffx='del'],[data-stgdel],[data-kpdel],[data-kptdel],[data-kplkdel],.danger-btn,.danger-solid","no"],
-    ["button,[role='button'],a[href],.csel-opt,[data-calday],[data-calset]","tap"],
+    ["button,[role='button'],a[href],.csel-opt","tap"],
   ];
   const clickKind=t=>{if(!t||!t.closest)return "";for(const [s,k] of CLICK)if(t.closest(s))return k;return ""};
   const begin=()=>{gestAt=now();wake(true)};

@@ -1,0 +1,202 @@
+/* 核心｜日曆的資料讀寫（2026-12-25，docs/architecture/calendar.md）。ES module：打開主頁的日曆（cal.js）、部門頁要看有沒有人約時才載入。
+   授權一律由 Security Rules 判斷（backend/firestore.rules），這裡只照規則要求的形狀讀寫：
+   - 部門時間＝events（跟即時回報卡片的時間同一個集合）：日曆直接加的不屬於卡片（cardId 是 null），卡片的時間在這裡只改名稱、起訖、地點，不動卡片。
+   - 個人時間＝personalTimes/{uid}/items：只有本人讀得到。別人看到的是 freeBusy/{uid}：每週固定沒空的格子＋沒空的起訖，沒有名稱、地點。
+   - 約時間＝meetInvites：一個對象一份，同一次約的 meetId 相同；部門接受時同一批新增一筆部門時間（ID＝{部門}__meet_{邀請 ID}），改成沒空、取消時同一批拿掉。
+     約到自己有編輯權限的部門不用問，直接加一筆部門時間（ID＝{部門}__c{meetId 去掉 m}），取消時一起拿掉。
+   查詢只用「單一欄位範圍」或「幾個相等條件」：都是 Firestore 自動建好的單一欄位索引，不必另外建複合索引。
+   時間在這裡進出都是台灣時間的字串："YYYY-MM-DD"（整天）或 "YYYY-MM-DD HH:MM"。錯誤一律丟出帶 code 的 Error */
+import { fb, authReady } from "./fb-app.js";
+import { cached, drop, stats } from "./fs-cache.js";
+import { doc, collection, query, where, orderBy, limit, startAfter, documentId, getDoc, getDocs, getCountFromServer, onSnapshot, setDoc, deleteDoc, writeBatch, runTransaction, serverTimestamp, Timestamp }
+  from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
+const SM = window.StoreMap, T = Timestamp, MIN = 60e3, DAY = 864e5;
+const NOW = () => serverTimestamp();
+const fail = code => Object.assign(new Error(code), { code });
+const rand = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, "0")).join("");
+const ms = t => (t && t.toMillis ? t.toMillis() : 0);
+const at = s => T.fromMillis(SM.parseTaipei(s).ms);                              /* 台灣時間的字串 → Timestamp */
+const str = (t, all) => SM.fmtTaipei(ms(t), all);
+const nextDay = s => SM.fmtTaipei(SM.parseTaipei(s).ms + DAY, true);
+const ctx = async cfg => { await authReady(cfg); const { db, auth } = fb(cfg); if (!auth.currentUser) throw fail("permission-denied"); return { db, me: auth.currentUser.uid }; };
+/* 寫入用：裝置沒連網就馬上說。Firestore 的寫入沒連上時會一直等，畫面會停在「儲存中…」 */
+const online = cfg => navigator.onLine ? ctx(cfg) : Promise.reject(fail("unavailable"));
+const rows = async q => { const s = await getDocs(q); stats.docs += Math.max(1, s.docs.length); return s.docs; };
+const gone = e => { if (e && e.code === "permission-denied") return null; throw e; };   /* 名稱讀不到：沒有權限＝當作沒有；沒連上網路就丟出去，不把「沒有」存起來，下次再讀 */
+const one = async r => { const s = await getDoc(r); stats.docs += 1; return s.exists() ? s.data() : null; };
+const chunk = (a, n) => a.length ? [a.slice(0, n), ...chunk(a.slice(n), n)] : [];
+const nextYm = ym => { const [y, m] = ym.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; };
+
+/* ---------- 部門時間（events）：一個月一包，全部部門一起讀 ---------- */
+const evRow = s => {
+  const d = s.data(), all = !!d.allDay;
+  if (!SM.SAFE_ID.test(s.id) || typeof d.deptId !== "string" || !ms(d.start)) return null;
+  return { id: s.id, dept: d.deptId, cardId: typeof d.cardId === "string" && SM.SAFE_ID.test(d.cardId) ? d.cardId : "", title: String(d.label || d.title || ""), place: String(d.place || ""),
+    start: str(d.start, all), end: d.endRaw === "" || d.endRaw == null && ms(d.end) === ms(d.start) ? "" : SM.isDay(d.endRaw) ? d.endRaw : str(d.end, all), allDay: all, toIssue: !!d.toIssue, pub: d.visibility === "public", rev: d.rev | 0 };
+};
+async function events(cfg, ym, force) {
+  const { db, me } = await ctx(cfg), b = at(nextYm(ym) + "-01");
+  return cached(`${me}|calev|${ym}`, b.toMillis() < Date.now() ? 6 * 60 * MIN : 10 * MIN, async () =>
+    (await rows(query(collection(db, "events"), where("start", ">=", at(ym + "-01")), where("start", "<", b)))).map(evRow).filter(Boolean), T, force);
+}
+/* ym 以前就開始、到 ym 還沒結束的部門時間（很少，例如三個月的徵選期）。先數有幾筆：「結束在 ym 以後」減「開始在 ym 以後」，兩次計數各算 1 次讀取；
+   有才從 ym 往前找，找齊就停（最多往前 200 筆） */
+async function longs(cfg, ym, force) {
+  const { db, me } = await ctx(cfg), a = at(ym + "-01"), ev = collection(db, "events");
+  return cached(`${me}|calev|${ym}<`, 6 * 60 * MIN, async () => {
+    const num = async f => { stats.docs += 1; return (await getCountFromServer(query(ev, where(f, ">=", a)))).data().count; };
+    const [ends, starts] = await Promise.all([num("end"), num("start")]), out = [];
+    let q = query(ev, where("start", "<", a), orderBy("start", "desc"), limit(50));
+    for (let i = 0, left = ends - starts; left > 0 && i < 4; i++) {
+      const d = await rows(q), hit = d.filter(s => ms(s.data().end) >= a.toMillis());
+      out.push(...hit); left -= hit.length;
+      if (d.length < 50) break;
+      q = query(q, startAfter(d[49]));
+    }
+    return out.map(evRow).filter(Boolean);
+  }, T, force);
+}
+/* 時間所屬卡片的名稱（一張卡 1 次讀取，存 6 小時）；卡片刪掉了、沒有權限＝空字串 */
+async function card(cfg, id) {
+  const { db, me } = await ctx(cfg);
+  return cached(`${me}|calcard|${id}`, 6 * 60 * MIN, async () => { const c = await one(doc(db, "cards", id)).catch(gone); return c ? String(c.title || "") : ""; }, T);
+}
+/* 一筆時間 → events 的欄位（跟 store-map.js 的 desired 同一種寫法：整天的結束日含當天；沒有結束＝endRaw 空字串、end 等於 start） */
+const evTime = it => {
+  const a = SM.parseTaipei(it.start), b = it.end ? SM.parseTaipei(it.end) : a, raw = s => s.replace(" ", "T");
+  return { label: it.title, place: it.place || "", start: T.fromMillis(a.ms), end: T.fromMillis(Math.max(a.ms, b.ms)), startRaw: raw(it.start), endRaw: it.end ? raw(it.end) : "", allDay: a.allDay };
+};
+const soloDoc = (dept, it, me) => ({ deptId: dept, cardId: null, blockId: null, ...evTime(it), toIssue: false, scope: "dept", visibility: "internal", rev: 1, updatedAt: NOW(), updatedBy: me });
+const stale = (me, dept) => Promise.all([drop(`${me}|calev|`), drop(`${me}|dept|${dept}`)]);   /* 部門頁存在這台裝置的那一份也作廢：進部門時看得到剛改的 */
+async function deptPut(cfg, dept, id, it, key) {
+  const { db, me } = await online(cfg);
+  if (!id) { id = `${dept}__c${key || rand(8)}`; await setDoc(doc(db, "events", id), soloDoc(dept, it, me)); }
+  else await runTransaction(db, async tx => {
+    const r = doc(db, "events", id), s = await tx.get(r);
+    if (!s.exists() || (s.data().rev | 0) !== it.rev) throw fail("conflict");   /* 別人剛改過或刪掉：不蓋掉 */
+    tx.update(r, { ...evTime(it), rev: it.rev + 1, updatedAt: NOW(), updatedBy: me });
+  });
+  await stale(me, dept);
+  return id;
+}
+async function deptDel(cfg, dept, id) { const { db, me } = await online(cfg); await deleteDoc(doc(db, "events", id)); await stale(me, dept); }
+
+/* ---------- 個人時間（只有本人）：fromYm 那個月起還沒結束的全部（更早就開始的也算） ---------- */
+const myRow = s => {
+  const d = s.data(), all = !!d.allDay;
+  return SM.SAFE_ID.test(s.id) && ms(d.start) ? { id: s.id, title: String(d.title || ""), place: String(d.place || ""), start: str(d.start, all), end: all ? SM.fmtTaipei(ms(d.end) - DAY, true) : str(d.end), allDay: all } : null;
+};
+async function mine(cfg, fromYm, force) {
+  const { db, me } = await ctx(cfg);
+  return cached(`${me}|calmy|${fromYm}`, MIN, async () =>   /* 只存一分鐘：手機剛加的，打開電腦就要看得到 */
+    (await rows(query(collection(db, "personalTimes", me, "items"), where("end", ">=", at(fromYm + "-01"))))).map(myRow).filter(Boolean), T, force);
+}
+/* 規則要求結束晚於開始：整天＝到隔天 00:00；沒填結束＝一小時 */
+async function myPut(cfg, id, it) {
+  const { db, me } = await online(cfg), a = SM.parseTaipei(it.start);
+  id = id || "p" + rand(8);
+  await setDoc(doc(db, "personalTimes", me, "items", id), { title: it.title, place: it.place || "", allDay: a.allDay, updatedAt: NOW(),
+    start: T.fromMillis(a.ms), end: a.allDay ? at(nextDay(it.end || it.start)) : it.end ? at(it.end) : T.fromMillis(a.ms + 60 * MIN) });
+  await drop(`${me}|calmy|`);
+  return id;
+}
+async function myDel(cfg, id) { const { db, me } = await online(cfg); await deleteDoc(doc(db, "personalTimes", me, "items", id)); await drop(`${me}|calmy|`); }
+
+/* ---------- 有空沒空（freeBusy） ---------- */
+async function free(cfg, uid, force) {
+  const { db, me } = await ctx(cfg);
+  return cached(`${me}|calfree|${uid}`, MIN, async () => { const d = await one(doc(db, "freeBusy", uid)); return d ? { week: d.week || [], busy: d.busy || [] } : null; }, T, force);
+}
+/* part＝{week}（課表）或 {busy}（沒空的起訖）：只換那一半，另一半留資料庫裡現在的（同一個人的手機和電腦可能剛各改一半）。回傳寫進去的整份 */
+async function setFree(cfg, part) {
+  const { db, me } = await online(cfg), r = doc(db, "freeBusy", me);
+  const all = await runTransaction(db, async tx => { const s = await tx.get(r), d = s.exists() ? s.data() : {}, x = { week: d.week || [], busy: d.busy || [], ...part }; tx.set(r, { ...x, updatedAt: NOW() }); return x; });
+  await drop(`${me}|calfree|${me}`);
+  return all;
+}
+
+/* ---------- 可以約的人：每個部門的成員名單（deptMembers）＋名稱（profiles） ---------- */
+async function people(cfg, force) {
+  const { db, me } = await ctx(cfg);
+  return cached(`${me}|calppl`, 120 * MIN, async () => {
+    const m = new Map();
+    (await rows(collection(db, "deptMembers"))).forEach(s => { const d = s.data(); if (!m.has(d.uid)) m.set(d.uid, { uid: d.uid, name: "", depts: [], lead: [] }); const p = m.get(d.uid); p.depts.push(d.deptId); if (d.role === "admin") p.lead.push(d.deptId); });
+    await Promise.all(chunk([...m.keys()], 30).map(async ids => (await rows(query(collection(db, "profiles"), where(documentId(), "in", ids)))).forEach(s => { m.get(s.id).name = String(s.data().displayName || ""); })));
+    return [...m.values()].filter(p => p.name);
+  }, T, force);
+}
+/* 名單上沒有的人（例如已經離開部門的發起人）的名稱 */
+async function nameOf(cfg, uid) {
+  const { db, me } = await ctx(cfg);
+  return cached(`${me}|calname|${uid}`, 120 * MIN, async () => { const p = await one(doc(db, "profiles", uid)).catch(gone); return p ? String(p.displayName || "") : ""; }, T);
+}
+
+/* ---------- 約時間（meetInvites） ---------- */
+const INV_ID = /^m[0-9a-f]{16}_\d{1,2}$/;
+const inRow = (id, d) => INV_ID.test(id) ? { id, mid: d.meetId, from: d.from, fromDept: d.fromDept || "", toUid: d.toUid || "", toDept: d.toDept || "", title: String(d.title || ""), place: String(d.place || ""),
+  start: str(d.start), end: str(d.end), with: Array.isArray(d.with) ? d.with.map(String) : [], st: String(d.status), rev: d.rev | 0 } : null;
+const inv = async (db, ...w) => (await rows(query(collection(db, "meetInvites"), ...w))).map(s => inRow(s.id, s.data())).filter(Boolean);
+/* 要我處理的（還沒過的）：等我或我的部門回覆的；我約的、有人說沒空的（一次約合成一筆，no＝誰沒空）。按過「知道了」的不再出現（hush，記在這台裝置；又多一個人沒空才再出現） */
+const HUSH = "cal-hush", hushed = () => { try { return JSON.parse(localStorage.getItem(HUSH)) || []; } catch (_) { return []; } }, hushKey = x => `${x.mid}:${x.no.length}`;
+const hush = x => { try { localStorage.setItem(HUSH, JSON.stringify([hushKey(x), ...hushed()].slice(0, 50))); } catch (_) {} };
+async function inbox(cfg, depts, force) {
+  const { db, me } = await ctx(cfg), is = s => where("status", "==", s), now = str(T.now()), old = hushed(), no = new Map();
+  const xs = (await cached(`${me}|calinb|${depts.join()}`, MIN, async () => (await Promise.all([inv(db, where("toUid", "==", me), is("pending")), ...depts.map(d => inv(db, where("toDept", "==", d), is("pending"))),
+    inv(db, where("from", "==", me), is("declined"))])).flat(), T, force)).filter(x => x.end > now);
+  xs.filter(x => x.st === "declined").forEach(x => { if (!no.has(x.mid)) no.set(x.mid, { ...x, no: [] }); no.get(x.mid).no.push(x.toUid ? "u:" + x.toUid : "d:" + x.toDept); });
+  return [...[...no.values()].filter(x => !old.includes(hushKey(x))), ...xs.filter(x => x.st === "pending" && (x.from !== me || x.toDept))];
+}
+/* 某個月我發出的、約我的（部門的看 events）；這個月與下個月的常有人回覆，只存一分鐘 */
+async function meets(cfg, ym, force) {
+  const { db, me } = await ctx(cfg), m = where("ym", "==", ym);
+  return cached(`${me}|calmt|${ym}`, ym > nextYm(str(T.now()).slice(0, 7)) ? 10 * MIN : MIN, async () => (await Promise.all([inv(db, where("from", "==", me), m), inv(db, where("toUid", "==", me), m)])).flat(), T, force);
+}
+/* 主頁開著時盯著邀約：有人約我、約我的部門，我約的（這個月、下個月）有人回覆 → 叫 cb。第一次的內容、自己剛寫的不算。回傳停止用的函式，登出、換帳號、角色變了一定要呼叫 */
+async function watch(cfg, depts, cb) {
+  const { db, me } = await ctx(cfg), wait = where("status", "==", "pending"), ym = str(T.now()).slice(0, 7);
+  const off = [[where("toUid", "==", me), wait], ...depts.map(d => [where("toDept", "==", d), wait]), ...[ym, nextYm(ym)].map(m => [where("from", "==", me), where("ym", "==", m)])].map(w => {
+    let first = true;
+    return onSnapshot(query(collection(db, "meetInvites"), ...w), s => { stats.docs += first ? Math.max(1, s.docs.length) : s.docChanges().length; if (!first && !s.metadata.hasPendingWrites) cb(); first = false; }, () => {});
+  });
+  return () => off.forEach(f => f());
+}
+async function invite(cfg, id) { const { db } = await ctx(cfg); const d = await one(doc(db, "meetInvites", id)); return d && inRow(id, d); }
+const staleMeet = me => Promise.all([drop(`${me}|calmt|`), drop(`${me}|calinb|`)]);
+/* 送出：m＝{title, place, start, end, fromDept, uids, depts}；自己有編輯權限的部門（own）不用問，直接加成部門時間。
+   規則每筆要讀角色與對象（每批最多 20 次讀取）：一批 3 份。有一批沒成功＝整次收回（再按一次不會有人收到兩份） */
+async function send(cfg, m) {
+  const { db, me } = await online(cfg), mid = "m" + rand(8), own = m.own || [], to = [...m.uids.map(u => ["toUid", u]), ...m.depts.filter(d => !own.includes(d)).map(d => ["toDept", d])];
+  const all = [...m.uids.map(u => "u:" + u), ...m.depts.map(d => "d:" + d)], base = { meetId: mid, from: me, fromDept: m.fromDept || "", title: m.title, place: m.place || "", start: at(m.start), end: at(m.end),
+    ym: m.start.slice(0, 7), with: all, status: "pending", rev: 1, updatedBy: me };
+  const list = to.map(([k, v], i) => ({ id: `${mid}_${i}`, d: { ...base, toUid: null, toDept: null, [k]: v } }));
+  const bad = (await Promise.allSettled([...chunk(list, 3).map(c => { const b = writeBatch(db); c.forEach(x => b.set(doc(db, "meetInvites", x.id), { ...x.d, createdAt: NOW(), updatedAt: NOW() })); return b.commit(); }),
+    ...own.map(d => deptPut(cfg, d, "", { title: m.title, place: m.place, start: m.start, end: m.end }, mid.slice(1)))])).find(x => x.status === "rejected");
+  if (bad) { await cancel(cfg, mid, own).catch(() => {}); throw bad.reason; }
+  await staleMeet(me);
+  return list.map(x => inRow(x.id, x.d));
+}
+/* 改一份邀請的狀態；約部門的同一筆交易裡一起加上或拿掉部門時間 */
+async function setStatus(cfg, id, st) {
+  const { db, me } = await online(cfg), r = doc(db, "meetInvites", id);
+  const dept = await runTransaction(db, async tx => {
+    const s = await tx.get(r);
+    if (!s.exists() || s.data().status === "cancelled") throw fail("cancelled");
+    const d = s.data(), v = d.toDept ? doc(db, "events", `${d.toDept}__meet_${id}`) : null, had = v && (await tx.get(v)).exists();
+    if (d.status !== st) tx.update(r, { status: st, rev: (d.rev | 0) + 1, updatedAt: NOW(), updatedBy: me });
+    if (v && st === "accepted" && !had) tx.set(v, soloDoc(d.toDept, { title: d.title, place: d.place, start: str(d.start), end: str(d.end) }, me));
+    if (v && st !== "accepted" && had) tx.delete(v);
+    return d.toDept;
+  });
+  await staleMeet(me); if (dept) await stale(me, dept);
+}
+const answer = (cfg, id, ok) => setStatus(cfg, id, ok ? "accepted" : "declined");
+/* 取消整次約時間：每個對象一筆交易（已經取消的略過）；約的時候直接加進自己部門的那幾筆也拿掉（已經刪掉的略過） */
+async function cancel(cfg, mid, own) {
+  const { db, me } = await online(cfg), all = await inv(db, where("from", "==", me), where("meetId", "==", mid));
+  await Promise.all(all.filter(x => x.st !== "cancelled").map(x => setStatus(cfg, x.id, "cancelled")));
+  await Promise.all((own || (all.length ? all[0].with.filter(p => p.startsWith("d:") && !all.some(x => "d:" + x.toDept === p)).map(p => p.slice(2)) : [])).map(d => deptDel(cfg, d, `${d}__c${mid.slice(1)}`).catch(() => {})));
+}
+
+window.BoardCal = { events, longs, card, deptPut, deptDel, mine, myPut, myDel, free, setFree, people, nameOf, inbox, hush, meets, watch, invite, send, answer, cancel, stats };
+dispatchEvent(new Event("board-cal-ready"));

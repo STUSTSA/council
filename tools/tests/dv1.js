@@ -1,5 +1,5 @@
 /* 03 F3 專員名單（deptMembers）與 F4 安裝成 App（2026-12-13 起從主頁設定層的「安裝成 App」進來：看板用 setShared('device') 直接打開那一頁；部門設定清單不再有這一列）：Auth＋Firestore 模擬器、正式規則；權益部切成 firestore。
-   F3：有角色的人登入後補上自己的名單；編輯者選專員時列出同部門全部有角色的人（名字從 profiles）；別部門、沒有角色的人讀不到；總管理員撤權後對齊、打開人員清掉過期的。
+   F3：有角色的人登入後補上自己的名單；編輯者選專員時列出同部門全部有角色的人（名字從 profiles）；別部門的成員也讀得到（2026-12-25 日曆約時間要選得到人），沒有角色的人讀不到；總管理員撤權後對齊、打開人員清掉過期的。
    F4：瀏覽器支援安裝時「這台裝置」只有一顆「安裝」；iPhone／iPad Safari 還沒加入主畫面時顯示步驟；已安裝、不支援（iPhone 的 Chrome、電腦還沒提供安裝）時不出現。
    執行（會自己開模擬器與網站）：cd backend && npm run test:web */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
@@ -69,10 +69,10 @@ const file=f=>JSON.parse(fs.readFileSync(path.join(ROOT,f),'utf8'));
     ok(['權益管理員','權益編輯一','權益編輯二'].every(n=>o.includes(n))&&!o.includes('活動部的人')&&!o.includes('沒有角色'),`F3 編輯者選專員：列出同部門全部有角色的人（${o.join('、')}）`);
     ok(p.errs.length===0,`F3 編輯者：沒有頁面錯誤${p.errs.length?'：'+p.errs.join(' | '):''}`);
     await p.ctx.close();}
-  /* 別部門的人、沒有角色的登入者：讀不到權益部名單 */
-  for(const [sub,name] of [['ea','活動部的人'],['nr','沒有角色']]){const p=await open('rights');await signIn(p,sub,name);await p.waitForTimeout(800);
+  /* 別部門的成員讀得到（日曆約時間要選人；docs/architecture/calendar.md）；沒有角色的登入者讀不到 */
+  for(const [sub,name,want] of [['ea','活動部的人','ok'],['nr','沒有角色','permission-denied']]){const p=await open('rights');await signIn(p,sub,name);await p.waitForTimeout(800);
     const r=await p.evaluate(async()=>{const A=await acctLoad();try{await A.roster('rights');return 'ok'}catch(e){return e.code}});
-    ok(r==='permission-denied',`F3 ${name}：讀不到權益部的名單（${r}）`);await p.ctx.close();}
+    ok(r===want,`F3 ${name}：${want==='ok'?'讀得到':'讀不到'}權益部的名單（${r}）`);await p.ctx.close();}
   /* 撤權：總管理員在人員面板撤掉 rc → 名單跟著拿掉；之後打開人員時整份對齊 */
   {const p=await open('rights');const su=await signIn(p,'su2','總管理員');await setRole(su,{},true);await p.waitForFunction(()=>acctSuper(),null,{timeout:10000});
     await p.evaluate(async uid=>{const A=await acctLoad();await A.roleWrite(uid,r=>({...r,depts:{}}),'revoke');await A.rosterSync(uid)},ppl.rc);

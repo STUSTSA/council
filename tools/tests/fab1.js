@@ -41,7 +41,20 @@ if(tag==='m'){const url=p.url(),hs=()=>p.evaluate(()=>({url:location.href,depth:
   ok(p.url()===url,tag+' 打字後按系統返回：還在部門頁 '+p.url());
   if(p.url()===url){h=await hs();ok(!h.open&&!h.depth&&!h.bl&&await p.evaluate(()=>state.events.some(e=>e.name==='返回鍵測試')),tag+' 卡片收起、剛打的字留著 '+JSON.stringify(h));
     const n=await p.evaluate(()=>state.events.length);await p.click('#addEvent');await p.waitForTimeout(500);await p.click('[data-fabadd="check"]');await p.waitForSelector('.lc-ed [data-kptitle]');await p.waitForTimeout(700);await p.goBack().catch(()=>{});await p.waitForTimeout(1500);
-    ok(p.url()===url&&await p.evaluate(()=>state.events.length)===n,tag+' 什麼都沒填按系統返回：不留卡片、還在部門頁')}}
+    ok(p.url()===url&&await p.evaluate(()=>state.events.length)===n,tag+' 什麼都沒填按系統返回：不留卡片、還在部門頁')}
+  /* 什麼都沒填就點卡片裡那條每週報告的一行：空的那張不留（退一筆）、馬上打開那一張（推一筆）；按返回只關卡片 */
+  if(p.url()===url){await p.evaluate(()=>settingSave(()=>{const e=state.events.find(x=>x.name==='返回鍵測試');e.report=1;evTouch(e)},'測試'));await p.waitForTimeout(1200);   /* 讓報告裡有這一張 */
+    await p.click('#addEvent');await p.waitForTimeout(500);await p.click('[data-fabadd="check"]');await p.waitForSelector('.lc-ed [data-kptitle]');await p.waitForTimeout(700);
+    if(!await p.$('.lc-wk.on'))await p.click('[data-lcwk]');await p.waitForTimeout(600);await p.click('.lc-wk [data-wr^="live:"]');await p.waitForTimeout(1300);h=await hs();
+    ok(h.open&&h.depth===1&&h.bl==='card',tag+' 空的新卡片換到報告裡的一張：瀏覽紀錄是卡片那一筆 '+JSON.stringify(h));
+    await p.goBack().catch(()=>{});await p.waitForTimeout(1200);ok(p.url()===url&&!(await hs()).open,tag+' 接著按系統返回：只關卡片、還在部門頁 '+p.url())}}
+/* 同一個動作裡關一層又開一層（core/js/back.js）：等退的那一筆到了才推新的 */
+{const r=await p.evaluate(async()=>{const w=()=>new Promise(r=>setTimeout(r,300)),s=()=>Back.depth()+(history.state&&history.state.bl||''),o=[];Back.opened('甲',()=>{});await w();Back.closed('甲');Back.opened('乙',()=>{});await w();o.push(s());
+    Back.closed('乙');Back.opened('丙',()=>{});Back.closed('丙');await w();o.push(s());Back.opened('丁',()=>{});Back.opened('戊',()=>{});await w();Back.closed('戊');Back.closed('丁');Back.opened('己',()=>{});Back.replace('己','庚',()=>{});await w();o.push(s());history.back();await w();o.push(s());return o.join()});
+  ok(r==='1乙,0,1庚,0',tag+' 關一層又開一層，瀏覽紀錄跟著對 '+r)}
+/* 編輯紀錄關到一半又打開：留著、按一次返回就關（以前會自己關掉，還多一筆要按兩次返回） */
+{const r=await p.evaluate(async()=>{const w=t=>new Promise(r=>setTimeout(r,t)),s=()=>(!$('#logOv').hidden?'開':'關')+Back.depth(),o=[];openLog();await w(900);closeLog();await w(120);openLog();await w(1100);o.push(s());history.back();await w(1000);o.push(s());return o.join()});
+  ok(r==='開1,關0',tag+' 編輯紀錄關到一半又打開：留著、返回一次就關 '+r)}
 ok(!p.errs.length,tag+' 沒有錯誤 '+p.errs.join('|'));
 await b.close()}
 process.exitCode=bad?1:0})();

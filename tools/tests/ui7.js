@@ -1,9 +1,9 @@
-/* ui7：新介面第 7 步（主頁：桌面色塊、手機卡片堆、下排與全會行事曆、開場、進部門過場；docs/DESIGN-next.md 第六節「主頁」、第五節）。
+/* ui7：新介面第 7 步（主頁：桌面色塊、手機卡片堆、下排與日曆、開場、進部門過場；docs/DESIGN-next.md 第六節「主頁」、第五節）。
    github 模式，固定 8300 埠（run-tests.sh 換埠時會一起換）。
-   1. 桌面 1300：只有左上標誌、時間、設定、色塊、下排（沒有工具列、通知）；九張色塊（英文小標、名稱、標誌）；焦點框只用 transform 滑到焦點那張；方向鍵、滾輪、點擊換焦點；到兩端頂一下
+   1. 桌面 1300：只有左上標誌、時間、日曆與設定、色塊、下排（沒有工具列、通知）；九張色塊（英文小標、名稱、標誌）；焦點框只用 transform 滑到焦點那張；方向鍵、滾輪、點擊換焦點；到兩端頂一下
    2. 部門標誌：九個 dept/icons/dept-代號.svg 都載得到，色塊裡放的是同一份 SVG（零件 dg- class）；部門標題列用自己的標誌
    3. 手機 412：卡片堆露出 196／60、焦點卡與下一張留 10、退後的縮 5%（量 transform）；手指往上滑 140px 換下一張；點露出的那一條叫到焦點；點焦點卡進入
-   4. 下排置中、全會行事曆圓鈕＋預約會長鈕（兩顆）、帶陰影（ui-08 起有個人常用連結與「+」，在 ui8home.js 測）；打開公共版行事曆（全部／活動／會議，沒有今日／明日、逾期），Esc、返回鍵、關閉鈕關；反覆開關 resize 監聽不累積；設定鈕打開外觀
+   4. 下排置中、帶陰影、沒有連結時只有「+」（個人常用連結在 ui8home.js 測）；右上角「日曆」打開一整層（這裡連不到 Firebase＝一張提示，看不到任何時間；登入前後的日曆在 cal1.js 測），Esc、返回鍵、關閉鈕關；反覆開關監聽不累積；設定鈕打開外觀
    5. 開場：小人先滑入、標誌再上移、字由左到右揭開（各動畫的延遲順序），播完收掉（現有流程沒有開場登入鈕）；關掉動態直接是結果
    6. 進部門過場（桌面鋪滿、手機翻面）與看板到達的底板：Element.animate 的 keyframes 只有 transform／opacity；交接 pfx-burst 用完就刪；回主頁焦點是那個部門
    7. 進行中的張數（資料檔讀一次）；跳脫（部門名含 <img onerror>）；頁面沒有 title 屬性；412 沒有橫捲；深色左邊小人只留線稿
@@ -18,9 +18,8 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(v)pass
 const XSS='<img src=x onerror="window.__xss=1">';
 /* 攔 Element.animate：記下每一組 keyframes 用到的屬性（主頁的程式動畫只能動 transform／opacity） */
 const HOOK=()=>{window.__kp=new Set();const o=Element.prototype.animate;Element.prototype.animate=function(k,t){try{(Array.isArray(k)?k:[k]).forEach(f=>Object.keys(f||{}).forEach(x=>window.__kp.add(x)))}catch(_){}return o.call(this,k,t)};
-  /* 視窗 resize 監聽的淨數（加的減掉拆的）：行事曆那一層關掉時 calUnmount 拆掉 LiquidSeg、下次重建，只數加的會一直變多 */
-  window.__rs=0;const a=window.addEventListener,d=window.removeEventListener;window.addEventListener=function(t,...r){if(t==='resize')window.__rs++;return a.call(this,t,...r)};
-  window.removeEventListener=function(t,...r){if(t==='resize')window.__rs--;return d.call(this,t,...r)}};
+  /* window 與 document 監聽的淨數（加的減掉拆的）：日曆那一層關掉時 Cal.unmount 要把自己掛的拆掉、下次重建，只數加的會一直變多 */
+  window.__rs=0;for(const o of [window,document]){const a=o.addEventListener,d=o.removeEventListener;o.addEventListener=function(...r){window.__rs++;return a.apply(this,r)};o.removeEventListener=function(...r){window.__rs--;return d.apply(this,r)}}};
 const ALLOWED=new Set(['transform','opacity','offset','easing','composite']);
 (async()=>{const b=await chromium.launch();
   const mk=async(w,h,o={})=>{const touch=w<700;const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:o.scheme||'light',hasTouch:touch,isMobile:touch,serviceWorkers:'block',reducedMotion:o.rm?'reduce':'no-preference'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},o.scheme||'light');   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
@@ -61,27 +60,27 @@ const ALLOWED=new Set(['transform','opacity','offset','easing','composite']);
     ok(lg.inl===9&&lg.parts===9,`色塊裡放的是同一份 SVG（${lg.inl} 個、零件 .dg-all ${lg.parts}）`);
     ok(lg.n==='3','進行中的張數：資料檔的未結案即時回報（財務部 3） '+lg.n);
     ok(!p.errs.length,'桌面沒有錯誤 '+p.errs.join(' | '));
-    /* 下排與全會行事曆 */
+    /* 下排與日曆 */
     /* ui-08：下排＝跟畫面一樣寬的一條（#hmDock）裡置中的膠囊（#hmDk），底色與陰影在膠囊左右兩半的底板（.hm-dk-bg）上；個人常用連結的「+」與連結在 ui8home.js 測 */
-    const dk=await p.evaluate(()=>{const d=document.getElementById('hmDk'),r=d.getBoundingClientRect();return {c:r.left+r.width/2,btn:d.querySelectorAll('button:not(.hm-lkadd),a').length,pub:!!d.querySelector('.hm-pub[aria-label="全會行事曆"]'),bk:!!d.querySelector('.hm-bk[aria-label="跟會長預約"]'),dy:(()=>{const a=d.querySelector('.hm-pub').getBoundingClientRect(),b=d.querySelector('.hm-bk').getBoundingClientRect();return Math.abs((a.top+a.height/2)-(b.top+b.height/2))})(),sh:getComputedStyle(d.querySelector('.hm-dk-bg>span')).boxShadow,
-      bg:getComputedStyle(d.querySelector('.hm-pub')).backgroundColor,pri:getComputedStyle(document.documentElement).getPropertyValue('--pri').trim()}});
-    ok(Math.abs(dk.c-650)<2&&dk.btn===2&&dk.pub&&dk.bk&&dk.dy<1&&dk.sh!=='none',`下排置中、兩顆鈕＝全會行事曆圓鈕（主要動作色）＋預約會長（2026-11-21 新增，兩顆垂直中心差 ${dk.dy.toFixed(2)}px）、帶陰影（${dk.c} ${dk.btn}；個人常用連結與「+」在 ui8home.js）`);
-    const hl=await p.evaluate(()=>history.length);
-    await p.click('#hmPub');await p.waitForTimeout(700);
-    const cal=await p.evaluate(()=>{const l=document.getElementById('hmCal');return {vis:!!l&&!l.hidden,pub:!!l.querySelector('.cal.pub'),modes:[...l.querySelectorAll('.cal-seg [data-k]')].map(x=>x.textContent).join(),
-      noday:!l.querySelector('.nd-card,.nt-late,#notiDeck'),title:l.querySelector('.sec-h')?.textContent,hl:history.length,inert:document.getElementById('hm').inert}});
-    ok(cal.vis&&cal.pub&&cal.modes==='全部,活動,會議'&&cal.noday,`全會行事曆：公共版（${cal.modes}；${cal.title}），沒有今日／明日、逾期`);
+    const dk=await p.evaluate(()=>{const d=document.getElementById('hmDk'),r=d.getBoundingClientRect(),c=document.getElementById('hmCalBtn');return {c:r.left+r.width/2,btn:[...d.querySelectorAll('button,a')].map(x=>x.className).join(),sh:getComputedStyle(d.querySelector('.hm-dk-bg>span')).boxShadow,
+      cal:c.textContent.trim(),acts:[...document.querySelectorAll('.hm-acts button')].map(x=>x.id).join()}});
+    ok(Math.abs(dk.c-650)<2&&dk.btn==='hm-lkadd'&&dk.sh!=='none',`下排置中、沒有連結時只有「+」、帶陰影（${dk.c} ${dk.btn}）`);
+    ok(dk.cal==='日曆'&&dk.acts==='hmCalBtn,hmSet',`右上角：「${dk.cal}」膠囊、設定（${dk.acts}）`);
+    const hl=await p.evaluate(()=>history.length),gone=()=>p.evaluate(()=>!document.getElementById('hmCal')&&!document.getElementById('hm').inert);
+    await p.click('#hmCalBtn');await p.waitForTimeout(700);
+    const cal=await p.evaluate(()=>{const l=document.getElementById('hmCal');return {vis:!!l&&!l.hidden,gate:!!l&&!!l.querySelector('.cy-gate button'),any:!!l&&!!l.querySelector('.cy-days,.cy-it,.cy-seg:not([hidden])'),hl:history.length,inert:document.getElementById('hm').inert,fit:l&&l.getBoundingClientRect().width===innerWidth}});
+    ok(cal.vis&&cal.gate&&!cal.any&&cal.fit,'日曆：整個畫面；沒登入（這裡連不到 Firebase）只有一張提示，看不到任何人的時間');
     ok(cal.hl===hl+1&&cal.inert,'打開推一筆瀏覽紀錄、主頁 inert');
     await p.keyboard.press('Escape');await p.waitForTimeout(500);
-    ok(await p.evaluate(()=>!document.getElementById('hmCal')||document.getElementById('hmCal').hidden)&&p.url().endsWith('home.html'),'Esc 關掉');
-    await p.click('#hmPub');await p.waitForTimeout(500);await p.goBack();await p.waitForTimeout(500);
-    ok(await p.evaluate(()=>!document.getElementById('hmCal')||document.getElementById('hmCal').hidden)&&p.url().endsWith('home.html'),'返回鍵關掉、還在主頁');
-    await p.click('#hmPub');await p.waitForTimeout(500);await p.click('#hmCal .hm-ly-x');await p.waitForTimeout(500);
-    ok(await p.evaluate(()=>!document.getElementById('hmCal')||document.getElementById('hmCal').hidden),'關閉鈕關掉');
+    ok(await gone()&&p.url().endsWith('home.html'),'Esc 關掉');
+    await p.click('#hmCalBtn');await p.waitForTimeout(500);await p.goBack();await p.waitForTimeout(500);
+    ok(await gone()&&p.url().endsWith('home.html'),'返回鍵關掉、還在主頁');
+    await p.click('#hmCalBtn');await p.waitForTimeout(500);await p.click('#hmCal .hm-ly-x');await p.waitForTimeout(500);
+    ok(await gone(),'關閉鈕關掉');
     const rs1=await p.evaluate(()=>window.__rs);
-    for(let i=0;i<5;i++){await p.click('#hmPub');await p.waitForTimeout(350);await p.keyboard.press('Escape');await p.waitForTimeout(350)}
+    for(let i=0;i<5;i++){await p.click('#hmCalBtn');await p.waitForTimeout(350);await p.keyboard.press('Escape');await p.waitForTimeout(350)}
     const rs2=await p.evaluate(()=>window.__rs);
-    ok(rs2===rs1,`反覆開關行事曆 resize 監聽不累積（${rs1} → ${rs2}）`);
+    ok(rs2===rs1,`反覆開關日曆：window、document 的監聽不累積（${rs1} → ${rs2}）`);
     await p.click('#hmSet');await p.waitForTimeout(600);
     ok(await p.evaluate(()=>{const l=document.getElementById('hmSetLy');return !!l&&!l.hidden&&l.querySelectorAll('[data-look-pal]').length===13&&!!l.querySelector('.look-mode')&&[...l.querySelectorAll('[data-hmset]')].map(b=>b.dataset.hmset).join()==='acct,push,guide,device'}),'設定鈕打開設定層：帳號、通知提醒（2026-12-21）、使用說明、安裝成 App 四列，下面外觀（主題、深淺色）');
     await p.keyboard.press('Escape');await p.waitForTimeout(400);
@@ -239,11 +238,11 @@ const ALLOWED=new Set(['transform','opacity','offset','easing','composite']);
     ok(got,'第一次打開主頁就收進離線備份：'+(m.length?'缺 '+m.join():want.join()));
     await ctx.close()}
 
-  /* 9 sw.js（ui-07）：快取版本寫死 board-cache-v263（ui-14；沒換版號時這裡會失敗，提醒換版），並跟 sw.js 一致；NO_CACHE 也排除各部門的 data-*.json；安裝清單含新介面新增的檔。
+  /* 9 sw.js（ui-07）：快取版本寫死 board-cache-v264（ui-14；沒換版號時這裡會失敗，提醒換版），並跟 sw.js 一致；NO_CACHE 也排除各部門的 data-*.json；安裝清單含新介面新增的檔。
      實際跑：只打開看板（沒開過主頁）時，主頁要用的 home.js、部門標誌已在離線備份裡，資料檔不在 */
   {const fs=require('fs'),path=require('path'),vm=require('vm');
     const sw=vm.runInNewContext(SW_SRC+';({CACHE,NO_CACHE,SHELL})',{self:{addEventListener(){}},caches:{},fetch(){},location:{origin:''}});
-    ok(sw.CACHE==='board-cache-v263'&&sw.CACHE===SW_CACHE,'sw.js 快取版本是 board-cache-v65（今日／明日卡片改成一項＋件數要換新版號，換了這裡跟著改），跟 sw.js 一致：'+sw.CACHE);
+    ok(sw.CACHE==='board-cache-v264'&&sw.CACHE===SW_CACHE,'sw.js 快取版本是 board-cache-v65（今日／明日卡片改成一項＋件數要換新版號，換了這裡跟著改），跟 sw.js 一致：'+sw.CACHE);
     const nc=['/data.json','/council/data.json','/data-finance.json','/council/data-president.json','/archive/2026-1.json'],yc=['/index.html','/core/js/store-map.js','/tools/tests/data_test.json','/dept/icons/dept-works.svg'];
     ok(nc.every(u=>sw.NO_CACHE.test(u))&&!yc.some(u=>sw.NO_CACHE.test(u)),'NO_CACHE 排除 data.json、data-部門.json、archive/，不排除其他檔');
     const DEPTS=['president','secretariat','rights','marketing','finance','events','affairs','pr','works'];

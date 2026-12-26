@@ -395,7 +395,8 @@ function openLog(host){
   renderLog();loadLog();if(!host)$("#logClose").focus();   /* 設定頁的面板／子頁裡沒有「關閉」（board.css 編輯紀錄頁段） */
   return new Promise(r=>logDone=r);
 }
-function closeLog(instant){const ov=$("#logOv");if(!ov||ov.hidden)return;if(!ov.classList.contains("in-pane"))Back.closed("log");const done=()=>{ov.hidden=true;document.body.classList.remove("log-open");if(logDone){logDone();logDone=null}};
+/* 收尾時又打開了（關閉動畫還沒播完就再點一次）：不藏起來 */
+function closeLog(instant){const ov=$("#logOv");if(!ov||ov.hidden)return;if(!ov.classList.contains("in-pane"))Back.closed("log");const done=()=>{if(Back.has("log"))return;ov.hidden=true;document.body.classList.remove("log-open");if(logDone){logDone();logDone=null}};
   if(instant===true||reduceMotion())return done();
   if(!ov.classList.contains("in-pane")){PageFx.swap(ov,pageUnder(ov),{done});return}   /* 獨立一層（手機）：換頁動畫；設定頁右側面板裡的照舊淡出 */
   const a=ov.animate([{opacity:1},{opacity:0,transform:"translateY(10px)"}],{duration:200,easing:"ease-in"});a.onfinish=done}

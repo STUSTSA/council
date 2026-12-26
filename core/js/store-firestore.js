@@ -9,9 +9,9 @@ import { doc, getDoc, getDocs, collection, collectionGroup, query, where, orderB
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const plain = v => window.StoreMap.plain(v);                 /* Timestamp → {__ts}（store-map.js） */
-/* 讀取量（2026-11-23，Spark 每日 5 萬次）：部門資料、版本歷史、行事曆事件讀過就存在這台裝置（fs-cache.js），
+/* 讀取量（2026-11-23，Spark 每日 5 萬次）：部門資料、版本歷史讀過就存在這台裝置（fs-cache.js），
    在期限內重新整理、進出部門都不再連線讀。寫入之後與寫入前的衝突檢查傳 force＝一定重讀。stats.docs＝這個分頁實際讀了幾份文件（量測用）。 */
-const TTL_PRES = 2 * 60e3, /* 會長室含「開放秘書處會議編輯」的授權，要比較即時 */ TTL_DEPT = 10 * 60e3, TTL_HIST = 5 * 60e3, TTL_EVENTS = 10 * 60e3, TTL_TERM = 30 * 60e3; /* 過去的學期幾乎不再變動 */
+const TTL_PRES = 2 * 60e3, /* 會長室含「開放秘書處會議編輯」的授權，要比較即時 */ TTL_DEPT = 10 * 60e3, TTL_HIST = 5 * 60e3, TTL_TERM = 30 * 60e3; /* 過去的學期幾乎不再變動 */
 const uidOf = cfg => (fb(cfg).auth.currentUser || {}).uid || "anon";
 const T = Timestamp;
 const one = async (ref, o) => { const s = await getDoc(ref); stats.docs += 1; if (!s.exists()) return null; if (o) o[s.id] = s.data(); return { id: s.id, ...plain(s.data()) }; };
@@ -29,7 +29,7 @@ async function loadDept(cfg, dept, force, all) {
   return all || window.Term.cut() === from ? r : loadDept(cfg, dept, true);
 }
 const SAFE = id => typeof id === "string" && window.StoreMap.SAFE_ID.test(id);
-const dayTs = day => Timestamp.fromMillis(window.StoreMap.parseTaipei(day).ms);
+const dayTs = (day, back = 0) => Timestamp.fromMillis(window.StoreMap.parseTaipei(day).ms - back * 864e5);
 /* 卡片、週報、時間事件三份清單。from 空的＝全部；有值＝只要 from 以後完成的卡片、from 以後的週報與時間，加上還沒完成的卡片。
    索引（cards：deptId＋state＋doneAt、weeks：deptId＋date、events：deptId＋start）都是本來就有的；萬一正式專案缺索引（failed-precondition）就退回全部讀，畫面跟以前一樣 */
 async function deptLists(d, dept, from) {
@@ -39,7 +39,8 @@ async function deptLists(d, dept, from) {
       q("cards", from ? where("state", "==", "open") : where("state", "in", ["open", "done"])),
       from ? q("cards", where("state", "==", "done"), where("doneAt", ">=", dayTs(from)), orderBy("doneAt", "desc")) : [],
       q("weeks", ...(from ? [where("date", ">=", from), orderBy("date", "desc")] : [])),
-      q("events", ...(from ? [where("start", ">=", dayTs(from)), orderBy("start")] : [])).catch(e => { if (e.code !== "permission-denied") throw e;return null; }),   /* 06：時間事件（行事曆）要登入才讀得到；沒登入（null）時卡片沒有時間、看板其餘照常。其他原因讀不到就整份失敗：放一份缺時間的進畫面，改卡片存檔時那些時間會不見 */
+      q("events", ...(from ? [where("start", ">=", dayTs(from, 56)), orderBy("start")] : []))   /* 往前多讀八週：開學前就開始、還沒結束的部門時間（例如整個寒假的值班、營隊）要留在「未來一週」 */
+        .catch(e => { if (e.code !== "permission-denied") throw e;return null; }),   /* 06：時間事件（行事曆）要登入才讀得到；沒登入（null）時卡片沒有時間、看板其餘照常。其他原因讀不到就整份失敗：放一份缺時間的進畫面，改卡片存檔時那些時間會不見 */
     ]);
     return { from, cards: open.concat(done), weeks, events, orig };
   } catch (e) {
@@ -104,8 +105,8 @@ async function loadTerm(cfg, dept, lo, hi) {
   }, T);
 }
 const loadTimes = async (cfg, ids) => { await authReady(cfg);return timesOf(fb(cfg).db, ids.filter(SAFE)); };
-/* 這個部門在這台裝置存的讀取結果作廢（保留勾選寫完、換了開學日之後，下次進來才是新的） */
-const dropDept = (cfg, dept) => drop(`${uidOf(cfg)}|dept|${dept}`);
+/* 這個部門在這台裝置存的讀取結果作廢（保留勾選寫完、換了開學日之後，下次進來才是新的）；主頁日曆存的部門時間、卡片名稱也一起（cal-fs.js），存檔後回主頁馬上看得到剛改的 */
+const dropDept = (cfg, dept) => Promise.all([`dept|${dept}`, "calev", "calcard"].map(k => drop(`${uidOf(cfg)}|${k}`)));
 
 /* 02D：編輯紀錄與會長室的各部門編輯量。版本歷史＝collection group versions（索引 Q9：deptId＋at；規則只給總管理員與該部門編輯者，
    其他人讀不到＝permission-denied）；稽核紀錄只有總管理員讀得到（依 at，單一欄位索引）。回傳 {t（毫秒）, by（UID）, ...}。 */
@@ -152,29 +153,16 @@ async function auditSince(cfg, since) {
   });
 }
 
-/* ui-06：行事曆「活動」「會議」與主頁的全會行事曆：scope 是 all-activity／all-meeting 的時間事件（索引 Q13：scope＋start）。
-   讀取量：只讀 [from, to) 開始的那幾筆（呼叫端給一個月份前後的範圍，讀過的留在記憶體）；只讀不寫。回傳 {id, ...時間值換成 __ts}。
-   06：行事曆（時間事件）要登入才讀（DievE 2026-11-20 決定）：沒登入直接回 permission-denied，畫面顯示「登入後才看得到」（notify.js）。
-   沒有 scope＋visibility＋start 的複合索引，所以用總覽／全會行事曆（未登入）已經有的索引 Q2（visibility＋start），scope 在這裡篩 */
-async function eventsByScope(cfg, scope, from, to, o = {}) {
+/* 某個部門的議題（2026-11-24）：主頁的專案卡片、日曆的活動專案（活動部的專案＝issues 裡 deptId 是 events 的那幾筆）。只讀這一個集合，不讀整個部門；
+   議題本來就對外公開，沒登入也讀。期限短（2 分鐘），剛建立的專案回主頁很快就看得到 */
+async function issuesOf(cfg, dept) {
   await authReady(cfg);
-  const { db, auth } = fb(cfg);
-  if (!auth.currentUser) throw Object.assign(new Error("login required"), { code: "permission-denied" });
-  const range = [where("start", ">=", Timestamp.fromMillis(from)), where("start", "<", Timestamp.fromMillis(to)), orderBy("start")];
-  return cached(`${auth.currentUser.uid}|scope|${scope}|${from}|${to}`, TTL_EVENTS, () => many(query(collection(db, "events"), where("scope", "==", scope), ...range)), T);
-}
-/* 行事曆「活動」的活動專案（2026-11-24）：活動部的專案＝issues 裡 deptId 是 events 的那幾筆（名稱、起訖）。只讀這一個集合，不讀整個部門。
-   跟行事曆其他內容一樣要登入才讀；期限短（2 分鐘），剛建立的專案回主頁很快就看得到 */
-async function issuesOf(cfg, dept, o = {}) {   /* o.open＝主頁的專案卡片：議題本來就對外公開，沒登入也讀；行事曆不帶（行事曆要登入） */
-  await authReady(cfg);
-  const { db, auth } = fb(cfg);
-  if (!auth.currentUser && !o.open) throw Object.assign(new Error("login required"), { code: "permission-denied" });
-  return cached(`${uidOf(cfg)}|issues|${dept}`, TTL_PRES, () => many(query(collection(db, "issues"), where("deptId", "==", dept))), T);
+  return cached(`${uidOf(cfg)}|issues|${dept}`, TTL_PRES, () => many(query(collection(fb(cfg).db, "issues"), where("deptId", "==", dept))), T);
 }
 /* 登出、換帳號：這台裝置上存的讀取結果全部清掉（不留給下一個人） */
 const clearCache = async () => { await drop(""); return wipePersistence(); };   /* 回傳 true＝連 Firestore 的離線快取也清了（連線已終止，呼叫端要重新載入頁面） */
-/* 設定的「強制刷新」：這個登入身分在這台裝置上存的讀取結果全部作廢（別的部門、行事曆、名單下次用到時才重讀；目前的部門由呼叫端立刻強制重讀） */
+/* 設定的「強制刷新」：這個登入身分在這台裝置上存的讀取結果全部作廢（別的部門、名單下次用到時才重讀；目前的部門由呼叫端立刻強制重讀） */
 const dropCache = () => drop("");
 
-window.BoardFirestore = { loadDept, loadTerm, loadTimes, dropDept, versionsSince, versionsPage, checkedBefore, auditSince, eventsByScope, issuesOf, clearCache, dropCache, stats };
+window.BoardFirestore = { loadDept, loadTerm, loadTimes, dropDept, versionsSince, versionsPage, checkedBefore, auditSince, issuesOf, clearCache, dropCache, stats };
 dispatchEvent(new Event("board-firestore-ready"));

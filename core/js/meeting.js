@@ -927,7 +927,7 @@ function agZoom(sheet,show){
 }
 function closeAgenda(instant){
   const ov=$("#agOv");if(!ov||ov.hidden)return;Back.closed("agenda");
-  const done=()=>{ov.hidden=true;document.body.classList.remove("ag-open");renderAgenda()};
+  const done=()=>{if(Back.has("agenda"))return;ov.hidden=true;document.body.classList.remove("ag-open");renderAgenda()};   /* 收尾時又打開了（關閉動畫還沒播完就再點一次）：不藏起來 */
   if(instant===true||reduceMotion())return done();
   PageFx.swap(ov,pageUnder(ov),{done});
 }

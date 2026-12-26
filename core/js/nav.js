@@ -10,10 +10,10 @@ const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==
      - 點分頁＝「按下 → 鏡片移過去（彈簧 1／1000）→ 接近目標或 400ms 後放開」
    設定鍵：按下放大 4px、被指標拖著微微偏移與拉伸（tanh 阻尼），放開彈回 */
 let setOpen=false;
-/* 分頁順序（2026-12-13 加行事曆，notify.js 的 renderCal；2026-12-25 完成紀錄併進即時回報，week.js）。換分頁的方向（render.js 的 setSection）也照這個順序。
+/* 分頁順序（2026-12-13 加行事曆，2026-12-25 改成「未來一週」，notify.js 的 renderCal；日曆在主頁；同一天完成紀錄併進即時回報，week.js）。換分頁的方向（render.js 的 setSection）也照這個順序。
    即時回報那一格的紅點＝這一輪的每週報告還沒有內容（weekly.js 的 weekDotSync）。
    各部門都是這一組（2026-12-13 DievE：「放棄智慧堆疊的呈現」，拿掉翻面換套組）；部門自己的頁、會長室的自己／收藏改成長按那一格浮出選項（下面的 tbMenu） */
-const TABS=()=>[["live","即時回報","live"],["progress",ISS==="專案"?"專案":"進度","progress"],["cal","行事曆","calendar"]].filter(([k])=>secTab(k));
+const TABS=()=>[["live","即時回報","live"],["progress",ISS==="專案"?"專案":"進度","progress"],["cal","未來一週","calendar"]].filter(([k])=>secTab(k));
 const tabBtns=tabs=>tabs.map(([k,t,ic])=>`<button type="button" class="tab" role="tab" data-tab="${k}" aria-label="${t}"${tbMenuItems(k).length?` aria-haspopup="menu" aria-expanded="false"`:""}><span class="tab-ind">${ico(ic,"solo")}</span><span class="tab-l">${t}</span>${k==="live"?'<span class="tb-due" aria-hidden="true"></span>':""}</button>`).join("");
 /* 設定打開時，分頁都不亮；點任一個就關掉並回到那一區。部門自己的頁（秘書處的會議資料、點名）亮它掛的那一格（config.js 的 secOf） */
 const tbActive=()=>setOpen?"":secOf(curSec);
@@ -230,7 +230,7 @@ document.addEventListener("keydown",e=>{
 addEventListener("resize",()=>tbMenuClose(true));
 /* ---------- 部門自己的頁上方的分段切換（2026-12-13，DievE：「秘書處的會議資料那邊介面怎麼沒了 跑去哪」「太不直覺了」） ----------
    掛著部門自己的頁的那一格（config.js 的 EXT_HOST，即時回報）與那幾頁（EXT_SECS：會議資料、點名），每一頁最上面一排同一套的分段切換
-   （.lseg＋anim.js 的 LiquidSeg，跟行事曆模式、甘特圖範圍同一個元件）：即時回報｜會議資料｜點名，點一下或拖鏡片＝換到那一頁（setSection；設定與通知開著時這一排在底下看不到）。
+   （.lseg＋anim.js 的 LiquidSeg，跟日曆的切換、甘特圖範圍同一個元件）：即時回報｜會議資料｜點名，點一下或拖鏡片＝換到那一頁（setSection；設定與通知開著時這一排在底下看不到）。
    長按工具列那一格的選單照舊。每一頁自己一排（跟著那一頁一起進出場），選到的＝那一頁自己；換進來時鏡片從上一頁的位置滑到這一頁（減少動態直接到位）。
    無障礙：role="tablist"＋每顆 role="tab"／aria-selected（LiquidSeg 的寫法）。會議資料打開後的全螢幕文件（#agOv）蓋住這一排：
    關閉（#agClose、Esc、系統返回）回到會議資料這一頁，切換鈕就在最上面。EXT_SECS 是空的部門（或掛的那一格不是分頁）不放 */

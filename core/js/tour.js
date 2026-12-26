@@ -166,7 +166,7 @@ const ntBlocked=()=>document.hidden||!$("#tabbar")||!!$("#splash")||document.bod
 const NT_TAB={
   live:()=>`「即時回報」：正在做的事一件一張卡，進度隨時改。${secOn("weekly")&&!projCur()?`每週報告就在${lvWide()?"右邊":"下面那一條"}，會自己跟著寫好`:"大家都看得到"}`,
   progress:()=>ISS==="專案"?"「專案」：每個活動專案的階段、日期都在這裡":"「進度」：每個議題從開始到結束的時程，一張圖看完",
-  cal:()=>"「行事曆」：約時間、看撞期都在這裡；能編輯的人點一天，按「+ 新增行程」就能加行程",
+  cal:()=>"「未來一週」：七天內要做的事，一件一張卡，點開看細節；要排時間、約人，按右上角的「日曆」",
 };
 function ntSteps(){
   const tab=k=>()=>$(`#tabbar .tab[data-tab="${k}"]`),name=k=>(TABS().find(x=>x[0]===k)||[])[1]||"",S=[];
@@ -176,7 +176,7 @@ function ntSteps(){
   const ext=EXT_SECS.length&&hosts.includes(EXT_HOST);
   if(CFG.follow&&hosts.length)S.push({txt:`${hosts.map(k=>"「"+name(k)+"」").join("、")}右下角有小弧＝可以長按：長按切換看「自己」或「收藏」`+(ext?`；「${name(EXT_HOST)}」長按還能選${EXT_SECS.map(x=>"「"+x[1]+"」").join("或")}`:""),at:tab(hosts[0])});
   else if(ext)S.push({txt:`「${name(EXT_HOST)}」右下角有小弧＝可以長按：長按它選${EXT_SECS.map(x=>"「"+x[1]+"」").join("或")}，也可以點${name(EXT_HOST)}頁最上面的切換鈕`,at:tab(EXT_HOST)});
-  S.push({txt:"左上角的首頁鈕回到主頁；帳號、使用說明、外觀這些共用設定都在主頁",at:()=>$(".dhead .dh-home")});
+  S.push({txt:"左上角的首頁鈕回到主頁；日曆、帳號、使用說明、外觀都在主頁",at:()=>$(".dhead .dh-home")});
   NT.practice=canEdit()&&secTab("live");
   if(NT.practice)S[S.length-1]={...S[S.length-1],txt:S[S.length-1].txt+"。想練習新增卡片，設定裡按「重看新手引導」跟著做一次"};
   return S;
