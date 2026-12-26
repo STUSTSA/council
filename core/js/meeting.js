@@ -224,9 +224,12 @@ const agWritten=i=>String(i.text||"").trim()||String(i.rec||"").trim()||String(i
 const agKeep=i=>agEvs(i.dept).length||agWritten(i);
 /* 會長室要不要報告（2026-12-01，DievE：會長室預設不需要報告）：每份議程一個開關 a.pres（選填布林），預設關。
    關＝會長室不在文件、目錄、部門膠囊、複製文字、入口縮圖裡，也不算「沒交報告」；那一段已寫的內容留在議程裡不刪，打開就回來。
-   沒有 pres 欄位的舊議程：會長室那段寫過東西就當作開（已存的內容不會憑空消失），否則關。 */
-const AG_PRES="president";
-const agPresOn=a=>a.pres!=null?!!a.pres:a.items.some(i=>i.dept===AG_PRES&&agWritten(i));
+   沒有 pres 欄位的：會長室那段寫過東西就當作開（已存的內容不會憑空消失），否則關；新的（還沒存過）與 AG_PRES_FROM 起的會議，自動帶入的週報（agFill）不算寫過。
+   存的時候把這個結果記進 pres（agPin；fresh＝這是第一次存），開始改會長室那一段時先記成開（agPresKeep）：不會因為把字清掉就整段不見。 */
+const AG_PRES="president",AG_PRES_FROM="2026-12-27";
+const agPresOn=(a,fresh=!a.id)=>a.pres!=null?!!a.pres:a.items.some(i=>i.dept===AG_PRES&&agWritten(i.auto&&(fresh||a.date>=AG_PRES_FROM)?{...i,text:""}:i));
+const agPin=(a,fresh)=>a.pres==null?{...a,pres:agPresOn(a,fresh)}:a;
+const agPresKeep=d=>{if(d===AG_PRES&&AG.doc.pres==null)AG.doc.pres=true};
 const agList=a=>agPresOn(a)?a.items:a.items.filter(i=>i.dept!==AG_PRES);
 /* 複製的文字：議程＋會議紀錄（結論、臨時項目、決議） */
 function agDocText(a){
@@ -608,7 +611,7 @@ async function agSaveDoc(quiet,retry){   /* quiet＝自動存（不跳「已儲�
   const had=(state.agendas||[]).find(a=>a.date===d.date);
   const a={...d,id:d.id||(had&&had.id)||uid("ag"),title:d.title||"行政會議",by:mtWho()||"",at:nowStr(),items:items.map(i=>({...i}))},pv=agPrev(a.date);
   if(pv)a.prev=pv;else delete a.prev;
-  const base=AG.base,fin=await agSave(a,quiet?"":"已儲存",retry?"":"儲存失敗，請稍後再試","沒有權限，沒有儲存",cur=>agMerge3(agBase(base,a),a,cur));
+  const pin=x=>agPin(x,!d.id),base=AG.base,fin=await agSave(pin(a),quiet?"":"已儲存",retry?"":"儲存失敗，請稍後再試","沒有權限，沒有儲存",cur=>pin(agMerge3(agBase(base,a),a,cur)));   /* 先併別人的、再記 pres：別人剛打開的不會被這台的預設蓋掉 */
   if(fin&&AG.doc.date===a.date){   /* 存的時候已併進別人的改動（fin）；等待期間這台又改的（AG.doc 跟送出的 a 不同的地方）留著 */
     const now={...AG.doc,id:a.id,title:a.title,by:a.by,at:a.at};if(a.prev)now.prev=a.prev;else delete now.prev;
     AG.doc=agMerge3(a,now,fin);AG.base=agCopy(fin)}
@@ -724,7 +727,7 @@ document.addEventListener("click",async e=>{
     agChanged();setTimeout(()=>{renderAgenda();if(want)agSelect(AG_PRES,true)},reduceMotion()?0:260);return}
   const sc=t.closest("#agDoc [data-md]");if(sc){const it=t.closest("[data-agc]");if(it)agPick(sc.dataset.md,it.dataset.agc);else if(!t.closest("[data-ed],button"))agPick(sc.dataset.md,"")}
   const sg=t.closest("[data-agst]");if(sg){if(!(await agLogin()))return;const it=agItemOf(AG.sel);if(!it||!AG.card)return;it.cards={...(it.cards||{})};it.cards[AG.card]={...(it.cards[AG.card]||{}),stk:sg.dataset.agst};agChanged();renderAgenda();return}
-  if(t.closest("[data-agreset]")&&!t.closest("[data-agreset]").disabled){if(!(await agLogin()))return;const it=agItemOf(AG.sel);if(!it||!AG.card)return;it.cards={...(it.cards||{})};delete it.cards[AG.card];agChanged();renderAgenda();return}
+  if(t.closest("[data-agreset]")&&!t.closest("[data-agreset]").disabled){if(!(await agLogin()))return;const it=agItemOf(AG.sel);if(!it||!AG.card)return;agPresKeep(it.dept);it.cards={...(it.cards||{})};delete it.cards[AG.card];agChanged();renderAgenda();return}
   const rb=t.closest("#agRight [data-rb]");if(rb)agFocus(rb.dataset.rb);
   const ps=t.closest("[data-md-sel]");if(ps){agSelect(ps.dataset.mdSel,true);return}   /* 部門膠囊：選到那一段、捲過去 */
   if(t.closest("#agLeft [data-ag-trk]")){agSelect(AG_TRK,true);return}   /* 專案追蹤：同上 */
@@ -734,7 +737,7 @@ document.addEventListener("click",async e=>{
   const xa=t.closest("[data-md-xadd]");if(xa){if(!(await agLogin()))return;
     const it=agItemOf(xa.dataset.mdXadd);if(!it)return;it.extra=it.extra||[];if(it.extra.length>=20){toast("臨時項目最多 20 個");return}
     it.extra.push({id:uid("x"),title:"",note:""});agChanged();renderAgenda();const r=document.querySelector(`#agNoteBody [data-agx=title][data-j="${it.extra.length-1}"]`);if(r)r.focus();return}
-  const xd=t.closest("[data-md-xdel]");if(xd){if(!(await agLogin()))return;const it=agItemOf(xd.dataset.mdXdel);if(it&&it.extra)it.extra.splice(+xd.dataset.j,1);agChanged();renderAgenda();return}
+  const xd=t.closest("[data-md-xdel]");if(xd){if(!(await agLogin()))return;const it=agItemOf(xd.dataset.mdXdel);agPresKeep(xd.dataset.mdXdel);if(it&&it.extra)it.extra.splice(+xd.dataset.j,1);agChanged();renderAgenda();return}
   if(t.closest("#agDrive")){agCloud();return}   /* 存到雲端、換資料夾：drive.js */
   if(t.closest("[data-ag-folder]")){agCloud(true);return}
   if(t.closest("#agCopy")){agCopyAll();return}
@@ -840,6 +843,7 @@ document.addEventListener("input",async e=>{
   if(ta.id==="agTrk"){if(!(await agLogin()))return;const v=agCut(ta.value,2000);if(v.trim())AG.doc.track=v;else delete AG.doc.track;AG.box=v.trim()?ta.value:null;agChanged();clearTimeout(agRedraw);agRedraw=setTimeout(renderAgenda,300);return}
   const it=agItemOf(ta.dataset.agd);if(!it)return;
   if(!(await agLogin()))return;
+  agPresKeep(it.dept);
   const id=ta.dataset.ev;
   if(ta.id==="agTx"){it.text=agCut(ta.value,6000);AG.box=it.text.trim()?ta.value:null;delete it.auto}   /* 自己打過字：之後不再跟著週報自動換（agFill） */
   else if(ta.id==="agRec")it.rec=agCut(ta.value,2000);
