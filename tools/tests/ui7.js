@@ -26,6 +26,7 @@ const ALLOWED=new Set(['transform','opacity','offset','easing','composite']);
   const mk=async(w,h,o={})=>{const touch=w<700;const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:o.scheme||'light',hasTouch:touch,isMobile:touch,serviceWorkers:'block',reducedMotion:o.rm?'reduce':'no-preference'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},o.scheme||'light');   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
     if(o.cfg)await ctx.route('**/dept/config.js',async r=>{const res=await r.fetch();r.fulfill({response:res,body:(await res.text()).replace('name: "行銷部"',`name: ${JSON.stringify(XSS)}`)})});
+    if(o.data)await ctx.route('**/dept/config.js',async r=>{const res=await r.fetch();r.fulfill({response:res,body:(await res.text()).replace(/(\{ id: "finance",[^\n]*?), source: "[a-z]+"/,'$1')})});   /* 財務部換回資料檔模式：張數只有資料檔的部門才讀 */
     if(o.data)await ctx.route('**/data-finance.json',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({schemaVersion:13,events:[{id:'a'},{id:'b'},{id:'c'},{id:'d',doneAt:'2026-11-01'}],issues:[],weeks:[]})}));
     await ctx.addInitScript(HOOK);
     const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));p.ctx=ctx;return p};

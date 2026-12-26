@@ -1,7 +1,8 @@
+/* ind1：工作報告大段、小段下面的內文，換行後對齊哪裡。只印數值給人看 */
 const {chromium}=require('playwright');const fs=require('fs');
 const FIX=new Date('2026-11-01T10:00:00+08:00').getTime();
 (async()=>{const b=await chromium.launch();let remote=JSON.parse(fs.readFileSync('data_test.json','utf8')),sha='s0';
-const ctx=await b.newContext({viewport:{width:1300,height:860},serviceWorkers:'block'});
+const ctx=await b.newContext({viewport:{width:1300,height:860},serviceWorkers:'block'});await require('./common').github(ctx);
 await ctx.addInitScript(F=>{const D=Date;class FD extends D{constructor(...a){super(...(a.length?a:[F]))}static now(){return F}};window.Date=FD},FIX);
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
 await ctx.route('https://api.github.com/**',async r=>{const q=r.request();if(q.url().includes('/commits?'))return r.fulfill({status:200,body:'[]'});

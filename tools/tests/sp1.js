@@ -1,3 +1,4 @@
+/* sp1：設定頁（清單、合併頁、Esc 與系統返回一次退一層，電腦與手機）。只印數值給人看 */
 const {chromium}=require('playwright');const fs=require('fs');
 const log=(...a)=>console.log(a.map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' '));
 (async()=>{const b=await chromium.launch();

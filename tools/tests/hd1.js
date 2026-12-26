@@ -1,4 +1,4 @@
-/* 頁首精簡（logo 置中、玻璃搜尋欄、只留週次）、頁首搜尋、秘書處「各部門週報」調閱。
+/* 頁首精簡（logo 置中、玻璃搜尋欄、只留週次）、頁首搜尋。
    桌面 1300 深色、手機 412 淺色。固定 8300 埠；截圖 hd1_*.png
    2026-11-17（ui-05 審查 P1-1）：搜尋按 Enter 打開的即時回報改看 lvOpen＋卡片（#evDetail／#lcFull 的 .lc；以前是 details.ev[open]、.ev.sel、.evd）
    2026-11-18（ui-07）：頁首改看新標題列（ui-04 起，DESIGN-next 第六節「部門內」）。舊斷言測的是 2026-11-06 的玻璃頁首，第 9 行讀 .logo-box 就中斷：
@@ -7,7 +7,7 @@
    - 「通知鈕在搜尋欄右邊、垂直置中」→ 通知鈕在標題列裡、部門名右邊；
    - 「沒有舊頁首殘留」多查 .logo-box、.hero、.hero-search。
    搜尋結果的項目 .hr-item → .dr-item（search.js）。Enter 打開之後加一步 Esc 收回卡片（手機是全螢幕卡片，會蓋住工具列的設定鍵；main 上這支在第 9 行就中斷，從沒走到這裡）。
-   秘書處「各部門週報」先切到秘書處自己的分頁（ui-04 起部門內一次只顯示一區，#wkPanel 在 ext 分頁）。搜尋、Enter 打開、秘書處週報的斷言不變 */
+   2026-12-27：最後一段（秘書處「各部門週報」）拿掉，那塊面板 2026-12-06 起不在畫面上 */
 const c=require('./common');c.serveRemote=true;
 const A=(ok,m)=>{if(!ok){console.log('FAIL:',m);process.exitCode=1}};   /* 2026-11-11：只印數值改成逐項判斷，壞了就以非 0 結束 */
 (async()=>{const {b,mk}=await c.setup();
@@ -27,13 +27,4 @@ for(const [w,h,sc,tc] of [[1300,900,'dark',false],[412,860,'light',true]]){c.q='
  const go=await p.evaluate(()=>[curSec,$('#boardRes').hidden||getComputedStyle($('#boardRes')).opacity,!!lvOpen&&!!document.querySelector('#evDetail>.lc, #lcFull:not([hidden])>.lc')]);console.log(w,'go',go);A(go[0]==='live'&&(go[1]===true||go[1]==='0')&&go[2],'enter opens event');
  await p.keyboard.press('Escape');await p.waitForTimeout(900);A(await p.evaluate(()=>!lvOpen),'Esc closes the card');   /* ui-07：手機打開的是全螢幕卡片（ui-05 起），會蓋住工具列的設定鍵，先收回再進設定 */
  const er=p.errs.filter(x=>!x.includes('404'));console.log(w,'errs',er);A(!er.length,'errors');await p.context().close()}
-/* 秘書處 */
-c.q='?d=secretariat';const p=await mk(1300,900,'dark',false);
-await p.waitForFunction(()=>!document.getElementById('splash'),null,{timeout:8000}).catch(()=>{});await p.waitForTimeout(1500);
-await p.evaluate(()=>setSection(EXT_SECS[0][0],{instant:true}));await p.waitForTimeout(500);   /* ui-07：部門內一次只顯示一區（ui-04 起），各部門週報在秘書處自己的分頁 */
-const sp=await p.evaluate(()=>[!$('#wkPanel').hidden,document.querySelectorAll('#wkDepts .wk-d').length,document.querySelectorAll('#wkBody .wk-doc').length]);console.log('sec panel',sp);A(sp[0]&&sp[1]>0,'sec weekly panel');
-await p.click('#wkDepts [data-wkd=rights]');await p.waitForTimeout(400);
-const rr=await p.evaluate(()=>[document.querySelectorAll('#wkBody .wk-w').length,$('#wkBody .wk-text')?.textContent.slice(0,20)]);console.log('rights',rr);A(rr[0]>0,'rights weekly reports');
-await p.evaluate(()=>$('#wkPanel').scrollIntoView());await p.screenshot({path:'hd1_sec.png'});
-const se=p.errs.filter(x=>!x.includes('404'));console.log('sec errs',se);A(!se.length,'sec errors');
 await b.close()})();

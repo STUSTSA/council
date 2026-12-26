@@ -6,6 +6,8 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { cycle, plan, send, message } from '../reminder/remind.js';
 import { PROJECT } from './helpers.js';
 
+if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('只能在模擬器執行（npm test）：這支用管理員身分清資料');
+
 // 台灣時間 → UTC 毫秒
 const tw = (s) => Date.parse(s + '+08:00');
 let app, db;

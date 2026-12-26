@@ -46,7 +46,7 @@ const XSS='<img src=x onerror="window.__xss=1">\'"';
 
   const b=await chromium.launch();const cfgSrc=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/(\{ id: "[a-z]+",[^\n]*?), source: "[a-z]+"/g,'$1');   /* 每個部門先回到預設的 github，下面再照這支測試要的切換（不依賴正式網站目前哪些部門已切換，例如水果部實測時是 firestore） */
   const open=async()=>{
-    const ctx=await b.newContext({viewport:{width:1300,height:900},serviceWorkers:'block'});
+    const ctx=await b.newContext({viewport:{width:1300,height:900},serviceWorkers:'block'});await require('./common').noPicker(ctx);
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
     await ctx.route('https://www.gstatic.com/firebasejs/**',r=>{const f=path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop());r.fulfill({contentType:'text/javascript',body:fs.readFileSync(f,'utf8')})});
     await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
@@ -177,10 +177,11 @@ const XSS='<img src=x onerror="window.__xss=1">\'"';
   const r6=await evOf(ed,k2),v6=(await read(C(k2))).version;
   await ed.click(`${box(k2)} [data-kpgo="${r6.blocks[0].id}"]`);await ed.waitForTimeout(300);await ed.keyboard.type('（草稿）');
   await setRole(edUid,{});await until(()=>ed.evaluate(()=>boardLocked()));
-  await ed.click('#evH',{position:{x:20,y:12}});await settled(ed);
+  await ed.click('#evH',{position:{x:20,y:12}});await settled(ed);await until(()=>ed.evaluate(()=>!!document.querySelector('#dlg[open]')));
   const f6=await ed.evaluate(id=>({editing,card:cardEdit,kp:!!document.querySelector('.lc-ed'),st:(document.querySelector('.lc-ed .lc-save .kp-st')||{}).dataset,txt:(document.querySelector('.lc-ed .lc-save .kp-st')||{}).textContent,
     draft:((document.querySelector(`[data-kptx],[data-kpgrp]`)||{value:''}).value).split('\n')[0],dlg:!!document.querySelector('#dlg[open]')}),k2);
-  ok(f6.editing&&f6.card==='e:'+k2&&f6.kp&&f6.st&&f6.st.st==='fail'&&/儲存失敗/.test(f6.txt)&&f6.draft==='插入的一行（草稿）'&&!f6.dlg,`儲存失敗：不收合、保留草稿、顯示「${f6.txt}」、不跳對話框`);
+  ok(f6.editing&&f6.card==='e:'+k2&&f6.kp&&f6.st&&f6.st.st==='fail'&&/儲存失敗/.test(f6.txt)&&f6.draft==='插入的一行（草稿）'&&f6.dlg,`儲存失敗：不收合、保留草稿、顯示「${f6.txt}」，沒有權限的馬上問要不要重新載入（2026-12-27 起）`);
+  await ed.click('#dlg [data-act="cancel"]');await until(()=>ed.evaluate(()=>!document.querySelector('dialog[open]')));
   ok((await read(C(k2))).version===v6,'儲存失敗：規則擋下、沒有寫入');
   await setRole(edUid,{[DEPT]:'editor'});await until(()=>ed.evaluate(()=>!boardLocked()));
   await outside(ed);   /* ui-05：沒有「儲存」鈕，再點一次外面重試 */
