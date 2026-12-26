@@ -15,8 +15,8 @@ const SHELL=["./","index.html","home.html",
   "core/theme.css","core/board.css","core/splash.css",
   ...["theme","app","pagefx"].map(f=>`core/js/${f}.js`),"dept/config.js",
   ...["config","store-map","term","store","account","splash","shell","util","morph","anim","icons","state","cloud","render","views","dialog","save","weekly",
-      "report","follow","notify","drive","meeting","attendance","proposals","back","motion","auth","team","provision","labels","guide","nav","search","events","sfx","wallet","live","week","termdata","tour","pwa","push","boot",
-      "home","onboard","cal"].map(f=>`core/js/${f}.js`),
+      "report","follow","notify","drive","meeting","attendance","proposals","back","motion","auth","team","provision","labels","guide","nav","search","events","sfx","live","week","termdata","tour","pwa","push","boot",
+      "wallet","home","onboard","cal"].map(f=>`core/js/${f}.js`),
   ...["president","secretariat","rights","marketing","finance","events","affairs","pr","works"].map(d=>`dept/icons/dept-${d}.svg`)];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>Promise.all(SHELL.map(u=>c.add(new Request(u,{cache:"no-cache"})).catch(()=>{})))).catch(()=>{}))});
 self.addEventListener("activate",e=>{e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith("board-cache-")&&k!==CACHE)await caches.delete(k);   /* 只刪自己的舊版本：同一個網域（github.io）上其他 repo 的快取不動 */
@@ -29,7 +29,7 @@ self.addEventListener("message",e=>{
    各向網路對一遍、存進備份並記下時間（warmAt）。接著看板換頁要這些檔時，15 秒內剛對過的直接用備份，不再多對一輪；超過 15 秒、或這個 Service Worker 被系統收掉重開
    （記憶體裡的時間沒了）就照舊網路優先。所以換頁後看到的還是「剛從網路確認過」的版本，更新照樣一兩分鐘內就生效。 */
 const WARM_MS=15000,warmAt=new Map();
-const BOARD_ONLY=u=>u!=="./"&&!/(^|\/)(home\.html|home\.js|onboard\.js|cal\.js)$/.test(u);   /* 看板要用的：不含主頁自己的檔 */
+const BOARD_ONLY=u=>u!=="./"&&!/(^|\/)(home\.html|(wallet|home|onboard|cal)\.js)$/.test(u);   /* 看板要用的：不含主頁自己的檔 */
 async function warmShell(){
   const c=await caches.open(CACHE);
   await Promise.all(SHELL.filter(BOARD_ONLY).map(async u=>{
