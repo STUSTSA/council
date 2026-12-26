@@ -1,11 +1,14 @@
 /* cal1：主頁右上角的日曆與約時間、部門頁的「未來一週」（2026-12-25；cal.js、cal-fs.js、notify.js；設計見 docs/architecture/calendar.md）。
-   Auth 模擬器＋Firestore 模擬器、正式規則；部門資料用遷移程式匯入，人與時間是虛構的。
+   Auth 模擬器＋Firestore 模擬器、正式規則；部門資料用遷移程式匯入，人與時間是虛構的。跟正式網站一樣，讀過的存在這台裝置（模擬器預設不存）。
    A. 沒登入：日曆只有登入鈕、看不到任何時間；登入但還沒有部門：看得到全會的時間，個人時間與約時間要先加入部門
    B. 我的：加、改、刪個人時間；別人只看得到有沒有空（freeBusy 沒有名稱、地點）；加部門時間（不屬於卡片）；名稱帶 HTML 照字面顯示
    C. 約時間：從主頁到送出，手機最多 6 下、電腦最多 5 下；沒空的格子不寫時間、點了會寫誰沒空；一次約人和部門
    B 也包含：斷線時按存＝視窗留著、寫的字還在，連上再按一次就好
    D. 回覆：部門頁「日曆」鈕有數字、點了到日曆，部門答應＝多一筆部門時間、回部門頁看得到；被約的人答應＝放進日曆、他的沒空跟著更新；說沒空、發起人取消
    F. 新手試用後改的：日曆開著時邀約與回覆自己出現；回覆過的卡片留著、可以改；撞到別的事有紅字、預設時刻避開；視窗開著按返回只關視窗；全會只看一個部門；課表寫在每一天
+      主頁開著（日曆沒打開）有人約，日曆鈕的數字自己出現；進到約時間時，別人有沒有空是最新的
+   G. 部門頁與日曆互相改，兩邊都馬上看得到（含返回時瀏覽器直接拿出留著的那一頁）
+      同一個人兩台裝置輪流改：手上是舊的那一台加一筆，不會把另一台剛填的課表、沒空蓋掉
    E. 規則還沒發布（拿掉 2026-12-25 新增的規則）：部門時間照常看、照常加；個人時間、邀約不出現，沒有錯誤
    執行（會自己開模擬器與網站）：cd backend && npm run test:web */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
@@ -49,16 +52,16 @@ const OLD=[['match /personalTimes/','match /x1/'],['match /freeBusy/','match /x2
   await admin(d=>d.doc('freeBusy/'+U.ben).set({week:[`${dow(D1)}-10`],busy:[],updatedAt:TS.now()}));
   const read=async p=>{let v;await admin(async d=>{v=(await d.doc(p).get()).data()});return v},all=async c=>{let v;await admin(async d=>{v=(await d.collection(c).get()).docs.map(x=>({id:x.id,...x.data()}))});return v};
 
-  const b=await chromium.launch();const cfgSrc=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/firebase: \{[^}]*\}/,`firebase: { apiKey: "demo-key", authDomain: "", projectId: "${PROJECT}", appId: "", emulator: { host: "${h}", port: ${pt}, auth: "http://${AEMU}" } }`);
+  const b=await chromium.launch();const cfgSrc=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/firebase: \{[^}]*\}/,`firebase: { apiKey: "demo-key", authDomain: "", projectId: "${PROJECT}", appId: "", emulator: { host: "${h}", port: ${pt}, auth: "http://${AEMU}", cache: true } }`);   /* cache：跟正式網站一樣，讀過的存在這台裝置（fs-cache.js）；模擬器預設不存 */
   const pages=[];
+  const more=async(ctx,url)=>{const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));pages.push(p);
+    await p.goto(`${BASE}/${url}`,{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>typeof CFG!=='undefined');return p};
   const open=async(url,phone,sub)=>{
     const ctx=await b.newContext({viewport:phone?{width:412,height:860}:{width:1366,height:768},isMobile:!!phone,hasTouch:!!phone,serviceWorkers:'block',timezoneId:'Asia/Taipei',reducedMotion:'reduce'});
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));await ctx.route('https://apis.google.com/**',r=>r.abort());
     await ctx.route('https://www.gstatic.com/firebasejs/**',r=>{const f=path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop());r.fulfill({contentType:'text/javascript',body:fs.readFileSync(f,'utf8')})});
     await ctx.route(`${BASE}/dept/config.js*`,r=>r.fulfill({contentType:'text/javascript',body:cfgSrc}));
-    const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));pages.push(p);
-    await p.goto(`${BASE}/${url}`,{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>typeof CFG!=='undefined');
-    if(sub)await sign(p,sub);return p};
+    const p=await more(ctx,url);if(sub)await sign(p,sub);return p};
   const sign=(p,sub)=>p.evaluate(async sub=>{const fbm=await import('/core/js/fb-app.js');await fbm.authReady(CFG.firebase);const m=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
     await m.signInWithCredential(fbm.fb(CFG.firebase).auth,m.GoogleAuthProvider.credential(JSON.stringify({sub,email:`${sub}@example.test`,email_verified:true,name:sub})))},sub);
   const its=(p,d)=>p.evaluate(d=>[...document.querySelectorAll(d?`.cy-d[data-cyday="${d}"] .cy-it`:'.cy-days .cy-it')].map(x=>x.querySelector('b').textContent+'｜'+[...x.querySelectorAll('small')].map(s=>s.textContent).join('｜')),d);
@@ -178,6 +181,31 @@ const OLD=[['match /personalTimes/','match /x1/'],['match /freeBusy/','match /x2
   /* 全會只看一個部門；搜尋不受影響 */
   await B.click('.cy-seg [data-k=all]');ok(await has(B,D2,'法規討論'),'全會：全部部門的時間');await B.click('[data-cydep=events]');await until(async()=>!(await its(B)).some(x=>x.includes('權益部')));ok(!(await its(B)).some(x=>/權益部/.test(x)),'全會按「活動部」：別的部門收起來');
   await B.fill('[data-cyq]','法規討論');await B.click('.cy-res .cy-it');ok(await has(B,D2,'法規討論')&&await B.evaluate(()=>document.querySelector('.cy-ds [aria-pressed=true]').textContent==='全部'),'搜到別的部門的事：回到「全部」，直接看到那一筆');
+
+  await B.click('.cy-seg [data-k=meet]');await B.waitForSelector(`[data-cypk="u:${U.amy}"]`);if(await B.getAttribute(`[data-cypk="u:${U.amy}"]`,'aria-pressed')!=='true')await B.click(`[data-cypk="u:${U.amy}"]`);
+  const was=await until(async()=>{const c=await cell(B,D3+' 09:00');return c&&c.ok});await admin(d=>d.doc('freeBusy/'+U.amy).set({week:[],busy:[`${k3}0900-${k3}1000`],updatedAt:TS.now()}));await B.click('.cy-seg [data-k=my]');await B.click('.cy-seg [data-k=meet]');
+  ok(was&&await until(async()=>{const c=await cell(B,D3+' 09:00');return c&&!c.ok&&/林小美/.test(c.l)}),'日曆一直開著：再進到約時間，對方剛填的沒空馬上算進去');
+  const H=await open('home.html',true,'eve');await H.evaluate(()=>localStorage.setItem('board-ensured:'+'x','1'));await H.reload();const hn=()=>H.evaluate(()=>{const x=document.getElementById('hmCalN');return x.hidden?0:+x.textContent});await sleep(4500);const h0=await hn();
+  await B.evaluate(([u,d])=>BoardCal.send(CFG.firebase,{title:'數字自己出現',place:'',start:d+' 09:00',end:d+' 10:00',fromDept:'events',uids:[u],depts:[]}),[U.eve,D3]);
+  ok(await until(async()=>await hn()===h0+1),`主頁開著、日曆沒打開：有人約，日曆鈕的數字自己出現（${h0} → ${await hn()}）`);await H.context().close();
+
+  /* G. 同一個人開著部門頁（P）與日曆（Q） */
+  const gid='m'+'0123456789abcdef'+'_0',at=(d,h)=>TS.fromDate(new Date(`${d}T${h}:00+08:00`));
+  await admin(d=>d.doc('meetInvites/'+gid).set({meetId:gid.slice(0,17),from:U.ben,fromDept:'events',toUid:null,toDept:'rights',title:'約權益部',place:'',start:at(D3,'16:00'),end:at(D3,'17:00'),ym:D3.slice(0,7),with:['d:rights'],status:'pending',rev:1,updatedBy:U.ben,createdAt:TS.now(),updatedAt:TS.now()}));
+  const P=await open('index.html?d=rights&tab=cal',false,'amy');await P.waitForFunction(()=>typeof canEdit==='function'&&canEdit()&&!!storeFsBase,null,{timeout:15000});
+  const pn=()=>P.evaluate(()=>{const x=document.getElementById('nxN');return x.hidden?'':x.textContent}),ph=s=>P.evaluate(s=>[...document.querySelectorAll('.nx-c .nx-t b')].some(x=>x.textContent===s),s),kept=()=>P.evaluate(()=>{dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))});
+  ok(await until(async()=>await pn()==='1'&&await ph('法規討論')),'部門頁：法規討論、一個等回覆的約時間');
+  const Q=await more(P.context(),'home.html?cal=1');await ready(Q);await Q.click('.cy-seg [data-k=all]');await has(Q,D2,'法規討論');
+  await P.evaluate(d=>{const e=state.events.find(x=>!x.doneAt);e.times=[...(e.times||[]),{id:'tcal1',label:'部門頁剛加的',start:d+'T19:00',end:d+'T20:00',place:'',toIssue:false}];save()},D2);await until(async()=>(await all('events')).some(e=>e.label==='部門頁剛加的'));await P.waitForFunction(()=>!fsIdle());
+  await Q.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));ok(await has(Q,D2,'部門頁剛加的'),'在部門頁幫卡片加時間：切回日曆馬上看得到，不是這台裝置存的舊的');
+  await Q.click('.cy-it:has-text("法規討論")');await dlg(Q);await Q.fill('#dlgForm [name=title]','法規討論改期');await okBtn(Q);await shut(Q);await Q.evaluate(id=>BoardCal.answer(CFG.firebase,id,true),gid);
+  await kept();ok(await until(async()=>await ph('法規討論改期')&&await ph('約權益部')&&!(await pn())),'在日曆改了時間、答應了約時間：退回部門頁（瀏覽器留著的那一頁）馬上跟上，數字也不見');
+  await P.evaluate(()=>{dirty=true});await Q.click('.cy-it:has-text("法規討論改期")');await dlg(Q);await Q.fill('#dlgForm [name=title]','法規討論');await okBtn(Q);await shut(Q);await kept();await sleep(600);
+  ok(await P.evaluate(()=>storeFsBase.src.events.some(e=>e.label==='法規討論改期')),'部門頁還有沒存的修改：不換掉');
+  const R=await open('home.html?cal=1',true,'amy'),k1=D1.replace(/-/g,''),k2=D2.replace(/-/g,''),put=async(p,d,t)=>{await p.click(`[data-cynew="${d}"]`);await dlg(p);await p.fill('#dlgForm [name=title]',t);await okBtn(p);await shut(p)};await ready(R);await R.waitForSelector('.cy-wkb');await sleep(500);
+  await Q.click('.cy-seg [data-k=my]');await put(Q,D1,'電腦加的');await Q.click('.cy-wkb');await dlg(Q);await Q.click('#dlg [data-w="3-09"]');await okBtn(Q);await shut(Q);await until(async()=>(await read('freeBusy/'+U.amy)).week.length===1);
+  await put(R,D2,'手機加的');const two=await until(async()=>{const f=await read('freeBusy/'+U.amy);return f.busy.some(x=>x.startsWith(k2))&&f});
+  ok(two&&two.week.join()==='3-09'&&two.busy.some(x=>x.startsWith(k1)),`同一個人兩台裝置：手機加一筆，電腦剛填的課表與沒空都還在（${two&&two.week}｜${two&&two.busy}）`);await R.context().close();await P.context().close();
 
   /* E. 規則還沒發布 */
   const t2=await env(OLD);

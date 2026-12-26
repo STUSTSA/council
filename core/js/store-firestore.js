@@ -19,6 +19,7 @@ const many = async (q, o) => (await getDocs(q).then(r => { stats.docs += Math.ma
 
 async function loadDept(cfg, dept, force) {
   await authReady(cfg);
+  if (force) await Promise.all(["calev", "calcard"].map(k => drop(`${uidOf(cfg)}|${k}|`)));   /* 存檔後：主頁日曆存在這台裝置的部門時間、卡片名稱也作廢（cal-fs.js），回主頁馬上看得到剛改的 */
   return cached(`${uidOf(cfg)}|dept|${dept}`, dept === "president" ? TTL_PRES : TTL_DEPT, () => loadDeptNet(cfg, dept), T, force);
 }
 async function loadDeptNet(cfg, dept) {

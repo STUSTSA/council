@@ -71,7 +71,7 @@ const myRow = s => {
 };
 async function mine(cfg, fromYm, force) {
   const { db, me } = await ctx(cfg);
-  return cached(`${me}|calmy|${fromYm}`, 10 * MIN, async () =>
+  return cached(`${me}|calmy|${fromYm}`, MIN, async () =>   /* 只存一分鐘：手機剛加的，打開電腦就要看得到 */
     (await rows(query(collection(db, "personalTimes", me, "items"), where("start", ">=", at(fromYm + "-01"))))).map(myRow).filter(Boolean), T, force);
 }
 /* 規則要求結束晚於開始：整天＝到隔天 00:00；沒填結束＝一小時 */
@@ -88,9 +88,15 @@ async function myDel(cfg, id) { const { db, me } = await online(cfg); await dele
 /* ---------- 有空沒空（freeBusy） ---------- */
 async function free(cfg, uid, force) {
   const { db, me } = await ctx(cfg);
-  return cached(`${me}|calfree|${uid}`, 5 * MIN, async () => { const d = await one(doc(db, "freeBusy", uid)); return d ? { week: d.week || [], busy: d.busy || [] } : null; }, T, force);
+  return cached(`${me}|calfree|${uid}`, MIN, async () => { const d = await one(doc(db, "freeBusy", uid)); return d ? { week: d.week || [], busy: d.busy || [] } : null; }, T, force);
 }
-async function setFree(cfg, week, busy) { const { db, me } = await online(cfg); await setDoc(doc(db, "freeBusy", me), { week, busy, updatedAt: NOW() }); await drop(`${me}|calfree|${me}`); }
+/* part＝{week}（課表）或 {busy}（沒空的起訖）：只換那一半，另一半留資料庫裡現在的（同一個人的手機和電腦可能剛各改一半）。回傳寫進去的整份 */
+async function setFree(cfg, part) {
+  const { db, me } = await online(cfg), r = doc(db, "freeBusy", me);
+  const all = await runTransaction(db, async tx => { const s = await tx.get(r), d = s.exists() ? s.data() : {}, x = { week: d.week || [], busy: d.busy || [], ...part }; tx.set(r, { ...x, updatedAt: NOW() }); return x; });
+  await drop(`${me}|calfree|${me}`);
+  return all;
+}
 
 /* ---------- 可以約的人：每個部門的成員名單（deptMembers）＋名稱（profiles） ---------- */
 async function people(cfg, force) {
@@ -128,7 +134,7 @@ async function meets(cfg, ym, force) {
   const { db, me } = await ctx(cfg), m = where("ym", "==", ym);
   return cached(`${me}|calmt|${ym}`, ym > nextYm(str(T.now()).slice(0, 7)) ? 10 * MIN : MIN, async () => (await Promise.all([inv(db, where("from", "==", me), m), inv(db, where("toUid", "==", me), m)])).flat(), T, force);
 }
-/* 日曆開著時盯著邀約：有人約我、約我的部門，我約的（這個月、下個月）有人回覆 → 叫 cb。第一次的內容、自己剛寫的不算。回傳停止用的函式，關掉日曆一定要呼叫 */
+/* 主頁開著時盯著邀約：有人約我、約我的部門，我約的（這個月、下個月）有人回覆 → 叫 cb。第一次的內容、自己剛寫的不算。回傳停止用的函式，登出、換帳號、角色變了一定要呼叫 */
 async function watch(cfg, depts, cb) {
   const { db, me } = await ctx(cfg), wait = where("status", "==", "pending"), ym = str(T.now()).slice(0, 7);
   const off = [[where("toUid", "==", me), wait], ...depts.map(d => [where("toDept", "==", d), wait]), ...[ym, nextYm(ym)].map(m => [where("from", "==", me), where("ym", "==", m)])].map(w => {

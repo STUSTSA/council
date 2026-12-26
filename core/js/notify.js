@@ -23,7 +23,7 @@ function notiBadge(){
 let notiTick=0;
 function notiTickSet(){clearTimeout(notiTick);notiTick=0;if(document.hidden)return;const d=new Date();
   notiTick=setTimeout(()=>{notiBadge();notiTickSet()},60000-d.getSeconds()*1000-d.getMilliseconds()+50)}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)notiBadge();notiTickSet()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){notiBadge();NX.who="";renderCal()}notiTickSet()});   /* 切回這一頁：未來一週照現在的日期重畫，重新數有幾個約時間（cal-fs.js 存一分鐘） */
 notiTickSet();
 
 /* ---------- 「未來一週」分頁（#calPage） ----------
@@ -58,13 +58,21 @@ function renderCal(){
   morphTo($("#nxList"),out?acctGateHTML():xs.map(nxCardHTML).join("")||`<p class="empty">這七天沒有排定的事</p>`);   /* 原位更新：展開、收合的過渡接得上 */
   if(me&&NX.who!==me){NX.who=me;nxInvLoad()}
 }
-/* 等我回覆的約時間有幾個：進到這一頁才讀（cal-fs.js 存在這台裝置 3 分鐘）。沒有任何部門的編輯權限、離線、規則還沒發布＝沒有數字 */
+/* 等我回覆的約時間有幾個：進到這一頁、切回這一頁才讀（cal-fs.js 存在這台裝置一分鐘）。沒有任何部門的編輯權限、離線、規則還沒發布＝沒有數字 */
 async function nxInvLoad(){
   const ds=Object.entries(acctDepts()).filter(([,r])=>r==="admin"||r==="editor").map(([d])=>d);if(!ds.length&&!acctSuper())return;
   try{NX.inv=(await (await storeModLoad("cal-fs.js","board-cal-ready","BoardCal")).inbox(CFG.firebase,ds)).length}catch(_){NX.inv=0}
   renderCal();
 }
 const calLeave=()=>{NX.who=NX.open=""};   /* 換到別的分頁（render.js 的 setSection）：下次進來重新數、全部收起 */
+/* 看完日曆退回來時，瀏覽器常常直接拿出留著的這一頁（bfcache），不會重新載入：在日曆改過的部門時間、回覆過的約時間要跟上。
+   沒改過就用這台裝置存的，不連線；這一頁還有沒存完的修改就不換（存檔時本來就會重讀） */
+addEventListener("pageshow",async e=>{
+  if(!e.persisted||!fsMode()||!storeFsBase||!acct.user)return;
+  const busy=()=>editing||dirty||!!fsIdle();let r=null;NX.who="";
+  if(!busy())try{r=await storeFsLoad()}catch(x){console.warn("重新讀取失敗",x)}
+  if(r&&!busy()){storeFsUse(r);render()}else renderCal();
+});
 document.addEventListener("click",async e=>{
   const t=e.target,el=t.closest&&t.closest("#calPage");if(!el)return;
   if(t.closest("[data-nxcal]")){const u=new URL(location.href);u.searchParams.set("tab","cal");history.replaceState(history.state,"",u);PageFx.leave("home.html?cal=1");return}   /* 看完日曆回來，還在這一個分頁 */
