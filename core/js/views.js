@@ -92,7 +92,7 @@ function renderGantt(){
   if(CFG.follow){$("#progPanel").classList.toggle("fav-v",fvw);$("#ganttH").textContent=fvw?`收藏的${ISS}`:ISS==="專案"?"專案":"進度"}
   const act=fvw?[]:activeIssues(),inView=i=>gTermNow()==="all"||!hasDates(i)||(([a,b])=>pd(a).getTime()<e0&&pd(b).getTime()>=s0)(issueSpan(i));
   const all=act.filter(inView),list=all.filter(hasDates),undated=all.filter(i=>!hasDates(i));
-  const narrow=innerWidth<640,nameW=narrow?104:170;
+  const narrow=isPhone(),nameW=narrow?104:170;
   /* 手機看單一學期（6 個月）時，時間軸剛好塞進畫面寬，不用左右滑（2026-11-06）；看「全部」照舊依月份數加寬、可以左右滑 */
   const fit=narrow&&gTermNow()!=="all",avail=Math.max(220,($("#gantt").clientWidth||360)-nameW-14);   /* 14：列的左右內距，不然會多出一點點要滑 */
   const width=fit?avail:Math.max(narrow?360:640,ms.length*(narrow?84:130));
@@ -139,13 +139,13 @@ function latestMarkerId(list){
 }
 function markerHTML(m,latest,it){
   const at=cssNum(mkAt(it,m),50),edge=at<18?"edgeL":at>82?"edgeR":"";
-  return `<div class="marker ${m.pos==="down"?"down":"up"} ${edge} ${latest&&m.id!==latest?"quiet":""}" style="left:${at}%;--mc:${cssColor(m.color,MARK_COLORS[0])}" data-marker="${esc(m.id)}"><span class="stem"></span><span class="dot"></span><span class="lbl">${m.date?`<span class="num">${esc(fmt(m.date).slice(5))}</span> `:""}${esc(m.text)}</span></div>`;
+  return `<div class="marker ${m.pos==="down"?"down":"up"} ${edge} ${latest&&m.id!==latest?"quiet":""}" style="left:${at}%" data-marker="${esc(m.id)}"><span class="stem"></span><span class="dot"></span><span class="lbl">${m.date?`<span class="num">${esc(fmt(m.date).slice(5))}</span> `:""}${esc(m.text)}</span></div>`;
 }
 
 const sortedMarkers=it=>[...it.markers].sort((a,b)=>(a.date||"9999").localeCompare(b.date||"9999")||a.at-b.at);
 function logHTML(it){
   const ms=sortedMarkers(it);if(!ms.length)return "";
-  return `<details class="log" open><summary>處理紀錄<span class="count">${ms.length}</span></summary><ol>${ms.map(m=>`<li${mkPending(m)?' class="pend"':""}><span class="log-dot" style="background:${cssColor(m.color,MARK_COLORS[0])}"></span><span class="num log-d">${m.date?esc(fmt(m.date)):"—"}</span>${m.stage?`<span class="tag cur sm">${esc(m.stage)}</span>`:""}<span>${esc(m.text)}</span>${m.evId?`<span class="sub">（即時回報）</span>`:""}</li>`).join("")}</ol></details>`;
+  return `<details class="log" open><summary>處理紀錄<span class="count">${ms.length}</span></summary><ol>${ms.map(m=>`<li${mkPending(m)?' class="pend"':""}><span class="log-dot"></span><span class="num log-d">${m.date?esc(fmt(m.date)):"—"}</span>${m.stage?`<span class="tag cur sm">${esc(m.stage)}</span>`:""}<span>${esc(m.text)}</span>${m.evId?`<span class="sub">（即時回報）</span>`:""}</li>`).join("")}</ol></details>`;
 }
 
 /* ---------- 滑桿式時程條（DESIGN.md／DESIGN-next 第八節：比照 Android Material 的音量滑桿；議題詳情與甘特圖每一列共用） ----------
@@ -281,7 +281,7 @@ function cardHTML(it){
    k＝title／stage／note／dates／staff／labels／l:連結 id（l:+＝新增）／done（完成日期）／name／desc／issue（母議題）。
    存回在 events.js 的「進度、完成的卡片的逐欄編輯」段 */
 let ifFld=null;
-/* 議題名稱的原位編輯（events.js 的 inmStart／inmCommit）：inm＝{id,isNew,orig（開始改名時的原名，判斷有沒有改用）}，只開名稱這一欄（用同一套單卡編輯開始，沒有「取消｜儲存」） */
+/* 議題名稱的原位編輯（events.js 的 inmFocus／inmCommit）：inm＝{id,isNew,orig（開始改名時的原名，判斷有沒有改用）}，只開名稱這一欄（用同一套單卡編輯開始，沒有「取消｜儲存」） */
 let inm=null;
 const ifOpen=(t,id,k)=>!!ifFld&&ifFld.t===t&&ifFld.id===id&&ifFld.k===k;
 function ifFieldHTML(t,id,k,label,view,editor){return fldRowHTML({open:ifOpen(t,id,k),k,label,view,editor,del:/^l:(?!\+)/.test(k),key:"iffk",pen:"ifpen",fx:"iffx",attr:`data-ift="${esc(t)}" data-ifid="${esc(id)}"`})}
@@ -351,8 +351,8 @@ function progShow(id,then){   /* then：換好畫面後要做的事（例如新�
 /* ===== 即時回報、完成的卡片、秘書處會議卡共用的小片段 =====
    即時回報專屬的畫面（膠囊、卡片、逐行內容、時間頁、整區 renderEvents）在 live.js。 */
 /* 時間標記清單（即時回報、完成的卡片、秘書處會議卡共用）；free＝只列沒有連到任何一行的（即時回報：連到行的畫在那一行上） */
-function evTimesHTML(ev,free){
-  const par=parentOf(ev),ts=free?evFreeTimes(ev):evTimesSorted(ev);if(!ts.length)return "";
+function evTimesHTML(ev){
+  const par=parentOf(ev),ts=evTimesSorted(ev);if(!ts.length)return "";
   return `<ol class="ev-times">${ts.map(t=>`<li>${evTimeView(t,par)}</li>`).join("")}</ol>`;
 }
 /* 連結按鈕列 */

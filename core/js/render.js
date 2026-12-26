@@ -120,7 +120,7 @@ const SECS=["live","progress","cal",...EXT_SECS.map(t=>t[0])].filter(k=>secTab(k
    ?tab=done（完成紀錄，2026-12-25 併進即時回報）＝即時回報 */
 const SEC_OLD={ext:CFG.follow?"cal":EXT_SECS.length?EXT_SECS[0][0]:"",book:"cal",fav:"live",done:"live"};
 let curSec=[appStartSec,SEC_OLD[appStartSec]].find(k=>k&&SECS.includes(k))||SECS[0]||"live",secTok=0;
-const isPhone=()=>matchMedia("(max-width:640px)").matches;
+const isPhone=()=>PHONE_MQ.matches;
 /* 畫面上那一區：通知（notify.js 的 notiOpen）開著時是它，不然是工具列選到的分頁 */
 const secShown=()=>notiOpen?"noti":curSec;
 function renderSections(){const k=secShown();document.querySelectorAll(".layout>.sgroup").forEach(g=>g.classList.toggle("cur",g.dataset.sec===k))}

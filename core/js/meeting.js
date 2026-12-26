@@ -299,7 +299,7 @@ function agItems(){
 /* 一鍵生成（2026-12-06，DievE：秘書處一鍵生成會議資料）：把每個部門「這場會議那一輪」的週報一次放進文件。
    哪一輪：跟每週報告的紅點同一個算法（weekly.js 的 weekDue）——會議日期往前最近的週五起算七天，日期落在裡面的最新一份（週五到週日提前生成、歸在下週一的，與週一到會議前補交的都算）。
    沒交的部門不放舊週報：紙上那一段寫紅字、左邊膠囊照舊亮紅。秘書手動打的文字不會被蓋掉；文字跟最新週報不一樣（改過，或部門重新生成）先問要不要換。只動文件上的文字，不改部門資料。 */
-const agCycle=date=>addDays(date,-((pd(date).getDay()-WEEK_DUE_DAY+7)%7));
+const agCycle=dueFri;
 /* 正在看的會議資料比現行畫面讀的還早（上學期的日期，term.js）：按「刷新」、補讀沒讀到的部門（agReady）時不管學期全部讀，才找得到那一輪的週報（mtLoadAll） */
 const agOld=()=>fsMode()&&!!AG.doc&&agCycle(AG.doc.date)<Term.cut();
 /* 這一輪部門還沒有週報（部門編輯者這週還沒存過東西，自動週報沒建起來）、但有要報告的卡片或完成事項：用部門自己的資料當場排一份同格式的週報
@@ -478,7 +478,7 @@ function agWkHTML(it){
 }
 /* 中文編號（一、二、…十一、二十、二十一，到九十九；以外寫數字）與民國日期（範例的寫法：115 年 12 月 6 日（日）） */
 const agCn=i=>{const d="一二三四五六七八九",n=i+1;if(!(n>=1&&n<=99))return String(n);const t=Math.floor(n/10),u=n%10;return (t?(t>1?d[t-1]:"")+"十":"")+(u?d[u-1]:"")};
-const agRoc=(ymd,half)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(ymd||""))return fmt(ymd);const [y,m,d]=ymd.split("-").map(Number),w="日一二三四五六"[pd(ymd).getDay()];return `${y-1911} 年 ${m} 月 ${d} 日${half?` (${w})`:`（${w}）`}`};
+const agRoc=(ymd,half)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(ymd||""))return fmt(ymd);const [y,m,d]=ymd.split("-").map(Number),w=WDAY[pd(ymd).getDay()];return `${y-1911} 年 ${m} 月 ${d} 日${half?` (${w})`:`（${w}）`}`};
 function agSecHTML(it,n){
   const evs=agEvs(it.dept),extra=(it.extra||[]).filter(y=>y.title);
   const empty=agEmpty(it),ag=AG.mode!=="minutes",wk=ag&&String(it.text||"").trim()?`<div class="md-wk">${agWkHTML(it)}</div>`:"",late=ag&&!empty&&agLate(it);   /* 沒有報告事項可以呈現：整段紅色警示；要補內容點這一段、在編輯框手動輸入（提示不寫左右：電腦編輯在中間、手機在紙下面；列印不印提示） */
@@ -728,14 +728,13 @@ async function agEditStart(el){
   w.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();end(false)}else if(e.key==="Enter"&&!e.isComposing&&(f.one||e.ctrlKey||e.metaKey)){e.preventDefault();end(true)}});
 }
 /* 封面時間膠囊：調一格（不重畫整頁，只換那一段的數字；停 0.8 秒後再重畫紙，內文的日期時間行跟著換） */
-const agP2=n=>String(n).padStart(2,"0");
 function agTmTick(sg,dir){
   const m=AG_TM.exec(AG.doc.time||"");if(!m)return;
   const v={h:+m[1],m:+m[2],eh:m[3]?+m[3]:null,em:m[4]?+m[4]:null},k=sg.dataset.agsg;
   if(v[k]==null)return;
   v[k]=k.endsWith("h")?(v[k]+dir+24)%24:(Math.round(v[k]/5)*5+dir*5+60)%60;
-  AG.doc.time=`${agP2(v.h)}:${agP2(v.m)}`+(v.eh!=null?`–${agP2(v.eh)}:${agP2(v.em)}`:"");
-  sg.textContent=agP2(v[k]);agChanged();
+  AG.doc.time=`${pad(v.h)}:${pad(v.m)}`+(v.eh!=null?`–${pad(v.eh)}:${pad(v.em)}`:"");
+  sg.textContent=pad(v[k]);agChanged();
   clearTimeout(AG.tmT);AG.tmT=setTimeout(()=>{if(!AG.ed)renderAgenda()},800);
 }
 /* 要先確認有編輯權限（沒登入會跳登入）；確認過記在 AG.tmOk，滾輪每一格才不會一直問 */
@@ -942,7 +941,7 @@ document.addEventListener("click",async e=>{
   if(t.closest("#agGo")){agSaveDoc(false);return}
   if(t.closest("#agPull")){agPull();return}
   const ts=t.closest("#agDoc [data-agtset]");if(ts){if(!(await agLogin()))return;   /* 加上時間（預設 12:00）／加上結束時刻（開始後一小時） */
-    const m=AG_TM.exec(AG.doc.time||"");AG.doc.time=ts.dataset.agtset==="e"&&m?`${m[1]}:${m[2]}–${agP2((+m[1]+1)%24)}:${m[2]}`:"12:00";agChanged();renderAgenda();
+    const m=AG_TM.exec(AG.doc.time||"");AG.doc.time=ts.dataset.agtset==="e"&&m?`${m[1]}:${m[2]}–${pad((+m[1]+1)%24)}:${m[2]}`:"12:00";agChanged();renderAgenda();
     const f=$(`#agDoc [data-agsg="${ts.dataset.agtset==="e"?"eh":"h"}"]`);if(f)f.focus();return}
   const tc=t.closest("#agDoc [data-agtclr]");if(tc){if(!(await agLogin()))return;const m=AG_TM.exec(AG.doc.time||"");AG.doc.time=tc.dataset.agtclr==="e"&&m?`${m[1]}:${m[2]}`:"";agChanged();renderAgenda();return}
   const tg2=t.closest("#agDoc [data-agtag]");if(tg2){if(performance.now()-(AG.tagShut||0)>400)agTagPop(tg2);return}

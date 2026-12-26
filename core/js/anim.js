@@ -21,7 +21,7 @@
 const MO={fast:160,base:280,slow:460,layout:560,out:"cubic-bezier(.2,.9,.25,1)",in:"cubic-bezier(.4,0,1,1)",spring:"cubic-bezier(.3,1.3,.5,1)",
   soft:"cubic-bezier(.25,1.12,.4,1)"};   /* soft＝柔回彈（DESIGN-next 第五節：版面的位移、長高、依序浮現；ui-09 主頁下排回來時用） */
 const Anim=(()=>{
-  const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced=reduceMotion;
   const KEY_ATTRS=["ev","done","issue","fw","week","set","fk"];
   const ITEM_SEL=KEY_ATTRS.map(a=>`[data-${a}]`).join(",");
   const keyOf=el=>{for(const a of KEY_ATTRS){const v=el.dataset[a];if(v!=null&&v!=="")return a+":"+v}return null};
@@ -48,7 +48,7 @@ const Anim=(()=>{
       const seen=new Set();let n=0;
       items(box).forEach(el=>{
         const k=keyOf(el);if(!k)return;seen.add(k);
-        if(el.getAnimations().some(a=>a.playState==="running"))return;   /* 已經有自己的動畫（例如 mdFlip、.new）就不疊 */
+        if(el.getAnimations().some(a=>a.playState==="running"))return;   /* 已經有自己的動畫（例如 .new）就不疊 */
         const a=m.get(k),b=el.getBoundingClientRect();if(!b.width)return;
         if(!a){if(m.size&&n<24){const delay=Math.min(n++,8)*24;act.push(()=>enter(el,"rise",{delay}))}return}
         const dx=a.r.left-b.left,dy=a.r.top-b.top;if(Math.abs(dx)<1&&Math.abs(dy)<1)return;
@@ -91,7 +91,6 @@ const Anim=(()=>{
   }
   /* 顯示／隱藏（hidden 屬性）也有過渡 */
   async function show(el,kind="rise"){if(!el)return;el.hidden=false;return enter(el,kind)}
-  async function hide(el,kind="fade"){if(!el||el.hidden)return;await leave(el,kind);el.hidden=true;el.getAnimations().forEach(a=>a.cancel())}
   /* 依狀態出現／消失（每次重畫都可以呼叫，狀態沒變就什麼都不做）：出現＝略帶回彈放大，消失＝縮小淡出後才藏起來；第一次只設狀態、不播。
      一開始消失就 inert（縮小淡出的途中點不到、也拿不到焦點），出現時拿掉。
      collapse：這顆在排版裡佔位置（頁首的鈴鐺、「唯讀」膠囊、底部的設定圓鈕）時，出現／消失同時把它自己的長度（橫排＝寬、直排＝高）和跟旁邊的間距
@@ -114,7 +113,7 @@ const Anim=(()=>{
   /* 燈號擴散（CSS 動畫 ping）：重畫後新的燈號會從頭播，跟原本的節奏對不上、看起來像跳一下。
      把每個 ping 動畫的起點都對齊到頁面時間軸 0，重畫前後相位一樣，所有燈號也同步 */
   function syncPings(){if(reduced())return;try{document.getAnimations().forEach(x=>{if(x.animationName==="ping"&&x.startTime!==0&&x.playState==="running")x.startTime=0})}catch(_){}}
-  return {capture,play,enter,leave,swap,show,hide,toggle,lift,drop,syncPings};
+  return {capture,play,enter,leave,swap,show,toggle,lift,drop,syncPings};
 })();
 
 /* 彈簧（跟 Compose 的 spring(dampingRatio, stiffness) 一樣，質量 1）：LiquidSeg 與工具列（nav.js）共用；ui-07 從 nav.js 搬來，主頁不載入 nav.js 也能用分段切換 */
@@ -146,11 +145,11 @@ class LiquidSeg{
   set(i,instant){
     if(typeof i==="string")i=this.btns().findIndex(b=>b.dataset.k===i);if(i<0)return;this.cur=i;
     this.btns().forEach((b,j)=>b.setAttribute("aria-selected",j===i));
-    if(instant||matchMedia("(prefers-reduced-motion: reduce)").matches||!this.box.offsetWidth){Object.values(this.s).forEach(x=>sprSnap(x,x===this.s.val?i:(x===this.s.sx||x===this.s.sy?1:0)));this.frame();return}
+    if(instant||reduceMotion()||!this.box.offsetWidth){Object.values(this.s).forEach(x=>sprSnap(x,x===this.s.val?i:(x===this.s.sx||x===this.s.sy?1:0)));this.frame();return}
     if(this.s.val.t!==i&&!this.drag){this.s.val.t=i;this.pressOn();this.release()}   /* 點別格：按下 → 移過去 → 放開 */
     this.kick();
   }
-  pressOn(){if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;const s=this.s;s.press.t=1;s.sx.t=78/56;s.sy.t=78/56;this.releasing=false}
+  pressOn(){if(reduceMotion())return;const s=this.s;s.press.t=1;s.sx.t=78/56;s.sy.t=78/56;this.releasing=false}
   release(){this.releasing=true;this.releaseAt=performance.now()}
   frame(){
     const g=this.geo();if(!g.length||!this.box.offsetWidth)return;const s=this.s,l=this.lensEl,n=g.length;
@@ -187,7 +186,7 @@ class LiquidSeg{
       if(Math.abs(e.clientX-r.left-lp)>slot/2)return;   /* 只有按在鏡片那一格才能拖 */
       this.drag={id:e.pointerId,x:e.clientX,moved:false,slot,n,t:performance.now()};lastX=e.clientX;lastT=performance.now();lastV=s.val.x;
       try{box.setPointerCapture(e.pointerId)}catch(_){}
-      this.pressOn();s.hl.t=matchMedia("(prefers-reduced-motion: reduce)").matches?0:1;this.kick();
+      this.pressOn();s.hl.t=reduceMotion()?0:1;this.kick();
     });
     box.addEventListener("pointermove",e=>{
       const d=this.drag;if(!d||e.pointerId!==d.id)return;if(e.pointerType==="mouse"&&e.buttons===0){end();return}
