@@ -3,6 +3,12 @@
    exports.site＝網站網址（預設本機 http://127.0.0.1:8300/）；設成 https://帳號.github.io/repo/ 時用 route 轉到本機 8300，模擬正式網域（mv1.js）
    exports.API＝本機（不是 github.io）時資料檔 sync 指到的 Contents API 網址，從 data_test.json 的 sync 組出來；st.api 記下每次打 GitHub API 的「方法 網址」 */
 const {chromium}=require('playwright');const fs=require('fs');
+/* 打開一張完成的卡片（2026-12-25 起沒有「完成紀錄」分頁，完成的都在即時回報那一頁的每週報告裡）：窄的畫面先把底部的報告拉上來，換到完成的那一週，點報告裡的那一行（或下面「這週完成」的膠囊） */
+exports.openDone=async(p,id)=>{
+  await p.evaluate(()=>{if(curSec!=='live')setSection('live',{instant:true})});await p.waitForTimeout(400);
+  if(await p.evaluate(()=>!lvWide()&&!wsOn)){await p.click('#wkBar');await p.waitForTimeout(700)}
+  await p.evaluate(id=>wkGo(wkStart(doneItems().find(x=>x.id===id).d)),id);await p.waitForTimeout(700);
+  await p.click(`${await p.evaluate(()=>lvWide())?'#wkPane':'#wkSheet'} [data-wr="done:${id}"]`);await p.waitForTimeout(900)};
 exports.setup=async(dataFile)=>{const b=await chromium.launch();
 let remote=JSON.parse(fs.readFileSync(dataFile||__dirname+'/data_test.json','utf8')),sha='s0';const st={commits:[],puts:{},api:[]};
 const SITE=exports.site||'http://127.0.0.1:8300/';

@@ -25,7 +25,7 @@ const id=await p.evaluate(()=>liveOrder()[0].id);
 let s1=await st();ok(!s1.editing&&s1.pens===0&&s1.addIssue>0&&s1.ganttBtn>0&&s1.secBtns===0,'登入後：還沒有編輯中的卡片，新增鈕與卡片「編輯」出現，沒有「編輯這區」 '+JSON.stringify(s1));
 const startEv=async()=>{await p.click(`#events .cp[data-cp="${id}"]`);await p.waitForTimeout(800);await p.click('.lc:not(.lc-ghost) .lc-title[data-kpgo]');await p.waitForTimeout(800)};
 /* ui-05：離開編輯＝點卡片外面（寬螢幕）或返回鍵（全螢幕卡片）；收回卡片 */
-const leave=async()=>{if(w<1000)await p.click('.lc:not(.lc-ghost) [data-lcback]');else await p.click('#evH');await p.waitForTimeout(800)};
+const leave=async()=>{if(w<1000)await p.click('.lc:not(.lc-ghost) [data-lcback]');else await p.click('#evH',{position:{x:20,y:12}});await p.waitForTimeout(800)};
 await startEv();
 let s2=await st('e:'+id);ok(s2.editing&&s2.cardEdit==='e:'+id&&s2.pens>0&&s2.pensOut===0&&s2.evDel===0&&s2.bars===1,'點一張即時回報的名稱：只有那一張出現編輯工具（ui-05：刪除是拖到左上角，卡片上沒有刪除鈕） '+JSON.stringify(s2));
 ok(s2.editBtns===0&&s2.addEv===0&&s2.addIssue===0&&s2.range===0&&s2.ganttBtn===0,'編輯中：其他「編輯」、新增鈕藏起來，甘特圖時間軸不在編輯');

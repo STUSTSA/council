@@ -1,6 +1,6 @@
 /* 螢幕鍵盤與搜尋欄聚焦過渡（kb1）：
    無頭瀏覽器沒有螢幕鍵盤，所以用假的 visualViewport（高度可手動縮小）模擬「鍵盤跳出、可見區變矮」；
-   ① util.js 的 kbTrack 算出 --kb；② 主頁手機下排整條浮到「鍵盤頂」以上、收起後回原位；③ 被蓋住的輸入框會捲到可見區；
+   ① util.js 的 kbTrack 算出 --kb（鍵盤開著時 <html> 多一個 .kb-on，全螢幕卡片用；卡片裡的排法 lw1.js 測）；② 主頁手機下排整條浮到「鍵盤頂」以上、收起後回原位；③ 被蓋住的輸入框會捲到可見區；
    ④ 看板搜尋欄聚焦時 outline 色／transform／放大鏡轉動有過渡，失焦回原樣。用法：伺服器開在 8300（見 CLAUDE.md），node kb1.js */
 const {chromium}=require('playwright');
 const U='http://127.0.0.1:8300/';let fails=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(!v)fails++};
@@ -25,11 +25,12 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await u.focus();await p.evaluate(()=>window.__kb(300));await sleep(700);
   const kbv=await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--kb').trim());
   const b1=await bot();
-  ok(kbv==='300px','鍵盤 300px 時 --kb＝300px（'+kbv+'）');
+  const on=()=>p.evaluate(()=>document.documentElement.classList.contains('kb-on'));
+  ok(kbv==='300px'&&await on(),'鍵盤 300px 時 --kb＝300px（'+kbv+'）、<html> 有 .kb-on');
   ok(b1<=800-300+1,'下排底緣（'+Math.round(b1)+'）在鍵盤頂（500）以上；原本在 '+Math.round(b0));
   await p.screenshot({path:process.env.SHOTS?process.env.SHOTS+'/kb_open.png':'/tmp/kb_open.png'});
   await p.evaluate(()=>window.__kb(0));await sleep(700);
-  const b2=await bot();ok(Math.abs(b2-b0)<=1,'鍵盤收起後回原位（'+Math.round(b2)+' vs '+Math.round(b0)+'）');
+  const b2=await bot();ok(Math.abs(b2-b0)<=1,'鍵盤收起後回原位（'+Math.round(b2)+' vs '+Math.round(b0)+'）');ok(!await on(),'鍵盤收起後 .kb-on 拿掉');
   await p.evaluate(()=>window.__kb(40));await sleep(300);
   ok((await p.evaluate(()=>document.documentElement.style.getPropertyValue('--kb')))==='0px','小於 80px 的縮放（網址列）不算鍵盤');
   ok(!errs.length,'主頁沒有 JS 錯誤 '+errs.join('|'));

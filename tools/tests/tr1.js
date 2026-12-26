@@ -1,6 +1,6 @@
 /* tr1：跟著做一次的新手引導（core/js/tour.js，2026-12-06 改版）與卡片上的「刪除」鈕（live.js；「完成」鈕 2026-11-25 拿掉）。固定 8300 埠，github 模式。
    沒登入不出現；登入後＋鈕上面先問「要不要跟著做一次」（略過＝記在這台裝置）；開始後一步一步：開新卡片 → 標題自動填「測試使用教學」→ 收回（手機返回、電腦 Esc）→ 自動儲存（下一步）→
-   標記報告 → 把自己那張拖到右上角完成 → 刪除「練習刪除」 → 完成紀錄分頁 →（手機）點這一週 → 看到剛完成的那張（結束練習）。
+   標記報告（每週報告當下多一行）→ 把自己那張拖到右上角完成 → 刪除「練習刪除」 →（手機）點底部的每週報告 → 指著報告裡剛完成的那一行（結束練習）。2026-12-25：完成紀錄併進即時回報。
    練習模式：整個過程沒有任何寫入（沒有 GitHub PUT），結束後資料跟開始前一模一樣、練習的卡片都不見；中途「結束」也一樣。
    設定「重看新手引導」與使用說明頁的「跟著做一次」都直接開始。引導在自動化瀏覽器（navigator.webdriver）預設不問，這支測試把旗標蓋掉。
    手機 412（淺、深）、桌面 1366；截圖到 SHOTS */
@@ -38,7 +38,7 @@ ok(await p.evaluate(()=>!document.activeElement.matches('.lc-ed [data-kptitle]')
 if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_2標題.png`});
 await p.click('[data-tournext]');await p.waitForTimeout(500);
 ok(await until(async()=>/還在編輯/.test((await st()).txt)),tag+' 按下一步：明確說還在編輯、要怎麼結束');
-s=await st();ok(phone?/返回/.test(s.txt)&&await p.evaluate(()=>$('.lc [data-lcback]').classList.contains('tour-hl')):/Esc/.test(s.txt)&&await p.evaluate(()=>$('#events').classList.contains('tour-hl')),tag+' 收回：框起來的是真的要按的地方 '+s.txt);
+s=await st();ok(/返回/.test(s.txt)&&await p.evaluate(()=>$('.lc:not(.lc-ghost) [data-lcback]').classList.contains('tour-hl')),tag+' 收回：框起來的是真的要按的地方 '+s.txt);
 await p.waitForTimeout(800);ok(/還在編輯/.test((await st()).txt),tag+' 還沒收回就不往下');
 if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_3收回.png`});
 if(phone)await p.click('.lc [data-lcback]');else await p.keyboard.press('Escape');
@@ -70,15 +70,13 @@ await p.waitForTimeout(1200);if(tag==='m')await p.screenshot({path:`${OUT}/tour_
 /* 7 刪除 */
 await pillOf('練習刪除');await p.click(`#events .cp:has-text("練習刪除")`);await p.waitForTimeout(1200);
 await p.click('[data-lcdel]');await p.waitForTimeout(600);await p.click('#dlgForm [data-act=delete]');await p.waitForTimeout(1200);
-ok(await until(async()=>/完成紀錄/.test((await st()).txt)),tag+' 刪掉後：請按完成紀錄分頁 '+(await st()).txt);
-if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_8分頁.png`});
-await p.click('.tab[data-tab="done"]');
-if(phone){ok(await until(async()=>/點這一週/.test((await st()).txt)),tag+' 手機：請點這一週');await p.waitForTimeout(900);if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_9這一週.png`});
-  await p.evaluate(()=>doneWeekShow(wkStart(today())))}
-ok(await until(async()=>(await st()).go==='結束練習'),tag+' 最後一步：結束練習');
-s=await st();ok(s.hl===1&&await p.evaluate(()=>{const e=state.events.find(x=>x.name==='測試使用教學');return !!document.querySelector(`#doneList [data-done="${e.id}"].tour-hl`)}),tag+' 指著剛完成的那張 '+JSON.stringify(s));
+if(phone){ok(await until(async()=>/每週報告在下面這一條/.test((await st()).txt)),tag+' 刪掉後：請點底部的每週報告 '+(await st()).txt);await p.waitForTimeout(900);
+  ok(await p.evaluate(()=>$('#wkBar').classList.contains('tour-hl')),tag+' 框起來的是底部那一條');if(tag==='m')await p.screenshot({path:`${OUT}/tour_${tag}_8報告.png`});
+  await p.click('#wkBar')}
+ok(await until(async()=>(await st()).go==='結束練習'),tag+' 最後一步：結束練習');await p.waitForTimeout(700);
+s=await st();ok(s.hl===1&&/自動寫進每週報告/.test(s.txt)&&await p.evaluate(q=>{const e=state.events.find(x=>x.name==='測試使用教學');return !!document.querySelector(`${q} .wr-l.tour-hl[data-wr="done:${e.id}"]`)},phone?'#wkSheet':'#wkPane'),tag+' 指著報告裡剛完成的那一行 '+JSON.stringify(s));
 ok(await inView(),tag+' 氣泡在畫面內');
-await p.waitForTimeout(500);await p.screenshot({path:`${OUT}/tour_${tag}_10完成紀錄.png`});
+await p.waitForTimeout(500);await p.screenshot({path:`${OUT}/tour_${tag}_9剛完成的.png`});
 await p.click('[data-tournext]');await p.waitForTimeout(900);
 s=await st();ok(!s.on&&s.mark==='1'&&s.hl===0,tag+' 結束：收掉並記下 '+JSON.stringify(s));
 ok(await p.evaluate(b=>JSON.stringify(state)===b,before),tag+' 結束後資料跟開始前一模一樣（練習的卡片都清掉）');

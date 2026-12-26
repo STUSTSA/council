@@ -4,7 +4,7 @@
      開學前：部長與總管理員在同一頁先勾要保留的。收起來之後：打開一項可以「放回原本的畫面」，也可以再收回來。
    - 系統管理 →「開學日」（termDays，總管理員）：改這學期、下學期的開學日；往後改＝已經收起來的全部回到現行畫面。
    - 其他入口都開同一頁（termOpen）：看板搜尋結果的最後一列（termFindHTML）、開學前後各一次的提示（termNotice）、
-     termLinkHTML()（一顆膠囊，給完成紀錄的週清單放在最後面）。
+     termLinkHTML()（一顆膠囊，每週報告翻到最舊那一週時放在最下面，week.js 的 wrHTML）。
    資料沒有搬、沒有刪，也不在卡片上做記號：保留的項目記在部門自己的 deptSettings.follows（store-write.js 的 setKeep），其他的只是現行畫面不讀（store-firestore.js 的 loadDept）。
    誰看得到：跟卡片、每週報告一樣對外公開（時間要登入才有）；能勾保留的只有那個部門的部長與總管理員（規則把關）。 */
 const TD={p:null,term:"",q:"",ask:{},data:new Map(),keep:new Set(),open:new Set(),seen:new Set(),html:new Map(),shown:"",queue:new Map(),run:null,timer:0};
@@ -160,11 +160,12 @@ function tdBody(x,pick,kept){
   return main+(ops?`<div class="trm-ops">${ops}</div>`:"");
 }
 
-/* ---------- 從別的地方打開（搜尋、提示、完成紀錄） ---------- */
+/* ---------- 從別的地方打開（搜尋、提示、每週報告） ---------- */
 /* 打開設定直接到這一頁，q＝先填好的搜尋字、t＝哪個學期（不給＝上一個學期）；看完（沒有換去設定的別頁）就把設定收掉，回到原本那一頁 */
 async function termOpen(q="",t=""){
   if(!tdPick()&&!tdPast().length||setOpen||editing&&!(await lvEndEdit()))return;
-  if(typeof wsClose==="function")wsClose(true);   /* 從底部拉上來的報告（week.js）裡按的：先收掉，底下才點得到 */
+  const on=wsOn?"wksheet":notiOpen?"noti":"";if(on)Back.replace(on,"settings",i=>closeSettings(i));   /* 底下開著的那一層的瀏覽紀錄直接換成設定的（back.js 的 replace）：先退一筆再推一筆，晚到的那一退會把設定撤掉，按返回就離開部門頁 */
+  if(wsOn)wsClose(true);   /* 從底部拉上來的報告（week.js）裡按的：先收掉，底下才點得到 */
   TD.ask={q,t};if(HS.q)hsClear();if(notiOpen)closeNoti(true);
   await openSettings();
   await (PANE_MQ.matches?paneRun("terms",termPanel):subRun(termPanel));

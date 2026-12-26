@@ -106,23 +106,39 @@ function swReg(extra){
 }
 
 /* 螢幕鍵盤（手機瀏覽器、已安裝的 App）：Android Chrome 預設鍵盤只縮小「可見區」、不縮版面，固定在底部的東西（主頁下排的加入連結列）會被鍵盤蓋住。
-   這裡用 visualViewport 量出鍵盤高度寫成 --kb（px，沒鍵盤＝0），固定在底部的元素把它加進 bottom（board.css 的 .hm-dock），隨鍵盤平順浮上來、收起時落回；
-   輸入框得到焦點時若被鍵盤蓋住，捲到畫面中間（逐行編輯等在頁面中間的輸入也一樣）。縮放中（scale≠1）不算鍵盤。 */
+   這裡用 visualViewport 量出鍵盤高度寫成 --kb（px，沒鍵盤＝0；鍵盤開著時 <html> 多一個 .kb-on，全螢幕卡片用它收起用不到的幾排），固定在底部的元素把它加進 bottom（board.css 的 .hm-dock），隨鍵盤平順浮上來、收起時落回；
+   輸入框得到焦點時若被鍵盤蓋住，捲到畫面中間（逐行編輯等在頁面中間的輸入也一樣；全螢幕卡片的內容自己捲，用 caretShow）。縮放中（scale≠1）不算鍵盤。 */
 (function kbTrack(){
   const vv=window.visualViewport;if(!vv)return;
   const root=document.documentElement;let kb=0,t=0;
   const editable=el=>el&&(el.isContentEditable||(el.matches&&el.matches("input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=range]),textarea")));
   const reveal=()=>{const a=document.activeElement;if(!editable(a)||kb<80)return;
+    if(a.closest(".lc.full .lc-body")){caretShow();return}
     const r=a.getBoundingClientRect();if(r.bottom>vv.height-12||r.top<8)a.scrollIntoView({block:"center",behavior:"smooth"})};
   const upd=()=>{
     const h=Math.max(0,Math.round(root.clientHeight-vv.height-vv.offsetTop));
     const n=Math.abs(vv.scale-1)>.01||h<80?0:h;   /* 小於 80px 多半是網址列伸縮，不算鍵盤 */
-    if(n===kb)return;kb=n;root.style.setProperty("--kb",n+"px");
+    if(n===kb)return;kb=n;root.style.setProperty("--kb",n+"px");root.classList.toggle("kb-on",n>0);
     clearTimeout(t);t=setTimeout(reveal,120);
   };
   vv.addEventListener("resize",upd);vv.addEventListener("scroll",upd);
   addEventListener("focusin",()=>{clearTimeout(t);t=setTimeout(reveal,320)});   /* 鍵盤還在升起：等它到位再看有沒有被蓋住 */
 })();
+
+/* 卡片的內容區（.lc-body，自己捲）裡正在打的那一行不在看得到的地方時捲過去：打字換行（live.js；手機輸入法送字時瀏覽器不會自己捲，now＝直接到位）、
+   內容區變矮——鍵盤打開（上面的 kbTrack）、展開報告（week.js 的 lcWkFit）。多行的輸入框可能比內容區還高，看的是游標那一行：用同樣的字型與寬度排一份看不見的，量到游標為止有多高 */
+function caretShow(now){
+  const a=document.activeElement,b=a&&a.closest&&a.matches("textarea,input")&&a.closest(".lc-body");if(!b)return;
+  const q=b.getBoundingClientRect();let {top,bottom}=a.getBoundingClientRect();
+  if(a.tagName==="TEXTAREA"){
+    const s=getComputedStyle(a),m=document.createElement("div");
+    m.style.cssText=`position:fixed;visibility:hidden;white-space:pre-wrap;overflow-wrap:anywhere;width:${a.clientWidth}px;font:${s.fontWeight} ${s.fontSize}/${s.lineHeight} ${s.fontFamily};letter-spacing:${s.letterSpacing}`;
+    m.textContent=a.value.slice(0,a.selectionEnd)+"\u200b";document.body.append(m);
+    bottom=top+parseFloat(s.paddingTop)+m.offsetHeight;top=bottom-parseFloat(s.lineHeight);m.remove();
+  }
+  const d=top<q.top+6?top-q.top-6:bottom>q.bottom-10?bottom-q.bottom+10:0;
+  if(d)b.scrollBy({top:d,behavior:now||reduceMotion()?"auto":"smooth"});
+}
 
 /* 固定頂部區（.dtop）佔的高度（shell.js 量好寫進 --dtop-h）：捲動到某個元素時，要讓出這段 */
 const PHONE_MQ=matchMedia("(max-width:640px)");

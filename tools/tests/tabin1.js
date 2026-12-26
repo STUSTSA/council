@@ -22,10 +22,10 @@ await p.evaluate(()=>{document.querySelector('#tabbar [data-tab=live]').click()}
 A(m2.vis.length===1&&m2.vis[0]==='live'&&!m2.out&&m2.blk>0,'往前一頁：同樣只動新頁');
 await p.waitForTimeout(700);A((await lensAt())<=1,'鏡片回到原分頁正中');
 /* 連點不壞 */
-await p.evaluate(()=>{for(const k of['progress','done','live'])document.querySelector(`#tabbar [data-tab=${k}]`).click()});await p.waitForTimeout(900);const f=await probe();
+await p.evaluate(()=>{for(const k of['progress','cal','live'])document.querySelector(`#tabbar [data-tab=${k}]`).click()});await p.waitForTimeout(900);const f=await probe();
 A(f.vis.length===1&&f.vis[0]==='live'&&!f.out&&!f.blk,'連續切換後乾淨');A((await lensAt())<=1,'連續切換後鏡片到位');
 /* 視窗大小變了（轉向）：鏡片照新版面重新定位 */
 await p.setViewportSize({width:800,height:390});await p.waitForTimeout(500);A((await lensAt())<=1,'轉成橫向後鏡片到位');
-await p.evaluate(()=>{document.querySelector('#tabbar [data-tab=done]').click()});await p.waitForTimeout(900);A((await lensAt())<=1,'橫向換分頁後鏡片到位');
+await p.evaluate(()=>{document.querySelector('#tabbar [data-tab=cal]').click()});await p.waitForTimeout(900);A((await lensAt())<=1,'橫向換分頁後鏡片到位');
 A(!p.errs.length,'沒有錯誤 '+p.errs.join('|'));
 process.exit(bad?1:0)})();
