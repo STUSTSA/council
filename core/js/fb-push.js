@@ -23,8 +23,10 @@ async function webToken(vapidKey) {
   const M = await msgMod();
   return M.getToken(M.getMessaging(fb(cfg).app), { vapidKey, serviceWorkerRegistration: reg });
 }
+/* 取消這個瀏覽器的訂閱：Firebase 要先連得上網路才會往下取消，連不上就自己取消，不然連回來還會收到上一位部門的提醒 */
 async function webDrop() {
-  try { const M = await msgMod(); await M.deleteToken(M.getMessaging(fb(cfg).app)); } catch (_) { }
+  try { const M = await msgMod(); await M.deleteToken(M.getMessaging(fb(cfg).app)); }
+  catch (_) { try { const r = await navigator.serviceWorker.getRegistration(), s = r && await r.pushManager.getSubscription(); if (s) await s.unsubscribe(); } catch (_) { } }
 }
 /* 存／刪這台裝置那一份（回傳文件 ID，push.js 記在這台裝置） */
 async function save(token, platform) {
@@ -39,7 +41,7 @@ async function remove(id) {
   if (!id || !/^[a-f0-9]{64}$/.test(id)) return;
   await authReady(cfg);
   if (!fb(cfg).auth.currentUser) return;
-  try { await Promise.race([deleteDoc(doc(fb(cfg).db, "pushTokens", id)), new Promise(r => setTimeout(r, 4000))]); }   /* 沒有網路時刪除不會回來：最多等 4 秒，登出、關閉通知不能卡在這裡（這台的訂閱另外由 webDrop 取消） */ catch (_) { /* 已經被別的帳號接手、或本來就沒有 */ }
+  try { await Promise.race([deleteDoc(doc(fb(cfg).db, "pushTokens", id)), new Promise(r => setTimeout(r, 4000))]); }   /* 沒有網路時刪除不會回來：最多等 4 秒，登出、關閉通知不能卡在這裡（這台的訂閱另外由 webDrop、App 的 pushDisable 取消） */ catch (_) { /* 已經被別的帳號接手、或本來就沒有 */ }
 }
 function init(c) { cfg = c; return api; }
 const api = { init, webSupported, webToken, webDrop, save, remove };

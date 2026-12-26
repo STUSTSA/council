@@ -4,8 +4,9 @@
    丙 看板：強制刷新讀到一半開始打字、每週報告在勾選紀錄還沒讀到時不會被改短、完成的卡片編輯中按返回
    丁 帳號與設定：帳號頁先畫、成員頁連續審核、紀錄連點、離線登出、程式第一次沒載到會自己再試、會長室收藏重讀失敗
    戊 半夜快 12 點新增時間
+   己 打到一半離開：議題（上一頁、換分頁、搜尋、返回鍵、斷線）、已完成的卡片回主頁都先存好；手機帳號頁點名字改名
    執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/steady1.js"（單跑幾組：STEADY1=甲乙） */
-const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=process.env.STEADY1||'甲乙丙丁戊';
+const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=process.env.STEADY1||'甲乙丙丁戊己';
 const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
 (async()=>{
   const s=await E.start(),TS=s.TS,at=x=>TS.fromMillis(Date.parse(x+'T00:00:00+08:00'));
@@ -54,6 +55,12 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
     const pick=d=>p.evaluate(d=>document.querySelector(`#agPast [data-md-pick="${d}"]`).click(),d);
     await start();
     await p.evaluate(async d=>{AG.doc.date=d;await agSaveDoc(false)},D2);await sleep(500);await p.evaluate(()=>{AG.doc=agDraftOf(today());renderAgenda()});
+    /* 沒存過的草稿：離開這一頁也先問；確定要丟就直接走，瀏覽器不再問一次 */
+    let native=0;p.on('dialog',d=>{native++;d.accept().catch(()=>{})});
+    await type('不要的草稿');await p.evaluate(()=>PageFx.leave('home.html',true));await until(()=>dlgOn(p));ok(await dlgOn(p)&&/離開這一頁/.test(await p.evaluate(()=>document.querySelector('#dlg').innerText)),'還沒存過的草稿，離開這一頁先問');
+    await press(p,'取消');await sleep(500);ok(await p.evaluate(()=>agItemOf('rights').text.includes('不要的草稿'))&&/index/.test(p.url()),'按「取消」：留在這一頁，草稿還在');
+    await p.evaluate(()=>PageFx.leave('home.html',true));await until(()=>dlgOn(p));await press(p,'確定');await p.waitForURL('**/home.html');ok(!native,'確定不要了：直接離開，不會再問一次');
+    await p.goto(s.BASE+'/index.html?d=secretariat');await p.mine();await start();
     await type('草稿先打的內容');await pick(D2);await until(()=>dlgOn(p));
     ok(await dlgOn(p)&&await p.evaluate(()=>AG.doc.date===today()),'還沒存過的草稿，換到另一場先問');
     await press(p,'取消');await sleep(500);ok(await p.evaluate(()=>agItemOf('rights').text.includes('草稿先打的內容')),'按「取消」：草稿還在');
@@ -69,6 +76,12 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
     await until(()=>has(D1,'馬上換場前打的'));await sleep(600);
     await p.goto(s.BASE+'/home.html');await sleep(500);await p.goto(s.BASE+'/index.html?d=secretariat');await p.mine();await start();
     ok(await p.evaluate(d=>!!document.querySelector(`#agPast [data-md-pick="${d}"]`),D1),'提前做好的那一場，回主頁再進來還在');
+    /* 斷線時沒存成：換場先問，連回來自己存 */
+    await p.ctx.setOffline(true);await type('斷線時打的');await until(()=>p.evaluate(()=>AG.mod&&!AG.t&&!AG.busy),40000);
+    ok(await p.evaluate(()=>$('#agSt').textContent.startsWith('剛才改的還沒存成')),'斷線沒存成：狀態列寫還沒存成，不寫「已存」');
+    await pick(D2);await until(()=>dlgOn(p),40000);ok(await dlgOn(p)&&await p.evaluate(()=>AG.doc.date===today()),'斷線沒存成時換到另一場：先問，不會直接換掉');
+    await press(p,'取消');await sleep(300);await p.ctx.setOffline(false);await until(()=>has(T,'斷線時打的'),40000);
+    ok(await has(T,'斷線時打的')&&await until(()=>p.evaluate(()=>!AG.mod)),'連回來：剛才沒存成的自己存進去');
     /* 打完字馬上離開這一頁：等它寫完 */
     await type('離開前最後一句');ok(await p.evaluate(()=>!!fsIdle()),'自動存還沒送出：離開這一頁會等它');await until(()=>has(T,'離開前最後一句'));
     ok(await has(T,'離開前最後一句'),'離開前最後一句有存進去');
@@ -95,8 +108,8 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
     for(const m of ['慢','壞']){
       const q=await a.ctx.newPage();q.setDefaultTimeout(20000);await q.addInitScript(m=>addEventListener('board-firestore-ready',()=>{const o=BoardFirestore.checkedBefore;BoardFirestore.checkedBefore=async(...a)=>{if(m==='壞')throw Object.assign(new Error('x'),{code:'unavailable'});await new Promise(r=>setTimeout(r,6000));return o(...a)}}),m);
       await q.goto(s.BASE+'/index.html?d=events');await q.waitForFunction(()=>typeof storeFsBase!=='undefined'&&storeFsBase&&acct.user&&fsWriter());await sleep(500);
-      await edit(q,y,`ev.blocks.push({id:uid('b'),text:'備註${m}',check:null,timeId:null})`);await idle(q);
-      ok((await wk()).includes('買十把椅子'),`勾選紀錄${m==='慢'?'還沒讀到':'讀不到'}時存別張卡：報告沒有少掉勾起來的項目`);await q.close()}
+      await edit(q,y,`ev.blocks.push({id:uid('b'),text:'勾好${m}',check:true,timeId:null})`);await idle(q);
+      ok((await wk()).includes('買十把椅子'),`勾選紀錄${m==='慢'?'還沒讀到':'讀不到'}時存別張卡：報告沒有少掉勾起來的項目`);if(m==='慢')ok(await until(async()=>(await wk()).includes('勾好慢'),15000),'……讀到之後自己補上剛才存的那一項，不用等下一次儲存');await q.close()}
     await a.ctx.close();
     /* 完成的卡片 */
     const c=await s.open({dept:'rights',sub:'ed-3',role:'editor',w:412,h:915,touch:true}),dn=await c.evaluate(()=>doneItems().filter(x=>x.k==='e')[0].id);
@@ -145,8 +158,9 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
     ok(String(await twice('**/core/js/fb-push.js*','()=>pushMod()'))==='false,true','通知的程式第一次沒載到：再按就好');
     ok(String(await twice('**/qrcode-generator/**','()=>qrLoad()'))==='false,true','QR 的程式第一次沒載到：再按就好');
     /* 離線登出 */
-    await p.evaluate(()=>{localStorage.setItem('push-doc','a'.repeat(64));return pushMod()});await p.ctx.setOffline(true);await sleep(300);
-    ok(await p.evaluate(()=>Promise.race([acctSignOut().then(()=>true,()=>true),new Promise(r=>setTimeout(()=>r(false),8000))]))&&!await p.evaluate(()=>acct.user),'開過通知的裝置沒有網路：照樣登得出去');await p.ctx.close();
+    await p.evaluate(()=>{localStorage.setItem('push-doc','a'.repeat(64));window.__unsub=0;navigator.serviceWorker.getRegistration=async()=>({pushManager:{getSubscription:async()=>({unsubscribe:async()=>{window.__unsub++}})}});return pushMod()});await p.ctx.setOffline(true);await sleep(300);
+    ok(await p.evaluate(()=>Promise.race([acctSignOut().then(()=>true,()=>true),new Promise(r=>setTimeout(()=>r(false),8000))]))&&!await p.evaluate(()=>acct.user),'開過通知的裝置沒有網路：照樣登得出去');
+    ok(await p.evaluate(()=>window.__unsub)===1,'沒有網路時登出：這台的通知訂閱自己取消');await p.ctx.close();
     /* 帳號的程式沒載到：自己再試 */
     const q=await s.open({dept:'rights',sub:'ed-9',role:'editor'});await q.ctx.route('**/core/js/fb-account.js*',r=>r.abort());await q.reload();await q.ready();await sleep(1500);
     const was=await q.evaluate(()=>acct.ready);await q.ctx.unroute('**/core/js/fb-account.js*');ok(!was&&await until(()=>q.evaluate(()=>acct.ready&&!!acct.user),14000),'帳號的程式開頁時沒載到：幾秒後自己補上，不用重新整理');await q.ctx.close();
@@ -159,7 +173,37 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
   戊:async()=>{
     const p=await s.open({dept:'rights',sub:'ed-n',role:'editor'});
     const v=await p.evaluate(()=>{const D=Date,out=[];for(const t of ['23:58','23:59','23:52','09:03','12:58']){const at=new D(`2026-12-31T${t}:00`).getTime();window.Date=class extends D{constructor(...a){a.length?super(...a):super(at)}static now(){return at}};out.push(nowHM())}window.Date=D;return out});
-    ok(String(v)==='23:55,23:55,23:50,09:05,13:00',`現在的時刻：取最近的 5 分鐘，最晚 23:55，不會變成今天 00:00（${v}）`);await p.ctx.close()}};
+    ok(String(v)==='23:55,23:55,23:50,09:05,13:00',`現在的時刻：取最近的 5 分鐘，最晚 23:55，不會變成今天 00:00（${v}）`);await p.ctx.close()},
+  己:async()=>{
+    const db=async t=>{let r=false;await s.admin(async d=>{for(const c of ['cards','issues'])for(const x of (await d.collection(c).where('deptId','==','rights').get()).docs)if(JSON.stringify(x.data()).includes(t))r=true});return r};
+    const st=p=>p.evaluate(()=>({ed:editing,prog:!!progOpen,sec:curSec})),FL='#cardDetail .evf.open textarea[data-e],#cardDetail .evf.open input[data-e]';
+    const issue=async(p,n,t)=>{await p.evaluate(()=>setSection('progress',{instant:true}));await sleep(500);await p.evaluate(n=>progShow(activeIssues()[n].id),n);await sleep(700);await p.locator('#cardDetail [data-edit^="i:"]').first().click();await p.waitForFunction(()=>editing);await sleep(300);
+      await p.locator('#cardDetail [data-iffk="note"] button').first().click();await p.waitForSelector(FL);await p.fill(FL,t)};
+    const other=p=>p.evaluate(async()=>{await setSection('live',{instant:true});const r=await startEdit('e:'+state.events.find(e=>!e.doneAt).id);if(r)cancelEdit();return r});
+    const p=await s.open({dept:'rights',sub:'lv-1',role:'editor',w:412,h:915,touch:true});let native=0;p.on('dialog',d=>{native++;d.dismiss().catch(()=>{})});await sleep(500);
+    await issue(p,0,'按上一頁前打的');await p.locator('.dhead .dh-home').tap();await until(()=>p.evaluate(()=>!progOpen));let v=await st(p);ok(await db('按上一頁前打的')&&!v.ed&&!v.prog&&v.sec==='progress','議題打到一半按「上一頁」：先存好，回到甘特圖');ok(await other(p),'……之後別張卡照樣能編輯');
+    await issue(p,1,'換分頁前打的');await p.evaluate(()=>document.querySelector('#tabbar .tab[data-tab="live"]').click());await until(()=>p.evaluate(()=>curSec==='live'));ok(await db('換分頁前打的')&&!(await st(p)).ed,'議題打到一半換分頁：先存好');
+    await issue(p,2,'按返回鍵時打的');await p.goBack().catch(()=>{});await sleep(600);ok(native===1&&await p.evaluate(f=>document.querySelector(f).value==='按返回鍵時打的',FL),'議題打到一半按手機返回鍵：瀏覽器先問，留下來字還在');
+    await p.ctx.setOffline(true);await p.locator('.dhead .dh-home').tap();await until(async()=>(await dlgOn(p))||(await p.toasts()).some(t=>/失敗|沒有/.test(t)),45000);if(await dlgOn(p))await press(p,'取消|關閉|知道');await sleep(600);
+    v=await st(p);ok(v.ed&&v.prog&&await p.evaluate(()=>JSON.stringify(state).includes('按返回鍵時打的')),'斷線存不成：留在那個議題、還在編輯，打的內容還在');
+    await p.ctx.setOffline(false);await sleep(800);await p.locator('.dhead .dh-home').tap();await until(()=>db('按返回鍵時打的'),30000);ok(await db('按返回鍵時打的')&&await until(async()=>!(await st(p)).prog),'連回來再按「上一頁」：存好、回到甘特圖');
+    ok(!p.errs.length,'手機：沒有例外'+(p.errs[0]||''));await p.ctx.close();
+    const h=await s.open({dept:'rights',sub:'lv-3',w:412,h:915,touch:true});await until(()=>h.evaluate(()=>acct.ready&&!!acct.user));
+    await h.evaluate(()=>openSettings());await sleep(700);await h.locator('#setOv [data-set="apply"]').tap();await h.waitForSelector('#setSub [data-acct-name]');await sleep(500);await h.locator('#setSub [data-acct-name]').tap();
+    ok(await h.waitForSelector('#setSub [data-acct-name] input',{timeout:3000}).then(()=>1,()=>0),'手機帳號頁：點自己的名字可以改');await h.keyboard.type('手機改的名字');await h.keyboard.press('Enter');
+    ok(await until(async()=>((await s.read('profiles/'+h.uid))||{}).displayName==='手機改的名字'),'……Enter 就存好');await h.ctx.close();
+    /* 電腦 */
+    const c=await s.open({dept:'rights',sub:'lv-2',role:'editor'});native=0;c.on('dialog',d=>{native++;d.accept().catch(()=>{})});await sleep(500);
+    await issue(c,3,'點搜尋結果前打的');await c.evaluate(()=>{const e=state.events.find(e=>!e.doneAt);return hsGo({k:'live',id:e.id})});ok(await db('點搜尋結果前打的')&&await until(()=>c.evaluate(()=>!editing&&!!lcCur())),'議題打到一半點搜尋結果：先存好再過去');
+    /* 改議題名稱（原位編輯）打到一半，連按兩下別的分頁；存不成就不換 */
+    const nmGo=async t=>{await c.evaluate(()=>setSection('progress',{instant:true}));await sleep(500);await c.evaluate(()=>progShow(activeIssues()[3].id));await sleep(700);await c.locator('#cardDetail [data-iname-go]').first().click();await c.waitForSelector('#cardDetail [data-iname]');await c.fill('#cardDetail [data-iname]',t);await c.locator('#tabbar .tab[data-tab="live"]').click();await c.evaluate(()=>document.querySelector('#tabbar .tab[data-tab="live"]').click())};
+    await nmGo('換分頁前改的議題名稱');await until(()=>c.evaluate(()=>curSec==='live'));ok(await db('換分頁前改的議題名稱')&&!(await st(c)).ed,'改議題名稱到一半換分頁：先存好');
+    await c.evaluate(()=>{const o=BoardStoreWrite.saveDept;BoardStoreWrite.saveDept=async()=>{await new Promise(r=>setTimeout(r,700));BoardStoreWrite.saveDept=o;throw Object.assign(new Error('x'),{code:'unavailable'})}});
+    await nmGo('存不進去的議題名稱');await until(()=>dlgOn(c),8000);await press(c,'取消|關閉|知道');await sleep(500);v=await st(c);ok(v.ed&&v.sec==='progress'&&v.prog&&await c.evaluate(()=>JSON.stringify(state).includes('存不進去的議題名稱')),`連按兩下、結果存不進去：留在那個議題，改的名稱還在（${JSON.stringify(v)}）`);
+    await c.evaluate(()=>{cancelEdit();setSection('live',{instant:true})});await sleep(400);
+    const dn=await c.evaluate(()=>doneItems().filter(x=>x.k==='e')[3].id);await c.evaluate(id=>lcShow('done',id),dn);await sleep(600);await c.evaluate(()=>[...document.querySelectorAll('.lc button')].find(b=>b.textContent.trim()==='編輯').click());await sleep(400);
+    await c.locator('.lc:not(.lc-ghost) [data-iffk="name"] button').first().click();await c.fill('.lc:not(.lc-ghost) .evf.open input[data-e]','回主頁前改的名稱');await c.evaluate(()=>PageFx.leave('home.html',true));await c.waitForURL('**/home.html');
+    ok((await s.read('cards/rights__'+dn)).title==='回主頁前改的名稱'&&!native,'完成的卡片改到一半回主頁：先存好才離開');ok(!c.errs.length,'電腦：沒有例外'+(c.errs[0]||''));await c.ctx.close()}};
   const run=[...ONLY].filter(k=>J[k]);
   await Promise.all(run.map(k=>J[k]().catch(e=>ok(false,`${k} 組中斷：${e.message.split('\n')[0]}`))));
   await s.close();done();
