@@ -51,9 +51,11 @@ async function pushOn(){
   }catch(e){const c=e&&e.message||"";pushErr=c==="denied"?PUSH_WHY.denied:c==="dismissed"?"":c==="signin"?PUSH_WHY.signin:"開啟失敗，稍後再試";if(pushErr)toast(pushErr)}
   finally{pushBusy=false}
 }
+/* 取消這台裝置的訂閱（App 由原生取消） */
+const pushDrop=async P=>{if(!pushApp())return P.webDrop();try{CouncilApp.pushDisable()}catch(_){}};
 async function pushOff(){
   if(pushBusy)return;pushBusy=true;pushErr="";
-  try{const P=await pushMod();await P.remove(pushDoc());if(pushApp())try{CouncilApp.pushDisable()}catch(_){}else await P.webDrop();pushDocSet("");toast("已關閉通知提醒")}
+  try{const P=await pushMod();await P.remove(pushDoc());await pushDrop(P);pushDocSet("");toast("已關閉通知提醒")}
   catch(_){toast("關閉失敗，稍後再試")}
   finally{pushBusy=false}
 }
@@ -67,7 +69,7 @@ async function pushTest(){
 /* 登出前：刪掉這台裝置那一份（登出後就沒有權限刪了），不然下一位登入前這台還會收到上一位部門的提醒 */
 async function pushForget(){
   const id=pushDoc();if(!id)return;
-  try{const P=await pushMod();await P.remove(id);if(!pushApp())await P.webDrop()}catch(_){}
+  try{const P=await pushMod();await P.remove(id);await pushDrop(P)}catch(_){}
   pushDocSet("");
 }
 /* 開過通知的裝置：登入後悄悄確認代號沒換（換了就存新的）。不要權限視窗：權限已經不是 granted 就不動 */

@@ -2,10 +2,10 @@
 /* ---------- events ---------- */
 document.addEventListener("click",async e=>{
   const t=e.target;
-  {const pg=t.closest("[data-projgo]");if(pg){location.href=`index.html?d=events&proj=${encodeURIComponent(pg.dataset.projgo)}`;return}}   /* 活動部「專案」詳情的「進入專案頁」：這個專案自己的一整頁（config.js 的 PROJ_ID） */
+  {const pg=t.closest("[data-projgo]");if(pg){if(!(await lvEndEdit()))return;location.href=`index.html?d=events&proj=${encodeURIComponent(pg.dataset.projgo)}`;return}}   /* 活動部「專案」詳情的「進入專案頁」：這個專案自己的一整頁（config.js 的 PROJ_ID） */
   const jump=t.closest("[data-jump]");
   /* 進度卡片：點甘特圖的議題列換成該議題詳情，按返回回到甘特圖 */
-  if(jump&&!t.closest("[data-marker]")){e.preventDefault();if(curSec!=="progress")setSection("progress",{instant:true});progShow(jump.dataset.jump);return}
+  if(jump&&!t.closest("[data-marker]")){e.preventDefault();if(!(await lvEndEdit()))return;if(curSec!=="progress")setSection("progress",{instant:true});progShow(jump.dataset.jump);return}
   /* 單卡編輯（render.js 的 startEdit／cancelEdit）：卡片上的「編輯」、編輯中那張的「取消｜儲存」 */
   const edb=t.closest("[data-edit]");if(edb){e.preventDefault();e.stopPropagation();await startEdit(edb.dataset.edit);return}
   if(t.closest("[data-edcancel]")){cancelEdit();return}
@@ -103,6 +103,8 @@ function evFldFocus(){fldFocus($("#evDetail .evf.open")||document.querySelector(
 function ifFldFocus(){fldFocus(document.querySelector(".evf.open[data-iffk]"))}
 /* 點別欄時，先把目前打開的那一欄存回（即時回報或進度／完成的卡片）；填錯回傳 false、停在原欄 */
 function fldCommitOpen(){const cur=document.querySelector(".evf.open");if(!cur)return true;return cur.dataset.iffk!==undefined?ifFldWrite(cur):evFldCommit(cur)}
+/* 打開的那一欄（或議題名稱）打過字、還沒存回 */
+const fldTyped=()=>[...document.querySelectorAll(".evf.open input,.evf.open textarea,#cardDetail [data-iname]")].some(x=>x.value!==x.defaultValue||x.checked!==x.defaultChecked);
 function fldFocus(box){
   if(!box)return;
   const f=box.querySelector("[data-e],.csel-btn,input[type=checkbox]");if(f){f.focus({preventScroll:true});if(f.select&&f.type!=="date")f.select()}
@@ -252,5 +254,13 @@ $("#importFile").addEventListener("change",async e=>{
   }catch(err){toast("這個檔案讀不到備份資料")}
 });
 /* 關分頁、重新整理前：編輯中有改動就提醒（原位編輯的判斷 kpDirty 在 live.js） */
-window.addEventListener("beforeunload",e=>{if((editing&&(dirty||kpDirty()))||(fsMode()&&fsIdle())){e.preventDefault();e.returnValue=""}});   /* 編輯到一半、或背景儲存還沒寫完（store.js） */
+window.addEventListener("beforeunload",e=>{if((editing&&(dirty||kpDirty()||fldTyped()))||agAsks()||(fsMode()&&fsIdle())){e.preventDefault();e.returnValue=""}});   /* 編輯到一半、會議資料的草稿還沒存過、或背景儲存還沒寫完（store.js） */
+/* 離開這一頁之前（pagefx.js 的 leave；回主頁、換部門、站內連結）：沒有要存的＝null；有就回 Promise：編輯中的先存好、會議資料沒存過的草稿（或沒存成的）先問、背景儲存等它寫完。true＝可以走 */
+function leaveWait(){
+  if(!lvMust()&&!agAsks()&&!(fsMode()&&fsIdle()))return null;
+  return (async()=>{
+    if(!(await lvEndEdit())||!(await agLeave("離開這一頁")))return false;
+    await busyRun(()=>fsIdle()||0,"儲存中…").catch(()=>{});return true;   /* 只等一次：不管成不成功就走 */
+  })();
+}
 
