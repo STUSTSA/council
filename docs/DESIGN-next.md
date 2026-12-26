@@ -1,5 +1,7 @@
 # 學生會會務系統：設計規格（DESIGN.md）
 
+> **紀錄**：2026-11 模擬頁的規格，已併進 `docs/DESIGN.md`；兩邊不一樣時以 `DESIGN.md` 為準。留著是因為程式註解裡有「DESIGN-next 第 N 節」的引用。
+
 這份規格描述的是完整模擬頁上的介面：https://claude.ai/artifact/DKPac8pGJYoGMGDapnK2Hv
 
 ## 一、整體原則

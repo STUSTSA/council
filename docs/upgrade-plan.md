@@ -1,5 +1,7 @@
 # STUSTSA 工作看板改版：階段 00 盤點與升級計畫
 
+> **紀錄**：改版的盤點與階段計畫（2026-11），各階段都已完成。現況看 `docs/交接說明.md`。
+
 - 產出日期：2026-11-11。盤點對象：`main` 的 `701c155`（分支 `claude/determined-ramanujan-31rrm8` 開出時與 main 相同）。
 - 依據：repo 實際程式碼與 Git 紀錄、`CLAUDE.md`、`docs/交接說明.md`、`docs/DESIGN.md`、`stustsa-change-spec/CHANGE_SCOPE.md` 與 `stages/00`～`09`。
 - 本階段只有分析與規劃：沒有改資料檔、沒有部署、沒有合併 main、沒有開始 01A。

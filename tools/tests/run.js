@@ -4,7 +4,7 @@
    node tools/tests/run.js lw1 who1             指定幾支
    node tools/tests/run.js --for core/js/week.js,core/js/live.js   指定程式檔，找相關的測試
    node tools/tests/run.js --all                不用模擬器的全部；--emu 連要模擬器的一起（沒有現成的模擬器就自己開）
-   選項：--jobs 3（同時幾支）、--timeout 300（秒）、--list（只列不跑）、--keep（留著暫存網站）
+   選項：--jobs 3（同時幾支）、--timeout 900（秒；kp2、agdate1 要五到九分鐘）、--list（只列不跑）、--keep（留著暫存網站）
    做的事：repo 複製到系統暫存資料夾、網站上的 data.json 換成 data_test.json、開靜態伺服器（自己挑埠）、把測試裡寫死的 8300 換成那個埠、
    Firebase SDK 改讀 backend/node_modules（連不到 gstatic 也能跑）、要模擬器的每支換自己的 demo- 專案（才能同時跑）、
    跑完跟 known.json（已知舊有失敗：{"ag2":"原因"}）比對。結束碼：有「新的失敗」或有測試沒跑到才是 1。
@@ -12,7 +12,7 @@
 const {spawn,execFileSync}=require('child_process'),fs=require('fs'),path=require('path'),os=require('os'),http=require('http');
 const ROOT=path.resolve(__dirname,'../..'),T=path.join(ROOT,'tools/tests');
 const a=process.argv.slice(2),opt=(k,d)=>{const i=a.indexOf('--'+k);if(i<0)return d;const v=a[i+1];a.splice(i,2);return v},flag=k=>{const i=a.indexOf('--'+k);if(i<0)return false;a.splice(i,1);return true};
-const JOBS=+opt('jobs',3),TO=+opt('timeout',300)*1000,FOR=opt('for',''),ALL=flag('all'),EMU=flag('emu'),LIST=flag('list'),KEEP=flag('keep');
+const JOBS=+opt('jobs',3),TO=+opt('timeout',900)*1000,FOR=opt('for',''),ALL=flag('all'),EMU=flag('emu'),LIST=flag('list'),KEEP=flag('keep');
 if(!(JOBS>0)||!(TO>0)){console.error('--jobs、--timeout 後面要接數字');process.exit(2)}
 const LIB=new Set(['common','emu','fakenet','lagproxy','ctr1-scenes','run']);
 const proj=n=>'demo-t-'+n.replace(/[^a-z0-9]/g,'');

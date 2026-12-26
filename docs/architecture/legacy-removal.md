@@ -1,5 +1,7 @@
 # 切換完成後要拆除的舊機制清單（02D 工作清單 D6）
 
+> 行號以 2026-11-15 的 `ffe4273` 為準，之後改過很多，**行號與部分檔名已對不上**；要拆之前用第 0 節的指令重新查一次。
+
 - 基準：分支 `claude/phase-02d`，D1～D5 完成後的 HEAD `ffe4273`（2026-11-15；之後的 commit 只改文件）。原本寫在 `3bb4b9d` 上，D7 前依 `git diff -U0 3bb4b9d ffe4273` 逐行換算、並用第 0 節的指令重查過；拆除前仍請用 `git grep -n ... HEAD` 再查一次。
 - 這份只列清單，**沒有改 repo 任何檔案**。資料檔（`data.json`、`data-*.json`）只讀過欄位名稱，沒有讀出任何值。
 - 前提：10 個部門（含水果部）在 `dept/config.js` 都是 `source: "firestore"`，而且 github-token-retirement.md 第三段 C1～C4 成立、權杖已由使用者作廢。
