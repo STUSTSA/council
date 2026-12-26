@@ -5,8 +5,9 @@
    丁 帳號與設定：帳號頁先畫、成員頁連續審核、紀錄連點、離線登出、程式第一次沒載到會自己再試、會長室收藏重讀失敗
    戊 半夜快 12 點新增時間
    己 打到一半離開：議題（上一頁、換分頁、搜尋、返回鍵、斷線）、已完成的卡片回主頁都先存好；手機帳號頁點名字改名
+   庚 存不成時的離開：即時回報卡片換分頁、回主頁都回到那張、頁面不空白；進入專案頁先等存好；「先關掉」後再按有反應；會議資料馬上按儲存不再問、沒斷線的失敗自己再存
    執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/steady1.js"（單跑幾組：STEADY1=甲乙） */
-const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=process.env.STEADY1||'甲乙丙丁戊己';
+const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=process.env.STEADY1||'甲乙丙丁戊己庚';
 const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
 (async()=>{
   const s=await E.start(),TS=s.TS,at=x=>TS.fromMillis(Date.parse(x+'T00:00:00+08:00'));
@@ -203,7 +204,37 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
     await c.evaluate(()=>{cancelEdit();setSection('live',{instant:true})});await sleep(400);
     const dn=await c.evaluate(()=>doneItems().filter(x=>x.k==='e')[3].id);await c.evaluate(id=>lcShow('done',id),dn);await sleep(600);await c.evaluate(()=>[...document.querySelectorAll('.lc button')].find(b=>b.textContent.trim()==='編輯').click());await sleep(400);
     await c.locator('.lc:not(.lc-ghost) [data-iffk="name"] button').first().click();await c.fill('.lc:not(.lc-ghost) .evf.open input[data-e]','回主頁前改的名稱');await c.evaluate(()=>PageFx.leave('home.html',true));await c.waitForURL('**/home.html');
-    ok((await s.read('cards/rights__'+dn)).title==='回主頁前改的名稱'&&!native,'完成的卡片改到一半回主頁：先存好才離開');ok(!c.errs.length,'電腦：沒有例外'+(c.errs[0]||''));await c.ctx.close()}};
+    ok((await s.read('cards/rights__'+dn)).title==='回主頁前改的名稱'&&!native,'完成的卡片改到一半回主頁：先存好才離開');ok(!c.errs.length,'電腦：沒有例外'+(c.errs[0]||''));await c.ctx.close()},
+
+  庚:async()=>{
+    const db=async(t,d='rights')=>{let r=false;await s.admin(async f=>{for(const c of ['cards','issues'])for(const x of (await f.collection(c).where('deptId','==',d).get()).docs)if(JSON.stringify(x.data()).includes(t))r=true});return r};
+    const fail=(p,k,ms=500)=>p.evaluate(async([k,ms])=>{const W=await storeWriteGet(),o=W[k];W[k]=async()=>{await new Promise(r=>setTimeout(r,ms));W[k]=o;throw Object.assign(new Error('x'),{code:'unavailable'})}},[k,ms]);
+    const slow=(p,ms)=>p.evaluate(async ms=>{const W=await storeWriteGet(),o=W.saveDept;W.saveDept=async(...a)=>{await new Promise(r=>setTimeout(r,ms));W.saveDept=o;return o(...a)}},ms);
+    const p=await s.open({dept:'rights',sub:'kg-1',role:'editor',w:1440,h:900});let native=0;p.on('dialog',d=>{native++;d.dismiss().catch(()=>{})});await sleep(2600);
+    const id=await p.evaluate(()=>state.events.find(e=>!e.doneAt).id),seen=()=>p.evaluate(()=>({sec:curSec,ed:editing,o:getComputedStyle(document.body).opacity}));
+    const type=async t=>{await p.evaluate(id=>lcCur()||lcShow('live',id),id);await sleep(500);if(!await p.evaluate(()=>editing))await p.locator('.lc:not(.lc-ghost) [data-kpgo]').first().click();await p.waitForFunction(()=>editing&&kp);await p.keyboard.press('End');await p.keyboard.type(t,{delay:5})};
+    /* 換分頁：不等存檔；沒存成就回到那張 */
+    await type('換分頁時沒存成');await fail(p,'saveDept',900);await p.locator('#tabbar .tab[data-tab="progress"]').click();await sleep(400);ok((await seen()).sec==='progress','卡片改到一半換分頁：馬上換，不等存檔');
+    await until(async()=>(await seen()).sec==='live');await sleep(400);let v=await seen();ok(v.sec==='live'&&v.ed&&(await p.toasts()).some(t=>/儲存失敗/.test(t))&&await p.evaluate(()=>/換分頁時沒存成/.test(JSON.stringify(state))),`……沒存成：說一聲、回到那張卡片，字還在（${JSON.stringify(v)}）`);
+    /* 回主頁：沒存成就留下來，頁面不空白；存得成就離開 */
+    await fail(p,'saveDept');await p.locator('.dhead .dh-home').click();await sleep(1800);v=await seen();ok(/index/.test(p.url())&&v.ed&&v.o==='1'&&!native,`沒存成時按首頁：留在那張卡片、頁面沒有變空白、瀏覽器沒有問（${JSON.stringify(v)}）`);
+    /* 按過「先關掉」、還在存：再按一次看得到還在等 */
+    await slow(p,2500);await p.locator('.dhead .dh-home').click();await sleep(300);await p.evaluate(()=>document.querySelector('#busy .busy-x').click());const off=await p.evaluate(()=>document.querySelector('#busy').classList.contains('on'));await p.locator('.dhead .dh-home').click();
+    ok(!off&&await p.evaluate(()=>document.querySelector('#busy').classList.contains('on')),'很慢時按「先關掉」再按首頁：「儲存中…」再出現');await until(()=>/home/.test(p.url()));ok(/home/.test(p.url())&&!native&&await db('換分頁時沒存成'),'……存好就離開');
+    /* 瀏覽器問要不要離開、選留下來：頁面還原 */
+    await p.goto(`${s.BASE}/index.html?d=rights`);await p.mine();await sleep(2600);await slow(p,2500);await type('留下來');await p.evaluate(()=>{kpCommit();PageFx.leave('home.html',true,true)});await until(()=>native>0);await sleep(900);v=await seen();ok(native===1&&v.o==='1','瀏覽器問要不要離開、選留下來：頁面還看得到');await until(()=>db('留下來'));ok(!p.errs.length,'部門頁：沒有例外'+(p.errs[0]||''));await p.ctx.close();
+    /* 活動部：改專案名稱到一半按「進入專案頁」 */
+    const e=await s.open({dept:'events',sub:'kg-2',role:'admin',w:1440,h:900});native=0;e.on('dialog',d=>{native++;d.dismiss().catch(()=>{})});await sleep(2600);
+    await e.evaluate(()=>setSection('progress',{instant:true}));await sleep(500);await e.locator('#addIssue').click();await e.waitForSelector('#cardDetail [data-iname]');await sleep(500);await e.fill('#cardDetail [data-iname]','新專案庚');await e.keyboard.press('Enter');await until(()=>db('新專案庚','events'));await until(()=>e.evaluate(()=>!fsRun&&!fsNext&&!editing));await sleep(400);
+    await e.locator('#cardDetail [data-iname-go]').first().click();await e.waitForSelector('#cardDetail [data-iname]');await e.fill('#cardDetail [data-iname]','改名庚');await slow(e,600);await e.locator('#cardDetail [data-projgo]').first().click();await until(()=>/proj=/.test(e.url())||native>0);
+    ok(/proj=/.test(e.url())&&!native&&await db('改名庚','events'),'改專案名稱到一半按「進入專案頁」：存好再進去，瀏覽器沒有問');await e.ctx.close();
+    /* 會議資料 */
+    const g=await s.open({dept:'secretariat',sub:'kg-3',role:'editor',w:1440,h:900});await sleep(2600);await g.evaluate(()=>setSection('agenda',{instant:true}));await g.waitForFunction(()=>MT.depts.size&&!MT.loading);await sleep(300);await g.evaluate(()=>openAgenda('agenda'));await sleep(900);
+    const T=await g.evaluate(()=>AG.doc.date),has=async t=>JSON.stringify(await s.read('meetingMinutes/'+T)||{}).includes(t),ag=async t=>{await g.click('#agTx');await g.keyboard.press('Control+End');await g.keyboard.type(t,{delay:4})};
+    await ag('庚先存');await g.locator('#agGo').click();await until(()=>has('庚先存'));await until(()=>g.evaluate(()=>!AG.busy));await sleep(500);await ag('馬上按');await g.locator('#agGo').click();await until(()=>has('馬上按'));await until(()=>g.evaluate(()=>!AG.busy));
+    ok(!await g.evaluate(()=>agAsks()),'會議資料打完馬上按「儲存」：存好就不再問');
+    await fail(g,'saveAgenda',100);await ag('訊號差');await sleep(1500);ok(!await has('訊號差')&&/還沒存成/.test(await g.textContent('#agSt')),'沒有斷線、但沒存成：狀態列照實寫');ok(await until(()=>has('訊號差'),9000)&&await until(()=>g.evaluate(()=>!AG.mod)),'……過幾秒自己再存');
+    ok(!g.errs.length,'會議資料：沒有例外'+(g.errs[0]||''));await g.ctx.close()}};
   const run=[...ONLY].filter(k=>J[k]);
   await Promise.all(run.map(k=>J[k]().catch(e=>ok(false,`${k} 組中斷：${e.message.split('\n')[0]}`))));
   await s.close();done();

@@ -109,8 +109,9 @@ const PageFx=(()=>{
   let asking=false;
   function leave(href,back=false,waited=false){
     const go=()=>{if(typeof href==="function")href();else location.href=href};
+    if(asking){if(typeof busyBack==="function")busyBack();return}   /* 上一次按的還在等存好 */
     const wait=!waited&&typeof leaveWait==="function"&&leaveWait();   /* 部門頁還有沒存好的（編輯到一半、會議資料的草稿、背景儲存）：先存好或先問（events.js），留下來就不走 */
-    if(wait){if(!asking){asking=true;wait.catch(()=>true).then(ok=>{asking=false;if(ok)leave(href,back,true)})}return}
+    if(wait){asking=true;wait.catch(()=>true).then(ok=>{asking=false;if(ok)leave(href,back,true)});return}
     if(RM()){go();return}
     const my=++tok;owner.set(document.body,my);run(document.body,"out",my,FADE_IN,back).then(()=>{if(owner.get(document.body)===my)go()});
   }
