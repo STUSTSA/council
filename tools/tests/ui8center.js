@@ -126,7 +126,7 @@ const CALC=async(calc,a,b,c3,cands,dpr)=>calc.evaluate(async([a,b,c3,cands,dpr])
       await p.goto(U+'home.html');await W(4200);
       await measure(p,'主頁',tag);
       if(await tap(p,'.hm-lkadd')){await W(900);await measure(p,'主頁連結編輯',tag);await p.keyboard.press('Escape');await W(700)}
-      if(await tap(p,'#hmPub')){await W(1400);await measure(p,'全會行事曆層',tag);await tap(p,'.hm-ly-x');await W(1000)}
+      if(await tap(p,'#hmCalBtn')){await W(1400);await measure(p,'日曆層（登入前）',tag);await tap(p,'.hm-ly-x');await W(1000)}
       if(await tap(p,'#hmSet')){await W(1400);await measure(p,'設定層',tag);await tap(p,'.hm-ly-x');await W(900)}
       ok(!p.errs.length,`${tag} 主頁沒有錯誤 ${p.errs.join('｜')}`);await p.context().close()}
     /* ---- 部門 ---- */
@@ -140,11 +140,10 @@ const CALC=async(calc,a,b,c3,cands,dpr)=>calc.evaluate(async([a,b,c3,cands,dpr])
       await p.keyboard.press('Escape');await W(900);
       await p.evaluate(()=>{const b=document.querySelector('#evDetail [data-lcback]');b&&b.click()});await W(1000);
       if(await tap(p,'#notiBtn')){await W(1500);await measure(p,'通知頁',tag);await p.keyboard.press('Escape');await W(1100)}
-      /* 2026-12-13：今日／明日與行事曆是工具列的「行事曆」分頁 */
-      if(await tap(p,'#tabbar .tab[data-tab="cal"]')){await W(1500);await measure(p,'行事曆分頁',tag);
-        await p.evaluate(()=>{const s=document.querySelector('#calPage .cal-mon');s&&s.scrollIntoView({block:'center'})});await W(500);await measure(p,'行事曆分頁月曆',tag);
-        await p.evaluate(()=>scrollTo(0,0));await W(400);
-        if(await tap(p,'#calPage .nd-card.today')){await W(1500);await measure(p,'今日層',tag);await p.keyboard.press('Escape');await W(1100)}
+      /* 「未來一週」分頁（2026-12-25）：放一件明天的事，收起、展開各量一次 */
+      await p.evaluate(()=>{state.events.find(e=>!e.doneAt).times=[{id:'ctrT',label:'未來一週',start:addDays(today(),1)+'T10:00',end:'',place:'會議室'}];render()});
+      if(await tap(p,'#tabbar .tab[data-tab="cal"]')){await W(1500);await measure(p,'未來一週',tag);
+        if(await tap(p,'#calPage .nx-h')){await W(900);await measure(p,'未來一週展開',tag)}
         await tap(p,'#tabbar .tab[data-tab="live"]');await W(1100)}
       if(await tap(p,'#setBtn')){await W(1300);await measure(p,'設定',tag);
         if(w<700&&await tap(p,'#setOv [data-set="tags"],#setOv [data-set]')){await W(1200);await measure(p,'設定子頁',tag);await tap(p,'.dh-home');await W(900)}

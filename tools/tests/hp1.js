@@ -1,7 +1,7 @@
 /* hp1：主頁「部門／專案」切換與活動專案卡片（2026-11-24）。固定 8300 埠；活動部的資料用 route 模擬，不連 GitHub、不連 Firebase。
    1. 上排有切換；切到專案：桌面一排色塊、手機卡片堆，分三區：進行中（照開始日期排、沒日期的排最後、小標有倒數）、已結案（字淡一階）、最後一張「管理專案」（到活動部的「專案」分頁）；名稱照字面顯示（跳脫）
    2. 連結到這個專案自己的專案頁（index.html?d=events&proj=ID，見 hp2.js）；切回部門：部門數量與原本的焦點都還在
-   3. 活動部在新資料庫：用替身模組讀 issues（帶 open），沒登入也讀
+   3. 活動部在新資料庫：用替身模組讀 issues，沒登入也讀
    4. 沒有專案：只有「管理專案」一張；讀不到：顯示一行說明，方向鍵不出錯
    5. 專案的自訂圖示（議題的 icon）：認得的名稱才顯示
    失敗會印 FAIL 並以非 0 結束。node hp1.js shot 另存截圖 */
@@ -39,10 +39,10 @@ const ISS=[{id:'i3',title:'沒日期的專案',start:'',end:'',tags:['籌備'],c
     ok(await p.evaluate(([c,n])=>document.querySelectorAll(c).length===n&&!!document.querySelector(c+' .hm-lg'),[card,n0.n]),`${nm}：切回部門，部門卡片都在`);
     ok(!p.errs.length,`${nm}：沒有錯誤（${p.errs.join('｜')}）`);await p.context().close()}
   {const p=await mk(1366,768,false,ISS);
-    const r=await p.evaluate(async I=>{BOARD_DEPTS.find(d=>d.id==='events').source='firestore';window.__o=[];storeFsMod=Promise.resolve({issuesOf:async(cfg,d,o)=>{__o.push([d,!!(o&&o.open)]);return I.map(i=>({...i,id:'events__'+i.id}))}});
+    const r=await p.evaluate(async I=>{BOARD_DEPTS.find(d=>d.id==='events').source='firestore';window.__o=[];storeFsMod=Promise.resolve({issuesOf:async(cfg,d)=>{__o.push(d);return I.map(i=>({...i,id:'events__'+i.id}))}});
       document.querySelector('#hmSeg [data-k="proj"]').click();await new Promise(r=>setTimeout(r,1500));return {o:JSON.stringify(__o),n:document.querySelectorAll('.hm-tile').length,h:document.querySelector('.hm-tile').getAttribute('href')}},ISS);
     ok(r.h==='index.html?d=events&proj=i1',`新資料庫：文件 ID 的「events__」去掉，連結是看板認得的專案 ID（${r.h}）`);
-    ok(r.o==='[["events",true]]'&&r.n===5,`新資料庫：讀活動部的 issues（帶 open，${r.o}），${r.n} 張`);await p.context().close()}
+    ok(r.o==='["events"]'&&r.n===5,`新資料庫：沒登入也讀活動部的 issues（${r.o}），${r.n} 張`);await p.context().close()}
   for(const [iss,txt] of [[[],undefined],[null,'讀不到專案，稍後再試']]){
     const p=await mk(1366,768,false,iss);await p.click('#hmSeg [data-k="proj"]');await p.waitForTimeout(1500);await p.keyboard.press('ArrowRight');await p.waitForTimeout(300);
     const t=await p.evaluate(()=>(document.querySelector('.hm-none')||{}).textContent);const one=await p.evaluate(()=>[...document.querySelectorAll('.hm-tile .hm-nm')].map(x=>x.textContent).join());

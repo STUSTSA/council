@@ -85,7 +85,7 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(v)pass
   const addLk=async(p,u,n='')=>{await p.fill('#hmLkU',u);await p.fill('#hmLkN',n);await p.press('#hmLkU','Enter');await p.waitForTimeout(150)};
   {const p=await mk(1300,800,{links:[]});await p.goto(U+'home.html');await p.waitForTimeout(3600);
     let d=await dock(p);
-    ok(d.add&&!d.ed&&!d.links.length&&!d.form,'沒有連結：下排只有全會行事曆、細線、「+」');
+    ok(d.add&&!d.ed&&!d.links.length&&!d.form,'沒有連結：下排只有「+」');
     await p.evaluate(()=>{window.__kp=new Set()});
     await p.click('.hm-dk-in>.hm-lkadd');await p.waitForTimeout(120);
     const bg=await p.evaluate(()=>[...document.querySelectorAll('.hm-dk-bg>span')].map(s=>s.getAnimations().map(a=>a.effect.getKeyframes()[0].transform).join()));
@@ -123,7 +123,9 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(v)pass
     await p.focus('#hmLkU');await p.evaluate(()=>document.getElementById('hmLkU').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',isComposing:true,bubbles:true,cancelable:true})));await p.waitForTimeout(150);d=await dock(p);
     ok(d.ed&&d.form,'選字中按 Esc：不結束編輯');
     await p.keyboard.press('Escape');await p.waitForTimeout(150);d=await dock(p);
-    ok(!d.ed&&d.add&&!d.form&&d.links.every(l=>!l.x),'Esc＝結束編輯（「+」回來、× 收掉）');
+    ok(d.ed&&await p.evaluate(()=>!document.querySelector('#hmIcoPick.on')),'剛加的連結圖示選單開著：第一下 Esc 收起選單、還在編輯（#248）');
+    await p.keyboard.press('Escape');await p.waitForTimeout(150);d=await dock(p);
+    ok(!d.ed&&d.add&&!d.form&&d.links.every(l=>!l.x),'再按 Esc＝結束編輯（「+」回來、× 收掉）');
     await p.click('.hm-dk-in>.hm-lkadd');await p.waitForTimeout(100);await p.mouse.click(650,40);await p.waitForTimeout(150);d=await dock(p);
     ok(!d.ed&&p.url().endsWith('home.html'),'點下排以外＝結束編輯');
     await p.click('.hm-dk-in>.hm-lkadd');await p.waitForTimeout(100);await p.fill('#hmLkU','drop.example');await p.click('.hm-lkb');await p.waitForTimeout(150);d=await dock(p);
@@ -161,7 +163,7 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(v)pass
       await add('https://third.example/','第三');
       await p.click('.hm-dk-in>.hm-lk[data-nm="這頁"] .hm-lkx');await p.waitForTimeout(600);s2=await st(p);d=await dock(p);
       ok(!s2.some(x=>x.n==='這頁'||x.n==='別頁')&&s2.some(x=>x.n==='第三')&&!d.links.some(l=>l.lbl==='別頁')&&d.links.some(l=>l.lbl==='第三'),`編輯中別的分頁刪一個、加一個，這一頁再刪：照最新的清單刪（存的 ${s2.map(x=>x.n||'·').join('、')}）`);
-      await p.keyboard.press('Escape');await p.waitForTimeout(300);
+      await p.keyboard.press('Escape');await p.keyboard.press('Escape');await p.waitForTimeout(300);
       await p.evaluate(()=>{const a=JSON.parse(localStorage.getItem('stustsa-links')).filter(x=>x.n!=='第三');localStorage.setItem('stustsa-links',JSON.stringify(a));dispatchEvent(new StorageEvent('storage',{key:'stustsa-links'}))});
       await p.waitForTimeout(200);d=await dock(p);
       ok(!d.links.some(l=>l.lbl==='第三')&&d.links.length===(await st(p)).length,'沒在編輯時收到別的分頁的修改：畫面跟著換')}
@@ -192,7 +194,7 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(v)pass
     await p.click('.hm-dk-in>.hm-lkadd');await p.waitForTimeout(100);await addLk(p,'last.example','第十二');await p.waitForTimeout(500);
     let d=await dock(p);
     ok(d.links.length===12&&!d.form&&d.back&&d.ed,'加到 12 個：輸入框收掉、只剩返回鍵（還能按 × 移除）');
-    await p.keyboard.press('Escape');await p.waitForTimeout(300);d=await dock(p);
+    await p.keyboard.press('Escape');await p.keyboard.press('Escape');await p.waitForTimeout(300);d=await dock(p);
     ok(!d.add&&d.links.length===12,'滿 12 個：「+」不出現');
     /* 下排放不下（可以橫捲）時，滾輪在下排上不換部門焦點、不擋下排自己捲 */
     await p.setViewportSize({width:700,height:800});await p.waitForTimeout(400);

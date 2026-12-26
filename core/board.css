@@ -56,7 +56,7 @@ dialog label{font-size:12.5px;color:var(--muted);display:grid;gap:4px}
 .num{font-family:"DM Sans","Noto Sans TC",sans-serif;font-weight:400;letter-spacing:.02em}
 /* ===== 區塊標題（DESIGN-next 第四節；ui-09 全站統一） =====
    英文小標在上（DM Sans 10.5px、字距 .22em、次要色），下面是標題（700、加字距）；不畫細線、箭頭。英文寫在 data-en，用 ::before 畫（標題元素的文字不變）。
-   用在：各區的標題（.panel-head 裡的 h2：即時回報、進度、會長室與秘書處的面板；每週報告的 .wr-h）、通知頁（逾期、行事曆）、
+   用在：各區的標題（.panel-head 裡的 h2：即時回報、進度、會長室與秘書處的面板；每週報告的 .wr-h）、未來一週、通知頁（逾期）、
    設定的面板標題（合併頁、帳號面板、面板裡的表單、編輯紀錄；dialog.js 的 panelHead）、工作報告預覽。
    標題後面的數字膠囊（.count）跟標題同一行 */
 .sec-h{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:3px;margin:0;padding:0;min-width:0;font-size:clamp(20px,2.2vw,24px);font-weight:700;letter-spacing:.08em;line-height:1.2;overflow-wrap:anywhere}
@@ -73,14 +73,14 @@ body.log-open{overflow:hidden}
   button:hover{transform:none!important}
 }
 /* 被指到放大、按下縮回。自己有指到／按壓樣子的按鈕在這裡用 :not(:where()) 排除（權重不變，不用在各元件再蓋回去）：
-   今日／明日卡片（notify.js 的 ndPress 做按壓、指到只換底色）、海報月曆的日期（指到＝淡圓、按下 .pc-d:active）、月份選單的月份（指到只換底色）、
+   日曆的一筆時間、日期標題、課表鈕（整欄寬、放大會超出會捲動的欄；指到只換明暗）、海報月曆的日期（指到＝淡圓、按下 .pc-d:active）、未來一週的卡片標題（整張卡片的標題條，放大會蓋到別張）、
    每週報告的一行與卡片裡的那一條（.wr-l、.lc-wkb：整列寬的文字，指到只換底色）、
    會議資料左欄的部門列與標籤小框的選項（.ag-dp：整列寬的清單，指到只換底色；放大會超出會捲動的欄、被邊緣切出直線）、
    學期資料的一項（.trm-b：指到只換底色） */
 @media (hover:hover){
-  button:not(:where(.nd-card,.pc-d,.wr-l,.lc-wkb,.cal-pop button,.ag-dp,.trm-b)):hover{transform:scale(1.05)}
+  button:not(:where(.cy-it,.cy-dh,.cy-wkb,.cy-go,.pc-d,.nx-h,.wr-l,.lc-wkb,.ag-dp,.trm-b)):hover{transform:scale(1.05)}
 }
-button:not(:where(.nd-card,.wr-l,.lc-wkb,.trm-b)):active{transform:scale(.96)}
+button:not(:where(.nx-h,.wr-l,.lc-wkb,.trm-b)):active{transform:scale(.96)}
 button.ghost{border-color:var(--muted)}
 @media (max-width:640px){
   h1{font-size:24px;letter-spacing:.04em}
@@ -182,10 +182,10 @@ body:not(.authed) :is(.card-edit-btn,.auth-only),body.edit :is(.card-edit-btn,.a
 .dh-btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .dh-btn[hidden]{display:none}
 /* 設定開著時（設定層 z-index 38、手機子頁 39，從標題列下緣開始蓋）：標題列疊在設定層上面，柔光主題圓鈕往下畫的陰影、聚焦框不被設定層的底色蓋掉（ui-10 C）。
-   標題列跟設定層不重疊，其他主題畫面不變；只在設定開著時抬高（今日層 .td-ov 也是 39、要蓋過標題列） */
+   標題列跟設定層不重疊，其他主題畫面不變；只在設定開著時抬高 */
 body.set-open :is(.dtop,.dsrow){position:static}   /* 設定開著時頁面鎖在最上面：固定區改回一般排版，才不會把標題列框成自己的層、蓋不過設定層 */
 body.set-open .dhead{position:relative;z-index:40}
-.dh-eye.on,.noti-btn[aria-pressed="true"]{background:var(--ink);color:var(--blk)}   /* 唯讀檢視中、在通知與行事曆那一頁：實心 */
+.dh-eye.on,.noti-btn[aria-pressed="true"]{background:var(--ink);color:var(--blk)}   /* 唯讀檢視中、在通知那一頁：實心 */
 .dh-logo{flex:none;display:block;width:46px;height:46px;margin-left:2px;pointer-events:none}
 .dh-logo svg{display:block;width:100%;height:100%;overflow:visible}
 .dh-logo.dh-pji{padding:7px;color:var(--ink)}   /* 專案頁：專案自己的線條圖示（views.js 的 projLogo），不是活動部標誌 */
@@ -530,6 +530,9 @@ button.te-pl.plus{min-width:70px;justify-content:center;font-size:18px}
 .ts-f{display:inline-flex}
 .ts-f.bad .te-pl{box-shadow:0 0 0 1.5px var(--red)}   /* 存回時日期不合（結束早於開始、沒填完成日期）：events.js 的 fldApply */
 .ts-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}   /* 對話框裡的日期欄（dialog.js 的 fieldHTML） */
+.ts-to{font-style:normal;color:var(--muted)}   /* 一列好幾顆膠囊中間的「–」（dialog.js 的 when） */
+.ts-ck{display:flex;gap:20px;padding-top:10px}
+form.allday .ts-f[data-tsk="time"],form:not(.multi) .ts-ed,form.allday:not(.multi) .ts-to{display:none}   /* 「整天」只留日期、沒勾「好幾天」不放結束日期（cal.js 的 whenBind） */
 .te-plc{width:min(20em,100%);height:36px;padding:0 16px;border:1.5px dashed var(--acc2);border-radius:999px;background:transparent}
 .te-plc:focus{outline:none;border-style:solid}
 .te-chip{height:36px;min-height:36px;padding:0 16px;border:0;border-radius:999px;background:var(--blk2);color:var(--muted);font-size:13.5px}
@@ -722,7 +725,6 @@ body:not(.searching) .wrap:has(.sgroup.cur :is(#liveMD.wk,#liveMD.split)) .dsrow
 .sgroup.fav-v :is(#mpPanel,#docsPanel,#grantPanel){display:none}
 .lv-l>:is(#docsPanel,#grantPanel){margin-top:16px}
 #progPanel.fav-v :is(#addIssue,#ganttEdBtn,.range){display:none}
-#calPage .calp-l>#bkPanel{margin:16px 0 0}
 @media (min-width:1000px){
   #docsPanel:not(.sec-edit){display:flex;align-items:center;gap:8px 16px}   /* 一排就好，不要兩層 */
   #docsPanel[hidden]{display:none}
@@ -821,22 +823,6 @@ a.doc-pill:active{scale:.96}
 .grant-st .grant-off{color:var(--red);font-weight:500}
 .meet-edit>.grant-st{margin:0 0 12px;font-size:13px}
 .meet-edit{margin-top:var(--gap,16px)}
-
-/* ===== 會長預約（會長室分頁的 #bkPanel，booking.js；06） =====
-   一張卡片三段：待審申請、已核准的預約、開放時段。每段小標題＋件數，下面每筆一個圓角色塊（跟追蹤、即時回報同一種；左邊時間與申請人、右邊按鈕），塊與塊之間留空隙、不畫細線。
-   按鈕沿用 .icon（次要）與 .primary（核准）；處理中按鈕停用（disabled 的外觀沿用全站）。沒有深色／手機專用規則：顏色全用變數，列在窄螢幕自動換行 */
-.bk-panel[hidden]{display:none}
-.bk-st{margin:0 0 12px;font-size:12.5px;line-height:1.6}
-.bk-h{display:flex;align-items:baseline;gap:8px;margin:18px 0 6px;font-size:13.5px;font-weight:600;letter-spacing:.06em}
-.bk-h:first-of-type{margin-top:0}
-.bk-h .num{font-size:12px;font-weight:400;color:var(--muted)}
-.bk-none{margin:0 0 4px;font-size:12.5px}
-.bk-row{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin-top:8px;padding:12px 14px;border-radius:var(--r-lg);background:var(--blk2)}
-.bk-t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 200px}
-.bk-t b{font-size:14px;font-weight:600;letter-spacing:.03em}
-.bk-t .sub{overflow-wrap:anywhere}
-.bk-b{display:flex;gap:8px;flex:none}
-.bk-foot{margin-top:12px}
 
 /* ===== 點名（秘書處會議分頁的 #attPanel，attendance.js；07。2026-12-06 重排） =====
    標題列只有一顆「管理」。點名頁：上面一塊（.at-top：大數字出席／應到、請假缺席、一條進度條 .at-prog、還沒點任何人時一行提示）→ 一個部門一段（.at-g）、每人一顆按鈕（.at-grid／.at-m）→「其餘 N 人都出席」「匯出 PDF」（.at-foot／.at-go）。
@@ -1338,6 +1324,8 @@ fieldset.multi legend{padding:0;margin-bottom:6px;font-size:13px;color:var(--mut
 .chip{position:relative;display:inline-flex;cursor:pointer}
 .chip input{position:absolute;opacity:0;pointer-events:none}
 .chip span{display:inline-flex;align-items:center;min-height:30px;padding:3px 14px 4px;border:1px solid transparent;background:var(--blk2);border-radius:999px;font-size:13px;transition:background-color .2s,color .2s}
+.fld>.chips{color:var(--ink)}
+.fld>.chips .chip span{min-height:38px;padding:4px 18px 5px;font-size:15px}   /* 欄位卡裡只能選一個的膠囊（dialog.js 的 pick）：跟時間膠囊一樣高 */
 .chip input:checked+span{background:var(--pri);color:var(--pri-ink)}
 .chip input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
 /* 關閉時的分身（dialog.js）：外觀照上面的 dialog，整組往下淡出 */
@@ -1602,7 +1590,7 @@ body:has(#wkBar:not([hidden])) .toast{--up:72px}   /* 底部有每週報告那�
 }
 
 /* ===== 主頁（home.html，core/js/home.js；DESIGN-next 第六節「主頁」） =====
-   只有：左上橫式學生會標誌（.hm-me）、時間（.hm-clock）、設定鈕（.hm-round）、部門色塊、下排（.hm-dock）。整頁不捲動，色塊列自己橫捲。
+   只有：左上橫式學生會標誌（.hm-me）、時間（.hm-clock）、右上角的日曆與設定（.hm-acts）、部門色塊、下排（.hm-dock）。整頁不捲動，色塊列自己橫捲。
    桌面：一排橫向色塊（.hm-rail），焦點那張放大 1.13、其他半透明，整列共用一個焦點框（.hm-ring，只用 transform 滑過去）。
    色塊＝平面 --blk（柔光主題帶 --blk-sh）；英文小標、部門名、標誌（.hm-lg，board.css「部門標誌」段）、進行中的張數（.hm-n，大數字 DM Sans 300） */
 .hm{--hm-pl:max(clamp(16px,4vw,56px),var(--sa-left));--hm-pr:max(clamp(16px,4vw,56px),var(--sa-right));   /* 左右內距（下排要用來算回整個畫面寬） */
@@ -1619,6 +1607,11 @@ body:has(#wkBar:not([hidden])) .toast{--up:72px}   /* 底部有每週報告那�
 .hm-clock{font-size:28px;font-weight:300;letter-spacing:.02em;line-height:1}
 .hm-round{display:grid;place-items:center;flex:none;width:52px;height:52px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--blk);box-shadow:var(--blk-sh);color:var(--ink)}
 .hm-round .ico{width:22px;height:22px}
+/* 右上角：日曆（主要動作色的膠囊，手機只留圖示）、設定；.hm-cn＝等我回覆的邀約數 */
+.hm-acts{display:flex;align-items:center;gap:10px}
+.hm-cb{position:relative;display:flex;align-items:center;gap:9px;width:auto;padding:0 22px 0 18px;border-radius:999px;background:var(--pri);color:var(--pri-ink);font-size:15.5px;font-weight:500;letter-spacing:.08em}
+.hm-cn{position:absolute;right:-3px;top:-3px;display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--late);color:var(--lite);font-size:12.5px;font-weight:700;line-height:1}
+.hm-cn[hidden]{display:none}
 .hm-seg{flex:none}   /* 部門／專案切換：上排中間（桌面兩邊各一個 .hm-sp；手機不顯示時間、改成三欄格線對畫面正中央置中，見下面手機那段）；外觀是共用的 .lseg */
 .hm-seg[hidden]{display:none}
 .hm-n small{margin-left:.3em;font-size:.48em;font-weight:400;color:var(--muted)}   /* 專案卡片：開始日期後面接結束日期 */
@@ -1652,7 +1645,7 @@ body:has(#wkBar:not([hidden])) .toast{--up:72px}   /* 底部有每週報告那�
    桌面（ui-12，像 Switch 主畫面）：一顆一顆分開的圓鈕，沒有共用的底（底板 .hm-dk-bg 不畫），圓鈕直徑跟著色塊（--hm-dot）、間距拉開（--hm-gap）；
    手機：圓鈕 44px 放在浮在上面（帶陰影）的膠囊裡。
    .hm-dock＝跟畫面一樣寬的一條（左右用負邊距抵掉 .hm 的內距，本身不接點擊；左右超出畫面的底板分身在這裡裁掉），.hm-dk＝整排（手機是膠囊），在那一條的正中間。
-   內容：全會行事曆圓鈕（主要動作色）、細線、個人常用連結（網站圖示；網站與 Google 圖示服務都要不到時是網域第一個字母，跟其他圓鈕一樣大的圓鈕、字置中）、最後「+」；編輯中「+」換成返回鍵、網址、名稱、加入，連結右上角紅色 ×。
+   內容：個人常用連結（網站圖示；網站與 Google 圖示服務都要不到時是網域第一個字母，跟其他圓鈕一樣大的圓鈕、字置中）、最後「+」；編輯中「+」換成返回鍵、網址、名稱、加入，連結右上角紅色 ×。
    手機的底板＝左右兩半（.hm-dk-bg，各自從膠囊的一邊延伸到中線、在中線裁掉；裡面那條很長的膠囊帶陰影）：寬度改變時兩半各自用 transform 滑到新的邊（中線不動），
    不動 width。內容放不下（手機、編輯中）時 .hm-dk-in 自己橫捲（.sc），放得下時不裁切（滑動中的按鈕不會被切掉） */
 .hm-dock{grid-row:5;flex:none;display:flex;justify-content:center;margin:0 calc(-1*var(--hm-pr)) 0 calc(-1*var(--hm-pl));overflow-x:clip;pointer-events:none}
@@ -1667,28 +1660,21 @@ body:has(#wkBar:not([hidden])) .toast{--up:72px}   /* 底部有每週報告那�
 .hm-dk-in.sc{overflow-x:auto;overscroll-behavior-x:contain}
 .hm-dk-in::-webkit-scrollbar{display:none}
 .hm-dk-in>*{flex:none}
-/* 下排圓鈕：全會行事曆（.hm-pub）、連結（.hm-lkc，<a>）、「+」（.hm-lkadd）同一個大小 --hm-dot（在 .hm 上），編輯中的返回鍵（.hm-lkb）小 4px；
-   下面各自只給顏色與圖示大小；圖示、首字母都照直徑等比例（以 44px 時的大小為準：行事曆圖示 20、「+」與返回鍵 18、網站圖示 26、首字母 16）。連結圓鈕的首字母與網站圖示共用同一顆圓，底色 --blk2（只用主題變數，深色、各主題跟著變）；字或圖示都在圓的正中間 */
-.hm-pub,.hm-lkc,.hm-lkadd,.hm-lkb{display:grid;place-items:center;min-height:0;padding:0;border:0;border-radius:50%}
-.hm-pub,.hm-lkc,.hm-lkadd{width:var(--hm-dot);height:var(--hm-dot)}
+/* 下排圓鈕：連結（.hm-lkc，<a>）、「+」（.hm-lkadd）同一個大小 --hm-dot（在 .hm 上），編輯中的返回鍵（.hm-lkb）小 4px；
+   下面各自只給顏色與圖示大小；圖示、首字母都照直徑等比例（以 44px 時的大小為準：「+」與返回鍵 18、網站圖示 26、首字母 16）。連結圓鈕的首字母與網站圖示共用同一顆圓，底色 --blk2（只用主題變數，深色、各主題跟著變）；字或圖示都在圓的正中間 */
+.hm-lkc,.hm-lkadd,.hm-lkb{display:grid;place-items:center;min-height:0;padding:0;border:0;border-radius:50%}
+.hm-lkc,.hm-lkadd{width:var(--hm-dot);height:var(--hm-dot)}
 .hm-lkb{width:calc(var(--hm-dot) - 4px);height:calc(var(--hm-dot) - 4px)}
-.hm-pub{background:var(--pri);color:var(--pri-ink)}
-.hm-pub .ico{width:calc(var(--hm-dot)*20/44);height:calc(var(--hm-dot)*20/44)}
-/* 「預約會長」：下排唯一帶字的鈕（2026-11-21，找不到預約入口），高度跟圓鈕一樣，左圖示右文字；連到會長室分頁第一張卡 */
-.hm-bk{display:flex;align-items:center;gap:7px;height:var(--hm-dot);min-height:0;padding:0 calc(var(--hm-dot)*16/44);border:0;border-radius:999px;background:var(--blk2);color:var(--ink);font-size:14px;font-weight:500;letter-spacing:.04em;white-space:nowrap}
-.hm-bk .ico{width:calc(var(--hm-dot)*18/44);height:calc(var(--hm-dot)*18/44);flex:none}
-@media (max-width:640px){.hm-bk{width:var(--hm-dot);padding:0;justify-content:center;border-radius:50%}.hm-bk span{display:none}}   /* 手機下排放不下文字：只留圖示圓鈕（aria-label 仍是「跟會長預約」） */
 .hm-lkc{position:relative;background:var(--blk2);color:var(--ink);text-decoration:none;-webkit-user-drag:none;transition:transform .22s var(--ease)}
 .hm-lkadd{box-shadow:inset 0 0 0 1.5px var(--hair);color:var(--ink)}
 .hm-lkadd .ico{width:calc(var(--hm-dot)*18/44);height:calc(var(--hm-dot)*18/44)}
 .hm-lkb{background:var(--hm-fill);color:var(--ink)}
 .hm-lkb .ico{width:calc(var(--hm-dot)*18/44);height:calc(var(--hm-dot)*18/44)}
-/* 滑過、按下：按鈕（行事曆、「+」、返回鍵）吃全站 button 那一套（board.css 開頭「被指到放大、按下縮回」）；連結圓鈕是 <a>，在這裡給同一套：
+/* 滑過、按下：按鈕（「+」、返回鍵）吃全站 button 那一套（board.css 開頭「被指到放大、按下縮回」）；連結圓鈕是 <a>，在這裡給同一套：
    transform 放大 1.05／縮 .96、同一條過渡曲線；關掉動態時不動。離開就回到 none */
 @media (hover:hover){.hm-lkc:hover{transform:scale(1.05)}}
 .hm-lkc:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){.hm-lkc:hover,.hm-lkc:active{transform:none}}
-.hm-dv{width:1px;height:calc(var(--hm-dot)/2);background:var(--hair)}
 .hm-lk{position:relative;display:flex}
 .hm-lkl{display:block;width:var(--hm-dot);height:var(--hm-dot);font-family:"DM Sans","Noto Sans TC",sans-serif;font-size:calc(var(--hm-dot)*16/44);font-weight:700;line-height:var(--hm-dot);text-align:center;text-box:trim-both cap alphabetic;align-content:center}   /* 首字母：字形置中——行框裁到大寫字高到基線（text-box）再上下置中，墨跡才在正中間；不支援 text-box 的瀏覽器照圓鈕大小的行高置中（字框置中，大寫字會偏上一點） */
 .hm-lki{position:absolute;width:calc(var(--hm-dot)*26/44);height:calc(var(--hm-dot)*26/44);border-radius:calc(var(--hm-dot)*6/44);object-fit:contain;opacity:0;-webkit-user-drag:none}   /* 網站圖示：44px 圓鈕時 26px（跟著直徑等比例）、不裁成圓、不變形；載到前透明且不佔位（首字母先顯示） */
@@ -1728,9 +1714,10 @@ body:has(#wkBar:not([hidden])) .toast{--up:72px}   /* 底部有每週報告那�
   .hm-lkf input{width:88px;font-size:16px}
   .hm-lkf .hm-lku{width:140px}
 }
-/* 疊層（全會行事曆、設定）：主頁上蓋一整層，內容最寬 760、自己捲動；右上關閉鈕。設定層＝帳號、使用說明、安裝成 App 三列（跟看板設定清單同一種 .set-row）＋外觀（2026-12-13） */
+/* 疊層（日曆、設定）：主頁上蓋一整層；日曆自己排版（.cy-ly，見「日曆」段），設定的內容最寬 760、自己捲動、右上關閉鈕。設定層＝帳號、使用說明、安裝成 App 三列（跟看板設定清單同一種 .set-row）＋外觀（2026-12-13） */
 .hm-ly{position:fixed;inset:0;z-index:60;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:calc(18px + var(--sa-top)) max(clamp(16px,4vw,56px),var(--sa-right)) calc(28px + var(--sa-bottom)) max(clamp(16px,4vw,56px),var(--sa-left))}
 .hm-ly[hidden]{display:none}
+.hm-ly:focus{outline:none}   /* 一開頁就打開的那一層：焦點放在整層，不畫框 */
 .hm-ly-in{display:grid;gap:14px;max-width:760px;margin:0 auto}
 .hm-ly-bar{display:flex;justify-content:flex-end}
 .hm-ly .look{padding:22px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh)}
@@ -1743,7 +1730,10 @@ body:has(#wkBar:not([hidden])) .toast{--up:72px}   /* 底部有每週報告那�
   .hm-me{grid-column:1;justify-self:start;height:48px}
   .hm-su{height:28px}
   .hm-seg{grid-column:2}
-  .hm-round{grid-column:3;justify-self:end;width:48px;height:48px}
+  .hm-acts{grid-column:3;justify-self:end;gap:8px}
+  .hm-round{width:48px;height:48px}
+  .hm-cb{justify-content:center;padding:0}
+  .hm-cb span{display:none}
   .hm-stage{flex:1}
 }
 
@@ -2045,7 +2035,7 @@ body.set-open #pageMain{overflow:hidden}
    外框沿用 .set-hub、.set-list、.set-row、.dev-steps（步驟）。這一段只有教學頁自己的東西：
    .gd-stage＝縮小的示範畫面（假的看板，示範與練習共用），裡面的 .gd-view 是一個畫面、.gd-finger 是示範時的手指；
    .gd-tip＝目前示範到哪一步／練習第幾題；寬面板（1200px 以上）畫面在左、文字在右。
-   畫面裡的小元件（膠囊、圓鈕、卡片堆、今日層）是照真的元件縮小重畫的，不共用真元件的 class，真元件改版不會被這裡牽動 */
+   畫面裡的小元件（膠囊、圓鈕、卡片堆）是照真的元件縮小重畫的，不共用真元件的 class，真元件改版不會被這裡牽動 */
 .gd-hub{max-width:860px}
 .gd-go{margin-bottom:18px}   /* 最上面「跟著做一次」（tour.js）跟教學清單隔開 */
 .gd-lesson{display:grid;gap:14px;min-width:0}
@@ -2087,16 +2077,6 @@ body.set-open #pageMain{overflow:hidden}
 .gd-ask{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 72%,transparent);animation:gdFade var(--mo-base) both}
 .gd-ask>div{display:grid;gap:14px;width:min(84%,280px);padding:20px;border-radius:var(--r-lg);background:var(--pop);box-shadow:var(--pop-sh)}
 .gd-ask p{display:flex;justify-content:flex-end;gap:8px;margin:0}
-/* 行事曆的今日／明日兩張色塊卡：要點的那一張是按鈕，另一張淡掉 */
-.gd-ncs{flex:1;min-height:0;display:grid;gap:8px}
-.gd-nds{flex:0 1 150px;grid-template-columns:1fr 1fr}
-.gd-nds .gd-nc:first-child{background:var(--pri);color:var(--pri-ink)}
-.gd-nds .gd-nc:first-child small{color:inherit;opacity:.7}
-.gd-nc{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;justify-content:stretch;justify-items:start;gap:0 8px;min-height:0;padding:12px 16px;border:0;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh);color:var(--ink);text-align:left}
-span.gd-nc{opacity:.45}
-.gd-nc small{grid-column:1/-1;font-family:"DM Sans",sans-serif;font-size:9.5px;letter-spacing:.22em;color:var(--muted)}
-.gd-nc b{font-size:16px;font-weight:700;letter-spacing:.08em}
-.gd-nc .num{align-self:end;font-size:22px;font-weight:300;line-height:1.1}
 /* 清點：已過期的卡片堆（最上面一張可左右滑；後面兩張縮小露出一點） */
 .gd-late{color:var(--red);font-size:12px;letter-spacing:.14em}
 .gd-pile{position:relative;flex:1;min-height:0;margin:0 6px 22px}
@@ -2108,18 +2088,6 @@ span.gd-nc{opacity:.45}
 .gd-pbtns{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:12.5px}
 .gd-pbtns~.gd-msg{position:static;max-width:none;align-self:start}
 .gd-none{margin:auto;color:var(--muted)}
-/* 今日層：跟真的今日層同色（--pri 底、--pri-ink 字），從卡片的位置放大出來 */
-.gd-today{gap:2px;padding:18px 20px;background:var(--pri);color:var(--pri-ink);transform-origin:50% 24%;animation:gdPop var(--mo-slow) var(--mo-spring) both}
-.gd-today .gd-ib{position:absolute;top:14px;right:14px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;box-shadow:none}
-.gd-big{font-size:54px;font-weight:200;line-height:1}
-.gd-today>b{font-size:17px;letter-spacing:.1em}
-.gd-today>small{opacity:.7;font-size:12.5px}
-.gd-today h4{display:flex;align-items:center;margin:16px 0 4px;font-size:13.5px;letter-spacing:.14em}
-.gd-today h4 .num{margin-left:auto;padding:0 8px;border:1px solid color-mix(in srgb,currentColor 40%,transparent);border-radius:999px;font-size:12px;font-weight:400;line-height:18px}
-.gd-today ol{list-style:none;margin:0;padding:0}
-.gd-today li{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent);animation:gdIn var(--mo-slow) var(--mo-out) both;animation-delay:calc(.18s + var(--i)*.05s)}
-.gd-today li b{display:block;font-weight:500}
-.gd-today li small{opacity:.7;font-size:12px}
 /* 進度：甘特圖的列（名稱＋時程條）、「＋ 議題」、議題詳情（階段膠囊、目前進度） */
 .gd-new{gap:6px;height:38px;min-height:0;padding:0 16px 0 12px;font-size:14px}
 .gd-new .ico{font-size:17px}
@@ -2183,17 +2151,19 @@ span.gd-srow{opacity:.45}
 .gd-rp{flex:none;height:32px;min-height:0;padding:0 14px;font-size:13px}
 .gd-rp.on{border-color:transparent;background:var(--late);color:var(--lite)}
 .gd-rpt{flex:none;color:var(--late);font-size:12px;font-style:normal;letter-spacing:.1em}
-/* 行事曆與找重疊：部門膠囊（登入教學的部門、位階也用）、兩週的小月曆（小點＝有事、短條＝兩邊重疊） */
+/* 部門、人的膠囊（登入教學的部門與位階、日曆與約時間、活動專案） */
 .gd-chips{display:flex;flex-wrap:wrap;gap:6px}
 .gd-chip{display:inline-flex;align-items:center;height:32px;min-height:0;padding:0 14px;border:0;border-radius:999px;background:var(--blk);color:var(--ink);font-size:13px}
 .gd-card .gd-chip{background:var(--blk2)}
-.gd-chip.on,.gd-find.on{background:var(--ink);color:var(--bg)}
-.gd-mon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px 2px;padding:10px 8px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh)}
-.gd-day{display:grid;justify-items:center;align-content:start;gap:3px;height:46px;min-height:0;padding:2px 0 0;border:0;border-radius:var(--r-md);background:none;font-size:15px}
-.gd-day>span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;transition:background var(--mo-base),color var(--mo-base)}
-.gd-day.on>span{background:var(--ink);color:var(--bg)}
-.gd-day i{width:5px;height:5px;border-radius:50%;background:var(--ink)}
-.gd-day i.bar{width:20px;height:4px;border-radius:2px;background:var(--acc)}
+.gd-chip.on{background:var(--ink);color:var(--bg)}
+/* 未來一週、日曆與約時間：一件一張卡（.gd-rep 的寫法）；做完了變淡劃掉、剛送出的邀約外框；四天的格子，寫時間＝大家都有空 */
+.gd-nx{transition:opacity var(--mo-base)}
+.gd-nx.ok{opacity:.5}
+.gd-nx.ok b{text-decoration:line-through}
+.gd-nx.hot{outline:1.5px solid var(--ink);outline-offset:-1.5px}
+.gd-fg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;justify-items:stretch;text-align:center}
+.gd-fc{display:block;height:38px;min-height:0;padding:0;border:0;border-radius:999px;background:color-mix(in srgb,var(--blk2) 55%,transparent);color:var(--ink);font-size:13px}
+.gd-fc[data-gd]{background:var(--blk);box-shadow:var(--blk-sh)}
 /* 登入：未登入的樣子（圖示、「未登入」、登入鈕置中） */
 .gd-gate{margin:auto;display:grid;justify-items:center;gap:14px}
 .gd-gate .ico{font-size:44px}
@@ -2247,7 +2217,7 @@ span.gd-srow{opacity:.45}
 @keyframes gdFade{from{opacity:0}}
 @keyframes gdUp{from{transform:translateY(100%)}}
 @keyframes gdPop{from{opacity:0;transform:scale(.72)}}
-@media (prefers-reduced-motion:reduce){.gd-view,.gd-cp,.gd-fo,.gd-msg,.gd-ask,.gd-pc,.gd-today,.gd-today li,.gd-row,.gd-ws,.gd-rtext,.gd-paper,.gd-pj,.gd-at.gd-drag .gd-atm{animation:none}.gd-zone,.gd-fab,.gd-pc,.gd-ck i,.gd-day>span,.gd-at,.gd-atm em{transition:none}}
+@media (prefers-reduced-motion:reduce){.gd-view,.gd-cp,.gd-fo,.gd-msg,.gd-ask,.gd-pc,.gd-row,.gd-ws,.gd-rtext,.gd-paper,.gd-pj,.gd-at.gd-drag .gd-atm{animation:none}.gd-zone,.gd-fab,.gd-pc,.gd-ck i,.gd-nx,.gd-at,.gd-atm em{transition:none}}
 
 /* ===== 外觀（設定 → 帳號 → 外觀；沒有帳號頁時是設定清單的「外觀」。nav.js 的 lookHTML，設定存取在 theme.js） =====
    淺色／深色＝液態分段切換（.lseg，樣式在「液態分段切換」段）；主題按鈕一格一格，每顆帶自己的 data-pal，
@@ -2269,102 +2239,42 @@ span.gd-srow{opacity:.45}
 .look-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:15px}
 
 /* ===== 通知頁（notify.js 的 #notiPage；DESIGN-next 第九節） =====
-   部門內的一頁（.layout 裡的一區，換的動畫跟換分頁同一套），只有清點區（2026-12-13 起今日／明日與行事曆在行事曆分頁）。寬螢幕不拉滿。列印不印這一頁 */
+   部門內的一頁（.layout 裡的一區，換的動畫跟換分頁同一套），只有清點區（日期往後的事在「未來一週」分頁，排時間在主頁的日曆）。寬螢幕不拉滿。列印不印這一頁 */
 .sg-noti{padding-bottom:12px}
 .sg-noti .nt-tally{width:100%;max-width:760px}
-/* ===== 行事曆分頁（notify.js 的 #calPage／renderCal；工具列的「行事曆」） =====
-   手機由上到下今日／明日、行事曆，區塊之間 28px；桌面 1000px 以上改左右兩欄（左：今日／明日，右：行事曆），見 DESIGN.md「行事曆」。
-   區塊標題：.sec-h（區塊標題段；用 h3）。列印不印這一頁 */
-.sg-cal{gap:28px;padding-bottom:12px}
-.calp-l{display:grid;gap:28px;min-width:0;align-content:start}
-.calp-r{min-width:0}
-/* 桌面左右兩欄（1000～1279px）：左＝今日／明日（並排），右＝行事曆含「這一天」；左欄寬 clamp(320px,34%,420px)，兩欄一起往下捲（頁面本身捲）。
-   桌面三欄（1280px 以上）三等份：左＝今日／明日（並排，兩張加起來就是一份寬），中＝行事曆（標題、模式、海報月曆，縮小到一屏看得到整個月），右＝「這一天」清單、撞期分析與預約說明。
-   三欄：.calp-r 佔後兩欄、.cal 自己再分兩等份（.cal-top 佔中欄、清單佔右欄，欄距同 --cal-gap）；這時 .cal 的容器查詢關掉（container-type:normal），月曆縮小改用這裡的規則，不靠容器寬度。手機與 1000px 以下單欄由上到下 */
-@media (min-width:1000px){
-  .sg-cal{grid-template-columns:clamp(320px,34%,420px) minmax(0,1fr);column-gap:clamp(20px,2.4vw,36px);align-items:start}
-}
-@media (min-width:1280px){
-  .sg-cal{--cal-gap:clamp(20px,2vw,32px);grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--cal-gap)}
-  .calp-r{grid-column:2/4}
-  .calp-r .cal{container-type:normal;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr;gap:0 var(--cal-gap);align-items:start}
-  .calp-r .cal-top{grid-column:1;grid-row:1/span 2;grid-template-columns:minmax(0,1fr);gap:14px;padding:18px 20px}
-  .calp-r .cal>:not(.cal-top):not(.cal-ghost){grid-column:2;min-width:0}
-  .calp-r .cal-list{grid-template-columns:minmax(0,1fr);margin-bottom:14px}
-  .calp-r .cal-top .pc-head{margin-bottom:8px}
-  .calp-r .cal-top .pc-mon{font-size:clamp(48px,14cqw,72px)}
-  .calp-r .cal-top .pc-yr{font-size:clamp(20px,5cqw,28px)}
-  .calp-r .cal-top .pc-d{width:36px;height:36px;margin-top:2px}
-  .calp-r .cal-top .pc-week{min-height:calc(42px + var(--lanes) * var(--pc-lane))}
-  .calp-r .cal-top .pc-e{top:calc(42px + var(--ln) * var(--pc-lane))}
-  .calp-l .nd-num{font-size:34px}
-  .calp-l .nd-card{padding:12px 14px 10px}
-}
+/* ===== 「未來一週」分頁（notify.js 的 #calPage／nxCardHTML；工具列的「未來一週」） =====
+   標題右邊「日曆」膠囊（到主頁的日曆；數字＝等我回覆的約時間）；下面一件事一張圓角卡片：左邊日期（細體數字＋今天／明天／週幾，今天是強調色實心圓）、中間標題與時間、右邊箭頭。
+   點了在原地展開（.on：列高 0fr → 1fr，內容不重畫）；做完的整張變淡、箭頭換成勾。手機一欄，桌面照寬度自動排（一張至少 320px，展開只推自己那一欄）。列印不印這一頁 */
+.sg-cal{padding-bottom:12px}
+.nx-cal{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--blk);box-shadow:var(--blk-sh);color:var(--ink);font-size:15px;font-weight:500;letter-spacing:.06em}
+.nx-cal .num{display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--late);color:var(--lite);font-size:12.5px;letter-spacing:0;line-height:1}
+.nx-cal .num[hidden]{display:none}
+.nx-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
+.nx-l.one{grid-template-columns:minmax(0,1fr)}   /* 空的、沒登入 */
+.nx-c{min-width:0;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh);transition:opacity var(--mo-base) var(--mo-out),transform var(--mo-fast) var(--mo-out)}
+.nx-c:has(>.nx-h:active){transform:scale(.985)}
+.nx-c.done:not(.on){opacity:.5}
+.nx-h{display:grid;grid-template-columns:44px minmax(0,1fr) 18px;align-items:center;gap:14px;width:100%;min-height:78px;padding:12px 20px 12px 16px;border:0;border-radius:inherit;background:transparent;color:var(--ink);text-align:left;white-space:normal}
+.nx-d{display:grid;justify-items:center;gap:3px}
+.nx-d b{display:grid;place-items:center;width:38px;height:30px;font-size:28px;font-weight:300;line-height:1;letter-spacing:-.02em}
+.nx-d small{font-size:12px;line-height:1.2;color:var(--muted);white-space:nowrap}
+.nx-c.now .nx-d b{height:38px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-size:20px;font-weight:500}
+.nx-t{display:grid;gap:3px;min-width:0}
+.nx-t b{font-size:16.5px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+.nx-t small{font-size:13.5px;line-height:1.35;color:var(--muted)}
+.nx-c.done .nx-t b{text-decoration:line-through;text-decoration-thickness:1px}
+.nx-h .ico{width:18px;height:18px;opacity:.5;transition:transform var(--mo-base) var(--mo-out)}
+.nx-c.on:not(.done)>.nx-h .ico{transform:rotate(180deg)}
+.nx-m{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows var(--mo-base) var(--mo-out),visibility 0s linear var(--mo-base)}
+.nx-c.on>.nx-m{grid-template-rows:1fr;visibility:visible;transition-delay:0s}
+.nx-b{display:grid;gap:8px;min-height:0;overflow:hidden;padding:0 20px 0 74px}
+.nx-b p{display:flex;gap:14px;margin:0;font-size:15px;line-height:1.5}
+.nx-b p span{flex:none;color:var(--muted);font-size:13px;line-height:1.75}
+.nx-b p b{min-width:0;font-weight:500;overflow-wrap:anywhere}
+.nx-a{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0 18px}
+.nx-a button{flex:1 1 auto;min-height:44px;border-color:transparent;font-size:15px}
+.nx-a button:not(.primary){background:var(--blk2)}
 @media print{.sgroup.sg-noti,.sgroup.sg-cal{display:none}}
-/* ===== 今日／明日卡片（notify.js 的 dayCardHTML；行事曆分頁最上面） =====
-   左右兩張（手機也並排）；今日＝主要動作的實心（--pri）、明日＝平面色塊（--blk）。大日期 DM Sans 300；沒有事＝下方一條短細線。
-   按壓回饋由 notify.js 的 ndPress（只動 transform；共用按鈕的指到放大、按下縮回在 button 那段排除） */
-.noti-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.nd-card{--nd-bg:var(--blk);--nd-ink:var(--ink);--nd-mut:var(--muted);--nd-rule:color-mix(in srgb,var(--ink) 12%,transparent);
-  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:14px;min-height:196px;padding:18px 18px 16px;border:0;border-radius:var(--r-lg);background:var(--nd-bg);color:var(--nd-ink);text-align:left;white-space:normal;font-weight:400;touch-action:manipulation;-webkit-user-select:none;user-select:none}
-.nd-card.today{--nd-bg:var(--pri);--nd-ink:var(--pri-ink);--nd-mut:color-mix(in srgb,var(--pri-ink) 62%,var(--pri));--nd-rule:color-mix(in srgb,var(--pri-ink) 18%,transparent)}
-@media (hover:hover){.nd-card:hover{background:color-mix(in srgb,var(--nd-ink) 4%,var(--nd-bg))}}
-.nd-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--nd-rule)}
-.nd-num{font-family:"DM Sans",sans-serif;font-weight:300;font-size:52px;line-height:.8;letter-spacing:-.02em}
-.nd-lab{display:grid;justify-items:end;gap:3px;text-align:right}
-.nd-lab b{font-size:14px;font-weight:700;letter-spacing:.12em;white-space:nowrap}
-.nd-lab small{font-size:12px;color:var(--nd-mut);letter-spacing:.06em}
-/* 一項＝標題（最多兩行，text-wrap:balance 讓兩行長度接近、不留孤字）＋一行小字（時刻、到 M/D） */
-.nd-row{display:grid;gap:3px;min-width:0}
-.nd-row b{font-size:14px;font-weight:500;line-height:1.45;text-wrap:balance;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.nd-row small{font-size:12px;line-height:1.4;color:var(--nd-mut);white-space:nowrap}
-.nd-count{margin-top:auto;align-self:flex-end;font-family:"DM Sans",sans-serif;font-weight:300;font-size:26px;line-height:1}   /* 右下角：當天總件數 */
-/* 沒有事件：卡片下方一條短細線 */
-.nd-empty{margin-top:auto}
-.nd-empty i{display:block;width:28px;height:1px;background:var(--nd-mut)}
-/* 桌面（1000px 以上）：兩張卡壓矮（約 130px），一個畫面能看到下面的行事曆；數字、件數縮小，內容不變 */
-@media (min-width:1000px){
-  .noti-days{gap:12px}
-  .nd-card{min-height:0;gap:10px;padding:14px 18px 12px}
-  .nd-head{padding-bottom:8px}
-  .nd-num{font-size:40px}
-  .nd-count{font-size:20px}
-}
-@media (max-width:640px){
-  .noti-days{gap:10px}
-  .nd-card{min-height:176px;padding:15px 14px 14px;border-radius:var(--r-lg);gap:12px}
-  .nd-num{font-size:44px}
-  .nd-lab b{font-size:13px;letter-spacing:.06em}
-  .nd-row b{font-size:13.5px}
-}
-
-/* ===== 今日層（notify.js 的 openToday；DESIGN-next 第五節「彈簧與回彈」、第九節） =====
-   點今日卡片：整層用 clip-path 從卡片的位置與圓角揭開成全螢幕（彈簧 .62／190）、內容從卡片位置彈到定位；各列逐一由下往上；
-   收回用 .55／90，卡片接著播縮過頭再彈回（notify.js 的 todayMorph／tdCardLand）。跟今日卡片同色（--pri 底、--pri-ink 字）。只有「本來就要做」一區 */
-.td-ov{position:fixed;inset:0;z-index:39;color:var(--pri-ink)}
-.td-ov[hidden]{display:none}
-.td-bg{position:absolute;inset:0;background:var(--pri)}
-.td-scroll{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;padding:calc(18px + var(--sa-top)) max(18px,var(--sa-right)) calc(40px + var(--bar-in) + var(--sa-bottom)) calc(var(--rail-in) + max(18px,var(--sa-left)))}   /* 讓出底部工具列／左側細欄 */
-.td-in{max-width:720px;margin:0 auto;display:grid;gap:28px}   /* 展開／收合的位移、縮放、透明度由 notify.js 的 todayMorph 依彈簧曲線做 */
-.td-top{display:flex;align-items:flex-end;gap:14px;padding-bottom:16px;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent)}
-.td-num{font-family:"DM Sans",sans-serif;font-weight:300;font-size:88px;line-height:.78;letter-spacing:-.03em}
-.td-lab{display:grid;gap:4px}
-.td-lab b{font-size:20px;font-weight:700;letter-spacing:.14em}
-.td-lab small{font-size:13px;opacity:.65;letter-spacing:.08em}
-.td-x-btn{margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 18px 0 15px;border-color:color-mix(in srgb,currentColor 40%,transparent);background:transparent;color:inherit}
-.td-x-btn .ico{width:16px;height:16px}
-.td-sec h3{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:15px;font-weight:700;letter-spacing:.14em}
-.td-sec h3 .num{margin-left:auto;font-size:13px;font-weight:400;padding:0 9px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 40%,transparent);line-height:20px}
-.td-list{list-style:none;margin:0;padding:0;display:grid}
-.td-row{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:12px;align-items:baseline;padding:13px 0;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent);opacity:0;transform:translateY(10px)}
-.td-ov.on .td-row{opacity:1;transform:none;transition:opacity .35s,transform .5s var(--mo-out);transition-delay:calc(.26s + var(--i) * .04s)}
-.td-t{font-size:13px;opacity:.75;white-space:nowrap}
-.td-x{display:grid;gap:2px;min-width:0}
-.td-x b{font-size:16px;font-weight:500;line-height:1.45}
-.td-x small{font-size:12.5px;opacity:.62}
-.td-none{margin:0;padding:12px 0;font-size:13.5px;opacity:.6;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
-@media (max-width:640px){.td-num{font-size:72px}}
-@media (prefers-reduced-motion:reduce){.td-ov.on .td-row{transition:none}}
 
 /* ===== 清點區（notify.js 的 tallyHTML；通知頁的全部內容） =====
    三段：已過期（段標題用 --late 紅字，紅色只給逾期）、本週到期。本週到期：一項一塊平面色塊（--blk），左邊日期、中間名稱與小字（所屬卡片・時刻・地點・專員）。
@@ -2410,182 +2320,210 @@ span.gd-srow{opacity:.45}
   .tl-card{grid-template-columns:4.6em minmax(0,1fr);gap:12px;padding:0 16px}
 }
 
-/* ===== 行事曆（notify.js 的 calHTML；行事曆分頁，主頁的全會行事曆是公共版 .cal.pub） =====
-   上面一大塊色塊（.cal-top）：英文小標＋「行事曆」、右上月份鈕（外框膠囊，點開月份選單）、模式切換、海報月曆；
-   下面＝選到那一天的清單（.cal-list，一件事一張色塊；寬的時候兩欄）。換內容時舊的清單分身（.cal-ghost）原地淡出 */
-.cal{position:relative;display:grid;gap:14px;container:cal/inline-size}
-.cal-top{display:grid;gap:18px;padding:22px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh)}
-.cal-h{display:flex;align-items:flex-start;gap:14px}
-.cal-h .sec-h{margin-right:auto}
-.cal-mp{position:relative;flex:none}
-.cal-mon{display:inline-flex;align-items:center;gap:8px;height:52px;min-height:0;padding:0 18px 0 21px;border:0;border-radius:999px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--hair);color:var(--ink);font-size:15px}
-.cal-mon .ico{width:16px;height:16px;transition:transform var(--mo-base) var(--mo-spring)}
-.cal-mon[aria-expanded="true"] .ico{transform:rotate(180deg)}
-/* 月份選單：彈出層（--pop＋柔和陰影），一個學年的 12 個月三欄排；選到的那個月＝選中色底、粗體 */
-.cal-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:8;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:236px;padding:8px;border-radius:var(--r-md);background:var(--pop);box-shadow:var(--pop-sh);transform-origin:100% 0}
-.cal-pop button{height:40px;min-height:0;padding:0;border:0;border-radius:var(--r-sm);background:transparent;color:var(--ink);font-size:14px}
-.cal-pop button[aria-selected="true"]{background:var(--acc);color:var(--acc-ink);font-weight:700}
-@media (hover:hover){.cal-pop button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}}
-.cal-list{display:grid;gap:12px}
-@container (min-width:760px){.cal-list{grid-template-columns:1fr 1fr}}
-.cal-ghost{position:absolute;margin:0;pointer-events:none}
-.cal-ev{display:grid;gap:12px;padding:18px 20px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh)}
-/* 手機行事曆卡片捲動縮疊（640px 以下；動作在 core/js/wallet.js 的 Pile）：日期卡捲到固定區下緣時用 sticky 釘住（--pile-top 由 Pile 依固定區高度寫在捲動容器上），縮小與露出的那一條由 Pile 寫 translate／scale */
-@media (max-width:640px){#calPage .cal-ev{position:sticky;top:var(--pile-top,0px);will-change:translate,scale}}
-.ce-t{display:flex;align-items:baseline;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--hair)}
-.ce-t b{font-size:17px;font-weight:500}
-.ce-t span{margin-left:auto;font-size:13px;color:var(--muted)}
-.ce-n{font-size:15.5px;font-weight:500;line-height:1.45}
-.ce-n.ck{display:flex;align-items:flex-start;gap:12px}
-.ce-n.ck .fld-check{margin-top:2px}
-.ce-n span,.ce-n.done{transition:color var(--mo-base) var(--mo-out)}
-.ce-n.done,.ce-n.done span{color:var(--muted);text-decoration:line-through}
-.ce-b{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;color:var(--muted)}
-.ce-pl{display:inline-flex;align-items:center;gap:4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ce-pl .ico{flex:none;width:15px;height:15px}
-/* 所屬的小膠囊：本部門與活動＝主要動作色、會長室＝選中色、會議＝外框（跟活動分得開）、其他部門＝次色塊 */
-.ce-k{flex:none;margin-left:auto;display:grid;place-items:center;height:26px;padding:0 12px;border-radius:999px;background:var(--blk2);color:var(--ink);font-size:12px;line-height:1;white-space:nowrap}
-.ce-k.pri{background:var(--pri);color:var(--pri-ink)}
-.ce-k.acc{background:var(--acc);color:var(--acc-ink)}
-.ce-k.line{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink)}
-/* 會長預約（會長室模式，booking.js）：開放時段與我的預約是普通的一列，右邊按鈕；月曆下面一小塊寫狀態與提醒（顏色全用變數，深色、手機不另寫） */
-.cal-ev.bk .ce-pl{flex:1 1 auto}
-.ce-act{margin-left:auto;display:flex;gap:8px;flex:none}
-/* 「預約會長時間」卡（bkNoteHTML，在 .cal-top 裡、模式切換下面）：圓角色塊，左邊標題＋狀態、右邊按鈕（窄就換到下一行、按鈕撐滿）；顏色全用變數，深色不另寫 */
-.cal-bk{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border-radius:var(--r-lg);background:var(--blk2)}
-.cal-bk .bk-t{flex:1 1 220px}
-.cal-bk .bk-t b{font-size:15px}
-.cal-bk .sub{margin:0;font-size:12.5px;line-height:1.6}
-.cal-bk .bk-tip{font-size:11.5px;opacity:.8}
-.cal-bk .bk-b{flex:1 1 auto;flex-wrap:wrap;justify-content:flex-end}
-@media (max-width:640px){.cal-bk .bk-b{flex-basis:100%}.cal-bk .bk-b button{flex:1 1 auto}}
-/* 桌面三欄（1280px 以上，行事曆在中欄）：卡片縮成一行（標題＋狀態一行省略、按鈕靠右），規則提醒與「到會長室處理」字樣收起、第二顆鈕（待審膠囊）不放（放不下就會換行變高），月曆 1366×768 不用捲 */
-@media (min-width:1280px){.calp-r .cal-bk{flex-wrap:nowrap;padding:10px 14px;gap:10px}.calp-r .cal-bk .bk-t{min-width:0}.calp-r .cal-bk .bk-t .sub:not(.bk-tip){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.calp-r .cal-bk .bk-tip,.calp-r .cal-bk .bk-go{display:none}.calp-r .cal-bk .bk-b{flex:none;flex-wrap:nowrap}.calp-r .cal-bk .bk-b button+button{display:none}}
-.cal-none{margin:0;padding:22px 4px;color:var(--muted);font-size:14px}
-/* 桌面寬版（行事曆容器 1000px 以上）：左邊一欄放標題、搜尋、模式切換與找重疊（400px），右邊放海報月曆；月曆本身的縮小在「海報月曆」段 */
-@container cal (min-width:1000px){
-  .cal-top{grid-template-columns:minmax(300px,400px) minmax(0,1fr);column-gap:36px;align-content:start}
-  .cal-top>*{grid-column:1}
-  .cal-top>.pc{grid-column:2;grid-row:1/span 12}
-}
-@media (max-width:640px){
-  .cal-top{padding:18px 16px}
-  .cal-mon{height:46px;padding:0 14px 0 17px}
-}
-/* ===== 行事曆的模式切換（notify.js 的 calModesHTML；DESIGN-next 第九節「五類模式」） =====
-   分段切換（LiquidSeg，在「液態分段切換」段）：本部門、會長室、活動、會議、其他；公共版：全部、活動、會議。放不下時這一列自己左右捲。
-   「其他」：下面一排部門膠囊＝自製勾選（role=checkbox；勾了＝實心 --ink 底，沒勾＝次色塊），勾了才去讀那個部門 */
-.cal-modes{margin:0 -6px;padding:0 6px;overflow-x:auto;scrollbar-width:none}
-.cal-modes::-webkit-scrollbar{display:none}
-.cal-oth{display:flex;flex-wrap:wrap;gap:8px;margin-top:-6px}
-.cal-chip{height:36px;min-height:0;padding:2.9px 16px 1.1px;border:0;border-radius:999px;background:var(--blk2);color:var(--muted);font-size:13.5px;line-height:1;transition:background-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out),transform .24s var(--mo-spring)}
-.cal-chip[aria-checked="true"]{background:var(--ink);color:var(--blk)}
-.cal-chip:active{transform:scale(.94)}
-.cal-oth .cal-chip{animation:rise var(--mo-base) var(--mo-out) both}
-@media (prefers-reduced-motion:reduce){.cal-chip{transition:none}.cal-oth .cal-chip{animation:none}}
-/* ===== 行事曆：搜尋事件（notify.js 的 calSearch；搜尋列沿用看板的 .dsearch，結果沿用 .dr-list／.dr-item） =====
-   搜尋列在標題下面；有輸入才出現結果（.cal-res，在搜尋列跟模式切換之間，月曆不動），一筆一顆膠囊，點了跳到那一天 */
-.cal-q{margin:0;background:var(--blk2);box-shadow:none}
-.cal-res:empty{display:none}
-.cal-res .dr-item{background:var(--blk2);box-shadow:none}
-.cal-res .cal-none{padding:6px 4px 0}
-/* ===== 行事曆：撞期分析與約時間（notify.js 的 calFindHTML；DESIGN.md「行事曆」） =====
-   標題列右邊的圓鈕（.cal-fb，外框圓；開著＝實心 --ink）切到撞期分析：模式切換換成對象膠囊（各部門；本部門的專員＝外框膠囊加人形圖示，.cal-chip.m），可以勾好幾個。
-   月曆上不畫事件，有撞期的那天日期下一條短條（.pc-m，填滿的比例＝撞期時數／14 小時）。下面＝選到那一天（.fnd）：
-   08–22 的刻度，每個對象一列（名稱＋時間軸：有事＝實心條、撞期＝整格淡底加上緣焦點色）；再下面三段小標（.fnd-sh）：撞期（時段＋撞到的事）、大家都有空（膠囊）、本月撞期的日子（膠囊，點了跳到那天）。 */
-.cal-fb{flex:none;display:grid;place-items:center;width:52px;height:52px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:inset 0 0 0 1.5px var(--hair);color:var(--ink);transition:background-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out)}
-.cal-fb .ico{width:22px;height:22px;margin:0}
-.cal-fb[aria-pressed="true"]{background:var(--ink);color:var(--blk);box-shadow:none}
-.cal-chip.m{display:inline-flex;align-items:center;gap:6px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--hair)}
-.cal-chip.m .ico{width:15px;height:15px;margin:0}
-.cal-chip.m[aria-checked="true"]{background:var(--ink);box-shadow:none}
-.pc-m{position:absolute;left:50%;top:calc(100% + 2px);width:24px;height:4px;margin-left:-12px;border-radius:2px;background:var(--hair);overflow:hidden;pointer-events:none}
-.pc-m::after{content:"";position:absolute;left:0;top:0;bottom:0;width:calc(var(--f) * 100%);border-radius:2px;background:var(--acc2)}
-.cal-find .cal-none{padding:22px 4px}
-.fnd{display:grid;gap:10px;padding:18px 20px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh)}
-.fnd-h{display:flex;align-items:baseline;gap:10px}
-.fnd-h b{font-size:26px;font-weight:300}
-.fnd-h small{font-size:12.5px;color:var(--muted)}
-.fnd-t{margin-left:auto;font-size:26px;font-weight:300}
-.fnd-t small{margin-left:4px}
-.fnd-ax,.fnd-p{display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:center;gap:10px}
-.fnd-ax{font-size:10.5px;color:var(--muted)}
-.fnd-axs{position:relative;height:16px}
-.fnd-axs span{position:absolute;transform:translateX(-50%)}
-.fnd-axs span:first-child{transform:none}
-.fnd-axs span:last-child{transform:translateX(-100%)}
-.fnd-ps{display:grid;gap:6px}
-.fnd-pn{min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fnd-tr{position:relative;height:30px;border-radius:9px;background:linear-gradient(90deg,var(--hair) 1px,transparent 1px) 0 0/calc(100% / 7) 100% var(--blk2);overflow:hidden}
-.fnd-tr i{position:absolute;min-width:4px;border-radius:5px}
-.fnd-tr i.o{top:0;bottom:0;border-radius:0;background:color-mix(in srgb,var(--acc) 22%,transparent);box-shadow:inset 0 3px 0 var(--acc)}
-.fnd-tr i.a{top:8px;height:14px;background:var(--ink)}
-.fnd-sh{display:flex;align-items:baseline;gap:8px;margin:10px 0 0;font-size:13.5px;font-weight:700;letter-spacing:.06em}
-.fnd-sh .num{font-size:12.5px;font-weight:400;color:var(--muted)}
-.fnd-cl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.fnd-cl li{display:grid;grid-template-columns:7.4em minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border-radius:var(--r-md);background:color-mix(in srgb,var(--acc) 16%,var(--blk2))}
-.fnd-cl b{font-size:14px;font-weight:500}
-.fnd-its{display:grid;gap:4px;min-width:0}
-.fnd-it{min-width:0;font-size:13.5px;line-height:1.45}
-.fnd-it i{margin-right:8px;font-style:normal;font-size:12px;color:var(--muted)}
-.fnd-none{margin:0;font-size:13.5px;color:var(--muted)}
-.fnd-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.fnd-r span{display:inline-flex;align-items:center;height:32px;padding:0 13px;border-radius:999px;background:color-mix(in srgb,var(--acc) 28%,transparent);font-size:13.5px}
-.fnd-r .none{padding:0;background:transparent;color:var(--muted)}
-.fnd-days{display:flex;flex-wrap:wrap;gap:8px}
-.fnd-days .cal-chip[aria-pressed="true"]{background:var(--ink);color:var(--blk)}
-@media (max-width:700px){.cal-fb{width:46px;height:46px}.fnd{padding:16px}.fnd-ax,.fnd-p{grid-template-columns:4.5em minmax(0,1fr)}.fnd-cl li{grid-template-columns:minmax(0,1fr);gap:4px}}
-@media (prefers-reduced-motion:reduce){.cal-fb{transition:none}}
-/* 「+ 新增行程」（notify.js 的 calAdd；那一天清單的最後一顆）：外框虛線膠囊，跟清單一樣寬；按了開表單 */
-.cal-add{grid-column:1/-1;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;min-height:0;padding:1px 18px 0;border:0;border-radius:var(--r-lg);background:transparent;box-shadow:inset 0 0 0 1.5px var(--hair);color:var(--ink);font-size:14.5px}
-.cal-add .ico{width:18px;height:18px;margin:0}
-
-/* ===== 海報月曆（notify.js 的 posterHTML；DESIGN-next 第九節） =====
-   超大月份（細體數字＋粗體英文縮寫）、右上兩行年份；週一開頭、MON–SUN 下一條實線；日期只有數字、沒有格線。
-   選到的日期＝選中色實心圓（直徑 40）、今天＝焦點色粗體。事件不寫字：單天＝日期下一顆小點、跨天＝橫跨那幾天的細線（兩端圓點），同一週撞在一起的往下排一層（每層 9px） */
-.pc{--pc-lane:9px;container-type:inline-size}
-.pc-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
-.pc-mon{font-family:"DM Sans",sans-serif;font-weight:600;font-size:clamp(60px,19cqw,116px);line-height:.82;letter-spacing:-.02em}
-/* 月份數字（2026-11-06 使用者：只有英文縮寫不直觀）：放在縮寫前面，同樣大小、DM Sans 細體，跟粗體縮寫一細一粗 ；DM Sans 的 1 很窄、大字時字距本來就緊，數字不再縮字距，跟縮寫的間隔 .2em */
+/* ===== 日曆（主頁右上角；core/js/cal.js，DESIGN.md「日曆」） =====
+   整個畫面一層（.hm-ly.cy-ly，本身不捲）。.cy＝標題列（.cy-h：標題、分段切換、新增、關閉）＋左欄（.cy-l：月曆、搜尋、邀約、課表；「約時間」時是選人）＋右邊（.cy-r：日期列 .cy-wk、會捲的內容 .cy-sc）。
+   900px 以下（cal.js 加 .nar）只有一欄：標題列、日期列固定，只有 .cy-sc 捲；「新增」變右下角圓鈕、「看…有空的時間」（.cy-go）從底部浮上來。
+   一筆時間（.cy-it）的底色＝誰的：自己＝強調色調淡、部門＝次色塊、約好的＝主要色（還在等回覆＝只有外框）、活動專案＝細框 */
+.cy-ly{overflow:hidden;overflow:clip;padding-block:calc(14px + var(--sa-top)) 0}
+.cy-ly>.hm-ly-body{height:100%}
+.cy{position:relative;display:grid;grid-template-columns:minmax(290px,330px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:16px 28px;height:100%;max-width:1800px;margin:0 auto;-webkit-user-select:none;user-select:none}
+.cy.nar{grid-template-columns:minmax(0,1fr);row-gap:12px}
+.cy.gate{grid-template-columns:minmax(0,1fr)}
+.cy-h{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px}
+.cy-seg[hidden],.cy-add[hidden],.cy-l:empty,.cy.nar .cy-l{display:none}
+.cy-ac{grid-column:3;display:flex;justify-content:flex-end;align-items:center;gap:12px}
+.cy-add{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 22px 0 18px;border:0;border-radius:999px;background:var(--pri);color:var(--pri-ink);font-size:15px;font-weight:500;letter-spacing:.06em}
+.cy-add .ico{width:18px;height:18px}
+.cy.nar .cy-h{grid-template-columns:minmax(0,1fr) auto}
+.cy.nar .cy-ac{grid-column:2}
+.cy.nar .cy-seg{grid-row:2;grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.cy.nar .cy-seg[hidden]{display:none}
+.cy.nar .cy-seg>[data-k]{min-height:40px;font-size:15px}
+.cy.nar .cy-add:not([hidden]){position:absolute;right:0;bottom:calc(18px + var(--sa-bottom));z-index:3;display:grid;place-items:center;width:60px;height:60px;padding:0;border-radius:50%;box-shadow:0 10px 24px var(--wal-sh)}
+.cy.nar .cy-add span{display:none}
+.cy.nar .cy-add .ico{width:24px;height:24px}
+/* 左欄：月曆固定在上面，下面的搜尋結果、邀約、課表自己捲 */
+.cy-l{display:flex;flex-direction:column;gap:14px;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:-12px -14px 0;padding:12px 14px calc(20px + var(--sa-bottom));scrollbar-width:none}   /* 左右多 14px：膠囊被指到放大、柔光主題的陰影不被切掉（.cy-sc 也是） */
+.cy-l::-webkit-scrollbar{display:none}
+.cy-l>*{flex:none}
+.cy-r{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+.cy-sc{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:-12px -16px 0;padding:12px 16px calc(20px + var(--sa-bottom))}
+.cy.nar .cy-sc{padding-bottom:calc(96px + var(--sa-bottom))}   /* 最後一筆不被右下角圓鈕、底部按鈕蓋住 */
+.cy-sc>*{flex:none}
+/* 日期列：起訖日期（手機點了打開月曆與搜尋）、今天、前後七天 */
+.cy-wk{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cy-rg{display:flex;align-items:center;gap:6px;min-height:44px;padding:0;border:0;background:transparent;color:var(--ink);font-size:26px;font-weight:300;letter-spacing:.01em;line-height:1}
+.cy-rg:disabled{opacity:1}
+.cy-rg .ico{width:18px;height:18px;transition:transform var(--mo-base) var(--mo-out)}
+.cy-rg[aria-expanded="true"] .ico{transform:rotate(180deg)}
+.cy-ns,.cy-ml{display:flex;align-items:center;gap:8px}
+.cy-rb{width:44px;height:44px}
+.cy-rb .ico{width:18px;height:18px}
+.cy-td{min-height:44px;padding:0 18px;border:0;border-radius:999px;background:var(--blk);box-shadow:var(--blk-sh);color:var(--ink);font-size:14px}
+.cy-dp{display:grid;gap:12px;max-height:62dvh;overflow-y:auto;overscroll-behavior:contain;padding:18px 16px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh)}
+.cy-dp .dsearch{background:var(--blk2);box-shadow:none}
+.cy-dp .cy-rb{background:var(--blk2);box-shadow:none}
+.cy-q{margin:0}
+/* 海報月曆：月份細體數字＋粗體英文縮寫，週一開頭、一條實線，日期只有數字；看得到的七天是一條淡底（.in），從哪天開始＝實心圓（.sel），今天＝焦點色粗體，有事＝下面一點 */
+.cy-mo{container-type:inline-size}
+.pc-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.pc-mon{font-family:"DM Sans",sans-serif;font-weight:600;font-size:clamp(46px,16cqw,64px);line-height:.9;letter-spacing:-.02em}
 .pc-mn{font-weight:300;margin-right:.2em;letter-spacing:0}
-.pc-yr{font-weight:600;font-size:clamp(24px,6.4cqw,40px);line-height:.95;text-align:right}
-.pc-wk,.pc-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
-.pc-wk{padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--ink);font-family:"DM Sans",sans-serif;font-weight:500;font-size:11.5px;letter-spacing:.08em;text-align:center;color:var(--muted)}
-.pc-week{position:relative;align-content:start;min-height:calc(48px + var(--lanes) * var(--pc-lane));padding-bottom:6px}
-.pc-d{position:relative;isolation:isolate;justify-self:center;display:grid;place-items:center;width:40px;height:40px;min-height:0;margin-top:4px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink);transition:transform .42s var(--mo-spring),color var(--mo-base) var(--mo-out)}
-.pc-d::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:var(--acc);opacity:0;transform:scale(.6);transition:opacity var(--mo-base) var(--mo-out),transform .42s var(--mo-spring)}
+.pc-wk,.cy-mg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.pc-wk{padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--ink);font-family:"DM Sans",sans-serif;font-weight:500;font-size:10.5px;letter-spacing:.06em;text-align:center;color:var(--muted)}
+.pc-d{position:relative;isolation:isolate;display:grid;place-items:center;height:40px;min-height:0;margin-top:2px;padding:0;border:0;border-radius:0;background:transparent;color:var(--ink)}
+.pc-d::before{content:"";position:absolute;inset:0;z-index:-1;width:38px;height:38px;margin:auto;border-radius:50%;background:var(--acc);opacity:0;transform:scale(.6);transition:opacity var(--mo-base) var(--mo-out),transform .42s var(--mo-spring)}
+.pc-d.in::after{content:"";position:absolute;inset:3px 0;z-index:-2;background:color-mix(in srgb,var(--acc) 26%,transparent)}
+.pc-d.in.sel::after,.pc-d.in:nth-child(7n+1)::after{border-radius:999px 0 0 999px}
+.pc-d.in:nth-child(7n)::after,.pc-d.in.end::after{border-radius:0 999px 999px 0}
+.pc-d.in.sel:nth-child(7n)::after{border-radius:999px}
 .pc-d:active{transform:scale(.9)}
 @media (hover:hover){.pc-d:not(.sel):hover::before{opacity:.28;transform:none}}
 .pc-pad{visibility:hidden}
-.pc-n{font-size:19px;line-height:1;padding-top:.9px}
-.pc-d.has .pc-n{font-weight:500}
+.pc-n{font-size:17px;line-height:1;padding-top:.9px}
+.pc-d.has .pc-n::after{content:"";position:absolute;left:50%;bottom:5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor;opacity:.7}
 .pc-d.is-today .pc-n{color:var(--acc2);font-weight:700}
 .pc-d.sel::before{opacity:1;transform:none}
 .pc-d.sel .pc-n{color:var(--acc-ink)}
-/* 事件（不寫字）：時段＝細線（兩端小圓點）橫跨開始到結束那幾天的中心；單天＝那天下面一顆小點。--ln＝第幾層（每層 9px），看幾條線就知道幾件事；點日期才在下面的清單看文字。
-   跨週（或跨月）延續的那一端（.cont-l 左、.cont-r 右）：沒有圓點、線畫到那一格的邊緣；在某一週只佔一格時就是從那格中心到邊緣的半條線 */
-.pc-e{position:absolute;top:calc(48px + var(--ln) * var(--pc-lane));left:calc(var(--i0) / 7 * 100%);width:calc((var(--i1) - var(--i0) + 1) / 7 * 100%);height:5px;color:var(--ink);pointer-events:none}
-.pc-e.span::before{--in:calc(50% / (var(--i1) - var(--i0) + 1) - 2.5px);--dl:radial-gradient(circle 2.5px at 2.5px 50%,currentColor 96%,transparent);--dr:radial-gradient(circle 2.5px at calc(100% - 2.5px) 50%,currentColor 96%,transparent);--ll:2.5px;--lr:2.5px;
-  content:"";position:absolute;top:0;height:5px;left:var(--in);right:var(--in);background:var(--dl),var(--dr),linear-gradient(currentColor,currentColor) var(--ll) 50%/calc(100% - var(--ll) - var(--lr)) 1.5px no-repeat}
-.pc-e.cont-l::before{left:0;--dl:none;--ll:0px}
-.pc-e.cont-r::before{right:0;--dr:none;--lr:0px}
-.pc-e:not(.span)::after{content:"";position:absolute;top:0;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor}
-.pc-foot{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--hair);font-size:12px;color:var(--muted);letter-spacing:.24em}
-/* 桌面寬版（放在行事曆左右兩欄時，見「行事曆」段）：月份標題最大 84px、日期圓 36px、一列 42px，首屏就看得到整個月 */
-@container cal (min-width:1000px){
-  .cal-top .pc-mon{font-size:clamp(56px,12cqw,84px)}
-  .cal-top .pc-yr{font-size:clamp(22px,4cqw,32px)}
-  .cal-top .pc-d{width:36px;height:36px;margin-top:2px}
-  .cal-top .pc-week{min-height:calc(42px + var(--lanes) * var(--pc-lane))}
-  .cal-top .pc-e{top:calc(42px + var(--ln) * var(--pc-lane))}
-}
-@media (max-width:640px){
-  .pc-n{font-size:17px}
-  .pc-wk{font-size:10.5px;letter-spacing:.02em}
-}
-@media (prefers-reduced-motion:reduce){.pc-d,.pc-d::before,.cal-mon .ico{transition:none}}
+/* 七天：桌面七欄填滿高度、每欄自己捲；手機一天一列（左日期、右事件），沒事的那天只有薄薄一列 */
+/* 還在讀：七天、格子慢慢呼吸（0.3 秒內讀好的看不到），格子先不能點 */
+.cy.wait :is(.cy-days,.cy-g){animation:cyWait 1s .3s var(--mo-out) infinite alternate}
+.cy.wait .cy-g{pointer-events:none}
+@keyframes cyWait{to{opacity:.45}}
+.cy-days{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;min-height:300px}
+.cy-d{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;padding:8px 8px 10px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh);cursor:pointer}
+.cy-dh{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 6px;border:0;border-radius:14px;background:transparent;color:var(--ink);text-align:left}
+.cy-dh:disabled{opacity:1}
+.cy-w{font-size:13px;color:var(--muted)}
+.cy-n{display:grid;place-items:center;min-width:36px;height:36px;border-radius:50%;font-size:22px;font-weight:300;line-height:1}
+.cy-d.now .cy-n{background:var(--acc);color:var(--acc-ink);font-weight:500}
+.cy-dh .ico{width:16px;height:16px;margin-left:auto;opacity:.35;transition:opacity var(--mo-fast) var(--mo-out)}
+.cy-d.past{opacity:.55}
+@media (hover:hover){.cy-d:hover .cy-dh .ico{opacity:1}}
+.cy-its{flex:1;display:grid;align-content:start;grid-auto-rows:max-content;gap:8px;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.cy-its::-webkit-scrollbar{display:none}
+.cy-wt{justify-content:flex-start;width:100%;min-height:32px;padding:2px 12px;border:0;border-radius:12px;background:transparent;color:var(--muted);font-size:13px;line-height:1.35;text-align:left;white-space:normal}   /* 課表裡這一天沒空的時段：點了改課表 */
+.cy.nar .cy-days{flex:none;grid-template-columns:minmax(0,1fr);gap:8px;min-height:0}
+.cy.nar .cy-d{flex-direction:row;gap:6px;padding:8px 8px 8px 4px}
+.cy.nar .cy-dh{flex:none;width:58px;min-height:44px;flex-direction:column;align-self:flex-start;justify-content:center;gap:0;padding:0}
+.cy.nar .cy-w{font-size:12px;line-height:1.2}
+.cy.nar .cy-d:not(.now) .cy-n{height:28px}
+.cy.nar .cy-dh .ico{display:none}
+.cy.nar .cy-its{overflow:visible;align-content:center}
+/* 一筆時間 */
+.cy-it{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:2px;width:100%;min-width:0;min-height:0;padding:9px 12px 10px;border:0;border-radius:14px;background:var(--blk2);color:var(--ink);text-align:left;white-space:normal;transition:filter var(--mo-fast) var(--mo-out),transform var(--mo-fast) var(--mo-out)}
+.cy-it b{min-width:0;max-width:100%;font-size:14.5px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.cy-it small{max-width:100%;font-size:12px;line-height:1.4;opacity:.78;overflow-wrap:anywhere}
+.cy-t{font-size:13px;line-height:1.3}
+.cy-pl{display:flex;align-items:flex-start;gap:3px}
+.cy-pl .ico{flex:none;width:12px;height:12px;margin-top:2px}
+.cy-it.k-my{background:color-mix(in srgb,var(--acc) 38%,var(--blk))}
+.cy-it.k-my small{opacity:1}
+.cy-it:is(.k-sent,.k-got){background:var(--pri);color:var(--pri-ink)}
+.cy-it.k-sent:is(.wait,.no){background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--pri)}
+.cy-it.k-sent.no small:not(.cy-pl){color:var(--late);opacity:1}
+.cy-it.k-proj{background:transparent;box-shadow:inset 0 0 0 1px var(--hair)}
+.cy-it.hot{animation:cyHot .6s var(--mo-out) 2}
+@keyframes cyHot{50%{transform:scale(1.03);filter:brightness(1.06)}}
+@media (hover:hover){.cy-it:hover{filter:brightness(.96)}}
+.cy.nar .cy-its .cy-it{grid-template-columns:92px minmax(0,1fr);column-gap:8px}
+.cy.nar .cy-its .cy-it .cy-t{grid-row:1/span 3;padding-top:2px}
+.cy.nar .cy-its .cy-it>:not(.cy-t){grid-column:2}
+.cy.nar .cy-its .cy-it>b:first-child,.cy.nar .cy-its .cy-it>b:first-child~*{grid-column:1/-1}
+/* 跨天的（活動、專案）：桌面在七欄上面照天數拉成長條，最多三排、再多自己捲；手機排成一列左右滑 */
+.cy-sp{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-flow:dense;gap:6px 10px;max-height:124px;margin:-8px -16px;padding:8px 16px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.cy-sp::-webkit-scrollbar{display:none}
+.cy-it.cy-bar{grid-column:var(--c0)/var(--c1);display:flex;align-items:center;gap:8px;height:32px;padding:0 14px;border-radius:999px;background-color:var(--blk);box-shadow:var(--blk-sh);white-space:nowrap}
+.cy-bar b{overflow:hidden;text-overflow:ellipsis;font-size:13.5px}
+.cy-bar small{flex:none;margin-left:auto}
+.cy-it.cy-bar.k-my{background:color-mix(in srgb,var(--acc) 38%,var(--blk))}
+.cy-it.cy-bar:is(.k-sent,.k-got){background:var(--pri)}
+.cy.nar .cy-sp{display:flex;gap:8px;max-height:none;overflow-x:auto;overflow-y:hidden}
+.cy.nar .cy-bar{flex:none;width:auto;max-width:76%;height:38px}
+/* 等我回覆的邀約、課表、搜尋結果 */
+.cy-inb,.cy-res{display:grid;gap:8px}
+.cy-res:empty{display:none}
+.cy-res .cy-it{background:var(--blk)}
+.cy-iv{display:grid;gap:3px;padding:14px 16px;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh);outline:2px solid var(--acc);outline-offset:-2px;overflow-wrap:anywhere}
+.cy-iv b{font-size:17px;line-height:1.35}
+.cy-iv small{font-size:13px;color:var(--muted)}
+.cy-iv small.cy-bz,.dlg-note.cy-bz{color:var(--late)}
+.cy-ans{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.cy-ans button{min-height:44px;border-color:transparent;font-size:15px}
+.cy-ans button:not(.primary){background:var(--blk2)}
+.cy-iv.done{outline-color:var(--hair)}
+.cy-did{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font-size:15px}
+.cy-did .ico{width:16px;height:16px}
+.cy-wkb{display:flex;align-items:center;justify-content:flex-start;gap:14px;width:100%;min-height:0;padding:14px 18px;border:0;border-radius:var(--r-lg);background:var(--blk);box-shadow:var(--blk-sh);color:var(--ink);text-align:left}
+.cy-wkb .ico{flex:none;width:22px;height:22px}
+.cy-wkb span{display:grid;gap:1px;min-width:0}
+.cy-wkb b{font-size:15.5px}
+.cy-wkb small{font-size:12.5px;opacity:.78}
+.cy-wkb.todo{background:var(--acc);color:var(--acc-ink)}
+.cy-none{margin:0;padding:12px 4px;color:var(--muted);font-size:14px}
+/* 約時間：選人 */
+.cy-pks{display:grid;align-content:start;gap:18px}
+.cy-pg{display:grid;gap:8px}
+.cy-pg h4{margin:0;font-size:13px;font-weight:500;letter-spacing:.08em;color:var(--muted)}
+.cy-chs{display:flex;flex-wrap:wrap;gap:8px}
+.cy-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:42px;padding:2px 18px;border:0;border-radius:999px;background:var(--blk);box-shadow:var(--blk-sh);color:var(--ink);font-size:15px;line-height:1.25;overflow-wrap:anywhere;text-align:left;transition:background-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out),transform .22s var(--ease)}
+.cy-chip small{flex:none;font-size:12px;color:var(--muted);transition:color var(--mo-base) var(--mo-out)}
+.cy-chip:is([aria-pressed="true"],.on){background:var(--pri);color:var(--pri-ink)}
+.cy-chip[aria-pressed="true"] small{color:inherit;opacity:.8}
+.cy-who>*{max-width:none}
+.cy-sel{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none}
+.cy-sel::-webkit-scrollbar{display:none}
+.cy-sel .cy-chip{flex:none;max-width:70vw;padding-right:6px}
+.cy-sel .cy-chip button{display:grid;place-items:center;width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit}
+.cy-sel .cy-chip button .ico{width:13px;height:13px}
+.cy-ds{display:flex;flex-wrap:wrap;gap:6px}
+.cy-ds .cy-chip{min-height:38px;padding:2px 15px;font-size:14px}
+.cy.nar .cy-ds{flex-wrap:nowrap;overflow-x:auto;margin:-4px -16px;padding:4px 16px;scrollbar-width:none}
+.cy.nar .cy-ds::-webkit-scrollbar{display:none}
+.cy.nar .cy-ds .cy-chip{flex:none}
+.cy-sel .cy-more{padding:0;width:42px;justify-content:center}
+.cy-sel .cy-more .ico{width:17px;height:17px}
+.cy-go{position:absolute;left:0;right:0;bottom:calc(16px + var(--sa-bottom) + var(--kb,0px));z-index:3;display:flex;align-items:center;justify-content:center;gap:8px;min-height:60px;padding:8px 20px;border:0;border-radius:999px;background:var(--pri);color:var(--pri-ink);font-size:16px;font-weight:500;line-height:1.3;box-shadow:0 10px 24px var(--wal-sh);opacity:0;transform:translateY(130%);pointer-events:none;transition:transform var(--mo-slow) var(--mo-spring),opacity var(--mo-base) var(--mo-out)}
+.cy-go.on{opacity:1;transform:none;pointer-events:auto}
+.cy-go.on:active{transform:scale(.97)}
+.cy-go .ico{flex:none;width:18px;height:18px}
+.cy:not(.nar) .cy-go{display:none}
+/* 約時間：七天 × 每小時一格。大家都有空＝白色膠囊寫時間（指到變強調色）；有人沒空＝只留淡淡一格（照樣可以點）；過去的＝空白 */
+.cy-gh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+.cy-gh b{font-size:17px;overflow-wrap:anywhere}
+.cy-gh small{font-size:13px;color:var(--muted)}
+.cy-g{flex:1 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto repeat(14,minmax(34px,1fr));gap:6px}
+.cy-gd{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:var(--bg)}
+.cy-gd small{font-size:13px;color:var(--muted)}
+.cy-gd b{display:grid;place-items:center;min-width:34px;height:34px;border-radius:50%;font-size:19px;font-weight:300;line-height:1}
+.cy-gd.now b{background:var(--acc);color:var(--acc-ink);font-weight:500}
+.cy-c{display:grid;place-items:center;min-width:0;min-height:0;padding:0;border:0;border-radius:999px;background:transparent;color:var(--ink);font-size:15px;transition:background-color var(--mo-fast) var(--mo-out),color var(--mo-fast) var(--mo-out),transform .22s var(--ease)}
+.cy-c.ok{background:var(--blk);box-shadow:var(--blk-sh)}
+.cy-c.bz{background:color-mix(in srgb,var(--blk2) 55%,transparent)}
+@media (hover:hover){.cy-c.ok:hover{background:var(--acc);color:var(--acc-ink)}}
+.cy.nar .cy-g{gap:5px 4px;grid-template-rows:auto repeat(14,38px)}
+.cy.nar .cy-gd{flex-direction:column;gap:0}
+.cy.nar .cy-c{font-size:13.5px}
+/* 沒登入、還沒加入部門：正中間一段話、一顆大按鈕 */
+.cy-gate{margin:auto;display:grid;justify-items:center;gap:8px;padding:0 12px 12vh;text-align:center}
+.cy-gate>.ico{width:44px;height:44px;margin-bottom:8px;stroke-width:1.2}
+.cy-gate>b{font-size:22px;letter-spacing:.04em}
+.cy-gate p{margin:0;color:var(--muted);font-size:15px}
+.cy-gate button{min-height:60px;min-width:min(300px,80vw);margin-top:18px;border-radius:999px;font-size:16px}
+/* 日曆的對話視窗：內容一行一行（標籤、值）、誰回覆了、每週沒空的格子 */
+.cy-inf{display:grid;gap:8px}
+.cy-inf p{display:flex;gap:14px;margin:0;font-size:15px;line-height:1.5}
+.cy-inf span{flex:none;min-width:3.4em;font-size:13px;color:var(--muted);line-height:1.75}
+.cy-inf b{min-width:0;font-weight:500;overflow-wrap:anywhere}
+.cy-sts p{justify-content:space-between}
+.cy-sts .accepted span{color:var(--ok)}
+.cy-sts .declined span{color:var(--late)}
+.cy-wgg{display:grid;grid-template-columns:36px repeat(7,minmax(0,1fr));grid-auto-rows:clamp(18px,3.3dvh,30px);gap:4px;touch-action:none;-webkit-user-select:none;user-select:none}
+.cy-wgg>*{display:grid;place-items:center;font-size:12px;white-space:nowrap;font-weight:400;font-style:normal;color:var(--muted)}
+.cy-wgg button{min-height:0;padding:0;border:0;border-radius:7px;background:var(--blk2);transition:background-color var(--mo-fast) var(--mo-out)}
+.cy-wgg button[aria-pressed="true"]{background:var(--pri)}
 
-/* ===== 液態分段切換（anim.js 的 LiquidSeg；行事曆的模式切換、甘特圖範圍、外觀的淺色／深色） =====
+/* ===== 液態分段切換（anim.js 的 LiquidSeg；日曆的三格切換、甘特圖範圍、外觀的淺色／深色） =====
    軌道是次色塊（--blk2，平鋪不加陰影）、鏡片是主要動作的實心膠囊（--pri）、鏡片底下那一格（.lit）文字用 --pri-ink；
    整列放大與偏移、鏡片形變都由 JS 寫 inline（這裡不對 transform／scale 設 transition，避免跟彈簧打架） */
 .lseg{display:inline-flex;padding:4px;border-radius:999px;background:var(--blk2);box-shadow:none;transform-origin:0 50%;   /* 按下時往右放大，貼著內容左邊也不會被切到 */

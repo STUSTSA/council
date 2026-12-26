@@ -106,7 +106,7 @@ function render(){
   try{
     document.body.classList.toggle("edit",editing);
     document.body.classList.toggle("locked",boardLocked());
-    renderHeader();renderTabbar();renderSections();renderSecEdit();renderGantt();renderEvents();renderCards();renderWeek();renderDocs();renderMeet();renderGrant();renderBooking();renderCal();renderAttendance();renderProposals();layoutAll();flowWatch();
+    renderHeader();renderTabbar();renderSections();renderSecEdit();renderGantt();renderEvents();renderCards();renderWeek();renderDocs();renderMeet();renderGrant();renderCal();renderAttendance();renderProposals();layoutAll();flowWatch();
   }finally{rendering=false}
   kpFitAll();kpFocusSet(kf);
   Anim.play(flip);Anim.syncPings();
@@ -114,8 +114,8 @@ function render(){
 
 /* ---------- 區塊切換：工具列的分頁 ----------
    手機、桌面都一次只顯示一區（預設第一個分頁）；換分頁的動畫見下面的 setSection */
-const SECS=["live","progress","cal",...EXT_SECS.map(t=>t[0])].filter(k=>secTab(k)||isExt(k));   /* 行事曆（notify.js 的 renderCal，各部門都有）、部門自己的頁（config.js 的 EXT_SECS，長按工具列浮出）也是區塊，切換同一套 */
-/* appStartSec：app.js 留下的初始區塊（網址的 ?tab=）。舊網址：?tab=ext＝部門自己的第一頁（會長室沒有了＝行事曆）；會長室的 ?tab=book（預約審核）＝行事曆、?tab=fav（收藏一覽）＝即時回報（2026-12-13 起這兩頁拆掉）；
+const SECS=["live","progress","cal",...EXT_SECS.map(t=>t[0])].filter(k=>secTab(k)||isExt(k));   /* 未來一週（cal，notify.js 的 renderCal，各部門都有）、部門自己的頁（config.js 的 EXT_SECS，長按工具列浮出）也是區塊，切換同一套 */
+/* appStartSec：app.js 留下的初始區塊（網址的 ?tab=）。舊網址：?tab=ext＝部門自己的第一頁（會長室沒有了＝未來一週）；會長室的 ?tab=book（以前的預約審核）＝未來一週、?tab=fav（收藏一覽）＝即時回報（2026-12-13 起這兩頁拆掉）；
    ?tab=done（完成紀錄，2026-12-25 併進即時回報）＝即時回報 */
 const SEC_OLD={ext:CFG.follow?"cal":EXT_SECS.length?EXT_SECS[0][0]:"",book:"cal",fav:"live",done:"live"};
 let curSec=[appStartSec,SEC_OLD[appStartSec]].find(k=>k&&SECS.includes(k))||SECS[0]||"live",secTok=0;
@@ -136,7 +136,7 @@ function setSection(k,{instant}={}){
   if(!SECS.includes(k)||k===curSec)return;
   const prev=curSec,ord=TABS().map(t=>t[0]),at=x=>ord.indexOf(secOf(x)),dir=at(k)>=at(prev)?1:-1;   /* 部門自己的頁照它掛的那一格算 */
   curSec=k;wsClose(true);homeSync();if(HS.q)hsClear();hsBar();renderTabbar();   /* 換分頁：拉上來的報告先收（week.js）、搜尋清掉（search.js） */
-  if(prev==="cal")calLeave();if(k==="cal")renderCal();   /* 行事曆分頁：進來才畫、才讀（notify.js） */
+  if(prev==="cal")calLeave();if(k==="cal")renderCal();   /* 未來一週：進來才畫（notify.js） */
   secSwap(prev,k,dir,instant);
 }
 /* 從 prev 那一區換到 k 那一區（dir：1＝往工具列後面、-1＝往前；通知 noti 也用這一套，notify.js 的 openNoti／closeNoti） */

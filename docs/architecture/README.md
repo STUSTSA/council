@@ -27,7 +27,8 @@
 | [indexes.md](indexes.md) | 查詢清單、複合索引、免索引欄位 |
 | [permissions.md](permissions.md) | 資料分級、角色、權限矩陣、規則共用函式、一般資料的規則設計 |
 | [invitations-roles-audit.md](invitations-roles-audit.md) | QR 邀請核銷、角色建立與撤銷、稽核紀錄鏈：規則設計與攻擊測試（階段 00 風險 2） |
-| [booking.md](booking.md) | 會長預約：時段鎖、不同時長、部分重疊、併發：規則設計與攻擊測試（階段 00 風險 3） |
+| [booking.md](booking.md) | 會長預約：時段鎖、不同時長、部分重疊、併發：規則設計與攻擊測試（階段 00 風險 3；畫面 2026-12-25 併進日曆的約時間） |
+| [calendar.md](calendar.md) | 主頁的日曆：部門時間、個人時間、有空沒空、約時間的資料與權限（2026-12-25） |
 | [github-token-retirement.md](github-token-retirement.md) | GitHub 權杖的最早安全撤銷方案（階段 00 風險 1） |
 | [migration.md](migration.md) | 欄位對照、遷移流程、凍結與切換、回復 |
 | [verification.md](verification.md) | 已驗證／官方文件記載／待模擬器驗證的區分；01A 探針結果；01B 工作清單 |

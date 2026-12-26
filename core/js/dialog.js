@@ -16,6 +16,8 @@ const panelHead=(t,fb)=>{const en=panelEn(t)||fb||"";return `<b class="sec-h"${e
 function fieldHTML(x){
   if(x.type==="labels")return `<fieldset class="multi"><legend>${esc(x.label)}</legend>${labelPickerHTML(x.name,x.value)}</fieldset>`;
   if(x.type==="multi")return `<fieldset class="multi"><legend>${esc(x.label)}</legend><div class="chips">${x.options.map(([v,t])=>`<label class="chip"><input type="checkbox" name="${x.name}" value="${esc(v)}" ${(x.value||[]).includes(v)?"checked":""}><span>${esc(t)}</span></label>`).join("")}</div></fieldset>`;
+  if(x.type==="pick")return `<div class="fld"><span class="fld-l">${esc(x.label)}</span><div class="chips" role="radiogroup" aria-label="${esc(x.label)}">${x.options.map(([v,t])=>`<label class="chip"><input type="radio" name="${x.name}" value="${esc(v)}" ${v===x.value?"checked":""}><span>${esc(t)}</span></label>`).join("")}</div></div>`;   /* 只能選一個的膠囊（日曆「誰的時間」） */
+  if(x.type==="when")return `<div class="fld"><span class="fld-l">${esc(x.label)}</span><span class="ts-row">${x.parts.map(p=>typeof p==="string"?`<i class="ts-to">${esc(p)}</i>`:tsHTML({...p,attr:`name="${esc(p.name)}"`})).join("")}</span>${x.checks?`<span class="ts-ck">${x.checks.map(([n,t,on])=>`<label class="fld-check"><input type="checkbox" name="${n}" ${on?"checked":""}><span>${esc(t)}</span></label>`).join("")}</span>`:""}</div>`;   /* 一張卡放好幾顆時間膠囊（日期＋開始＋結束）；checks＝下面的勾選（整天、好幾天） */
   if(x.type==="stepper")return `<div class="fld"><span class="fld-l">${esc(x.label)}</span><div class="stepper" data-min="${x.min??-1e9}" data-max="${x.max??1e9}"><button type="button" data-step="-1" aria-label="減一">${ico("minus","solo")}</button><span class="stepper-v"><span class="stepper-n num" aria-live="polite">${+x.value||0}</span>${x.suffix?`<span class="stepper-s">${esc(x.suffix)}</span>`:""}</span><button type="button" data-step="1" aria-label="加一">${ico("plus","solo")}</button><input type="hidden" name="${x.name}" value="${+x.value||0}"></div></div>`;
   if(x.type==="check")return `<label class="fld-check"><input type="checkbox" name="${x.name}" ${x.value?"checked":""}><span>${esc(x.label)}</span></label>`;
   if(x.type==="textarea")return `<label>${esc(x.label)}<textarea name="${x.name}" rows="${x.rows||16}" placeholder="${esc(x.ph||"")}">${esc(x.value||"")}</textarea></label>`;
@@ -55,15 +57,17 @@ function dlgPaneCancel(){
 /* ask(標題, 欄位, 選項)：
    note＝標題下面的使用提示（一般文字，可以多行）；
    欄位的 hint(值)＝標題右邊跟著值變的短字（見 fieldHTML）；
-   validate(值)＝按「確定」時先檢查，回傳錯誤文字就在視窗裡用紅字顯示、視窗不關（可以是 async）；回傳空值才關掉並回傳結果 */
-function ask(title,fields,{danger,wide,alt,note,validate,ok:okT="確定",cancel:noT="取消"}={}){   /* ok、cancel＝那兩顆鈕的字（只有訊息、直接帶去某一頁的視窗用，例如 termdata.js 的開學提示） */
+   validate(值)＝按「確定」時先檢查，回傳錯誤文字就在視窗裡用紅字顯示、視窗不關（可以是 async）；回傳空值才關掉並回傳結果；
+   en＝標題上面的英文小標（表 PANEL_EN 沒有時用）；ok＝主要按鈕的字（沒給＝確定）；cancel＝取消鈕的字（空字串＝不放）；body＝放在欄位前面的 HTML（呼叫端自己跳脫）；
+   init(表單)＝畫好後呼叫一次（接欄位之間的連動）；focus＝開好後焦點放在哪（選擇器，false＝主要按鈕，手機不會一開就跳鍵盤；沒給＝第一個輸入框） */
+function ask(title,fields,{danger,wide,alt,note,validate,en="",ok:okT="確定",cancel="取消",body="",init,focus}={}){
   return new Promise(res=>{
     const d=$("#dlg"),f=$("#dlgForm"),modal=!fields.length||fields.every(x=>x.type==="password"||x.type==="check");
     d.classList.toggle("wide",!!wide);
-    f.innerHTML=panelHead(title,dlgHost(modal)||fields.length?"":danger?"CONFIRM":"NOTICE")   /* 標題＝區塊標題（英文小標＋標題）；跳出、沒有欄位的：確認刪除＝CONFIRM、只有訊息＝NOTICE */+(note?`<p class="dlg-note">${esc(note).replace(/\n/g,"<br>")}</p>`:"")+`<p class="dlg-err" role="alert" hidden></p>`+fields.map(fieldHTML).join("")
-      +(!fields.length&&danger
+    f.innerHTML=panelHead(title,en||(dlgHost(modal)||fields.length?"":danger?"CONFIRM":"NOTICE"))   /* 標題＝區塊標題（英文小標＋標題）；跳出、沒有欄位的：確認刪除＝CONFIRM、只有訊息＝NOTICE */+(note?`<p class="dlg-note">${esc(note).replace(/\n/g,"<br>")}</p>`:"")+`<p class="dlg-err" role="alert" hidden></p>`+body+fields.map(fieldHTML).join("")
+      +(!fields.length&&danger&&!body
         ?`<div class="dlg-actions"><button type="button" data-act="delete" class="danger-solid">${esc(danger)}</button><button type="button" data-act="cancel">取消</button></div>`
-        :`<div class="dlg-actions"><button type="button" data-act="ok" class="primary">${esc(okT)}</button><button type="button" data-act="cancel">${esc(noT)}</button>${danger?`<button type="button" data-act="delete" class="danger-btn">${esc(danger)}</button>`:""}${alt?`<button type="button" data-act="alt" class="ghost alt-btn">${esc(alt)}</button>`:""}</div>`);
+        :`<div class="dlg-actions"><button type="button" data-act="ok" class="primary">${esc(okT)}</button>${cancel?`<button type="button" data-act="cancel">${esc(cancel)}</button>`:""}${danger?`<button type="button" data-act="delete" class="danger-btn">${esc(danger)}</button>`:""}${alt?`<button type="button" data-act="alt" class="ghost alt-btn">${esc(alt)}</button>`:""}</div>`);
     /* 數字上下按鈕：按一下加減 1，數字往按的方向滾一下 */
     f.querySelectorAll(".stepper").forEach(st=>st.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{
       const inp=st.querySelector("input"),n=st.querySelector(".stepper-n"),d=+b.dataset.step,v=Math.min(+st.dataset.max,Math.max(+st.dataset.min,(+inp.value||0)+d));
@@ -83,14 +87,15 @@ function ask(title,fields,{danger,wide,alt,note,validate,ok:okT="確定",cancel:
           f.querySelector("input:not([type=hidden]):not([type=checkbox])")?.focus();return}}
       okv=o;d.close("ok")};
     f.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>b.dataset.act==="ok"?ok():d.close(b.dataset.act));
-    f.onsubmit=ev=>{ev.preventDefault();if(!fields.length&&danger)d.close("delete");else ok()};
+    f.onsubmit=ev=>{ev.preventDefault();if(!fields.length&&danger&&!body)d.close("delete");else ok()};
     f.onkeydown=ev=>{if(ev.key==="Enter"&&!ev.isComposing&&ev.target.tagName==="INPUT"&&ev.target.type!=="color"&&ev.target.type!=="checkbox"){ev.preventDefault();ok()}};
     /* drop(關閉的值)：照 #dlg 關閉的值結束（"ok"＝按確定時記下的值）；被換掉、離開面板時由 dlgOpen／dlgPaneCancel 呼叫 */
     let done=false;const fin=v=>{if(done)return;done=true;if(d._drop===drop)d._drop=null;res(v)},
       drop=rv=>fin(rv==="ok"?okv:rv==="delete"?"delete":rv==="alt"?"alt":null);
     d.onclose=()=>{if(d.open)return;   /* 上一個表單晚到的 close 事件（這個表單已經開著）：不算 */
       drop(d.returnValue)};
-    dlgOpen(modal,drop);(f.querySelector("textarea")||f.querySelector("input"))?.focus();
+    if(init)init(f);
+    dlgOpen(modal,drop);(focus===false?f.querySelector('[data-act="ok"]'):focus?f.querySelector(focus):f.querySelector("textarea")||f.querySelector("input"))?.focus();
   });
 }
 const markerFields=(m,it)=>[
@@ -125,7 +130,7 @@ function evTimeParts({label,sd,st,ed,et}){
    日期一顆膠囊（「12/10 週四」，不是今年加年份）、時刻一顆（時：分兩段）；沒有值＝虛線「--/--」「--:--」，點了先填一個預設值（日期＝今天或前一個日期欄的隔天、時刻＝現在取到 5 分鐘或前一個時刻＋1 小時）。
    點一段＝叫出系統的月曆或錶盤（tsPickNative，跟時間頁共用）；滑鼠滾輪、手指按住上下滑＝一格一格調（日期 1 天、時 1 小時、分 5 分鐘），調的時候畫面不動（wheel／touch 在 live.js 的「時間膠囊的滾輪與上下滑」段，跟時間頁同一份）。
    值存在膠囊旁邊的隱藏欄（attr＝它的 name 或 data-e），表單照舊讀 .value；改了會對隱藏欄發 change（對話框的 hint 跟著更新）。
-   tsHTML({kind:"date"|"time",attr:'data-e="start"',value,label,clear（可以清掉）}) */
+   tsHTML({kind:"date"|"time",attr:'data-e="start"',value,label,clear（可以清掉）,cls（外框多帶的 class）}) */
 const TE_WD="日一二三四五六";
 const teDay=d=>d?`${+d.slice(5,7)}/${+d.slice(8,10)} 週${TE_WD[pd(d).getDay()]}`:"";
 const tsDay=d=>(d.slice(0,4)!==today().slice(0,4)?d.slice(0,4)+"/":"")+teDay(d);
@@ -136,7 +141,7 @@ function tsPills(kind,v,label,clear){
   return kind==="date"?`<span class="te-pl">${sg("d",tsDay(v),label)}${x}</span>`
     :`<span class="te-pl">${sg("h",v.slice(0,2),label+"（時）")}:${sg("m",v.slice(3,5),label+"（分）")}${x}</span>`;
 }
-const tsHTML=x=>`<span class="ts-f" data-tsk="${x.kind}" data-tsl="${esc(x.label)}"${x.clear?" data-tsc":""}><input type="hidden" ${x.attr} value="${esc(x.value||"")}"><span class="ts-v">${tsPills(x.kind,x.value||"",x.label,x.clear)}</span></span>`;
+const tsHTML=x=>`<span class="ts-f${x.cls?" "+x.cls:""}" data-tsk="${x.kind}" data-tsl="${esc(x.label)}"${x.clear?" data-tsc":""}><input type="hidden" ${x.attr} value="${esc(x.value||"")}"><span class="ts-v">${tsPills(x.kind,x.value||"",x.label,x.clear)}</span></span>`;
 const tsInp=f=>f.querySelector("input[type=hidden]");
 const tsOff=f=>(f.closest(".evf-ed,form")||f).querySelectorAll(".ts-f .sg.on").forEach(x=>x.classList.remove("on"));   /* 同一個表單裡一次只選一段 */
 /* 寫回隱藏欄、只換這一組的膠囊（不重畫整張卡片）；k＝剛調的那一段（重畫後保持選取） */
@@ -234,7 +239,7 @@ document.addEventListener("keydown",e=>{
     const r=this.getBoundingClientRect(),g=this.cloneNode(true);
     g.removeAttribute("id");g.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));
     this.querySelectorAll("input,textarea,select").forEach((x,i)=>{const y=g.querySelectorAll("input,textarea,select")[i];if(y&&x.type!=="password")y.value=x.value});
-    g.classList.add("dlg-ghost");g.setAttribute("aria-hidden","true");g.setAttribute("open","");
+    g.classList.add("dlg-ghost");g.setAttribute("aria-hidden","true");g.removeAttribute("open");   /* 分身不算開著的視窗：返回鍵、Esc、存檔後要不要重畫都是看有沒有 dialog[open] */
     Object.assign(g.style,{position:"fixed",left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px",margin:"0",zIndex:"2147483000"});
     const bd=document.createElement("div");bd.className="dlg-ghost-bd";
     (document.fullscreenElement||document.body).append(bd,g);

@@ -1,6 +1,6 @@
 // 03 F3 專員名單（permissions.md 第 5.1h 節、data-model.md）：同部門有角色的人互相看得到顯示名稱，選專員時列出同部門全部有角色的人。
 // roles 文件裡有信箱以外的東西（super、別的部門、lastRef＝邀請雜湊），不能開放；所以另外一份只有部門與 uid 的 deptMembers/{部門}__{uid}，
-// 名字照舊從 profiles 讀。攻擊：別部門成員、沒有角色的登入者、未登入都讀不到；不能替別人登記、不能登記自己沒有的部門、不能帶其他欄位。
+// 名字照舊從 profiles 讀。攻擊：沒有角色的登入者、未登入都讀不到；不能替別人登記、不能登記自己沒有的部門、不能帶其他欄位。
 import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { env, google, anon, seed, seedRole, seedDepts, assertSucceeds, assertFails, NOW, readDoc } from './helpers.js';
@@ -46,15 +46,15 @@ describe('M-01～M-07 專員名單（03 F3）', () => {
     await assertFails(db('ed').doc('users/adm').get());
     await assertFails(db('ed').doc('roles/adm').get());
   });
-  it('M-03 別部門的成員、沒有角色的登入者、未登入：讀不到（列、單筆、不帶條件都拒絕）', async () => {
+  it('M-03 沒有角色的登入者、未登入：讀不到（列、單筆、不帶條件都拒絕）；別部門的成員讀得到（2026-12-25 約時間要能選到別部門的人，見 rules-calendar K-24）', async () => {
     await put('rights', 'ed');
-    for (const x of [db('evAdm'), db('nb'), anon(t)]) {
+    for (const x of [db('nb'), anon(t)]) {
       await assertFails(q(x, 'rights'));
       await assertFails(x.doc('deptMembers/rights__ed').get());
       await assertFails(x.collection('deptMembers').get());
     }
-    await assertFails(db('ed').collection('deptMembers').get());   // 有角色的人也不能不帶部門條件列全部
-    // 自己那一份不論存不存在都查得到（登入時先查有沒有再補）；別人的、不存在的別人那一份查不到
+    for (const u of ['ed', 'evAdm']) { await assertSucceeds(q(db(u), 'rights')); await assertSucceeds(db(u).collection('deptMembers').get()); }
+    // 自己那一份不論存不存在都查得到（登入時先查有沒有再補）；沒有角色的人查不到別人的
     await assertSucceeds(db('nb').doc('deptMembers/rights__nb').get());
     await assertSucceeds(db('evAdm').doc('deptMembers/rights__evAdm').get());
     await assertFails(db('nb').doc('deptMembers/rights__nobody').get());

@@ -26,7 +26,7 @@ function renderHeader(){
 
 /* 標題列（shell.js 的 .dhead）：只改有變的地方，節點一直留著。
    唯讀標籤＝沒有編輯權限的單位或唯讀檢視中；眼睛鈕＝可編輯的單位才有（render.js 的 deptCan、roView）；通知鈕＝沒有權限、唯讀檢視時不出現（DESIGN-next 第十四節） */
-/* 標題列左上角：部門主頁是「首頁」（去各部門總覽），比部門主頁更深的頁面（Back 疊著任何一層：設定與它底下的各子頁、通知與行事曆、卡片詳情、工作報告、編輯紀錄；或進度的議題詳情）
+/* 標題列左上角：部門主頁是「首頁」（去各部門總覽），比部門主頁更深的頁面（Back 疊著任何一層：設定與它底下的各子頁、通知、卡片詳情、工作報告、編輯紀錄；或進度的議題詳情）
    自動換成「上一頁」，按了關掉最上面一層；一路退回部門主頁才變回首頁。切換底部分頁不算更深（切換時設定、通知會先收起來）。圖示與無障礙名稱一起換。 */
 function homeUp(){
   if(typeof setOpen!=="undefined"&&setOpen&&Back.top()==="settings"){if(paneKey)paneClose();else closeSettings();return}   /* 桌面設定的右側面板：先收面板，再關設定（跟 Esc 一樣） */
@@ -63,7 +63,7 @@ function renderHero(){
   Anim.toggle(eye,deptCan()&&!isOffline());eye.setAttribute("aria-pressed",String(roView));eye.classList.toggle("on",roView);
   /* 離線時整頁本來就唯讀，眼睛鈕（唯讀檢視）沒有作用，收起來讓「離線中」不把部門名稱擠成一個字 */
   Anim.toggle(nb,!deptRO(),{collapse:true});   /* 鈴鐺從寬度收到 0，眼睛鈕跟著排版滑過去（Anim.toggle 的 collapse） */
-  if(notiOpen&&deptRO())closeNoti(true);   /* 通知與行事曆那一頁開著時變成唯讀（唯讀檢視、權限被撤）：直接回原分頁（notify.js） */
+  if(notiOpen&&deptRO())closeNoti(true);   /* 通知那一頁開著時變成唯讀（唯讀檢視、權限被撤）：直接回原分頁（notify.js） */
   if(setOpen&&roView)closeSettings(true);   /* 設定開著時按眼睛鈕（ui-09 起設定是部門內的一頁，標題列按得到）：唯讀檢視沒有設定鍵，設定直接收起（面板裡改到一半的照離開處理） */
   hsBar();   /* 搜尋列（search.js）：每個分頁都有 */
   weekDotSync();

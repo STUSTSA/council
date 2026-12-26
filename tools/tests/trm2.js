@@ -115,7 +115,8 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   eq(await deny(chief,`w=>w.setTermDays(CFG.firebase,['2026-09-07','2027-01-04'])`),'permission-denied','部長改開學日：規則擋下來');
 
   /* ---- 2. 開學後（加上交界那一週與這學期的） ---- */
-  await admin(d=>Promise.all([card(d,'rights','d3','開學前一週完成的',{done:'2027-02-16T10:00',order:5}),card(d,'rights','d4','這學期完成的',{done:'2027-03-03T10:00',order:6}),week(d,'rights','w3','2027-03-01','權益部\n這學期的週報')]));
+  await admin(d=>Promise.all([card(d,'rights','d3','開學前一週完成的',{done:'2027-02-16T10:00',order:5}),card(d,'rights','d4','這學期完成的',{done:'2027-03-03T10:00',order:6}),week(d,'rights','w3','2027-03-01','權益部\n這學期的週報'),
+    d.doc('events/rights__cwinter').set({deptId:'rights',cardId:null,blockId:null,label:'寒假營隊',start:at('2027-01-04T00:00'),end:at('2027-03-12T00:00'),startRaw:'2027-01-04',endRaw:'2027-03-12',allDay:true,place:'',toIssue:false,scope:'dept',visibility:'internal',rev:1,...st})]));
   const [day1,anon,boss,ed,sec,sup]=await Promise.all([open(DAY1),open(POST),open(POST),open(POST),open(POST,{url:'d=secretariat'}),open(POST,{w:412,h:880,touch:true})]);
   eq((await names(day1)).done.replace(',d4',''),'d1,d3','開學第一天：前一週完成的還在');
   eq(await Promise.all([anon0,day1].map(p=>p.evaluate(()=>['2027-02-22','2027-02-15'].map(wkNo)))),[[1,24],[1,24]],'週次照那一週所在的學期算：開學前先看下學期第 1 週、開學後看前一週都對');
@@ -128,6 +129,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   await boss.evaluate(async()=>{const e=state.events.find(e=>e.id==='o1');e.name='還沒完成的舊卡片（改過）';await fsPersist('改名稱');await (fsIdle()||0)});
   const o1=await until(async()=>{const c=await read('cards/rights__o1');return /改過/.test(c.title)&&c});
   ok(o1&&o1.timeIds.join()==='rights__t1'&&!!await read('events/rights__t1'),'存舊的未完成卡片：時間標記還在');
+  ok((await boss.evaluate(()=>nxItems().map(x=>x.title))).includes('寒假營隊')&&!!await read('events/rights__cwinter'),'「未來一週」：開學前就開始、還沒結束的部門時間照樣列，存檔也不會弄丟');
   await boss.evaluate(async()=>{state.issues.find(i=>i.id==='i1').title='還在進行的議題（改過）';await fsPersist('改議題');await (fsIdle()||0)});
   const i1=await until(async()=>{const c=await read('issues/rights__i1');return /改過/.test(c.title)&&c});
   ok(i1&&i1.markers[0].evId==='rights__d2','存議題：處理紀錄跟收起來的那張卡片的關聯還在');
@@ -191,7 +193,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   const back=await open(POST);
   eq(await names(back),{open:'o1,o2',done:'d1,d2,d3,d4',weeks:'w1,w2,w3',issues:'i1,i2,i3'},'別人重新打開：全部回到現行畫面');
   eq(await has(back),0,'沒有過去的學期：「學期資料」不出現');
-  eq(await Promise.all(['cards','weeks','issues','events'].map(c=>count(c,'rights'))),[6,3,3,2],'資料一份都沒少');
+  eq(await Promise.all(['cards','weeks','issues','events'].map(c=>count(c,'rights'))),[6,3,3,3],'資料一份都沒少（含跨開學日的那筆部門時間）');
 
   /* ---- 6. 提示、活動專案頁 ---- */
   await admin(d=>d.doc('org/config').set({yearLabel:'115學年',termStart:'2026-09-07',semester:'',...st}));

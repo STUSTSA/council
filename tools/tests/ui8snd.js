@@ -55,10 +55,8 @@ const ESC=async(p,ms=360)=>{await p.keyboard.press('Escape');return take(p,ms)};
     await p.mouse.wheel(0,120);is(await take(p,400),['roll'],'滾輪一格＝滾動');
     const t0=await p.$('.hm-tile[data-i="0"]');await t0.scrollIntoViewIfNeeded();await p.waitForTimeout(400);await p.evaluate(()=>{window.__snd.groups=[]});
     await t0.click();is(await take(p,400),['move'],'點沒有焦點的色塊＝移動焦點（沒有另外的一般按鈕音）');
-    await p.click('#hmPub');is(await take(p,500),['open'],'全會行事曆＝展開');
-    await p.click('#hmCal [data-calmon]');is(await take(p),['open'],'月份選單＝展開');
-    await p.click('#hmCal .cal-pop [data-calset]:not([aria-selected="true"])');is(await take(p,400),['roll'],'選別的月份＝滾動');
-    is(await ESC(p,500),['back'],'Esc 關掉行事曆那一層＝返回');
+    await p.click('#hmCalBtn');is(await take(p,500),['open'],'日曆＝展開');
+    is(await ESC(p,500),['back'],'Esc 關掉日曆那一層＝返回');
     /* 同一個工作裡只響一種、節流、背景 */
     await p.evaluate(()=>{Sfx.play('check');Sfx.play('no')});is(await take(p),['check'],'同一個工作裡兩次呼叫：只響先來的那一種');
     await p.evaluate(()=>{Sfx.play('tap');Sfx.play('fete')});is(await take(p,300),['fete'],'慶祝優先');
@@ -72,22 +70,22 @@ const ESC=async(p,ms=360)=>{await p.keyboard.press('Escape');return take(p,ms)};
     await p.click('#hmSetLy .hm-ly-x');is(await take(p,500),[],'音效關閉：關層不響');
     await p.click('#hmSet');await p.waitForTimeout(500);await p.click('#hmSetLy [data-look-snd]');is(await take(p),['check'],'打開音效：開關的勾選音');
     await p.click('#hmSetLy .hm-ly-x');is(await take(p,500),['back'],'關閉鈕關層＝返回（只一種）');
-    /* 點關閉鈕→history.back→popstate 才真的關：popstate 晚到（超過 40ms 節流）也只響一次；連按兩下不多退一筆 */
-    await p.evaluate(()=>{const ob=history.back.bind(history);window.__hb=0;history.back=()=>{window.__hb++;setTimeout(ob,150)}});
-    await p.click('#hmPub');await take(p,500);
+    /* 點關閉鈕→history.go(-1)→popstate 才真的關：popstate 晚到（超過 40ms 節流）也只響一次；連按兩下不多退一筆 */
+    await p.evaluate(()=>{const og=history.go.bind(history);window.__hb=0;history.go=n=>{window.__hb++;setTimeout(()=>og(n),150)}});
+    await p.click('#hmCalBtn');await take(p,500);
     await p.click('#hmCal .hm-ly-x');is(await take(p,700),['back'],'點關閉鈕、popstate 晚 150ms 才到：返回只響一次');
-    await p.click('#hmPub');await p.waitForTimeout(500);await p.click('#hmCal .hm-ly-x');await p.click('#hmCal .hm-ly-x',{timeout:300}).catch(()=>{});await take(p,700);
+    await p.click('#hmCalBtn');await p.waitForTimeout(500);await p.click('#hmCal .hm-ly-x');await p.click('#hmCal .hm-ly-x',{timeout:300}).catch(()=>{});await take(p,700);
     ok(await p.evaluate(()=>window.__hb===2&&!document.getElementById('hmCal')&&!(history.state&&history.state.hmLayer)),'popstate 還沒到時連按兩下關閉鈕：只退一筆瀏覽紀錄、那一層關掉');
     await p.click('#hmSet');await take(p,500);
     is(await ESC(p,700),['back'],'Esc 關層、popstate 晚 150ms 才到：返回只響一次');
-    await p.evaluate(()=>{delete history.back});
+    await p.evaluate(()=>{delete history.go});
     const on=await p.$('.hm-tile.on');await on.click();is(await take(p,150),['enter'],'點焦點那張＝進入');
     ok(await made(p)===1,`整段只建立一個 AudioContext（${await made(p)}）`);
     ok(!p.errs.length,`主頁桌面沒有錯誤（${p.errs.slice(0,2).join(' | ')}）`);await p.ctx.close()}
 
   /* 2. 開頁前就關掉音效 */
   {const p=await mk(1300,860,{off:1});
-    await p.keyboard.press('ArrowRight');await p.click('#hmPub');await p.waitForTimeout(500);await p.keyboard.press('Escape');await p.waitForTimeout(500);
+    await p.keyboard.press('ArrowRight');await p.click('#hmCalBtn');await p.waitForTimeout(500);await p.keyboard.press('Escape');await p.waitForTimeout(500);
     ok(await made(p)===0&&!(await take(p)).length,`音效關閉：方向鍵、開關層後都沒有建立 AudioContext（${await made(p)}）`);await p.ctx.close()}
 
   /* 3. 手機卡片堆 */
@@ -114,11 +112,10 @@ const ESC=async(p,ms=360)=>{await p.keyboard.press('Escape');return take(p,ms)};
   await p.click('#tabbar .tab[data-tab="live"]');is(await take(p,600),['tab'],'回即時回報＝換頁');
   await p.click('#notiBtn');is(await take(p,700),['tab'],'通知（清點）＝換頁');
   is(await ESC(p,700),['back'],'Esc 離開通知頁＝返回');
-  await p.click('#tabbar .tab[data-tab="cal"]');is(await take(p,600),['tab'],'行事曆分頁＝換頁');
-  await p.click('#calPage .nd-card.today');is(await take(p,700),['open'],'今日卡片＝展開（今日層）');
-  is(await ESC(p,700),['back'],'Esc 關今日層＝返回');
-  await p.click('#calPage [data-calmon]');is(await take(p),['open'],'月份選單＝展開');
-  await p.click('#calPage .cal-pop [data-calset]:not([aria-selected="true"])');is(await take(p,400),['roll'],'換月＝滾動');
+  await p.evaluate(()=>{state.events.find(e=>!e.doneAt).times=[{id:'sndT',label:'未來一週',start:addDays(today(),1),end:'',place:''}];render()});
+  await p.click('#tabbar .tab[data-tab="cal"]');is(await take(p,600),['tab'],'未來一週分頁＝換頁');
+  await p.click('#calPage .nx-h');is(await take(p,600),['open'],'點卡片＝展開');
+  await p.click('#calPage .nx-h');is(await take(p,600),['back'],'再點一次收起＝返回');
   await p.click('#tabbar .tab[data-tab="live"]');is(await take(p,600),['tab'],'回即時回報＝換頁');
   await p.click('#setBtn');is(await take(p,800),['open'],'設定＝展開');
   is(await ESC(p,800),['back'],'Esc 關設定＝返回');

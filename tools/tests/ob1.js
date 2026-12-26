@@ -85,7 +85,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     await shot(p,'412-intro1');
     const t1=await txt(p);ok(/學生會的工作看板/.test(t1)&&/回報/.test(t1)&&/排時間/.test(t1)&&/開會/.test(t1),'第一張說明是什麼工具（回報、排時間、開會）');
     await p.keyboard.press('ArrowRight');await p.waitForTimeout(800);ok(/每件事一張卡片/.test(await txt(p)),'方向鍵換到第二張');await shot(p,'412-intro2');
-    await p.click('#obLayer .ob-dot[data-i="2"]');await p.waitForTimeout(800);ok(/找空檔/.test(await txt(p)),'點頁點換到第三張');await p.waitForTimeout(800);await shot(p,'412-intro3');
+    await p.click('#obLayer .ob-dot[data-i="2"]');await p.waitForTimeout(800);ok(/排時間、約人/.test(await txt(p)),'點頁點換到第三張');await p.waitForTimeout(800);await shot(p,'412-intro3');
     await p.click('#obLayer [data-ob="next"]');await p.waitForTimeout(1400);const t4=await txt(p);ok(/會議資料/.test(t4)&&/開始/.test(t4),'第四張：最後一張的按鈕是「開始」');await shot(p,'412-intro4');
     ok(await p.evaluate(()=>{const h=document.querySelector('.ob-dot.on');return h&&h.dataset.i==='3'}),'頁點跟著換');
     await p.click('#obLayer [data-ob="next"]');ok(await waitStep(p,'auth'),'「開始」→ 登入還是註冊');

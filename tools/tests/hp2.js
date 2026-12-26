@@ -1,5 +1,5 @@
 /* hp2：專案頁（index.html?d=events&proj=專案 ID；2026-11-24）。github 模式（data_test.json 當成活動部的資料），固定 8300 埠。
-   1. 標題列是專案名稱＋PROJECT 小標（日期、倒數）；只有即時回報（右邊是已完成的）與行事曆兩個分頁，只列這個專案的；結案後唯讀
+   1. 標題列是專案名稱＋PROJECT 小標（日期、倒數）；只有即時回報（右邊是已完成的）與未來一週兩個分頁，只列這個專案的；結案後唯讀
    2. 沒帶 proj、proj 找不到：照一般的活動部看板（全部都列）
    3. 登入後在專案頁新增卡片：自動掛在這個專案底下
    4. 主頁的專案卡片連到專案頁；活動部看板的專案詳情有「進入專案頁」
@@ -18,7 +18,7 @@ const read=p=>p.evaluate(()=>({nm:$('#dhName').textContent,en:$('#dhEn').textCon
     const lg=await p.evaluate(()=>{const l=document.querySelector('.dhead .dh-logo');return {pj:l.classList.contains('dh-pji'),k:l.dataset.k,ico:!!l.querySelector('svg.ico'),dg:!!l.querySelector('.dg')}});
     ok(lg.pj&&lg.k==='flag'&&lg.ico&&!lg.dg,`專案頁標題列是專案自己的圖示（沒挑＝${lg.k}），不是活動部標誌`);
     if(SHOT)await p.screenshot({path:'/mnt/project-files/home-projects/專案頁_電腦.png'});
-    ok(await p.evaluate(()=>SECS.join()==='live,cal'&&[...document.querySelectorAll('#tabbar .tab')].map(t=>t.dataset.tab).join()==='live,cal'),'只有即時回報、行事曆兩個分頁');
+    ok(await p.evaluate(()=>SECS.join()==='live,cal'&&[...document.querySelectorAll('#tabbar .tab')].map(t=>t.dataset.tab).join()==='live,cal'),'只有即時回報、未來一週兩個分頁');
     ok(await p.evaluate(()=>$('#wkPane .sec-h').textContent==='已完成3'&&document.querySelectorAll('#wkPane .cp.done').length===3),'右邊列出這個專案已完成的三張');
     await S.login(p);await p.waitForTimeout(500);
     const n0=await p.evaluate(()=>state.events.length);
@@ -31,17 +31,16 @@ const read=p=>p.evaluate(()=>({nm:$('#dhName').textContent,en:$('#dhEn').textCon
     if(SHOT){await p.waitForTimeout(3000);await p.screenshot({path:'/mnt/project-files/home-projects/專案頁_手機.png'})};await S.b.close()}
   for(const q of ['?d=events','?d=events&proj=nope']){c.q=q;const S=await c.setup(),p=await S.mk(1366,900,'light',false);const a=await read(p);
     ok(a.nm==='活動部'&&a.live===4&&a.act===4,`${q}：一般的活動部看板（即時回報 ${a.live}、專案 ${a.act}）`);await S.b.close()}
-  /* 行事曆分頁（2026-12-13 從通知頁拆出來）：專案頁只有這個專案的時間、沒有範圍切換與撞期分析；活動部自己的行事曆把專案的時間標上專案名稱 */
+  /* 未來一週（2026-12-25 取代行事曆分頁）：專案頁只有這個專案的時間；活動部自己的部門頁兩邊都列，點開看得到是哪一張卡片 */
   const seedT=p=>p.evaluate(P=>{const t=today(),a=state.events.find(e=>!e.doneAt&&e.issueId===P),b=state.events.find(e=>!e.doneAt&&!e.issueId);
     a.times=[{id:'tA',label:'專案的事',start:t+'T23:50',end:'',place:''}];a.blocks=[{id:'bA',text:'專案的事',check:false,timeId:'tA'}];
     b.times=[{id:'tB',label:'部門的事',start:t+'T23:55',end:'',place:''}];b.blocks=[{id:'bB',text:'部門的事',check:false,timeId:'tB'}];render()},PID);
-  const cal=p=>p.evaluate(()=>({seg:!!document.querySelector('#calPage .cal-seg'),fb:!!document.querySelector('#calPage [data-calfind]'),ev:[...document.querySelectorAll('#calPage .cal-list .cal-ev')].map(x=>x.querySelector('.ce-n').textContent.trim()+'｜'+x.querySelector('.ce-k').textContent).join(),
-    cards:document.querySelectorAll('#calPage .nd-card').length,mine:notiMine().length}));
-  {c.q='?d=events&proj='+PID;const S=await c.setup(),p=await S.mk(1366,900,'light',false);await seedT(p);await p.click('#tabbar .tab[data-tab="cal"]');await p.waitForTimeout(1000);const a=await cal(p);
-    ok(a.mine===1&&/^專案的事｜/.test(a.ev)&&!/部門的事/.test(a.ev)&&!a.seg&&!a.fb&&a.cards>=2,`專案頁的行事曆分頁：今日／明日照舊，行事曆只有這個專案的時間、沒有範圍切換（${a.ev}）`);
+  const cal=p=>p.evaluate(()=>[...document.querySelectorAll('#calPage .nx-c')].map(x=>x.querySelector('.nx-t b').textContent+'｜'+x.querySelector('.nx-b').textContent.replace(/\s+/g,'')).join());
+  {c.q='?d=events&proj='+PID;const S=await c.setup(),p=await S.mk(1366,900,'light',false);await seedT(p);await p.click('#tabbar .tab[data-tab="cal"]');await p.waitForTimeout(1000);const a=await cal(p),nm=await p.evaluate(P=>state.events.find(e=>!e.doneAt&&e.issueId===P).name,PID);
+    ok(/^專案的事｜/.test(a)&&a.includes('卡片'+nm.replace(/\s+/g,''))&&!/部門的事/.test(a),`專案頁的未來一週：只有這個專案的時間（${a}）`);
     if(SHOT)await p.screenshot({path:'/mnt/project-files/home-projects/專案頁_通知.png'});await S.b.close()}
   {c.q='?d=events';const S=await c.setup(),p=await S.mk(1366,900,'light',false);await seedT(p);await p.click('#tabbar .tab[data-tab="cal"]');await p.waitForTimeout(1000);const a=await cal(p);
-    ok(a.mine===2&&/專案的事｜六宿停車場雜物/.test(a.ev)&&/部門的事｜/.test(a.ev)&&a.seg,`活動部自己的行事曆：專案的時間標出專案名稱（${a.ev}）`);await S.b.close()}
+    ok(/專案的事｜/.test(a)&&/部門的事｜/.test(a),`活動部自己的未來一週：專案的時間也列（${a}）`);await S.b.close()}
   /* 專案的圖示：活動部看板的專案編輯裡挑，按完成才寫回；選「不用」拿掉 */
   {c.q='?d=events';const S=await c.setup(),p=await S.mk(1366,900,'light',false);await S.login(p);await p.waitForTimeout(400);
     await p.evaluate(P=>{setSection('progress',{instant:true});progShow(P)},PID);await p.waitForTimeout(900);await p.evaluate(P=>startEdit('i:'+P),PID);await p.waitForTimeout(900);
