@@ -79,6 +79,7 @@ function ticksHTML(n,s,e,t){
 let ganttSeg=null;
 let ganttSel=null;   /* 甘特圖上「選中的議題」＝最後打開過詳情的那一個（progShow 記下；只在這次開頁有效、不存）：時程條的已過段用選中色 */
 function renderGantt(){
+  ganttOld=false;
   $("#rStart").value=state.range.start;$("#rEnd").value=state.range.end;
   /* 全部／上學期／下學期：液態分段切換（anim.js 的 LiquidSeg）；在骨架裡、不跟著重畫，換的時候舊圖淡出、新圖淡入 */
   if(!ganttSeg&&$("#gTerm"))ganttSeg=new LiquidSeg($("#gTerm"),{onPick:k=>{Anim.swap($("#gantt"),()=>{ganttTerm=k;renderGantt();layoutAll()},"fade")}});

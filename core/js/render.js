@@ -99,14 +99,15 @@ const activeIssues=()=>state.issues.filter(i=>projIs(i)&&(!i.doneAt||(editing&&k
 const doneIssues=()=>state.issues.filter(i=>projIs(i)&&i.doneAt&&!(editing&&keepIds.has(i.id))).sort((a,b)=>(b.doneAt||"").localeCompare(a.doneAt||""));
 
 /* ---------- render ---------- */
-let rendering=false;
+let rendering=false,ganttOld=false;   /* ganttOld：不在進度分頁時甘特圖不重畫，只記著；換進來、列印前才補畫 */
+addEventListener("beforeprint",()=>{if(ganttOld)renderGantt()});
 function render(){
   if(rendering)return;rendering=true;
   const flip=Anim.capture(),kf=kpFocusGet();   /* 原位編輯器裡的游標：重畫後放回原位（live.js） */   /* 動畫規則 2：data-flip 容器裡的項目，render 前後比對位置（anim.js） */
   try{
     document.body.classList.toggle("edit",editing);
     document.body.classList.toggle("locked",boardLocked());
-    renderHeader();renderTabbar();renderSections();renderSecEdit();renderGantt();renderEvents();renderCards();renderWeek();renderDocs();renderMeet();renderGrant();renderBooking();renderCal();renderAttendance();renderProposals();layoutAll();flowWatch();
+    renderHeader();renderTabbar();renderSections();renderSecEdit();if(curSec==="progress")renderGantt();else ganttOld=true;renderEvents();renderCards();renderWeek();renderDocs();renderMeet();renderGrant();renderBooking();renderCal();renderAttendance();renderProposals();layoutAll();flowWatch();
   }finally{rendering=false}
   kpFitAll();kpFocusSet(kf);
   Anim.play(flip);Anim.syncPings();
@@ -148,7 +149,7 @@ function secSwap(prev,k,dir,instant){
   const toTop=()=>{const d=lay.getBoundingClientRect().top-sc.getBoundingClientRect().top-dtopH()-12;if(d<0)sc.scrollTop+=d};
   secFxStop(groups);
   const r0=out&&out.offsetParent?out.getBoundingClientRect():null;
-  renderSections();layoutAll();toTop();
+  renderSections();if(k==="progress"&&ganttOld)renderGantt();if(k==="agenda")mtLoadAll();if(k==="attend")atEnter();layoutAll();toTop();   /* 甘特圖、會議資料、點名：進到那一頁才畫、才讀。放在這裡，從通知頁換過去（closeNoti）也算 */
   if(instant||reduceMotion()||document.hidden||!r0||!inn)return;
   const lr=lay.getBoundingClientRect();
   /* 新的：一塊一塊滑進來（淡入的終點是元件自己的透明度）。els＝要動的那幾塊 */

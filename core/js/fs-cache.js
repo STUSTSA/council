@@ -37,16 +37,19 @@ export const dec = (v, T) => Array.isArray(v) ? v.map(x => dec(x, T))
 export const stats = { docs: 0, hits: 0, misses: 0 };   /* docs＝這個分頁讀了幾份文件（量測用）；hits／misses＝快取命中／沒命中 */
 
 /* 在 ttl 毫秒內直接給上次的結果，否則執行 fn（真的去讀）並存起來。force＝一定重讀（寫入之後、衝突檢查）。T＝Timestamp 類別（還原時間戳記用）。
+   fn 收到一個 c：讀的時候發現連不上、拿到的是 Firestore 留在這台裝置上的舊內容，就記 c.old＝true，這一次的結果不存（存了，連上之後還會當成剛讀到的再用一段時間）。
    每次都回傳全新的物件（從儲存區讀出來的複本），呼叫端可以放心修改。讀不出來或存不進去都當作沒有快取，不影響功能。 */
 export async function cached(key, ttl, fn, T, force) {
-  if (off) { stats.misses++; return fn(); }
+  const c = {};
+  if (off) { stats.misses++; return fn(c); }
   const k = VER + "|" + key;
   if (!force) {
     const e = await get(k).catch(() => null);
     if (e && Date.now() - e.at < ttl) { stats.hits++; try { return dec(e.v, T); } catch (_) { /* 壞掉的快取：重讀 */ } }
   }
   stats.misses++;
-  const v = await fn();
+  const v = await fn(c);
+  if (c.old) return v;
   try { await put(k, { at: Date.now(), v: enc(v) }); } catch (_) { /* 存不進去就算了 */ }
   return v;
 }

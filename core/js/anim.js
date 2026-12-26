@@ -4,7 +4,7 @@
 
    1. 長度（高度變化）：符合 FLOW_SEL 或加了 data-flow 的容器，內容變高變矮時從舊高度滑到新高度
       （motion.js 的 flowWatch，ResizeObserver；每次 render 後自動重新掛上）。
-   2. 位置／順序／進出（FLIP）：加了 data-flip 的容器，裡面的項目在每次 render() 前後比對位置：
+   2. 位置／順序／進出（FLIP）：加了 data-flip 的容器，裡面的項目在每次 render() 前後比對位置（容器不可以放在另一個 data-flip 容器裡：先全部量完再一起移動，內外兩層會各動一次）：
       - 位置變了（排序、移到另一區、上下兩區互換）→ 從舊位置滑到新位置；
       - 新出現 → 由下往上淡入（rise）；
       - 消失 → 在原位留一個分身淡出縮小（leave），不會瞬間不見。
@@ -42,23 +42,26 @@ const Anim=(()=>{
   /* render 後：位置變了的滑過去、新的淡入、不見的留分身淡出 */
   function play(snap){
     if(!snap||off())return;
+    const act=[];   /* 先全部量完再一起寫：量一個、寫一個會讓每一項都重新排版一次 */
     snap.forEach(({box,m})=>{
       if(!box.isConnected||!box.offsetParent)return;
-      const now=items(box),seen=new Set();let n=0;
-      now.forEach(el=>{
+      const seen=new Set();let n=0;
+      items(box).forEach(el=>{
         const k=keyOf(el);if(!k)return;seen.add(k);
         if(el.getAnimations().some(a=>a.playState==="running"))return;   /* 已經有自己的動畫（例如 mdFlip、.new）就不疊 */
         const a=m.get(k),b=el.getBoundingClientRect();if(!b.width)return;
-        if(!a){if(m.size&&n<24)enter(el,"rise",{delay:Math.min(n++,8)*24});return}
+        if(!a){if(m.size&&n<24){const delay=Math.min(n++,8)*24;act.push(()=>enter(el,"rise",{delay}))}return}
         const dx=a.r.left-b.left,dy=a.r.top-b.top;if(Math.abs(dx)<1&&Math.abs(dy)<1)return;
-        lift(el,Math.round(Math.hypot(dx,dy)));
-        el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],{duration:MO.slow,easing:MO.out}).finished.catch(()=>{}).then(()=>drop(el));
+        const st=getComputedStyle(el).position==="static";
+        act.push(()=>{lift(el,Math.round(Math.hypot(dx,dy)),st);
+          el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],{duration:MO.slow,easing:MO.out}).finished.catch(()=>{}).then(()=>drop(el))});
       });
-      m.forEach((v,k)=>{if(!seen.has(k))ghost(v.r,v.el)});
+      m.forEach((v,k)=>{if(!seen.has(k))act.push(()=>ghost(v.r,v.el))});
     });
+    act.forEach(f=>f());
   }
   /* 上下層：移動中的項目暫時浮到上面（移動越遠越上面） */
-  function lift(el,z){el.style.zIndex=String(2+Math.min(6,Math.round(z/80)));   /* 最多 8：只在同一區裡排上下，不會蓋過疊層頁（設定 38） */el.style.position=getComputedStyle(el).position==="static"?"relative":el.style.position}
+  function lift(el,z,st=getComputedStyle(el).position==="static"){el.style.zIndex=String(2+Math.min(6,Math.round(z/80)));   /* 最多 8：只在同一區裡排上下，不會蓋過疊層頁（設定 38） */if(st)el.style.position="relative"}
   function drop(el){el.style.zIndex="";if(el.style.position==="relative")el.style.position=""}
   /* 消失的項目：在原位放一個分身淡出縮小（分身不能點、沒有 id） */
   function ghost(r,src){
@@ -160,7 +163,7 @@ class LiquidSeg{
     const bw=this.box.offsetWidth||1,W2=w*ma,x0=c(pos-W2/2,2,Math.max(2,bw-2-W2));
     l.style.width=w.toFixed(1)+"px";l.style.transform=`translateX(${(x0+W2/2-w/2).toFixed(2)}px) scale(${ma.toFixed(4)},${cr.toFixed(4)})`;
     const lit=Math.round(c(s.val.x,0,n-1));this.btns().forEach((b,j)=>b.classList.toggle("lit",j===lit));
-    const len=this.box.offsetWidth||1,fr=c(s.off.x/len,-1,1),ease=1-Math.pow(1-Math.abs(fr),2),po=4*Math.sign(fr)*ease,p=s.press.x;
+    const len=bw,fr=c(s.off.x/len,-1,1),ease=1-Math.pow(1-Math.abs(fr),2),po=4*Math.sign(fr)*ease,p=s.press.x;
     this.box.style.transform=po?`translateX(${po.toFixed(2)}px)`:"";this.box.style.scale=p>.0005?(1+12/len*p).toFixed(4):"";
     const ts=(1+.12*p).toFixed(4);if(this.ts!==ts){this.ts=ts;this.box.style.setProperty("--ts",ts)}   /* 值有變才寫：自訂屬性一寫，整排的樣式都要重算（跟 nav.js 工具列同一個做法） */
   }

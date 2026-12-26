@@ -1,4 +1,5 @@
 /* ui11：2026-11-20 ui-11（docs/交接說明.md 該節）。github 模式（data_test.json），固定 8300 埠（run-tests.sh 換埠時會一起換）。
+   2026-12-26：不在進度分頁時甘特圖不重畫（render.js 的 ganttOld），這裡沒切到進度就讀 #gantt，所以先叫 renderGantt()。
    A. 系統管理「儲存空間用量」：firestore 模式＋總管理員才有這一列；點了在新分頁開 Firebase 主控台的用量頁（projectId 照 dept/config.js、encodeURIComponent），
       新分頁沒有 opener（noopener）；凍結中、github 模式、projectId 空白時沒有這一列；列上沒有小字。
       firestore 模式用替身：把這個部門的 source 改成 firestore、acct 填成已登入的總管理員、acctLoad 換成不載入 Firebase 的替身（不開模擬器、不連任何專案）。
@@ -33,7 +34,7 @@ const seedB=p=>p.evaluate(([iss,evId])=>{const ev=state.events.find(e=>e.id===ev
   ev.blocks=[{id:'bP',text:'待勾的事',check:false,timeId:'tP'},{id:'bT',text:'一般文字',check:null,timeId:null}];
   ev.desc=StoreMap.descOf(ev.blocks);syncLink(ev);render()},[ISS,EV]);
 /* 甘特圖這個議題的註記（看標籤文字）與處理紀錄（logHTML）各自是不是 .pend、算出來的透明度 */
-const marks=p=>p.evaluate(iss=>{const it=state.issues.find(i=>i.id===iss);
+const marks=p=>p.evaluate(iss=>{renderGantt();const it=state.issues.find(i=>i.id===iss);
   const g=[...document.querySelectorAll(`#gantt .g-issue[data-jump="${iss}"] .g-mk`)].map(x=>({t:x.querySelector('.lbl').textContent,pend:x.classList.contains('pend'),op:getComputedStyle(x).opacity}));
   const box=document.createElement('div');box.innerHTML=logHTML(it);document.body.append(box);
   const l=[...box.querySelectorAll('.log li')].map(x=>({t:x.textContent,pend:x.classList.contains('pend'),op:getComputedStyle(x).opacity}));box.remove();
@@ -47,15 +48,15 @@ const outside=async p=>{await p.mouse.click(60,860);await p.waitForTimeout(800)}
   await p.context().route('https://console.firebase.google.com/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>usage</title>'}));
 
   /* E1. 沒登入（github 模式）：照舊 */
-  {const t=await p.evaluate(()=>{state.issues.forEach(i=>i._keep=i.doneAt);state.issues.forEach(i=>i.doneAt=i.doneAt||'2026-01-01');render();return $('#gantt .empty')&&$('#gantt .empty').textContent});
+  {const t=await p.evaluate(()=>{state.issues.forEach(i=>i._keep=i.doneAt);state.issues.forEach(i=>i.doneAt=i.doneAt||'2026-01-01');render();renderGantt();return $('#gantt .empty')&&$('#gantt .empty').textContent});
     ok(t==='還沒有議題，登入後按「+ 議題」開始。',`沒登入的空狀態照舊（${t}）`);}
 
   await login(p);await p.waitForTimeout(400);
 
   /* E2. 已登入＋可編輯：只寫狀態；E3. 唯讀：照舊 */
-  {const t=await p.evaluate(()=>{render();return $('#gantt .empty').textContent});
+  {const t=await p.evaluate(()=>{render();renderGantt();return $('#gantt .empty').textContent});
     ok(t==='還沒有議題。',`已登入的空狀態：「還沒有議題。」，不叫人登入（${t}）`);
-    const t2=await p.evaluate(()=>{state.locked=true;render();const v=$('#gantt .empty').textContent;state.locked=false;state.issues.forEach(i=>{i.doneAt=i._keep||null;delete i._keep});render();return v});
+    const t2=await p.evaluate(()=>{state.locked=true;render();renderGantt();const v=$('#gantt .empty').textContent;state.locked=false;state.issues.forEach(i=>{i.doneAt=i._keep||null;delete i._keep});render();return v});
     ok(t2==='目前沒有進行中的議題。',`唯讀的空狀態照舊（${t2}）`);}
 
   /* B. 母議題處理紀錄的半透明 */

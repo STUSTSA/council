@@ -83,6 +83,7 @@ function wrProjHTML(){
    整頁重畫（render）時位置的滑動由 render 的 Anim 處理；只重畫這裡（打字、勾選）就自己比一次 */
 const wkSeen=new WeakMap();
 function wkPaint(host,html,sig){
+  {const o=wkSeen.get(host);if(o&&o.html===html&&o.sig===sig&&o.on===wkOnKey()&&!wkHit)return}
   const flip=rendering?null:Anim.capture(host),old=wkSeen.get(host),on=wkOnKey(),rows=new Map(),hit=[];
   morphTo(host,html);
   host.querySelectorAll(".wr-l[data-fk]:not(.none)").forEach(el=>{const k=el.dataset.fk,t=el.lastElementChild.textContent;rows.set(k,t);if(old&&old.sig===sig&&old.rows.get(k)!==t)hit.push(el)});
@@ -91,7 +92,7 @@ function wkPaint(host,html,sig){
   hit.forEach(wkFlash);
   const first=hit.find(el=>el.classList.contains("on"))||hit[0]||(!old||old.on!==on||old.sig!==sig?host.querySelector(".wr-l.on,.cp.sel"):null);
   if(first)wkReveal(first,!!old);
-  wkSeen.set(host,{sig,rows,on});
+  wkSeen.set(host,{sig,rows,on,html});
 }
 /* 報告的一行：整行亮在 ::before 上（board.css 的 .wr-l::before；元素本身的位移留給 Anim）。卡片裡的一行（.ln）直接亮底色 */
 function wkFlash(el){
