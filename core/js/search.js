@@ -61,8 +61,9 @@ function hsMark(i){HS.on=i;document.querySelectorAll("#boardRes .dr-item").forEa
 /* 清掉搜尋（×、Esc、換分頁、點了一筆結果、離開這一頁） */
 function hsClear(){const q=$("#boardQ");if(!q)return;q.value=HS.q="";HS.on=-1;hsRender()}
 /* 打開一筆：清掉搜尋 → 換區塊 → 捲到那一項 → 打開 */
-function hsGo(x){
-  if(!x)return;$("#boardQ").blur();hsClear();
+async function hsGo(x){
+  if(!x||!(await lvEndEdit()))return;   /* 編輯到一半先存好，存不成就留在原地 */
+  $("#boardQ").blur();hsClear();
   if(notiOpen)closeNoti(true);if(setOpen)closeSettings(true);
   if(x.k==="done"){const it=doneItems().find(y=>y.id===x.id);if(it&&lvWide())wkSel=wkOf(it)}   /* 已完成的：每週報告換到寫著它的那一週（week.js） */
   else if(x.k==="live"&&whoSel&&!whoHas(state.events.find(e=>e.id===x.id)||{}))whoSel="";   /* 正在只看某個人的、找到的是別人的：回到全部 */

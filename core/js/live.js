@@ -285,10 +285,14 @@ async function lcBack(){const cur=lcCur();if(!cur){lcGone();return}
   if(!(await lvEndEdit())){if(!lvWide())Back.opened("card",lcBack);return}
   const c=lcCur();if(c)lcShow(c[0],null);
 }
-/* 編輯中先存檔並離開編輯：回傳 true＝已經不在編輯（存檔可能還在進行，結果顯示在卡片上）；名稱空白等不合格＝false、留在編輯 */
-async function lvEndEdit(){
+/* 編輯中先存檔並離開編輯：回傳 true＝已經不在編輯（存檔可能還在進行，結果顯示在卡片上）；名稱空白等不合格＝false、留在編輯。
+   連按兩下（上一頁、分頁）共用同一次：第二下不會在還沒存好時就先走 */
+let lvEnding=null;const lvMust=()=>editing||!!lvEnding;   /* lvMust：要先等 lvEndEdit（沒在編輯時不用等，換頁照舊馬上） */
+const lvEndEdit=()=>lvEnding||(lvEnding=lvEndRun().finally(()=>{lvEnding=null}));
+async function lvEndRun(){
   if(!editing)return true;
-  if(!kp){   /* 完成的卡片（逐欄編輯，沒有 kp）：沒改就直接離開；改過就先存，等它寫完（沒存成時 save.js 的 fsSave 會回到編輯，卡片不能先關掉） */
+  if(!kp){   /* 完成的卡片、議題、固定的整區（逐欄編輯，沒有 kp）：沒改就直接離開；改過就先存，等它寫完（沒存成時 save.js 的 fsSave 會回到編輯，不能先關掉） */
+    if(inm){await inmCommit("out");while(inmBusy)await new Promise(r=>setTimeout(r,30));if(!editing)await busyRun(()=>fsIdle()||0,"儲存中…");await new Promise(r=>setTimeout(r));return !editing}   /* 只在改議題名稱 */
     if(!fldCommitOpen())return false;
     if(!dirty){cancelEdit();return true}
     await saveFlow();if(editing)return false;

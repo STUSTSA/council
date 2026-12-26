@@ -278,7 +278,7 @@ document.addEventListener("click",e=>{
    多人同時編輯（2026-12-16，DievE：我要可以同時編輯的功能）：firestore 模式打開會議資料頁時即時監聽那一天（agWatchSync），別人存的改動逐欄併進畫面；
    存的時候也在交易裡跟伺服器上最新的逐欄合併（agMerge3），兩個人改不同部門、不同欄位都留著，只有同一欄兩人都改才是後存的為準。誰也在編輯寫在狀態列（live 欄位，agLive）。
    資料：agendas[]＝{id,date,title,by,at,prev,items:[{dept,deptName,weekDate,text,auto（文字是自動帶入的週報，會跟著更新）,decision,notes{卡片id:結論},extra[{id,title,note}]}]}。畫面插入的文字一律 esc。 */
-const AG={mode:"agenda",card:"",doc:null,draft:null,busy:false,t:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false};   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
+const AG={mode:"agenda",card:"",doc:null,draft:null,mod:false,busy:false,t:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false};   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
 /* 各部門最新一份週報（有內容的）：fresh＝這週產出的 */
 function agItems(){
   const last=d=>(d&&d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()).sort((a,b)=>b.date.localeCompare(a.date))[0]:null)||null;
@@ -650,7 +650,7 @@ function renderAgenda(){
 function agStatus(){
   const st=$("#agSt");if(!st)return;
   const who=agLiveNames();
-  st.textContent=(AG.busy?"儲存中…":agSaved()?`已存（${(AG.doc.at||"").slice(5,16)}${AG.doc.by?"　"+AG.doc.by:""}）；之後每改一處會自動存。`:"草稿：還沒存。點文字就地修改，按「儲存」存成這一天的議程。")+(who?`　${who} 也在編輯`:"");
+  st.textContent=(AG.busy?"儲存中…":AG.mod&&!AG.t&&agSaved()?"剛才改的還沒存成，連上網路後會再存。":agSaved()?`已存（${(AG.doc.at||"").slice(5,16)}${AG.doc.by?"　"+AG.doc.by:""}）；之後每改一處會自動存。`:"草稿：還沒存。點文字就地修改，按「儲存」存成這一天的議程。")+(who?`　${who} 也在編輯`:"");
   agCloudSt();
 }
 /* ---- 就地編輯 ---- */
@@ -752,15 +752,18 @@ async function agTagPop(btn){
   inp.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();end(null)}else if(e.key==="Enter"){e.preventDefault();end(inp.value)}});
   if(k==="chair"&&AT.members===undefined&&typeof atSee==="function"&&atSee())atLoad().then(()=>{if(!done){const q=pop.querySelector(".ag-tops");const t=document.createElement("div");t.innerHTML=agTagPopHTML(k,inp.value);q.replaceWith(t.querySelector(".ag-tops"));const p=pop.querySelector(".sub");if(p&&agTagOpts(k).length)p.remove()}});   /* 名冊還沒讀過：讀完補上選項 */
 }
-/* 改過：存過的自動存（停 0.9 秒），還沒存的留在草稿（AG.draft＝改過、還沒存過的那一份） */
-function agChanged(){clearTimeout(AG.t);AG.t=0;if(agSaved())AG.t=setTimeout(()=>{AG.t=0;agSaveDoc(true)},900);else AG.draft=AG.doc}
+/* 改過：存過的自動存（停 0.9 秒），還沒存的留在草稿（AG.draft＝改過、還沒存過的那一份）。AG.mod＝有還沒存進去的改動（存失敗的也算） */
+function agChanged(){clearTimeout(AG.t);AG.t=0;AG.mod=true;if(agSaved())AG.t=setTimeout(()=>{AG.t=0;agSaveDoc(true)},900);else AG.draft=AG.doc}
 /* 還有沒寫完的會議資料：離開這一頁前等它（store.js 的 fsIdle）；都寫完＝null */
-const agIdle=()=>fsMode()&&AG.doc&&(AG.t||AG.busy)?agSaveNow():null;
-/* 換到另一場之前：等自動存寫完；還沒存過、改過的草稿（或沒存成的）先問。回傳 true＝可以換 */
-async function agLeave(){
+const agIdle=()=>fsMode()&&AG.doc&&(AG.busy||AG.mod&&agSaved())?agSaveNow():null;
+addEventListener("online",()=>{if(AG.mod&&!AG.t&&!AG.busy&&agSaved())agSaveDoc(true)});   /* 斷線時沒存成的：連回來自己再存 */
+/* 換到另一場、離開這一頁（act）之前：等自動存寫完；還沒存過、改過的草稿（或沒存成的）先問。回傳 true＝可以走。agAsks＝有沒有這種要處理的 */
+const agAsks=()=>!!AG.doc&&(agSaved()?AG.mod||AG.busy:AG.draft===AG.doc);
+async function agLeave(act="換到另一場"){
+  if(!agAsks())return true;
   const saved=agSaved();
-  if(saved?!(AG.t||AG.busy)||await busyRun(agSaveNow,"儲存中…"):AG.draft!==AG.doc)return true;
-  return !!await ask(saved?"剛才改的還沒存成":"這份還沒存過",[],{note:"換到另一場，剛才打的內容會不見。要留著先按「取消」，再按「儲存」。"});
+  if(!(saved&&await busyRun(agSaveNow,"儲存中…"))&&!await ask(saved?"剛才改的還沒存成":"這份還沒存過",[],{note:act+"，剛才打的內容會不見。要留著先按「取消」，再按「儲存」。"}))return false;
+  AG.mod=false;AG.draft=null;return true;
 }
 async function agSaveDoc(quiet){
   if(AG.busy){AG.again=true;return false}
@@ -773,6 +776,7 @@ async function agSaveDoc(quiet){
   if(fin&&AG.doc.date===a.date){   /* 存的時候已併進別人的改動（fin）；等待期間這台又改的（AG.doc 跟送出的 a 不同的地方）留著 */
     const now={...AG.doc,id:a.id,title:a.title,by:a.by,at:a.at};if(a.prev)now.prev=a.prev;else delete now.prev;
     AG.doc=agMerge3(a,now,fin);AG.base=agCopy(fin)}
+  if(fin&&!AG.t)AG.mod=false;   /* 等待期間又改的（AG.t 或 AG.again）還沒存 */
   if(AG.again){AG.again=false;agChanged()}
   renderAgenda();
   return !!fin;

@@ -157,10 +157,10 @@ document.addEventListener("click",async e=>{
   if(e.target.closest("#setOv [data-fb-login]")){await acctSignIn();return}
   if(e.target.closest("#setOv [data-fb-copy]")){acctCopyUrl();return}
   const rf=e.target.closest("#setOv [data-fb-refresh]");if(rf){acctRefresh(rf);return}
-  const nm=e.target.closest("#setOv [data-acct-name]");if(nm)acctNameEdit(nm);
+  const nm=e.target.closest("[data-acct-name]");if(nm)acctNameEdit(nm);   /* 手機的帳號頁是設定層外面的子頁（#setSub） */
 });
 document.addEventListener("keydown",e=>{
-  const nm=e.target.closest&&e.target.closest("#setOv [data-acct-name]");
+  const nm=e.target.closest&&e.target.closest("[data-acct-name]");
   if(nm&&e.target===nm&&(e.key==="Enter"||e.key===" ")){e.preventDefault();acctNameEdit(nm)}
 });
 
