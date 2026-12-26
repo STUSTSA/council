@@ -101,7 +101,7 @@ button.ghost{border-style:dashed;border-color:var(--muted);color:var(--muted)}
 button.icon{min-height:30px;font-size:13px;padding:calc(3px + var(--oc,.07em)) 12px calc(3px - var(--oc,.07em))}
 button.danger{color:var(--late)}
 button.danger-solid{background:var(--late);border-color:var(--late);color:var(--lite)}
-@media (hover:hover){button:hover{transform:scale(1.05)}button.primary:hover{opacity:.85}}
+@media (hover:hover){button:hover{transform:scale(1.05)}button.primary:not(:disabled):hover{opacity:.85}}
 button:active{transform:scale(.96)}
 /* 圓鈕（頁首 52／圖示 22） */
 .rbtn{flex:none;width:52px;height:52px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--blk);box-shadow:var(--blk-sh)}
@@ -311,7 +311,7 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 @media (max-width:899px){.fab,.fab-menu{--fab-r:calc(max(12px,(100vw - 480px) / 2) + 1px);--fab-b:calc(106px + var(--sa-bottom))}}
 /* ===== 提示訊息：膠囊、底 --ink 字 --bg，在工具列與鍵盤上方 ===== */
-.toast{position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--sa-bottom) + var(--kb,0px)) 50%;margin:0;border:0;overflow:visible;width:max-content;max-width:calc(100vw - 32px);text-align:center;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;background:var(--ink);color:var(--bg);padding:calc(8px + var(--oc,.115em)) 14px calc(8px - var(--oc,.115em));font-size:13px;opacity:0;pointer-events:none;z-index:98;border-radius:999px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
+.toast{position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--sa-bottom) + var(--kb,0px) + var(--cfm-in,0px)) 50%;margin:0;border:0;overflow:visible;width:max-content;max-width:calc(100vw - 32px);text-align:center;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;background:var(--ink);color:var(--bg);padding:calc(8px + var(--oc,.115em)) 14px calc(8px - var(--oc,.115em));font-size:13px;opacity:0;pointer-events:none;z-index:98;border-radius:999px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 /* ===== 處理中（防呆；程式在 council-board-motion-sfx） ===== */
 .busy{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:99;display:none;align-items:center;justify-content:center;background:transparent;color:var(--ink);transition:background .25s}
@@ -346,17 +346,24 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 @media (max-width:999px){.ge1000{display:none}}
 
 /* ===== 合併列印 ===== */
+/* 這一頁的灰字、紅字直接放在頁面底色上，底色比卡片深，字也要深一階才看得清楚（對比至少 4.5）；要多深每個主題不一樣 */
+:root{--mm-m:90%}
+[data-pal="sage"]{--mm-m:85%}[data-pal="pastel"]{--mm-m:82%}[data-pal="mist"],[data-pal="sun"]{--mm-m:77%}[data-pal="fire"]{--mm-m:71%}[data-pal="neu"]{--mm-m:56%}
+:root{--mm-mu:color-mix(in srgb,var(--muted) var(--mm-m),var(--ink));--mm-la:color-mix(in srgb,var(--late) 81%,var(--ink))}
+:root[data-theme="dark"]{--mm-m:100%;--mm-la:var(--late)}:root[data-theme="dark"][data-pal="neu"]{--mm-m:90%}
+.mm-grid,.mm-ed,.mm-cfm{--muted:var(--mm-mu);--late:var(--mm-la)}
 .mm-grid{display:grid;gap:16px;grid-template-areas:"tpl" "pane" "fld" "fnt" "lst" "gen";align-items:start}
 .mm-grid>*,.cm-grid>*{min-width:0}
 .pill-d,.pill-d>summary{min-width:0}
 .mm-tpl{grid-area:tpl}.mm-fld{grid-area:fld}.mm-fnt{grid-area:fnt}.mm-lst{grid-area:lst}.mm-gen{grid-area:gen}.mm-pane{grid-area:pane}
 @media (min-width:1000px){
   .mm-grid{grid-template-columns:clamp(260px,34%,340px) minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr;gap:16px 20px;grid-template-areas:"tpl pane" "fld pane" "fnt pane" "lst pane" "gen pane" ". pane"}
-  .mm-pane{border-radius:24px}
+  .mm-pane{position:sticky;top:var(--pane-top,100px);border-radius:24px}   /* 往下填名單、換字型時頁面留在畫面上；--pane-top 見 ui.js */
 }
 /* PDF 範本 */
 .mm-file{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 8px 0 20px;border-radius:999px;background:var(--blk)}
 .mm-file b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+.mm-file button{--oc:0em}
 .mm-none{margin:0}
 .mm-gridpick{display:grid;gap:8px;margin-top:14px}.mm-gridpick .lab{font-size:13px;color:var(--muted)}.mm-gridpick p{margin:0}
 .mm-drop{display:grid;place-items:center;align-content:center;gap:12px;width:100%;min-height:260px;padding:30px;border:1.5px dashed var(--muted);border-radius:var(--r-lg);background:transparent;color:var(--muted);white-space:normal;transition:border-color .2s,background-color .2s,transform .22s var(--ease)}
@@ -386,6 +393,9 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .mm-stage{position:relative;margin:0 auto;max-width:100%;border-radius:6px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px var(--hair);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .mm-stage canvas{display:block;width:100%;height:100%;transition:opacity .2s}
 .mm-stage.wait canvas{opacity:.5}
+.mm-wait{position:absolute;left:50%;top:18px;display:flex;align-items:center;gap:10px;padding:8.7px 18px 7.3px;border-radius:999px;background:var(--ink);color:var(--bg);white-space:nowrap;opacity:0;translate:-50% -8px;pointer-events:none;transition:opacity .2s,translate .2s var(--ease)}
+.mm-wait .busy-spin{margin-top:-1.4px;animation-play-state:paused}   /* 看不到的時候不要一直轉，省電 */
+.mm-stage.wait .mm-wait{opacity:1;translate:-50% 0}.mm-stage.wait .busy-spin{animation-play-state:running}
 .mm-stage[data-mode="pick"].txt{cursor:text}
 .mm-stage[data-mode="draw"]{cursor:crosshair;touch-action:none}
 .mm-ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -396,38 +406,48 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .mm-ov .tb.ghost{stroke-width:1px;stroke-dasharray:4 3}
 .mm-ov .mm-sel{fill:color-mix(in srgb,var(--acc) 58%,transparent);stroke:none}
 .mm-ov .mm-draft{fill:color-mix(in srgb,var(--acc) 20%,transparent);stroke:var(--deep);stroke-width:2px;stroke-dasharray:6 4}
-.mm-ov .hot{pointer-events:all;fill:transparent;stroke:transparent;stroke-dasharray:4 3;cursor:pointer;transition:stroke .2s,fill .2s}
+.mm-ov .hot{display:block;pointer-events:all;fill:transparent;stroke:transparent;stroke-dasharray:4 3;cursor:pointer;transition:stroke .2s,fill .2s}
 @media (hover:hover){.mm-ov .hot:hover{stroke:var(--deep);fill:color-mix(in srgb,var(--acc) 16%,transparent)}}
 .mm-ov .hot.on{stroke:var(--deep);stroke-width:2px;stroke-dasharray:none;fill:transparent;cursor:move;touch-action:none}
 .mm-nos{position:absolute;inset:0;pointer-events:none}
 .mm-no{position:absolute;display:grid;place-items:center;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--deep);color:var(--lite);font-size:13px;font-style:normal;line-height:1;padding-top:1px}
 .mm-no.on{background:var(--acc);color:var(--acc-ink)}
 /* 選好字之後的確認膠囊 */
-.mm-cfm{position:fixed;left:50%;bottom:calc(20px + var(--bar-in) + var(--sa-bottom));z-index:46;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:8px 8px 8px 20px;border-radius:999px;background:var(--pop);box-shadow:0 0 0 1px var(--hair),var(--pop-sh);transform:translateX(-50%)}
+.mm-cfm{position:fixed;left:50%;bottom:calc(20px + var(--bar-in) + var(--sa-bottom));z-index:46;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:8px 8px 8px 20px;border-radius:999px;background:var(--pop);box-shadow:0 0 0 1px var(--hair),var(--pop-sh);transform:translateX(-50%);transition:opacity .2s,visibility .2s}
 .mm-cfm[hidden]{display:none}
+.mm-cfm.away{opacity:0;visibility:hidden}
 .mm-cfm b{min-width:0;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
 .mm-cfm button{flex:none}
-@media (max-width:640px){.mm-cfm.two{flex-wrap:wrap;justify-content:center;width:max-content;padding:12px 14px;border-radius:26px}.mm-cfm.two b{flex:0 0 100%;max-width:none;text-align:center}}
+.mm-cfm [data-cf="no"]{width:36px;margin-left:-4px;padding:0;border:0}
+.mm-cfm [data-cf="no"] .ico{width:20px;height:20px}
+/* 手機放不下一排：字和取消在上面，兩顆按鈕在下面 */
+@media (max-width:640px){.mm-cfm.two{flex-wrap:wrap;justify-content:center;gap:8px 10px;width:max-content;padding:8px 8px 14px;border-radius:26px}.mm-cfm.two b{order:-2;flex:1 1 calc(100% - 52px);max-width:none;padding-left:46px;text-align:center}.mm-cfm.two [data-cf="no"]{order:-1;margin:0}}
 /* 單獨調整：電腦貼在那個字旁邊，手機固定在下方 */
-.mm-ed{position:fixed;z-index:46;display:grid;gap:12px;width:372px;padding:14px;border-radius:var(--r-lg);background:var(--pop);box-shadow:0 0 0 1px var(--hair),var(--pop-sh)}
+.mm-ed{position:fixed;z-index:46;display:grid;gap:12px;width:372px;max-height:calc(100% - 24px - var(--kb,0px));padding:14px;overflow-y:auto;overscroll-behavior:contain;border-radius:var(--r-lg);background:var(--pop);box-shadow:0 0 0 1px var(--hair),var(--pop-sh);transition:opacity .18s}
 .mm-ed[hidden]{display:none}
+.mm-ed.thru{opacity:0;pointer-events:none}   /* 正在拖的字經過面板底下：面板先讓開 */
 .mm-edh{display:flex;align-items:center;gap:8px}
 .mm-edh button{flex:none}
 .mm-edh b{font-weight:400}
 .mm-edh .sub{flex:1;min-width:0;padding-top:1.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #mmEdT{--oc:.04em;background:var(--blk2)}
 #mmZoom{display:block;width:100%;height:92px;border-radius:var(--r-sm);background:#fff;box-shadow:0 0 0 1px var(--hair)}
+#mmZoom.tall{height:150px}   /* 直的字 */
 .mm-eds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
 .mm-st{display:flex;align-items:center;gap:2px;font-size:13px}
-.mm-st span{flex:none;color:var(--muted)}
+.mm-st span{flex:none;margin-right:5px;color:var(--muted)}
 .mm-st i{flex:1;min-width:0;text-align:center;font-style:normal;white-space:nowrap}
 .mm-st button{flex:none;width:34px;height:34px;min-height:0;padding:0;touch-action:manipulation}
 .mm-st span+button{margin-left:auto}
 .mm-st .ico{width:16px;height:16px}
 @media (max-width:899px){.mm-ed{left:max(12px,var(--sa-left));right:max(12px,var(--sa-right));bottom:calc(12px + var(--sa-bottom) + var(--kb,0px));width:auto;max-width:480px;margin:0 auto}}
-@media (min-width:641px) and (max-width:899px) and (max-height:519px){.mm-ed{right:auto;width:320px;margin:0;gap:10px;padding:12px}}
+@media (max-width:340px){.mm-eds{column-gap:10px}.mm-st button{width:30px;height:30px}}
+/* 視窗矮：放大圖變矮，再矮就收起來；手機橫放時面板靠在一邊（範圍跟 ui.js 的 ED_LOW 一樣） */
+@media (max-height:519px){#mmZoom,#mmZoom.tall{height:56px}}
+@media (max-height:379px){#mmZoom{display:none}}
+@media (min-width:480px) and (max-width:899px) and (max-height:519px){.mm-ed{right:auto;width:320px;margin:0;gap:10px;padding:12px}}
 /* 合併欄位 */
-.fno{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--blk);font-size:13px;padding-top:3.2px}
+.fno{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--blk);font-size:13px;padding-top:1.6px}
 .fno.cur{background:var(--acc);color:var(--acc-ink)}
 .pill-d summary>.sub{padding-top:3.6px}   /* 右邊的範例字直接在 summary 裡，跟左邊包在 15px <b> 裡的字基線不同，往下補 */
 .pill-d summary .sub{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -456,6 +476,16 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .gen-btn{width:100%;min-height:50px;font-size:15px;letter-spacing:.06em}
 button:disabled{opacity:.4;cursor:default}
 button:disabled:hover,button:disabled:active{transform:none}
+/* 窄的畫面：產生鈕在最下面，留一點空，提示訊息才不會疊在按鈕上 */
+@media (max-width:999px){.mm-grid{padding-bottom:64px}}
+.mm-grid .chip .la{--oc:.075em}   /* 只有英文的字型名稱 */
+/* 字型的名字很長又沒有空格時也要能換行 */
+.mm-grid .chip{max-width:100%}.mm-grid .chip span{min-width:0;overflow-wrap:anywhere}
+/* 用鍵盤走：膠囊選項看得到停在哪；捲動時不要停在分頁列、標題列底下 */
+.chip input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.page:has([data-sec="mm"].cur),.wrap-sc:has([data-sec="mm"].cur){scroll-padding-bottom:calc(var(--bar-in) + var(--sa-bottom) + 24px)}
+.page:has([data-sec="mm"].cur){scroll-padding-top:calc(var(--dfix-h,90px) + 16px)}
+@media (forced-colors:active){.chip input:checked+span{outline:2px solid}}
 
 /* ===== 設計委託單 ===== */
 .cm-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
@@ -576,7 +606,7 @@ button:disabled:hover,button:disabled:active{transform:none}
           <h2 class="sec-h">名單</h2>
           <div class="fgrid">
             <div class="mm-lbtn"><button id="mmListPick">上傳名單</button><button id="mmSample">下載名單範例</button></div>
-            <p class="sub mm-hint">一列一個人，用逗號或 Tab 分欄，第 1 欄套到欄位 1，第 2 欄套到欄位 2，以此類推。也可以直接上傳 Excel 檔（.xlsx）。</p>
+            <p class="sub mm-hint">一列一個人，用逗號分欄，或從 Excel 整塊貼上。第 1 欄套到欄位 1，第 2 欄套到欄位 2，以此類推。也可以直接上傳 Excel 檔（.xlsx）。</p>
             <textarea id="mmList" rows="5" aria-label="名單"></textarea>
             <label class="fld-check"><input type="checkbox" id="mmHead">第一列是標題</label>
             <div class="mm-tablewrap" id="mmTable"></div>
@@ -1152,7 +1182,7 @@ async function deliverFile(blob,name){
   if(ns){try{await ns.save({filename:name,data:blob});toast("已儲存")}catch(e){if(e?.code!=="declined")toast("這裡無法儲存檔案")}return}
   const file=new File([blob],name,{type:blob.type});
   if(matchMedia("(pointer:coarse)").matches&&navigator.canShare?.({files:[file]})){
-    try{await navigator.share({files:[file]});return}catch(e){if(e.name==="AbortError")return}}
+    try{await navigator.share({files:[file]});return}catch(e){if(e.name==="AbortError"||e.name==="InvalidStateError")return}}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();
   setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},5000);toast("已下載");
 }
@@ -1166,17 +1196,21 @@ $("#fileIn").addEventListener("cancel",()=>{pickRes?.([]);pickRes=null});
 const libP={};
 function loadLib(key,srcs,test){
   return libP[key]||=(async()=>{for(const s of srcs){
-    const ok=await new Promise(r=>{const el=document.createElement("script");el.src=s;el.onload=()=>r(true);el.onerror=()=>{el.remove();r(false)};document.head.append(el)});
-    if(ok&&test())return test()}
+    await new Promise(r=>{const el=document.createElement("script");el.src=s;el.onload=r;el.onerror=()=>{el.remove();r()};setTimeout(r,15000);document.head.append(el)});
+    if(test())return test()}
     libP[key]=null;throw new Error("lib")})();
 }
 const PDFJS_V="3.11.174";
 const pdfjsBase=`https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_V}/`;
 async function getPdfjs(){
   const L=await loadLib("pdfjs",[`https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_V}/pdf.min.js`,pdfjsBase+"build/pdf.min.js"],()=>window.pdfjsLib);
-  if(!L.GlobalWorkerOptions.workerSrc)L.GlobalWorkerOptions.workerSrc=`https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_V}/pdf.worker.min.js`;
+  L.GlobalWorkerOptions.workerSrc||=await (pdfWk||=pdfWorker().catch(e=>{pdfWk=null;throw e}));
   return L;
 }
+/* pdf.js 的背景程式：先整個抓下來再啟動，一個來源不行就換下一個。直接給網址的話，抓失敗一次會被記住，網路好了也讀不了，要重新整理 */
+let pdfWk=null;
+async function pdfWorker(){for(const u of [`https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_V}/`,pdfjsBase+"build/"])try{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000),r=await fetch(u+"pdf.worker.min.js",{signal:c.signal}),q=(clearTimeout(t),await r.text());if(q.includes("WorkerMessageHandler"))return URL.createObjectURL(new Blob([q],{type:"text/javascript"}))}catch(_){}
+  throw new Error("lib")}
 /* 解 zip（.xlsx 就是 zip；字型包也常常是 .zip）：瀏覽器內建的 DecompressionStream，不載外部元件 */
 async function zipOpen(buf){
   const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength),u16=o=>dv.getUint16(o,true),u32=o=>dv.getUint32(o,true),files=new Map();
@@ -1539,6 +1573,8 @@ const glyphs=new Map();
 const ftCtx=l=>{const c=document.createElement("canvas");c.lang=l;c.hidden=true;document.body.append(c);return c.getContext("2d",{willReadFrequently:true})},ftG=ftCtx("zh-Hant");let ftGe=null;
 const ftCss=css=>{const g=css.endsWith('"mk-en"')?ftGe||=ftCtx("en"):ftG;g.font=css;g.textBaseline="alphabetic";return g},ftPx=css=>+/(\d+)px/.exec(css)[1];
 const ftEn=face=>face.alt||=Object.assign(Object.create(face),{en:true});
+/* 標不標語言畫出來是不是同一個字形：畫小小的比，一樣的就不必花時間描 */
+const ftTwin=(face,w,ch)=>{const px=f=>{const css=cssOf(f,w),g=ftCss(css);g.font=css.replace(/\d+px/,"40px");g.setTransform(1,0,0,1,0,0);g.fillStyle="#000";g.clearRect(0,0,64,64);g.fillText(ch,10,44);return new Uint32Array(g.getImageData(0,0,64,64).data.buffer)},a=px(face),b=px(ftEn(face));return a.every((v,i)=>v===b[i])};
 const ftSeg=typeof Intl!=="undefined"&&Intl.Segmenter?new Intl.Segmenter("zh-Hant",{granularity:"grapheme"}):null;
 const RX_JOIN=/[\u0590-\u08ff\u0900-\u0dff\u0e00-\u109f\u1780-\u17ff\ufb1d-\ufdff\ufe70-\ufeff]/,RX_EMO=/\p{Emoji_Presentation}|\p{Extended_Pictographic}\ufe0f|\p{Regional_Indicator}{2}|[#*0-9]\ufe0f?\u20e3/u;
 /* 一串字拆成一個一個可以單獨擺的單位；要連寫的文字（阿拉伯文、印度系文字等）整段當一個 */
@@ -1573,20 +1609,20 @@ function ftBig(u,fs){if(fs<72||u.g.img||!u.tr||!u.g.p.length||ftPx(u.tr[0])<FT_E
 /* 補的字配合旁邊的字：字面比較小、位置比較高的字型（手寫字型常這樣），補的字跟著縮放、移動、佔一樣寬。f＝[縮放, 往上移, 字寬] */
 function ftFit(g,f){if(!f||g.img)return g;const [z,dy,adv]=f,dx=(adv-g.adv*z)/2,X=(v,i)=>i%2?v*z+dy:v*z+dx;return {...g,adv,p:g.p.map(c=>c.map(X)),bb:g.bb&&g.bb.map(X),area:g.area*z*z}}
 /* 等值線描邊：在相鄰像素之間內插出邊界，再把差不到 eps（千分之一字級）的點省掉 */
+let trcN=new Int32Array(0);   /* 每條邊接到哪一條，每個字共用一塊，用完都會回到 -1 */
 function traceBits(d,W,H,ox,oy,E,eps){
-  const N=new Int32Array(W*H*2).fill(-1),a=(x,y)=>d[(y*W+x)*4+3],K=1000/E,T=127.5;
+  if(trcN.length<W*H*2)trcN=new Int32Array(W*H*2).fill(-1);const N=trcN,ks=[],a=(x,y)=>d[(y*W+x)*4+3],K=1000/E,T=127.5;
   const eT=(x,y)=>(y*W+x)*2,eL=(x,y)=>(y*W+x)*2+1;   /* 上邊、左邊的編號；下邊＝下一列的上邊，右邊＝下一欄的左邊 */
-  let area=0;
-  for(let y=0;y<H-1;y++)for(let x=0,i=y*W*4+3;x<W-1;x++,i+=4){
-    const p=d[i],q=d[i+4],r=d[i+W*4+4],s=d[i+W*4];area+=p;
-    const c=(p>T?1:0)|(q>T?2:0)|(r>T?4:0)|(s>T?8:0);if(!c||c===15)continue;
-    const t=eT(x,y),b=eT(x,y+1),l=eL(x,y),e=eL(x+1,y);
-    switch(c){case 1:N[l]=t;break;case 2:N[t]=e;break;case 4:N[e]=b;break;case 8:N[b]=l;break;case 14:N[t]=l;break;case 13:N[e]=t;break;case 11:N[b]=e;break;case 7:N[l]=b;break;
-      case 3:N[l]=e;break;case 12:N[e]=l;break;case 6:N[t]=b;break;case 9:N[b]=t;break;
-      case 5:if(p+q+r+s>T*4){N[l]=b;N[e]=t}else{N[l]=t;N[e]=b}break;
-      case 10:if(p+q+r+s>T*4){N[t]=l;N[b]=e}else{N[t]=e;N[b]=l}break}}
+  let area=0;const go=(k,v)=>{N[k]=v;ks.push(k)};
+  for(let y=0;y<H-1;y++){let i=y*W*4+3,p=d[i],s=d[i+W*4];for(let x=0;x<W-1;x++){i+=4;const q=d[i],r=d[i+W*4],p0=p,s0=s;area+=p;p=q;s=r;
+    if(p0<T){if(q<T&&r<T&&s0<T)continue}else if(q>T&&r>T&&s0>T)continue;
+    const c=(p0>T?1:0)|(q>T?2:0)|(r>T?4:0)|(s0>T?8:0),t=eT(x,y),b=eT(x,y+1),l=eL(x,y),e=eL(x+1,y);
+    switch(c){case 1:go(l,t);break;case 2:go(t,e);break;case 4:go(e,b);break;case 8:go(b,l);break;case 14:go(t,l);break;case 13:go(e,t);break;case 11:go(b,e);break;case 7:go(l,b);break;
+      case 3:go(l,e);break;case 12:go(e,l);break;case 6:go(t,b);break;case 9:go(b,t);break;
+      case 5:if(p0+q+r+s0>T*4){go(l,b);go(e,t)}else{go(l,t);go(e,b)}break;
+      case 10:if(p0+q+r+s0>T*4){go(t,l);go(b,e)}else{go(t,e);go(b,l)}break}}}
   const P=[];let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
-  for(let k=0;k<N.length;k++){if(N[k]<0)continue;const pts=[];let e=k;
+  for(const k of Int32Array.from(ks).sort()){if(N[k]<0)continue;const pts=[];let e=k;
     while(e>=0&&N[e]>=0){const n=N[e];N[e]=-1;const c=e>>1,x=c%W,y=(c-x)/W;let X=x,Y=y;
       if(e&1){const u=a(x,y),v=a(x,y+1);Y+=(T-u)/(v-u)}else{const u=a(x,y),v=a(x+1,y);X+=(T-u)/(v-u)}
       const px=(X+.5-ox)*K,py=(oy-Y-.5)*K;pts.push(px,py);if(px<x1)x1=px;if(px>x2)x2=px;if(py<y1)y1=py;if(py>y2)y2=py;e=n}
@@ -1637,6 +1673,8 @@ function ftLook(face){
 /* 只量得到筆畫多寬時（描外框的字、圖片裡的字） */
 function ftStk(chars,sw){const m=w=>{let a=0,l=0;for(const c of chars)if(c.trim()){const g=traceCss(`${w} ${FT_EM}px "Noto Sans TC"`,c,`w${w/100}|${c}`);a+=g.area;l+=ftLen(g)}return l?2e6*a/l:0};return ftEq(sw,m(400),m(700))}
 const ftRef=t=>Promise.all([400,700].map(w=>document.fonts.load(`${w} 24px "Noto Sans TC"`,FT_HV+t))).catch(()=>{});
+/* 描字很花時間（一個字約 5～25 毫秒，手機更久）：一批一批做，每一小段就讓畫面動一下 */
+let restT=0;const ftRest=()=>performance.now()-restT<12?null:new Promise(r=>setTimeout(()=>{restT=performance.now();r()}));
 /* 備用字型是分段下載的：先請瀏覽器把這些字抓好 */
 async function ftWarm(face,w,text){
   await ftReady(face);const miss=[...new Set(text.normalize("NFC"))].filter(c=>c.trim()&&!ftHas(face,c)).join("");
@@ -1984,16 +2022,21 @@ const wS0=m=>({m,ca:1,ga:1,nb:false,sm:0,tr:0,clip:null,font:false,fs:0,tc:0,tw:
 function pageStr(P,doc,page){const ct=page.node.Contents();if(!ct)return "";const sts=ct instanceof P.PDFArray?ct.asArray().map(r=>doc.context.lookup(r)):[ct];return sts.filter(x=>x&&x.dict).map(st=>{try{return streamStr(P,st)}catch(_){return ""}}).join("\n")}
 /* ================= 1. 合併列印 ================= */
 /* fields：欄位，順序＝名單第幾欄。spots＝這個欄位要換掉的地方：{p 第幾頁, g 字的編號}（反白選的）或 {p, box}（畫框選的）。
-   adj：單獨調整，見 mmAdjKey */
-const MM={name:"",bytes:null,doc:null,raster:false,pages:[],page:0,fields:[],cur:0,rows:[],ids:[],head:null,mode:"pick",rec:0,draw:false,grid:[1,1],font:"auto",soft:null,adj:{},sel:null,ed:null,seq:0};
+   adj：單獨調整，見 mmAdjKey。auto：看起來一頁有幾格；seen：這次的預覽畫好了沒；why：預覽做不出來的原因 */
+const MM={name:"",bytes:null,doc:null,raster:false,pages:[],page:0,fields:[],cur:0,rows:[],ids:[],head:null,mode:"pick",rec:0,draw:false,grid:[1,1],font:"auto",soft:null,adj:{},sel:null,ed:null,seq:0,auto:1,seen:false,why:""};
 const GRIDS=[[1,1,"1 格"],[2,1,"2 格左右"],[1,2,"2 格上下"],[2,2,"4 格"],[2,3,"6 格"],[2,4,"8 格"],[3,3,"9 格"],[2,5,"10 格"]];
 const newField=()=>({id:"f"+Math.random().toString(36).slice(2,8),spots:[],align:"",font:"",wt:0});
 MM.fields=[newField()];
 const pdfOpts=b=>({data:b,cMapUrl:pdfjsBase+"cmaps/",cMapPacked:true,standardFontDataUrl:pdfjsBase+"standard_fonts/",isEvalSupported:false});
+/* 不是 PDF：說清楚是什麼、該怎麼做 */
+const NOT_PDF=[[/^(docx?|dotx?|odt|rtf|pages)$/,"這是 Word 這類的文件檔，請先另存成 PDF 再上傳"],[/^(pptx?|ppsx?|potx?|odp|key)$/,"這是簡報檔，請先另存成 PDF 再上傳"],[/^(jpe?g|png|gif|webp|heic|heif|bmp|tiff?|avif)$/,"這是圖片，請先存成 PDF 再上傳"],
+  [/^(ai|psd|psb|indd|cdr|eps|svg|afdesign|afpub|sketch|fig|xd)$/,"這是設計軟體的原始檔，請先匯出成 PDF 再上傳"],[/^(xlsx?|csv|tsv|txt|ods|numbers)$/,"這是名單，請從下面的「上傳名單」放進來"]];
 /* 讀 PDF：先把印得出來的註解畫進頁面；加密或打不開內容的檔改用「整頁圖」輸出 */
 async function mmOpen(file){
   if(!file)return;
-  if(!/pdf$/i.test(file.type)&&!/\.pdf$/i.test(file.name)){toast("請選 PDF 檔");return}
+  /* 看內容，不看檔名：沒有副檔名的、存成 PDF 相容的 .ai 也收 */
+  let hd;try{hd=new TextDecoder("latin1").decode(await file.slice(0,1024).arrayBuffer())}catch(_){toast("讀不到這個檔案，請先存到這台裝置再選");return}
+  if(!hd.includes("%PDF-")&&!/\.pdf$/i.test(file.name)){const x=(/\.(\w+)$/.exec(file.name)||["",""])[1].toLowerCase(),q=NOT_PDF.find(q=>q[0].test(x));Sfx.result(false);toast(q?q[1]:"請選 PDF 檔");return}
   try{await busyRun(async()=>{
     const L=await getPdfjs(),P=await getPdfLib();let bytes=new Uint8Array(await file.arrayBuffer()),raster=false;
     try{const d=await P.PDFDocument.load(bytes.slice(),{updateMetadata:false});if(pdfFlatten(P,d))bytes=await d.save({updateFieldAppearances:false})}catch(e){raster=true}
@@ -2001,7 +2044,7 @@ async function mmOpen(file){
     let oc=null;try{oc=await doc.getOptionalContentConfig()}catch(_){}
     Object.assign(MM,{doc,oc,pages});
     try{if(!pages.length)throw new Error("empty");await mmPage(0)}catch(e){Object.assign(MM,keep);doc.destroy();throw e}
-    Object.assign(MM,{name:file.name,bytes,raster,page:0,fields:[newField()],cur:0,rec:0,draw:false,grid:mmDetect(pages[0]),mode:"pick",adj:{},sel:null,ed:null,seq:MM.seq+1});
+    Object.assign(MM,{name:file.name,bytes,raster,page:0,fields:[newField()],cur:0,rec:0,draw:false,grid:mmDetect(pages[0]),mode:"pick",adj:{},sel:null,ed:null,seq:MM.seq+1,seen:false,why:""});MM.auto=mmPer();
     HIS.un.length=HIS.re.length=0;if(keep.doc)keep.doc.destroy();
   },"讀取 PDF…");}catch(e){console.error(e);Sfx.result(false);toast(e.message==="lib"?"需要網路才能讀取 PDF":e.name==="PasswordException"?"這個 PDF 有密碼，請先解除密碼再上傳":"這個 PDF 無法讀取");return}
   const n=MM.pages[0].G.some(g=>!g.ws),N=mmPer();
@@ -2681,9 +2724,9 @@ async function mmMatch(plan){
   const by=new Map(),zh=g=>RX_CJK.test(g.src);for(const {geo:g} of plan)if(g.hit&&g.f&&(zh(g)||!by.has(mmFk(g))))by.set(mmFk(g),g);
   for(const pl of plan){const g=pl.geo,h=!g.hit&&g.f&&!g.ocr&&by.get(mmFk(g));if(h&&(zh(h)||!zh(g))){g.hit=h.hit;pl.fit=null}}}
 /* 用哪一組字形（見 ftCtx）：同一套字型時，拿頁面上原本的字跟兩組比，數字先比 */
-function mmLoc(pl,face,wt){
+async function mmLoc(pl,face,wt){
   if(!face.loc)return false;let n=0;const f=pl.geo.f,G=[...new Map(pl.pg.G.filter(g=>[...g.u].length===1&&!g.ws&&(g.f===f||pdfFn(g.f)===pdfFn(f))).map(g=>[g.u,g])).values()];
-  for(const g of G.sort((a,b)=>/[0-9]/.test(b.u)-/[0-9]/.test(a.u)).slice(0,24)){const k=pdfInk(g);if(!k)continue;const d=x=>{const u=glyphOf(x,wt,g.u).g;return u.bb?[0,1,2,3].reduce((s,i)=>s+Math.abs(u.bb[i]/1000-k[i]),Math.abs(u.adv/1000-g.w)+Math.abs(u.area-k[4])):1},a=d(face),b=d(ftEn(face));if(Math.abs(a-b)>.012)n+=a<b?-1:1}
+  for(const g of G.sort((a,b)=>/[0-9]/.test(b.u)-/[0-9]/.test(a.u)).slice(0,24)){const k=pdfInk(g);if(!k||ftTwin(face,wt,g.u))continue;const d=x=>{const u=glyphOf(x,wt,g.u).g;return u.bb?[0,1,2,3].reduce((s,i)=>s+Math.abs(u.bb[i]/1000-k[i]),Math.abs(u.adv/1000-g.w)+Math.abs(u.area-k[4])):1},a=d(face),b=d(ftEn(face));if(Math.abs(a-b)>.012)n+=a<b?-1:1;await ftRest()}
   return n>0}
 /* 沒有特別指定時用哪一套：最近上傳的，沒有上傳過就用 LINE Seed */
 const mmDef=()=>{const u=ftLast();return u.length?ftBest(u):"line"};
@@ -2830,9 +2873,11 @@ function mmJobs(plan,k,pi){const out=[];
   return out}
 /* 會用到的字型先備好 */
 async function mmFonts(plan,vals){const m=new Map();for(const pl of plan){const {face,wt}=mmFace(pl.f,pl.geo);const k=face.css+wt,t=m.get(k)||{face,wt,t:SAMPLE_CJK.join("")+"H0"+pl.geo.src};t.t+=vals(pl);m.set(k,t)}
-  for(const x of m.values())await ftWarm(x.face,x.wt,x.t);
-  for(const pl of plan)if(pl.geo.en===undefined){const {face,wt,fam,guess:g}=mmFace(pl.f,pl.geo);if(g.same&&g.fam===fam)pl.geo.en=mmLoc(pl,face,wt)}}
-const mmTexts=pl=>MM.rows.map((_,r)=>mmVal(r,pl.i)).join("")+Object.values(MM.adj).map(a=>a.tx||"").join("");
+  await Promise.all([...m.values()].map(x=>ftWarm(x.face,x.wt,x.t)));
+  for(const pl of plan)if(pl.geo.en===undefined){const {face,wt,fam,guess:g}=mmFace(pl.f,pl.geo);if(g.same&&g.fam===fam)pl.geo.en=await mmLoc(pl,face,wt)}}
+/* 要用到的字先描好（原本的字、list(pl) 給的字），排版時就不會卡住。live() 變成 false 就不用做了 */
+async function mmTrace(plan,list,live=()=>true){for(const pl of plan){const {face,wt}=mmFace(pl.f,pl.geo),done=new Set();for(const s of [pl.geo.src,...list(pl)])for(const c of units(s)){if(done.has(c))continue;done.add(c);glyphOf(face,wt,c);await ftRest();if(!live())return false}}return true}
+const mmVals=pl=>[...MM.rows.map((_,r)=>mmVal(r,pl.i)),...Object.values(MM.adj).map(a=>a.tx||"")],mmTexts=pl=>mmVals(pl).join("");
 
 /* 畫在畫布上：跟輸出用同一份外框 */
 const p2d=u=>{if(!u.g.d2){const q=new Path2D();for(const c of u.g.p){q.moveTo(c[0],c[1]);for(let i=2;i<c.length;i+=2)q.lineTo(c[i],c[i+1]);q.closePath()}u.g.d2=q}return u.g.d2};
@@ -2874,7 +2919,7 @@ function mmHooks(P,doc,pi,hooks){
 async function mmExport(tick,only){   /* only＝{k,pi}：只做第 k 份的第 pi 頁（預覽用） */
   /* 名單和單獨調整照按下去那一刻的，產生到一半有人改名單也不會混在一起 */
   const now={rows:MM.rows,ids:MM.ids,grid:MM.grid,adj:JSON.parse(JSON.stringify(MM.adj))},still=f=>{const {rows,ids,grid,adj}=MM;Object.assign(MM,now);try{return f()}finally{Object.assign(MM,{rows,ids,grid,adj})}},K0=only?only.k:0,K=only?only.k+1:mmSets();
-  const P=await getPdfLib(),plan=await mmPlan(),cl=await mmClean();await mmFonts(plan,pl=>still(()=>mmTexts(pl)));
+  const P=await getPdfLib(),plan=await mmPlan(),cl=await mmClean();await mmFonts(plan,pl=>still(()=>mmTexts(pl)));if(!only)await mmTrace(plan,pl=>still(()=>mmVals(pl)));
   const out=await P.PDFDocument.create(),cx=out.context,N=k=>P.PDFName.of(k),n=MM.pages.length,src=MM.raster?null:cl.doc||await P.PDFDocument.load(MM.bytes.slice(),{updateMetadata:false});
   out.setProducer("");out.setCreator("");
   const fonts=new Map(),q0=cx.register(cx.stream("q\n")),q1=cx.register(cx.stream("\nQ\n")),T=[];
@@ -3071,7 +3116,7 @@ function mmFileBox(){
   $("#mmFileBox").innerHTML=MM.bytes
     ?`<div class="mm-file">${ICO.file}<b>${esc(MM.name)}</b><span class="sub">${MM.pages.length} 頁</span><button class="icon" id="mmRepick" data-sfx="open">換檔案</button></div>
       <div class="mm-gridpick"><div class="lab">一頁幾格</div><div class="chips">${list.map(([c,r,l])=>`<label class="chip"><input type="radio" name="mmgrid" value="${c},${r}" ${one[0]===c&&one[1]===r?"checked":""}><span>${l}</span></label>`).join("")}</div>
-      <p class="sub">${mmPer()>1?"在其中一格選欄位就好，其他格會自動套用；名單一格放一人，排滿一頁再換下一頁。":"一張卡片印好幾份在同一頁時，選格數，欄位只要選一格。"}</p>${MM.raster?`<p class="sub">這個 PDF 有上鎖，輸出時每一頁會轉成高解析圖片，換上去的字還是清楚的文字。</p>`:""}</div>`
+      <p class="sub">${mmPer()>1?"在其中一格選欄位就好，其他格會自動套用；名單一格放一人，排滿一頁再換下一頁。":"一張卡片印好幾份在同一頁時，選格數，欄位只要選一格。"}${MM.auto>mmPer()?`這頁看起來有 ${MM.auto} 格，沒算進來的格子會維持原本的字。`:""}</p>${MM.raster?`<p class="sub">這個 PDF 有上鎖，輸出時每一頁會轉成高解析圖片，換上去的字還是清楚的文字。</p>`:""}</div>`
     :`<p class="sub mm-none">還沒有檔案，點虛線框上傳。</p>`}
 $("#mmFileBox").addEventListener("change",e=>{if(e.target.name!=="mmgrid")return;MM.grid=e.target.value.split(",").map(Number);MM.rec=0;MM.ed=null;
   mmFileBox();mmView();mmFieldsUI();mmGen();toast(mmPer()>1?`一頁 ${mmPer()} 格，其他格已自動套用`:"已改成一頁一份")});
@@ -3096,7 +3141,7 @@ async function mmView(){
   if(!MM.bytes){mmEdUI();if(!$("#mmDrop",v))v.innerHTML=`<button class="mm-drop" id="mmDrop" data-sfx="open">${ICO.file}<span>上傳 PDF</span></button>`;return}
   let pg;try{pg=await mmPage(MM.page)}catch(e){console.error(e);toast("這一頁無法讀取");return}if(tok!==mmViewT)return;
   let st=$(".mm-stage",v);
-  if(!st){v.innerHTML=`<div class="mm-stage"><canvas id="mmCv"></canvas><svg class="mm-ov" id="mmOv" preserveAspectRatio="none"></svg><div class="mm-nos" id="mmNos"></div></div>`;st=$(".mm-stage",v);mmBind(st)}
+  if(!st){v.innerHTML=`<div class="mm-stage"><canvas id="mmCv"></canvas><svg class="mm-ov" id="mmOv" preserveAspectRatio="none"></svg><div class="mm-nos" id="mmNos"></div><div class="mm-wait" aria-hidden="true"><i class="busy-spin"></i>準備中…</div></div>`;st=$(".mm-stage",v);mmBind(st)}
   st.style.aspectRatio=`${pg.W} / ${pg.H}`;$("#mmOv").setAttribute("viewBox",`0 0 ${pg.W} ${pg.H}`);
   st.dataset.mode=MM.mode==="preview"?"preview":MM.draw?"draw":"pick";
   if(MM.mode==="preview")await mmPreview(tok);else{mmPickOv();await mmPaint(tok,false,[]);mmEdUI()}
@@ -3136,36 +3181,48 @@ function mmWord(pg,g){
   if(a===c&&b===d)return [cut(a,b)];const word=RX_PRE.test(t(a,c))||RX_POST.test(t(d+1,b+1))||b-a+1>14;return word?[cut(c,d),cut(a,b)]:[cut(a,b),cut(c,d)]}
 function mmRange(pg,a,b){
   if(a.ln===b.ln){const L=pg.lines[a.ln];return L.slice(Math.min(a.at,b.at),Math.max(a.at,b.at)+1)}
-  /* 跨行：從起點那行選到終點那行，中間的行整段算 */
-  const same=L=>L.length&&dot(L[0].d,a.d)>.99,T=g=>g.V?dot(g.c,[-g.d[1],g.d[0]]):dot([g.x,g.y],[-g.d[1],g.d[0]]),S=g=>dot([g.x,g.y],a.d),up=T(a)<=T(b),f=up?a:b,z=up?b:a,t1=T(f),t2=T(z),lo=Math.min(S(f),S(z))-a.fs*8,hi=Math.max(S(f),S(z))+a.fs*8,out=[];
+  /* 跨行：從起點那行選到終點那行，中間的行整段算。同一行隔很開的（另一欄），跟起點、終點那兩段左右沒有重疊就不要 */
   if(dot(a.d,b.d)<.99)return [a];
-  pg.lines.filter(same).filter(L=>T(L[0])>=t1-.1&&T(L[0])<=t2+.1).sort((p,q)=>T(p[0])-T(q[0])).forEach(L=>{for(const g of L){const s=S(g);if(L[0].ln===f.ln&&s<S(f)-.01||L[0].ln===z.ln&&s>S(z)+.01||s<lo||s>hi)continue;out.push(g)}});return out}
+  const same=L=>L.length&&dot(L[0].d,a.d)>.99,T=g=>g.V?dot(g.c,[-g.d[1],g.d[0]]):dot([g.x,g.y],[-g.d[1],g.d[0]]),S=g=>dot([g.x,g.y],a.d),up=T(a)<=T(b),f=up?a:b,z=up?b:a,t1=T(f),t2=T(z),
+    runs=L=>{const o=[];let d=9;for(const g of L){d+=g.gap;if(g.ws){d+=g.len/g.fs;if(o.length)o[o.length-1].push(g);continue}if(d>2.5||!o.length)o.push([]);o[o.length-1].push(g);d=0}return o},
+    span=r=>{const v=r.filter(g=>!g.ws),e=v[v.length-1]||r[0];return [S(v[0]||r[0]),S(e)+(e.len||e.fs)]},on=g=>span(runs(pg.lines[g.ln]).find(r=>r.includes(g))||[g]),p=on(f),q=on(z),lo=Math.min(p[0],q[0]),hi=Math.max(p[1],q[1]),out=[];
+  pg.lines.filter(same).filter(L=>T(L[0])>=t1-.1&&T(L[0])<=t2+.1).sort((p,q)=>T(p[0])-T(q[0])).forEach(L=>{for(const r of runs(L)){const [x,y]=span(r);if(Math.min(y,hi)-Math.max(x,lo)<f.fs*.3)continue;for(const g of r){const s=S(g);if(L[0].ln===f.ln&&s<S(f)-.01||L[0].ln===z.ln&&s>S(z)+.01)continue;out.push(g)}}});return out}
 const trimWs=v=>{let a=0,b=v.length;while(a<b&&v[a].ws)a++;while(b>a&&v[b-1].ws)b--;return v.slice(a,b)};
 /* 一頁多格時只選起點那一格，拖過頭也不會選到隔壁 */
 function mmSetSel(gl,from){const pg=MM.pages[MM.page],C=mmCells(pg),v=trimWs((gl||[]).filter(g=>!from||C.n<2||C.at(...g.c)===C.at(...from.c)));MM.sel=v.length?{p:MM.page,g:v.map(g=>g.i),text:v.map(g=>g.u).join("").normalize("NFC")}:null;mmSelPaint()}
-let mmTapT=0;
+/* pkD＝現在按著的這一次：反白、畫框，或手指按在空白處。old＝按下去之前選好的 */
+let mmTapT=0,pkD=null;
+/* 這一次不算（手指其實在捲動頁面、放下第二根手指、按 Esc）：回到按下去之前的樣子 */
+function mmPkOff(){if(!pkD)return false;MM.sel=pkD.old;pkD=null;mmSelPaint();return true}
 function mmBind(st){
-  let d=null;const pt=e=>{const r=st.getBoundingClientRect(),pg=MM.pages[MM.page];return [(e.clientX-r.left)/r.width*pg.W,(e.clientY-r.top)/r.height*pg.H,pg.W/r.width]};
-  st.addEventListener("pointerdown",e=>{if(e.button>0||!e.isPrimary)return;if(isTyping())document.activeElement.blur();const [x,y,k]=pt(e),pg=MM.pages[MM.page];if(!pg.G)return;const touch=e.pointerType!=="mouse";
-    if(MM.mode==="preview"){mmEdDown(e,x,y,k);return}
-    if(MM.draw){const C=mmCells(pg),j=C.at(x,y),c=C.n<2?{x1:0,y1:0,x2:pg.W,y2:pg.H}:{x1:C.x+(j%C.c)*C.dx,y1:C.y+Math.floor(j/C.c)*C.dy,x2:C.x+(j%C.c)*C.dx+C.cw,y2:C.y+Math.floor(j/C.c)*C.dy+C.ch};d={draw:true,x:Math.max(c.x1,Math.min(c.x2,x)),y:Math.max(c.y1,Math.min(c.y2,y)),c,id:e.pointerId};st.setPointerCapture(e.pointerId);e.preventDefault();return}
-    const g=mmHit(pg,x,y,(touch?16:7)*k);if(!g){mmPend(null);return}
-    if(!touch)e.preventDefault();d={g,x,y,id:e.pointerId,far:0,was:MM.sel&&MM.sel.g&&MM.sel.g.join()};try{st.setPointerCapture(e.pointerId)}catch(_){}});
+  const pt=e=>{const r=st.getBoundingClientRect(),pg=MM.pages[MM.page];return [(e.clientX-r.left)/r.width*pg.W,(e.clientY-r.top)/r.height*pg.H,pg.W/r.width]};
+  st.addEventListener("pointerdown",e=>{if(e.button>0)return;if(!e.isPrimary){mmPkOff();edTap=null;return}if(isTyping())document.activeElement.blur();const [x,y,k]=pt(e),pg=MM.pages[MM.page];if(!pg.G)return;const touch=e.pointerType!=="mouse",old=MM.sel;
+    if(MM.mode==="preview"){mmEdDown(e,x,y,k,touch);return}
+    if(MM.draw){const C=mmCells(pg),j=C.at(x,y),c=C.n<2?{x1:0,y1:0,x2:pg.W,y2:pg.H}:{x1:C.x+(j%C.c)*C.dx,y1:C.y+Math.floor(j/C.c)*C.dy,x2:C.x+(j%C.c)*C.dx+C.cw,y2:C.y+Math.floor(j/C.c)*C.dy+C.ch};pkD={draw:true,old,x:Math.max(c.x1,Math.min(c.x2,x)),y:Math.max(c.y1,Math.min(c.y2,y)),c,id:e.pointerId};st.setPointerCapture(e.pointerId);e.preventDefault();return}
+    const g=mmHit(pg,x,y,(touch?16:7)*k);if(!g&&!touch){mmPend(null);return}
+    if(!touch)e.preventDefault();pkD={g,old,x,y,touch,tol:touch?8:5,id:e.pointerId,far:0};if(g)try{st.setPointerCapture(e.pointerId)}catch(_){}});
   st.addEventListener("pointermove",e=>{const [x,y,k]=pt(e),pg=MM.pages[MM.page];
     if(MM.mode==="preview"){mmEdMove(e,x,y,k);return}
-    if(!d){if(e.pointerType==="mouse"&&!MM.draw&&pg.G)st.classList.toggle("txt",!!mmHit(pg,x,y,4*k));return}
-    if(e.pointerId!==d.id)return;
-    if(d.draw){const c=d.c,b={x1:Math.max(c.x1,Math.min(d.x,x)),y1:Math.max(c.y1,Math.min(d.y,y)),x2:Math.min(c.x2,Math.max(d.x,x)),y2:Math.min(c.y2,Math.max(d.y,y))};MM.sel=b.x2-b.x1>3*k||b.y2-b.y1>3*k?{p:MM.page,box:b}:null;mmSelPaint();return}
-    d.far=Math.max(d.far,Math.hypot(x-d.x,y-d.y)/k);if(d.far<5)return;
+    if(!pkD){if(e.pointerType==="mouse"&&!MM.draw&&pg.G)st.classList.toggle("txt",!!mmHit(pg,x,y,4*k));return}
+    if(e.pointerId!==pkD.id)return;
+    if(pkD.draw){const c=pkD.c,b={x1:Math.max(c.x1,Math.min(pkD.x,x)),y1:Math.max(c.y1,Math.min(pkD.y,y)),x2:Math.min(c.x2,Math.max(pkD.x,x)),y2:Math.min(c.y2,Math.max(pkD.y,y))};MM.sel=b.x2-b.x1>3*k||b.y2-b.y1>3*k?{p:MM.page,box:b}:null;mmSelPaint();return}
+    const g=pkD.g;pkD.far=Math.max(pkD.far,Math.hypot(x-pkD.x,y-pkD.y)/k);if(!g||pkD.far<pkD.tol)return;
+    /* 手指往上下移，多半是要捲動頁面：先不選，免得閃一下 */
+    if(pkD.touch&&!pkD.go){if(Math.abs(y-pkD.y)>Math.abs(x-pkD.x)&&pkD.far<24)return;pkD.go=true}
     /* 拖曳時先找同一行最近的字，離開這行一行半以上才跨行 */
-    const L=pg.lines[d.g.ln],dr=d.g.d,off=Math.abs((x-d.g.c[0])*-dr[1]+(y-d.g.c[1])*dr[0]);let to=null;
-    if(off>d.g.fs*1.3)to=mmHit(pg,x,y,d.g.fs*1.5);
-    if(!to||dot(to.d,dr)<.99){const s=x*dr[0]+y*dr[1];let bd=1e9;for(const g of L){const c=g.c[0]*dr[0]+g.c[1]*dr[1],q=Math.abs(c-s);if(q<bd){bd=q;to=g}}}
-    mmSetSel(mmRange(pg,d.g,to),d.g)});
-  const up=e=>{if(MM.mode==="preview"){mmEdUp(e);return}if(!d||e.pointerId!==d.id)return;const q=d;d=null;const pg=MM.pages[MM.page];
+    const L=pg.lines[g.ln],dr=g.d,off=Math.abs((x-g.c[0])*-dr[1]+(y-g.c[1])*dr[0]);let to=null;
+    if(off>g.fs*1.3)to=mmHit(pg,x,y,g.fs*1.5);
+    if(!to||dot(to.d,dr)<.99){const s=x*dr[0]+y*dr[1];let bd=1e9;for(const h of L){const c=h.c[0]*dr[0]+h.c[1]*dr[1],q=Math.abs(c-s);if(q<bd){bd=q;to=h}}}
+    mmSetSel(mmRange(pg,g,to),g)});
+  st.addEventListener("pointerup",e=>{if(MM.mode==="preview"){mmEdUp(e);return}if(!pkD||e.pointerId!==pkD.id)return;const q=pkD;pkD=null;const pg=MM.pages[MM.page];
     if(q.draw){const b=MM.sel&&MM.sel.box;MM.sel=null;if(!b||b.x2-b.x1<4||b.y2-b.y1<4){mmSelPaint();return}mmBoxDone(b);return}
-    if(q.far<5){const w=mmWord(pg,q.g),was=q.was,ids=x=>trimWs(x).map(g=>g.i).join(),k=was?w.findIndex(x=>ids(x)===was):-1;mmSetSel(w[k>=0&&performance.now()-mmTapT>350?(k+1)%w.length:Math.max(0,k)],q.g);mmTapT=performance.now()}mmPend(MM.sel)};
-  st.addEventListener("pointerup",up);st.addEventListener("pointercancel",e=>{if(MM.mode==="preview"){mmEdUp(e,true);return}d=null;if(MM.draw){MM.sel=null;mmSelPaint()}else mmPend(MM.sel)});
+    if(!q.g){if(q.far<q.tol)mmPend(null);return}
+    if(q.far<q.tol){const w=mmWord(pg,q.g),was=q.old&&q.old.g&&q.old.g.join(),ids=x=>trimWs(x).map(g=>g.i).join(),k=was?w.findIndex(x=>ids(x)===was):-1;mmSetSel(w[k>=0&&performance.now()-mmTapT>350?(k+1)%w.length:Math.max(0,k)],q.g);mmTapT=performance.now()}
+    else if(q.touch&&!q.go)return;
+    mmPend(MM.sel)});
+  st.addEventListener("pointercancel",e=>{if(MM.mode==="preview")mmEdUp(e,true);else if(pkD&&e.pointerId===pkD.id)mmPkOff()});
+  /* 正在拖字、畫框時頁面不跟著捲（touch-action 有的瀏覽器不理） */
+  st.addEventListener("touchmove",e=>{if((edD||pkD&&pkD.draw)&&e.cancelable)e.preventDefault()},{passive:false});
 }
 /* 畫框：框裡如果本來就是可以選的字，直接用字的位置，比框準 */
 function mmBoxDone(b){const pg=MM.pages[MM.page],inn=pg.G.filter(g=>!g.gone&&!g.ws&&g.c&&inBox(b,g.c));
@@ -3176,19 +3233,28 @@ function mmBoxDone(b){const pg=MM.pages[MM.page],inn=pg.G.filter(g=>!g.gone&&!g.
 
 /* 兩個框疊到四分之一以上才算同一個地方（相鄰的格子邊緣碰到沒關係） */
 const boxHit=(a,b)=>{const w=Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1),h=Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1);return w>0&&h>0&&w*h>.25*Math.min((a.x2-a.x1)*(a.y2-a.y1),(b.x2-b.x1)*(b.y2-b.y1))};
-/* 選好之後浮出來的確認 */
+/* 選好之後浮出來的確認。--cfm-in＝膠囊佔的高度，提示訊息疊在它上面，不要蓋住它 */
 const mmCfm=document.createElement("div");mmCfm.className="mm-cfm";mmCfm.hidden=true;document.body.append(mmCfm);
+let cfmT=0;function mmCfmIn(){clearTimeout(cfmT);const st=document.documentElement.style,on=!mmCfm.hidden&&!mmCfm.classList.contains("away");
+  if(on)st.setProperty("--cfm-in",mmCfm.offsetHeight+10+"px");else cfmT=setTimeout(()=>st.removeProperty("--cfm-in"),$("#toast").classList.contains("show")?2500:0)}   /* 提示還在的話等它收掉，才不會往下跳一下 */
+/* 提示訊息剛好會疊到這顆按鈕時，往上移到按鈕上面 */
+function mmToastUp(el){const st=document.documentElement.style,b=parseFloat(getComputedStyle($("#toast")).bottom),r=el.getBoundingClientRect(),y=innerHeight-b;clearTimeout(cfmT);if(r.bottom>y-46&&r.top<y+6)st.setProperty("--cfm-in",y-r.top+10+"px");cfmT=setTimeout(()=>st.removeProperty("--cfm-in"),2600)}
+/* 選的字捲出畫面就先收起來，捲回來再出現：不然會蓋住下面的「一鍵產生」，也看不出在問哪一個字 */
+function mmCfmSee(){const st=$(".mm-stage"),pg=MM.pages[MM.page];if(mmCfm.hidden||!MM.sel||!st||!pg.H)return;const r=st.getBoundingClientRect(),k=r.height/pg.H,[a,b]=mmCfm.y,off=r.top+b*k<$("#dfix").getBoundingClientRect().bottom+4||r.top+a*k>innerHeight-8;
+  if(off!==mmCfm.classList.contains("away")){mmCfm.classList.toggle("away",off);mmCfmIn()}}
+["#sc","#page"].forEach(q=>$(q).addEventListener("scroll",mmCfmSee,{passive:true}));
 function mmPend(s){
   MM.sel=s;mmSelPaint();
-  if(!s||curTab!=="mm"){mmCfm.hidden=true;return}
+  if(!s||curTab!=="mm"){mmCfm.hidden=true;mmCfmIn();return}
   const pg=MM.pages[MM.page],cur=MM.fields[MM.cur],empty=!cur.spots.length,nxt=empty?MM.cur+1:(MM.fields.findIndex(f=>!f.spots.length)+1||MM.fields.length+1),was=mmCfm.hidden,set=new Set(s.g||[]);
   /* 已經是欄位的地方不能再選一次（含別格自動套用的） */
   const own=MM.fields.findIndex(f=>f.spots.some(q=>q.p===MM.page&&mmPlaces(pg,q).some(t=>t.box?(s.box?boxHit(s.box,t.box):[...set].some(i=>inBox(t.box,pg.G[i].c))):s.box?t.del.some(i=>pg.G[i].c&&!pg.G[i].ws&&inBox(s.box,pg.G[i].c)):t.del.some(i=>set.has(i)))));
   mmCfm.innerHTML=own>=0?`<b>這裡已經是欄位 ${own+1}</b><button class="primary" data-cf="ok" data-sfx="">知道了</button>`
-    :`<b>${s.box?"框起來的區域":`「${esc(s.text)}」`}</b>${empty?"":`<button data-cf="add">跟欄位 ${MM.cur+1} 一起換</button>`}<button class="primary" data-cf="new" data-n="${nxt}" data-sfx="">換成名單第 ${nxt} 欄</button>`;
-  mmCfm.classList.toggle("two",own<0&&!empty);mmCfm.hidden=false;$("#toast").classList.remove("show");   /* 提示泡泡跟確認膠囊在同一個位置，讓開 */
+    :`<b>${s.box?"框起來的區域":`「${esc(s.text)}」`}</b>${empty?"":`<button data-cf="add">跟欄位 ${MM.cur+1} 一起換</button>`}<button class="primary" data-cf="new" data-n="${nxt}" data-sfx="">換成名單第 ${nxt} 欄</button><button data-cf="no" aria-label="取消" data-sfx="back"><svg class="ico" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>`;
+  const ys=s.box?[s.box.y1,s.box.y2]:s.g.flatMap(i=>pg.G[i].q.map(q=>q[1]));mmCfm.y=[Math.min(...ys),Math.max(...ys)];
+  mmCfm.classList.toggle("two",own<0&&!empty);mmCfm.classList.remove("away");mmCfm.hidden=false;$("#toast").classList.remove("show");mmCfmIn();
   if(was&&!reduceMotion())mmCfm.animate([{opacity:0,transform:"translate(-50%,10px)"},{opacity:1,transform:"translate(-50%,0)"}],{duration:MO.base,easing:MO.out})}
-mmCfm.addEventListener("click",e=>{const b=e.target.closest("[data-cf]"),s=MM.sel;if(!b)return;if(b.dataset.cf==="ok"||!s){mmPend(null);return}
+mmCfm.addEventListener("click",e=>{const b=e.target.closest("[data-cf]"),s=MM.sel;if(!b)return;if(b.dataset.cf==="ok"||b.dataset.cf==="no"||!s){mmPend(null);return}
   if(b.dataset.cf==="new"){const n=+b.dataset.n;while(MM.fields.length<n)MM.fields.push(newField());MM.cur=n-1}
   const F=MM.fields[MM.cur],pg=MM.pages[s.p],sp=s.box?{p:s.p,box:s.box}:{p:s.p,g:s.g};
   /* 緊接在同一段後面（或前面）的字，併成同一段；其他地方另外放一次同樣的內容 */
@@ -3204,36 +3270,53 @@ let mmJ=[];
 function mmErr(e,s){if(e.message==="font-gone"){const no=k=>k&&k!=="auto"&&!FAMS_.some(f=>f.key===k);if(no(MM.font))MM.font="auto";MM.fields.forEach(f=>{if(no(f.font)){f.font="";f.wt=0}});mmFontUI();mmFieldsUI()}
   return e.say||(e.message==="lib"?`需要網路才能${s}`:e.message==="font-net"?"需要網路才能下載字型，也可以改用上傳的字型檔":s+"失敗")}
 async function mmPreview(tok){
-  let plan;const slow=setTimeout(()=>{if(tok===mmViewT)$(".mm-stage")?.classList.add("wait")},250);
-  try{plan=await mmPlan();await mmFonts(plan,pl=>pl.cells.map((_,j)=>{const a=mmAdj(pl,MM.rec,j);return a.tx??mmVal(mmWho(pl,MM.rec,j),pl.i)}).join(""))}
-  catch(e){clearTimeout(slow);if(tok!==mmViewT)return;console.error(e);toast(mmErr(e,"預覽"));$(".mm-stage")?.classList.remove("wait");if(e.message==="font-gone")mmView();return}
-  if(tok!==mmViewT){clearTimeout(slow);return}
+  let plan;const live=()=>tok===mmViewT,slow=setTimeout(()=>{if(live()){$(".mm-stage")?.classList.add("wait");if(!MM.seen)$("#mmGuide").textContent="正在準備預覽…"}},300),now=pl=>pl.cells.map((_,j)=>{const a=mmAdj(pl,MM.rec,j);return a.tx??mmVal(mmWho(pl,MM.rec,j),pl.i)});
+  try{plan=await mmPlan();await mmFonts(plan,pl=>now(pl).join(""));await mmTrace(plan,now,live)}
+  catch(e){clearTimeout(slow);if(!live())return;console.error(e);const m=mmErr(e,"預覽");toast(m);$(".mm-stage")?.classList.remove("wait");
+    /* 做不出來就回到「選取」並寫著原因，不要讓人把原檔當成結果 */
+    if(e.message!=="font-gone"){MM.why=m;MM.mode="pick";segs.mm.set("pick")}mmView();return}
+  if(!live()){clearTimeout(slow);return}
   mmJ=mmJobs(plan,MM.rec,MM.page);await mmPaint(tok,true,mmJ);clearTimeout(slow);if(tok!==mmViewT)return;$(".mm-stage").classList.remove("wait");
-  mmHotOv();mmEdUI();mmCheck(plan)}
+  mmHotOv();mmEdUI();if(!MM.seen){MM.seen=true;mmGuide()}mmCheck(plan)}
 const jobPoly=j=>{const e=j.pl.geo.fs*.12;let p=j.L.box;if(!p){const {geo}=j.pl,I=geo.ink;p=[[I.s1,I.t1],[I.s2,I.t1],[I.s2,I.t2],[I.s1,I.t2]].map(([s,t])=>[geo.o[0]+geo.d[0]*s+geo.w[0]*t,geo.o[1]+geo.d[1]*s+geo.w[1]*t])}
   const c=[(p[0][0]+p[2][0])/2,(p[0][1]+p[2][1])/2],{d,w}=j.pl.geo;return mvPoly(p.map(q=>{const v=[q[0]-c[0],q[1]-c[1]],s=dot(v,d),t=dot(v,w);return [q[0]+d[0]*Math.sign(s)*e+w[0]*Math.sign(t)*e,q[1]+d[1]*Math.sign(s)*e+w[1]*Math.sign(t)*e]}),j.d)};
 const isEd=j=>MM.ed&&MM.ed.f===j.pl.f.id&&MM.ed.si===j.pl.si&&MM.ed.j===j.j&&MM.ed.k===j.k;
-function mmHotOv(){$("#mmOv").innerHTML=mmJ.map((j,i)=>j.rest?"":`<polygon class="hot${isEd(j)?" on":""}" data-i="${i}" points="${poly(jobPoly(j))}"/>`).join("");$("#mmNos").innerHTML=""}
+function mmHotOv(){const ov=$("#mmOv"),old=[...ov.children],v=mmJ.map((j,i)=>[i,j]).filter(q=>!q[1].rest);$("#mmNos").innerHTML="";
+  if(v.length&&old.length===v.length&&old.every((e,n)=>e.dataset.i===String(v[n][0]))){old.forEach((e,n)=>{e.setAttribute("points",poly(jobPoly(v[n][1])));e.classList.toggle("on",!!isEd(v[n][1]))});return}
+  ov.innerHTML=v.map(([i,j])=>`<polygon class="hot${isEd(j)?" on":""}" data-i="${i}" points="${poly(jobPoly(j))}"/>`).join("")}
 /* 目前選的那一個 */
 const edJob=()=>mmJ.find(isEd);
 const isTyping=()=>{const a=document.activeElement;return !!a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!/^(radio|checkbox)$/.test(a.type)};
 function mmOpenEd(j){MM.ed={f:j.pl.f.id,si:j.pl.si,j:j.j,k:j.k,scope:"one"};mmHotOv();mmEdUI(true)}
-let edD=null;
-function mmEdDown(e,x,y,k){const t=e.target.closest(".hot"),near=t?mmJ[+t.dataset.i]:mmJ.filter(j=>!j.rest).map(j=>{const p=jobPoly(j),c=[(p[0][0]+p[2][0])/2,(p[0][1]+p[2][1])/2];const d=j.pl.geo.d,w=j.pl.geo.w,h=[dot([p[2][0]-p[0][0],p[2][1]-p[0][1]],d)/2,dot([p[2][0]-p[0][0],p[2][1]-p[0][1]],w)/2],v=[x-c[0],y-c[1]];return [Math.hypot(Math.max(0,Math.abs(dot(v,d))-Math.abs(h[0])),Math.max(0,Math.abs(dot(v,w))-Math.abs(h[1]))),j]}).filter(q=>q[0]<14*k).sort((p,q)=>p[0]-q[0]).map(q=>q[1])[0];
-  if(!near){if(MM.ed){MM.ed=null;mmHotOv();mmEdUI()}return}
-  if(!isEd(near)){Sfx.play("check");mmOpenEd(near);return}
-  /* 已經選起來的才能拖，免得手機捲動時不小心移到字 */
-  const a=mmOwn();edD={x,y,dx:a.dx||0,dy:a.dy||0,id:e.pointerId,on:false};try{$(".mm-stage").setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()}
-function mmEdMove(e,x,y,k){if(!edD||e.pointerId!==edD.id)return;const vx=x-edD.x,vy=y-edD.y;if(!edD.on){if(Math.hypot(vx,vy)<3*k)return;hisPut("")}edD.on=true;
+function mmEdOff(){MM.ed=null;mmHotOv();mmEdUI()}
+/* 按到哪一個：正在調的那一個優先（跟別的字疊在一起時才拖得動），再來是最上面的、最近的 */
+const jobFar=(j,x,y)=>{const p=jobPoly(j),{d,w}=j.pl.geo,m=[p[2][0]-p[0][0],p[2][1]-p[0][1]],v=[x-(p[0][0]+p[2][0])/2,y-(p[0][1]+p[2][1])/2];return Math.hypot(Math.max(0,Math.abs(dot(v,d))-Math.abs(dot(m,d)/2)),Math.max(0,Math.abs(dot(v,w))-Math.abs(dot(m,w)/2)))};
+function mmEdAt(x,y,k){const on=edJob();if(on&&!jobFar(on,x,y))return on;let best=null,bd=14*k;for(const j of mmJ){if(j.rest)continue;const d=jobFar(j,x,y);if(d<bd||!d){bd=d;best=j}}return best}
+const mmEdPick=j=>{if(j){Sfx.play("check");mmOpenEd(j)}else if(MM.ed)mmEdOff()};
+/* edD＝正在拖選起來的字；edTap＝手指剛按下，還不知道是點還是要捲動頁面，原地放開才算點 */
+let edD=null,edTap=null;
+function mmEdDown(e,x,y,k,touch){const j=mmEdAt(x,y,k);
+  /* 已經選起來的才能拖，免得捲動時不小心移到字 */
+  if(j&&isEd(j)){const a=mmOwn();edD={x,y,dx:a.dx||0,dy:a.dy||0,id:e.pointerId,on:false,tol:touch?6:3};try{$(".mm-stage").setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();return}
+  if(touch)edTap={j,x,y,id:e.pointerId,far:0};else mmEdPick(j)}
+function mmEdMove(e,x,y,k){if(edTap&&e.pointerId===edTap.id){edTap.far=Math.max(edTap.far,Math.hypot(x-edTap.x,y-edTap.y)/k);return}
+  if(!edD||e.pointerId!==edD.id)return;const vx=x-edD.x,vy=y-edD.y;if(!edD.on){if(Math.hypot(vx,vy)<edD.tol*k)return;hisPut("")}edD.on=true;
   const r=v=>Math.round(v*20)/20;let dx=edD.dx+vx,dy=edD.dy+vy;if(Math.abs(dx)<2.5*k)dx=0;if(Math.abs(dy)<2.5*k)dy=0;   /* 靠近原位會吸回去 */
-  mmSetOwn({dx:r(dx),dy:r(dy)},true)}
-function mmEdUp(e){if(!edD||e.pointerId!==edD.id)return;const on=edD.on;edD=null;if(on)mmAfterAdj()}
+  mmSetOwn(mmKeepIn({dx:r(dx),dy:r(dy)}),true)}
+function mmEdUp(e,off){if(edTap&&e.pointerId===edTap.id){const t=edTap;edTap=null;if(!off&&t.far<8)mmEdPick(t.j);return}
+  if(!edD||e.pointerId!==edD.id)return;const on=edD.on;edD=null;if(on){mmAfterAdj();relP.then(()=>mmEdKeep())}}
+/* 拖到一半按 Esc：放回拖之前的位置 */
+function mmEdBack(){if(!edD)return false;const q=edD;edD=null;if(q.on){HIS.un.pop();mmSetOwn({dx:q.dx,dy:q.dy}).then(()=>mmEdKeep());mmAfterAdj()}return true}
+/* 至少留一截在頁面裡：整個移到頁面外面就再也點不到了 */
+function mmKeepIn(p){const j=edJob();if(!j)return p;const q=jobPoly(j),{pg,geo}=j.pl,a=mmOwn(),n=mmAdj(j.pl,j.k,j.j),o={...p};
+  for(const [k,i,W] of [["dx",0,pg.W],["dy",1,pg.H]]){if(o[k]===undefined)continue;const at=n[k]-j.adj[k],v=q.map(t=>t[i]+at),lo=Math.min(...v),hi=Math.max(...v),m=Math.min((hi-lo)*.6,geo.fs*.9),was=a[k]||0;
+    o[k]=was+Math.max(Math.min(0,m-hi),Math.min(Math.max(0,W-m-lo),o[k]-was))}return o}
 /* 目前範圍自己的調整值 */
 const mmOwnKey=()=>{const j=edJob();return j?mmAdjKey(j.pl,j.k,j.j,MM.ed.scope):null};
 const mmOwn=()=>MM.adj[mmOwnKey()]||{};
 function mmOwnPut(p){const k=mmOwnKey();if(!k)return;const a={...MM.adj[k],...p};for(const x of ["dx","dy","tr"])if(!a[x])delete a[x];if(a.sz&&Math.abs(a.sz-1)<.001)delete a.sz;if(a.tx==null){delete a.tx;delete a.raw}
   if(Object.keys(a).length)MM.adj[k]=a;else delete MM.adj[k]}
-const mmSetOwn=(p,live)=>{mmOwnPut(p);mmRelay(live)};
+let relP=Promise.resolve();const mmSetOwn=(p,live)=>{mmOwnPut(p);return relP=mmRelay(live)};
 /* 單獨調整的復原、重做（Ctrl／⌘＋Z）：每動一次，記下動之前的樣子和當時在看哪裡；連續動同一個東西算一次 */
 const HIS={un:[],re:[],tag:"",t:0},hisNow=()=>({adj:JSON.stringify(MM.adj),rec:MM.rec,page:MM.page,ed:MM.ed&&{...MM.ed}});
 function hisPut(tag){const t=performance.now(),go=tag&&tag===HIS.tag&&t-HIS.t<900;HIS.tag=tag;HIS.t=t;if(go)return;HIS.un.push(hisNow());if(HIS.un.length>200)HIS.un.shift();HIS.re.length=0}
@@ -3241,16 +3324,17 @@ async function hisGo(back){const x=(back?HIS.un:HIS.re).pop();if(!x)return;clear
   MM.adj=JSON.parse(x.adj);MM.rec=Math.min(x.rec,Math.max(0,mmSets()-1));MM.page=Math.min(x.page,MM.pages.length-1);MM.ed=x.ed&&{...x.ed};await mmView();const j=edJob(),t=$("#mmEdT");if(j&&t)t.value=j.val;Sfx.play("check")}
 /* 只重排、重畫，不重算底圖 */
 let relT=0;
-async function mmRelay(live){const tok=mmViewT,id=++relT,plan=await mmPlan();if(!live)await mmFonts(plan,pl=>pl.cells.map((_,j)=>mmAdj(pl,MM.rec,j).tx||"").join(""));if(tok!==mmViewT||id!==relT)return;mmJ=mmJobs(plan,MM.rec,MM.page);await mmPaint(tok,true,mmJ,true);if(tok!==mmViewT)return;mmHotOv();mmEdVals()}
+async function mmRelay(live){const tok=mmViewT,id=++relT,plan=await mmPlan();if(!live)await mmFonts(plan,pl=>pl.cells.map((_,j)=>mmAdj(pl,MM.rec,j).tx||"").join(""));if(tok!==mmViewT||id!==relT)return;mmJ=mmJobs(plan,MM.rec,MM.page);await mmPaint(tok,true,mmJ,true);if(tok!==mmViewT)return;mmHotOv();mmEdVals();if(edD)mmEd.classList.toggle("thru",mmEdHit())}
 let adjT;function mmAfterAdj(){clearTimeout(adjT);adjT=setTimeout(async()=>{try{mmCheck(await mmPlan())}catch(_){}},400)}
-const mmEd=document.createElement("div");mmEd.className="mm-ed";mmEd.hidden=true;mmEd.setAttribute("role","group");mmEd.setAttribute("aria-label","單獨調整");document.body.append(mmEd);
+const mmEd=document.createElement("div");mmEd.className="mm-ed";mmEd.hidden=true;mmEd.tabIndex=-1;mmEd.setAttribute("role","group");mmEd.setAttribute("aria-label","單獨調整");document.body.append(mmEd);
 const STEPS=[["sz","大小",.02],["tr","字距",.01],["dx","左右",.283465],["dy","上下",.283465]];
 function mmEdUI(open){
-  const j=MM.mode==="preview"&&MM.ed&&curTab==="mm"?edJob():null;if(!j){if(!mmEd.hidden){mmEd.hidden=true}if(MM.mode!=="preview")MM.ed=null;return}
+  const j=MM.mode==="preview"&&MM.ed&&curTab==="mm"?edJob():null;if(!j){if(!mmEd.hidden){mmEd.hidden=true;mmEd.classList.remove("thru");edOver=false;edBack?.()}edBack=null;if(MM.mode!=="preview")MM.ed=null;return}
   const N=mmPer(),was=mmEd.hidden,name=`欄位 ${j.pl.i+1}`,where=N>1?`第 ${j.k+1} 張第 ${j.j+1} 格`:`第 ${j.k+1} 份`,id=[j.pl.f.id,j.pl.i,j.pl.si,j.k,j.j,MM.grid].join();
+  const q=jobPoly(j),ex=i=>Math.max(...q.map(p=>p[i]))-Math.min(...q.map(p=>p[i])),tall=ex(1)>ex(0)*1.4;
   if(!was&&mmEd.dataset.id===id){$(`[name="mmscope"][value="${MM.ed.scope}"]`,mmEd).checked=true;mmEdVals();mmEdPos(open);return}mmEd.dataset.id=id;
   mmEd.innerHTML=`<div class="mm-edh"><b>${name}</b><span class="sub">${where}</span><button data-ed="undo">還原</button><button class="primary" data-ed="ok" data-sfx="back">完成</button></div>
-    <canvas id="mmZoom" aria-hidden="true"></canvas>
+    <canvas id="mmZoom" class="${tall?"tall":""}" aria-hidden="true"></canvas>
     <input id="mmEdT" aria-label="內容" autocomplete="off">
     <div class="mm-eds">${STEPS.map(([k,l])=>`<div class="mm-st"><span>${l}</span><button data-st="${k}" data-d="-1" aria-label="${k==="sz"?"縮小":k==="tr"?"字距縮小":k==="dx"?"往左":"往上"}">${SIGN(-1)}</button><i data-v="${k}"></i><button data-st="${k}" data-d="1" aria-label="${k==="sz"?"放大":k==="tr"?"字距加大":k==="dx"?"往右":"往下"}">${SIGN(1)}</button></div>`).join("")}</div>
     <div class="chips">${[["one","只有這一個"],...(N>1?[["cell","每張的這一格"]]:[]),["all","全部"]].map(([k,l])=>`<label class="chip"><input type="radio" name="mmscope" value="${k}" ${MM.ed.scope===k?"checked":""}><span>${l}</span></label>`).join("")}</div>`;
@@ -3269,23 +3353,38 @@ function mmEdVals(){
   const zc=mmEdVals.c;if(zc&&zc.k===MMC.key+pg.i&&zc.S>=S*.99&&zc.x<=ox+.01&&zc.y<=oy+.01&&zc.x+zc.w>=ox+cw-.01&&zc.y+zc.h>=oy+ch-.01){paint(zc);return}
   mmClean().then(async cl=>{const r=cl.pages[pg.i],m=.35,x=ox-cw*m,y=oy-ch*m,w=cw*(1+2*m),h=ch*(1+2*m),c=await mmRender(r&&r.ok?r.p:pg.p,S,[x,y,w,h]),g=c.getContext("2d");if(r)r.patch.forEach(q=>g.drawImage(q.cv,(q.x-x)*S,(q.y-y)*S,q.w*S,q.h*S));
     if(id!==mmEdVals.t)return;paint(mmEdVals.c={k:MMC.key+pg.i,S,x,y,w,h,c})}).catch(()=>{})}
-/* 面板位置：電腦貼在那個字的下面（放不下就上面），手機固定在下方並把字捲到看得到的地方 */
-const ED_LOW="(min-width:641px) and (max-width:899px) and (max-height:519px)";
+/* 面板位置：電腦貼在那個字旁邊，下、上、右、左挑第一個放得下的；手機固定在下方。scroll＝看不到那個字時把頁面捲過去 */
+const ED_LOW="(min-width:480px) and (max-width:899px) and (max-height:519px)";
+const mmEdBox=()=>{const j=edJob(),st=$(".mm-stage");if(!j||!st)return null;const p=jobPoly(j),r=st.getBoundingClientRect(),k=r.width/j.pl.pg.W,X=p.map(q=>r.left+q[0]*k),Y=p.map(q=>r.top+q[1]*k);return {x1:Math.min(...X),x2:Math.max(...X),y1:Math.min(...Y),y2:Math.max(...Y)}};
+/* 面板有沒有蓋到正在調的字（看排版的位置，不看移動動畫的中途） */
+const mmEdHit=(b=mmEdBox())=>!!b&&!mmEd.hidden&&b.x2>mmEd.offsetLeft-4&&b.x1<mmEd.offsetLeft+mmEd.offsetWidth+4&&b.y2>mmEd.offsetTop-4&&b.y1<mmEd.offsetTop+mmEd.offsetHeight+4;
+const edScr=()=>isPhone()?$("#sc"):$("#page"),edTop=()=>$("#dfix").getBoundingClientRect().bottom,edGo=top=>{
+  /* 頁面區正黏在畫面上時，往回捲要多捲黏住的那一段，字才會真的移動 */
+  if(top<0&&matchMedia("(min-width:1000px)").matches)top-=Math.max(0,$(".mm-pane").getBoundingClientRect().top-$(".mm-grid").getBoundingClientRect().top);
+  edScr().scrollBy({top,behavior:reduceMotion()?"auto":"smooth"})};
 function mmEdPos(scroll){
-  const j=edJob(),st=$(".mm-stage");if(!j||mmEd.hidden||!st)return;const p=jobPoly(j),r=st.getBoundingClientRect(),k=r.width/j.pl.pg.W,x1=r.left+Math.min(...p.map(q=>q[0]))*k,x2=r.left+Math.max(...p.map(q=>q[0]))*k,y1=r.top+Math.min(...p.map(q=>q[1]))*k,y2=r.top+Math.max(...p.map(q=>q[1]))*k;
+  const b=mmEdBox();if(!b||mmEd.hidden)return;const {x1,x2,y1,y2}=b,mid=(y1+y2)/2,top=edTop();
   if(isPhone()||innerWidth<900){const low=matchMedia(ED_LOW).matches;   /* 手機橫放：面板靠在字的另一邊，上下都看得到 */
-    mmEd.style.top="";mmEd.style.left=!low?"":(x1+x2)/2>innerWidth/2?"max(12px,var(--sa-left))":"calc(100vw - 332px - var(--sa-right))";const sc=isPhone()?$("#sc"):$("#page"),top=$("#dfix").getBoundingClientRect().bottom,bot=low?innerHeight:mmEd.getBoundingClientRect().top,c=(y1+y2)/2;if(scroll&&(y1<top+8||y2>bot-8))sc.scrollBy({top:c-(top+bot)/2,behavior:reduceMotion()?"auto":"smooth"});return}
-  const w=mmEd.offsetWidth,h=mmEd.offsetHeight,lo=$("#dfix").getBoundingClientRect().bottom+4;let top=y2+14;if(top+h>innerHeight-12)top=y1-14-h;if(top<lo)top=Math.max(lo,Math.min(innerHeight-h-12,y2+14));
-  mmEd.style.left=Math.max(12,Math.min(innerWidth-w-12,(x1+x2)/2-w/2))+"px";mmEd.style.top=top+"px"}
-const mmStep=(k,d)=>{const s=STEPS.find(x=>x[0]===k)[2],a=mmOwn();hisPut(k+mmOwnKey());if(k==="sz")mmSetOwn({sz:Math.max(.2,Math.min(4,Math.round(((a.sz||1)+d*s)*1000)/1000))});else mmSetOwn({[k]:Math.round(((a[k]||0)+d*s)*1e5)/1e5});mmAfterAdj()};
+    mmEd.style.top="";mmEd.style.left=!low?"":(x1+x2)/2>innerWidth/2?"max(12px,var(--sa-left))":"calc(100vw - 332px - var(--sa-right))";
+    const bot=low?innerHeight-(parseFloat(document.documentElement.style.getPropertyValue("--kb"))||0):mmEd.offsetTop;if(scroll&&(y1<top+8||y2>bot-8))edGo(Math.min(y1-top-8,mid-(top+bot)/2));return}
+  const w=mmEd.offsetWidth,h=mmEd.offsetHeight,H=innerHeight-12,W=innerWidth-12,lo=top+4+h>H?12:top+4,fx=v=>Math.max(12,Math.min(W-w,v)),fy=v=>Math.max(lo,Math.min(H-h,v)),cx=fx((x1+x2)/2-w/2),
+    at=y2<top?[cx,lo]:y1>innerHeight?[cx,H-h]:y2+14+h<=H&&y2+14>=lo?[cx,y2+14]:y1-14-h>=lo&&y1-14<=H?[cx,y1-14-h]:x2+14+w<=W?[x2+14,fy(mid-h/2)]:x1-14-w>=12?[x1-14-w,fy(mid-h/2)]:null;
+  mmEd.style.left=(at?at[0]:cx)+"px";mmEd.style.top=(at?at[1]:mid<(top+innerHeight)/2?H-h:lo)+"px";
+  if(scroll&&(!at||y1<top+4||y2>innerHeight-8))edGo(at?Math.min(y1-top-8,mid-(top+innerHeight)/2):y1-top-10)}
+/* 調完之後面板蓋到字、或字跑出畫面，換個位置。滑鼠還在面板上（正在按加減）就等移開再換，按鈕才不會從底下跑掉 */
+let edOver=false,edBack=null;
+function mmEdKeep(now){mmEd.classList.remove("thru");if(mmEd.hidden||edD||edOver&&!now)return;const b=mmEdBox();if(!b||!mmEdHit(b)&&b.y1>=edTop()&&b.y2<=innerHeight)return;
+  const p=mmEd.getBoundingClientRect();mmEdPos(true);const q=mmEd.getBoundingClientRect(),x=p.left-q.left,y=p.top-q.top;if((x||y)&&!reduceMotion())mmEd.animate([{translate:`${x}px ${y}px`},{translate:"0 0"}],{duration:MO.base,easing:MO.out})}
+mmEd.addEventListener("pointerenter",e=>{edOver=e.pointerType==="mouse"});mmEd.addEventListener("pointerleave",()=>{edOver=false;mmEdKeep()});
+const mmStep=(k,d)=>{const s=STEPS.find(x=>x[0]===k)[2],a=mmOwn();hisPut(k+mmOwnKey());if(k==="sz")mmSetOwn({sz:Math.max(.2,Math.min(4,Math.round(((a.sz||1)+d*s)*1000)/1000))});else mmSetOwn(mmKeepIn({[k]:Math.round(((a[k]||0)+d*s)*1e5)/1e5}));relP.then(()=>mmEdKeep());mmAfterAdj()};
 /* 按住加減會連續動 */
 let holdT;const holdOff=()=>{clearTimeout(holdT);holdT=null};
 mmEd.addEventListener("pointerdown",e=>{const b=e.target.closest("[data-st]");if(!b||e.button>0)return;const go=n=>{holdT=setTimeout(()=>{mmStep(b.dataset.st,+b.dataset.d);b._held=true;go(70)},n)};b._held=false;go(420)});
 ["pointerup","pointercancel","pointerleave"].forEach(t=>mmEd.addEventListener(t,holdOff));
 mmEd.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.st){if(b._held){b._held=false;return}mmStep(b.dataset.st,+b.dataset.d)}
-  else if(b.dataset.ed==="undo"){hisPut("");delete MM.adj[mmOwnKey()];$("#mmEdT").blur();clearTimeout(txT);mmRelay();mmAfterAdj()}
-  else if(b.dataset.ed==="ok"){MM.ed=null;mmHotOv();mmEdUI()}});
+  else if(b.dataset.ed==="undo"){hisPut("");delete MM.adj[mmOwnKey()];$("#mmEdT").blur();clearTimeout(txT);relP=mmRelay();relP.then(()=>mmEdKeep());mmAfterAdj()}
+  else if(b.dataset.ed==="ok")mmEdOff()});
 mmEd.addEventListener("change",e=>{if(e.target.name==="mmscope"){MM.ed.scope=e.target.value;mmEdVals()}});
 let txT;mmEd.addEventListener("input",e=>{const j=e.target.id==="mmEdT"&&edJob();if(!j)return;const v=e.target.value.trim(),raw=mmVal(j.r,j.pl.i);if(MM.ed.scope!=="one"){MM.ed.scope="one";const o=$('[name="mmscope"][value="one"]',mmEd);if(o)o.checked=true}
   hisPut("tx"+mmOwnKey());mmOwnPut({tx:v===raw?null:v,raw});clearTimeout(txT);txT=setTimeout(()=>{mmRelay();mmAfterAdj()},160)});
@@ -3293,29 +3392,36 @@ addEventListener("keydown",e=>{if(curTab!=="mm"||e.isComposing||$("dialog[open]"
   /* 游標不在輸入框時，瀏覽器的復原會去改名單框裡最後打的字：擋下來，預覽時改成復原單獨調整 */
   const zy=/^[zy]$/i.test(e.key)?e.key.toLowerCase():/^Key[ZY]$/.test(e.code)&&!/^[a-z]$/i.test(e.key)?e.code[3].toLowerCase():"";
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&zy&&(zy==="z"||e.ctrlKey)&&(!isTyping()||document.activeElement.id==="mmEdT")){e.preventDefault();if(MM.mode==="preview")hisGo(zy==="z"&&!e.shiftKey);return}
-  if(!MM.ed||mmEd.hidden)return;if(e.key==="Escape"){MM.ed=null;mmHotOv();mmEdUI();return}
-  if(isTyping())return;const v={ArrowLeft:["dx",-1],ArrowRight:["dx",1],ArrowUp:["dy",-1],ArrowDown:["dy",1]}[e.key];if(!v)return;e.preventDefault();const n=e.shiftKey?10:1,a=mmOwn();hisPut(v[0]+mmOwnKey());mmSetOwn({[v[0]]:Math.round(((a[v[0]]||0)+v[1]*.283465*n)*1e5)/1e5});mmAfterAdj()});
+  /* Esc 一層一層退：拖到一半的、選好的字、畫框模式、單獨調整 */
+  if(e.key==="Escape"){if(mmEdBack()||mmPkOff())return;if(MM.sel)mmPend(null);else if(MM.draw)$("#mmDraw").click();else if(MM.ed)mmEdOff();return}
+  if(!MM.ed||mmEd.hidden)return;const on=document.activeElement;if(e.key==="Enter"&&on.id==="mmEdT"){on.blur();return}
+  /* 用鍵盤走到膠囊選項上時，方向鍵是換選項，不是移字 */
+  if(isTyping()||on.type==="radio"&&on.matches(":focus-visible"))return;const v={ArrowLeft:["dx",-1],ArrowRight:["dx",1],ArrowUp:["dy",-1],ArrowDown:["dy",1]}[e.key];if(!v)return;e.preventDefault();const n=e.shiftKey?10:1,a=mmOwn();hisPut(v[0]+mmOwnKey());mmSetOwn(mmKeepIn({[v[0]]:Math.round(((a[v[0]]||0)+v[1]*.283465*n)*1e5)/1e5})).then(()=>mmEdKeep(true));mmAfterAdj()});
 
 /* 需要看一下的地方：太長被縮小、缺字、沒有內容；點了直接跳過去調 */
 let chkT=0;
 async function mmCheck(plan){
   const id=++chkT,box=$("#mmFix"),out=[],N=mmPer(),K=mmSets();
-  try{await mmFonts(plan,mmTexts)}catch(_){return}
+  const live=()=>id===chkT;try{await mmFonts(plan,mmTexts);if(!await mmTrace(plan,mmVals,live))return}catch(_){return}
+  const over=j=>{const {pg}=j.pl;return j.L.box&&(j.adj.dx||j.adj.dy||j.adj.sz!==1||j.adj.tr)&&j.L.box.some(([x,y])=>x+j.d[0]<-.5||y+j.d[1]<-.5||x+j.d[0]>pg.W+.5||y+j.d[1]>pg.H+.5)};
   for(let k=0;k<K&&out.length<200;k++){for(let pi=0;pi<MM.pages.length;pi++)for(const j of mmJobs(plan,k,pi)){if(j.rest)continue;const w=[],{k:z,miss,none,sq}=j.L;if(j.L.empty)w.push("沒有內容");else{if(none.length)w.push(`沒有字型可以印「${none.join("")}」，會變成方框，請上傳有這個字的字型`);if(z<.97)w.push(`字太長，縮到 ${Math.round(z*100)}%`);else if(sq)w.push("字太長，字距收緊了");if(miss.length)w.push(`字型沒有「${miss.join("")}」，先用別的字型`)}
-      const done=MM.adj[mmAdjKey(j.pl,j.k,j.j,"one")];if(w.length&&(!done||none.length))out.push({no:none.length,k,pi,f:j.pl.f.id,si:j.pl.si,j:j.j,t:`${N>1?`第 ${k+1} 張第 ${j.j+1} 格`:`第 ${k+1} 份`}　${j.val||`欄位 ${j.pl.i+1}`}　${w.join("、")}`})}
-    if(k%20===19){await new Promise(r=>setTimeout(r));if(id!==chkT)return}}
+      const done=MM.adj[mmAdjKey(j.pl,j.k,j.j,"one")],cut=over(j);if(cut)w.unshift("有一部分移到頁面外面了");if(w.length&&(!done||none.length||cut))out.push({no:none.length,k,pi,f:j.pl.f.id,si:j.pl.si,j:j.j,t:`${N>1?`第 ${k+1} 張第 ${j.j+1} 格`:`第 ${k+1} 份`}　${w.join("、")}　${j.val||`欄位 ${j.pl.i+1}`}`})}
+    await ftRest();if(!live())return}
   if(id!==chkT||MM.mode!=="preview")return;out.sort((a,b)=>!!b.no-!!a.no);box.classList.toggle("on",!!out.length);mmCheck.list=out;const n=box.dataset.all==="1"?out.length:isPhone()?2:4;
-  if(out.length)box.firstElementChild.innerHTML=`<div class="lab">有 ${out.length>=200?"超過 200":out.length} 個地方要看一下，點了可以直接調</div><div class="mm-fixes">${out.slice(0,n).map((o,i)=>`<button class="icon" data-go="${i}"><span>${esc(o.t)}</span></button>`).join("")}${out.length>n?`<button class="icon ghost" data-go="all">還有 ${out.length-n} 個</button>`:""}</div>`}
+  const at=document.activeElement?.closest?.("#mmFix [data-go]")?.dataset.go;if(out.length)box.firstElementChild.innerHTML=`<div class="lab">有 ${out.length>=200?"超過 200":out.length} 個地方要看一下，點了可以直接調</div><div class="mm-fixes">${out.slice(0,n).map((o,i)=>`<button class="icon" data-go="${i}"><span>${esc(o.t)}</span></button>`).join("")}${out.length>n?`<button class="icon ghost" data-go="all">還有 ${out.length-n} 個</button>`:""}</div>`;if(at)mmFixAt(at,{preventScroll:true})}
+/* 清單重畫之後，鍵盤的位置留在原來那一顆（preventScroll：不然會打斷正在捲去看那個字的動作） */
+const mmFixAt=(at,o)=>($(`#mmFix [data-go="${at}"]`)||$("#mmFix.on [data-go]")||$('#mmSeg [aria-selected="true"]'))?.focus(o);
 $("#mmFix").addEventListener("click",async e=>{const b=e.target.closest("[data-go]");if(!b)return;if(b.dataset.go==="all"){$("#mmFix").dataset.all="1";mmCheck(await mmPlan());return}
-  const o=mmCheck.list[+b.dataset.go];if(!o)return;MM.rec=o.k;MM.page=o.pi;MM.ed={f:o.f,si:o.si,j:o.j,k:o.k,scope:"one"};await mmView();mmEdUI(true)});
+  const o=mmCheck.list[+b.dataset.go],kb=b.matches(":focus-visible"),at=b.dataset.go;if(!o)return;MM.rec=o.k;MM.page=o.pi;MM.ed={f:o.f,si:o.si,j:o.j,k:o.k,scope:"one"};await mmView();mmEdUI(true);
+  if(kb&&!mmEd.hidden){edBack=()=>mmFixAt(at);mmEd.focus({preventScroll:true})}});   /* 用鍵盤打開的：焦點進面板，關掉再回到這顆 */
 
 /* --- 工具列 --- */
 $("#mmDraw").addEventListener("click",()=>{MM.draw=!MM.draw;mmPend(null);mmView();toast(MM.draw?"在頁面上拖出要替換的區域":"已關閉畫框，可以反白選字")});
 $("#mmPageStep").addEventListener("click",e=>{const b=e.target.closest("[data-d]");if(!b||b.disabled)return;MM.page+=+b.dataset.d;MM.ed=null;mmPend(null);mmView()});
 $("#mmRecStep").addEventListener("click",e=>{const b=e.target.closest("[data-d]");if(!b||b.disabled)return;MM.rec+=+b.dataset.d;MM.ed=null;mmView()});
 segs.mm=liquidSeg($("#mmSeg"),k=>{if(listT)mmList();
-  if(k==="preview"&&(!MM.bytes||!MM.rows.length||!mmValid().length)){toast(!MM.bytes?"先上傳 PDF":!mmValid().length?"先選取要替換的文字":"先放入名單");segs.mm.set("pick");return}
-  MM.mode=k;MM.draw=false;MM.ed=null;mmPend(null);
+  if(k==="preview"&&(!MM.bytes||!MM.rows.length||!mmValid().length)){toast(!MM.bytes?"先上傳 PDF":mmValid().length?"先放入名單":MM.sel?`先按「換成名單第 ${$('[data-cf="new"]',mmCfm)?.dataset.n||1} 欄」，才會換掉選好的字`:"先選取要替換的文字");segs.mm.set("pick");return}
+  MM.mode=k;MM.draw=false;MM.ed=null;MM.seen=false;MM.why="";mmPend(null);
   /* 欄位如果都不在目前這頁，直接翻到有欄位的那一頁 */
   if(k==="preview"&&!MM.fields.some(f=>f.spots.some(s=>s.p===MM.page)))MM.page=mmValid()[0].f.spots[0].p;
   mmView();PageFx.tab($(".mm-pane"))});
@@ -3326,8 +3432,10 @@ $("#mmView").addEventListener("click",async e=>{if(e.target.closest("#mmDrop")){
 const hasFile=e=>curTab==="mm"&&[...(e.dataTransfer?.types||[])].includes("Files"),dropOver=on=>$("#mmDrop")?.classList.toggle("over",on);
 addEventListener("dragover",e=>{if(!hasFile(e))return;e.preventDefault();dropOver($("#mmView").contains(e.target))});
 addEventListener("dragleave",e=>{if(!e.relatedTarget)dropOver(false)});
-addEventListener("drop",e=>{if(!hasFile(e))return;e.preventDefault();dropOver(false);const fs=[...e.dataTransfer.files],f=fs[0];if(!f||Busy.n)return;
-  if(/\.(ttf|otf|ttc|otc|woff2?|zip)$/i.test(f.name))mmFontFiles(fs);else if(/\.(xlsx?|xlsm|xlsb|ods|csv|tsv|txt|docx?)$/i.test(f.name))mmListFile(f);else mmOpen(f)});
+/* 一次拖好幾個也可以：範本、字型、名單照種類各走各的 */
+addEventListener("drop",async e=>{if(!hasFile(e))return;e.preventDefault();dropOver(false);const fs=[...e.dataTransfer.files],onList=$(".mm-lst").contains(e.target);if(!fs.length||Busy.n)return;
+  const kind=f=>/\.(ttf|otf|ttc|otc|woff2?|zip)$/i.test(f.name)?"font":/\.(xlsx?|xlsm|xlsb|ods|csv|tsv|txt)$/i.test(f.name)||onList&&!/\.pdf$/i.test(f.name)?"list":"tpl",of=k=>fs.filter(f=>kind(f)===k),[t]=of("tpl"),ft=of("font"),[l]=of("list");
+  if(t)await mmOpen(t);if(ft.length)await mmFontFiles(ft);if(l)await mmListFile(l)});
 
 /* --- 欄位清單 --- */
 const planOf=f=>{const c=MMC.res;return c&&c.plan?c.plan.find(p=>p.f===f):null};
@@ -3340,7 +3448,7 @@ function mmFieldsUI(){
       <div class="dwrap"><div class="dbody fopt" data-f="${i}">
         <div class="lab">對齊</div><div class="chips">${ALIGNS.map(([k,l])=>`<label class="chip"><input type="radio" name="al${f.id}" data-o="align" value="${k}" ${al===k?"checked":""}><span>${l}</span></label>`).join("")}</div>
         <div class="lab">粗細</div><div class="chips">${ftWeights(fam).map(w=>`<label class="chip"><input type="radio" name="wt${f.id}" data-o="wt" value="${w}" ${nw?nw.wt===w?"checked":"":f.wt===w?"checked":""}><span>${ftWtLabel(w)}</span></label>`).join("")}</div>
-        <div class="lab">字型</div><div class="chips"><label class="chip"><input type="radio" name="fm${f.id}" data-o="font" value="" ${f.font?"":"checked"}><span>跟其他欄位一樣</span></label>${FAMS_.map(x=>`<label class="chip"><input type="radio" name="fm${f.id}" data-o="font" value="${esc(x.key)}" ${f.font===x.key?"checked":""}><span>${esc(x.label)}</span></label>`).join("")}</div>
+        <div class="lab">字型</div><div class="chips"><label class="chip"><input type="radio" name="fm${f.id}" data-o="font" value="" ${f.font?"":"checked"}><span>跟其他欄位一樣</span></label>${FAMS_.map(x=>`<label class="chip"><input type="radio" name="fm${f.id}" data-o="font" value="${esc(x.key)}" ${f.font===x.key?"checked":""}>${famLab(x.label)}</label>`).join("")}</div>
         <div class="row end">${MM.fields.length>1?`<button class="danger" data-delf="${i}" data-sfx="">刪除欄位</button>`:""}<button data-clrf="${i}">清除選取</button></div>
       </div></div></details>`}).join("");
   flip(box,()=>{box.innerHTML=html})}
@@ -3357,17 +3465,18 @@ $("#mmFields").addEventListener("click",async e=>{
   if(MM.mode==="preview"&&!mmValid().length){MM.mode="pick";segs.mm.set("pick")}MM.ed=null;mmView();mmFieldsUI();mmTable();mmGen();mmSoon()});
 
 /* --- 字型：上傳一次，全部欄位、每一份都套用 --- */
+const famLab=l=>`<span${/[\u2e80-\u9fff\uf900-\ufaff]/.test(l)?"":' class="la"'}>${esc(l)}</span>`;   // 只有英文的名字，置中的位置不一樣
 function mmFontUI(){
   const pl=MMC.res&&MMC.res.plan||[],now=mmFontKey(),up=FAMS_.filter(f=>f.up);
   /* PDF 原本用的字型，找得到同一套就直接用 */
   const gs=pl.map(p=>[mmGuess(p.geo),p.geo.font||""]),uq=v=>[...new Set(v.filter(Boolean))],lab=v=>uq(v.map(([g])=>ftFam(g.fam||mmDef()).label)).join("、"),got=gs.filter(([g])=>g.fam&&!g.like),miss=gs.filter(([g])=>!g.fam||g.like),nm=uq(miss.map(x=>x[1]).filter(n=>!ftOdd(n))).slice(0,3).join("、");
   const note=now!=="auto"||!pl.length?"":[got.length?`認出原本的字型是${lab(got)}，已經用同一套。`:"",!miss.length?"":nm?`${got.length?"另外":"原本的字型"}是 ${nm}，這裡沒有這一套，先用${miss.every(([g])=>g.like)?"最像的":""}${lab(miss)}；上傳字型檔就會自動換成同一套。`:`${got.length?"其他":""}看不出原本是什麼字型，先用${lab(miss)}。`].join("");
-  $("#mmFonts").innerHTML=`<div class="chips"><label class="chip"><input type="radio" name="mmfont" value="auto" ${now==="auto"?"checked":""}><span>跟 PDF 一樣</span></label>${FAMS_.map(f=>`<label class="chip"><input type="radio" name="mmfont" value="${esc(f.key)}" ${f.key===now?"checked":""}><span>${esc(f.label)}</span></label>`).join("")}</div>
+  $("#mmFonts").innerHTML=`<div class="chips"><label class="chip"><input type="radio" name="mmfont" value="auto" ${now==="auto"?"checked":""}><span>跟 PDF 一樣</span></label>${FAMS_.map(f=>`<label class="chip"><input type="radio" name="mmfont" value="${esc(f.key)}" ${f.key===now?"checked":""}>${famLab(f.label)}</label>`).join("")}</div>
     ${note?`<p class="sub">${esc(note)}</p>`:""}
     <button id="mmFontUp" data-sfx="open">上傳字型檔</button>
-    ${up.length?`<div class="mm-fups">${up.map(f=>`<div class="mm-fup"><b>${esc(f.label)}</b><span class="sub">${f.faces.length>1?f.faces.length+" 種粗細":ftWtLabel(FACES.get(f.faces[0]).wt)}</span><button class="icon danger" data-fdel="${esc(f.key)}" data-sfx="">移除</button></div>`).join("")}</div>`:""}
+    ${up.length?`<div class="mm-fups">${up.map(f=>`<div class="mm-fup"><b>${esc(f.label)}</b><span class="sub">${f.faces.length>1?f.faces.length+" 種粗細":ftWtLabel(FACES.get(f.faces[0]).wt)}</span><button class="icon danger" data-fdel="${esc(f.key)}" data-sfx="" aria-label="移除 ${esc(f.label)}">移除</button></div>`).join("")}</div>`:""}
     <p class="sub">上傳一次就好，每個欄位、每一份都會套用。檔案只存在這台裝置的瀏覽器，不會傳出去，別人也看不到。</p>`}
-function mmFontSet(k){MM.font=k;MM.soft=null;MM.fields.forEach(f=>{f.font="";f.wt=0});mmFontUI();mmFieldsUI();if(MM.mode==="preview")mmView()}
+function mmFontSet(k){MM.font=k;MM.soft=null;MM.why="";mmGuide();MM.fields.forEach(f=>{f.font="";f.wt=0});mmFontUI();mmFieldsUI();if(MM.mode==="preview")mmView()}
 $("#mmFonts").addEventListener("change",e=>{if(e.target.name==="mmfont")mmFontSet(e.target.value)});
 $("#mmFonts").addEventListener("click",async e=>{
   if(e.target.closest("#mmFontUp")){const fs=await pickFile(".ttf,.otf,.ttc,.otc,.woff,.woff2,.zip,font/ttf,font/otf,font/collection,font/woff,font/woff2,application/zip,application/x-font-ttf,application/x-font-otf,application/octet-stream",true);mmFontFiles(fs);return}
@@ -3376,7 +3485,7 @@ $("#mmFonts").addEventListener("click",async e=>{
 async function mmFontFiles(fs){if(!fs.length)return;
   const r=await busyRun(async()=>{const r=await ftUpload(fs);if(r.n&&MMC.res&&MMC.res.plan)await mmMatch(MMC.res.plan);return r},"讀取字型…");Sfx.result(!!r.n);
   if(!r.n){toast({lock:"這個壓縮檔有密碼，請先解開，再選裡面的字型檔",open:"這個壓縮檔打不開，請先解壓縮，再選裡面的字型檔",none:"這個壓縮檔裡沒有字型檔",read:"讀不到這個檔案，請先存到這台裝置再選"}[r.why]||"這個檔案不是可以用的字型檔，請給 .ttf、.otf 或 .ttc");return}
-  MM.font=ftBest(r.fams);MM.soft=r.fams;mmFontUI();mmFieldsUI();if(MM.mode==="preview")mmView();
+  MM.font=ftBest(r.fams);MM.soft=r.fams;MM.why="";mmGuide();mmFontUI();mmFieldsUI();if(MM.mode==="preview")mmView();
   /* 說清楚哪些欄位換了：另外選過字型的欄位、認得出原本是別套的欄位不會動 */
   const f=ftFam(MM.font),zh=f.faces.some(i=>FACES.get(i).zh),pl=MMC.res&&MMC.res.plan||[],on=new Set(),all=new Set();for(const p of pl){all.add(p.i+1);if(r.fams.includes(mmFace(p.f,p.geo).fam))on.add(p.i+1)}
   const rest=[...all].filter(i=>!on.has(i));
@@ -3403,22 +3512,27 @@ function mmTable(){
   const cols=Math.max(MM.fields.length,...MM.rows.slice(0,50).map(r=>r.length)),show=MM.rows.slice(0,5);
   t.innerHTML=`<table class="mm-table"><tr>${Array.from({length:cols},(_,c)=>`<th>${c<MM.fields.length?`欄位 ${c+1}`:"不使用"}${MM.head&&MM.head[c]&&MM.head[c]!==String(c+1)?` · ${esc(MM.head[c])}`:""}</th>`).join("")}</tr>
     ${show.map(r=>`<tr>${Array.from({length:cols},(_,c)=>`<td>${esc(r[c]??"")}</td>`).join("")}</tr>`).join("")}</table>${MM.rows.length>5?`<p class="sub" style="margin:8px 0 0">還有 ${MM.rows.length-5} 筆</p>`:""}`}
-function mmGuide(){
-  const N=mmPer(),t=!MM.bytes?"第 1 步：上傳要套用的 PDF（例如卡片、名牌、感謝狀）。"
+function mmGuide(){if(MM.mode==="preview"&&!MM.seen)return;   /* 還沒畫好，先不要說「這是第 1 張的樣子」 */
+  const N=mmPer(),t=MM.why?`${MM.why}。再按一次「預覽」可以重試。`:!MM.bytes?"第 1 步：上傳要套用的 PDF（例如卡片、名牌、感謝狀）。"
     :!mmValid().length?`第 2 步：反白要換的字（點一下選整段，再點一下改選其中一個詞），再按跳出來的「換成名單第 1 欄」。${N>1?`這頁有 ${N} 格，選其中一格就好。`:""}沒有可以反白的字，就按「畫框」拖出要換的區域。`
     :!MM.rows.length?"第 3 步：到「名單」上傳 Excel 或直接貼上，第 1 欄會填進欄位 1，第 2 欄填進欄位 2。要再換其他字就繼續反白。"
     :MM.mode==="preview"?`${N>1&&MM.rows.length<N?`名單只有 ${MM.rows.length} 筆，會重複填滿這一頁的 ${N} 格。`:""}這是第 ${MM.rec+1} ${N>1?"張":"份"}的樣子。有哪個字跑掉，直接點那個字單獨調；都沒問題就按「一鍵產生 PDF」。`
     :"都設定好了。切到「預覽」看看每一份，再按「一鍵產生 PDF」。";
   const el=$("#mmGuide");if(el&&el.textContent!==t)el.textContent=t}
 function mmGen(){mmGuide();const n=MM.rows.length;
-  $("#mmN").textContent=n;$("#mmNs").textContent=MM.bytes&&n?`份，共 ${mmSets()*MM.pages.length} 頁`:"份";$("#mmGo").disabled=!(MM.bytes&&n>0&&mmValid().length>0)}
-$("#mmGo").addEventListener("click",async()=>{if(listT)mmList();if($("#mmGo").disabled)return;
+  $("#mmN").textContent=n;const no=!MM.bytes?"還沒上傳 PDF":!mmValid().length?"還沒選要換的字":!n?"還沒放名單":"";
+  $("#mmNs").textContent=no?`份，${no}`:`份，共 ${mmSets()*MM.pages.length} 頁`;$("#mmGo").disabled=!!no}
+let goT=-1e9,goK="";const goKey=()=>JSON.stringify([MM.adj,MM.rows,MM.grid,MM.font,MM.fields,FAMS_.map(f=>f.key)]);   /* 連點兩下只算一次；中間改過東西就要重新產生 */
+$("#mmGo").addEventListener("click",async()=>{if(listT)mmList();if($("#mmGo").disabled||performance.now()-goT<1500&&goK===goKey())return;
   try{const blob=await busyRun(async()=>{const label=Busy.el&&Busy.el.querySelector(".busy-t"),rows=MM.rows.length;
     return new Blob([await mmExport((k,K)=>{if(label)label.textContent=`產生中 ${Math.min(rows,k*mmPer())} / ${rows}`})],{type:"application/pdf"})},"產生中…");
-  Sfx.play("fete");await deliverFile(blob,`merge-${stamp()}.pdf`)}
+  Sfx.play("fete");goT=performance.now();goK=goKey();mmToastUp($("#mmGo"));await deliverFile(blob,`merge-${stamp()}.pdf`)}
   catch(e){console.error(e);Sfx.result(false);toast(mmErr(e,"產生"))}});
-let mmRz;const mmResize=()=>{clearTimeout(mmRz);mmRz=setTimeout(()=>{if(curTab==="mm"&&MM.bytes)mmView().then(()=>mmEdPos())},120)};
-addEventListener("resize",mmResize);$("#page").addEventListener("scroll",()=>{if(innerWidth>=900)mmEdPos()},{passive:true});
+/* 電腦：右邊的頁面區跟著走（.mm-pane）。比畫面高的話，先捲到看得到最下面再停住 */
+const paneTop=()=>{const p=$(".mm-pane");p.style.setProperty("--pane-top",Math.min($("#dfix").offsetHeight+12,innerHeight-p.offsetHeight-12)+"px")};
+new ResizeObserver(paneTop).observe($(".mm-pane"));addEventListener("resize",paneTop);
+let mmRz;const mmResize=()=>{clearTimeout(mmRz);mmRz=setTimeout(()=>{if(curTab==="mm"&&MM.bytes)mmView().then(()=>{mmEdPos(true);mmCfmIn();mmCfmSee()})},120)};
+addEventListener("resize",mmResize);window.visualViewport?.addEventListener("resize",()=>{if(!mmEd.hidden&&innerWidth<900)requestAnimationFrame(()=>mmEdPos(true))});$("#page").addEventListener("scroll",()=>{if(innerWidth>=900)mmEdPos()},{passive:true});
 mmAll();
 
 /* ================= 2. 設計委託單 ================= */
