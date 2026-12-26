@@ -424,7 +424,8 @@ function agRenderTools(){
   const l=$("#agLeft");if(l&&!l.querySelector(".is-drag"))l.innerHTML=agLeftHTML();
   $("#agNoteD").textContent=trk?"專案追蹤":it?it.deptName:"";$("#agCardD").textContent=it?it.deptName:"";
   const typing=b=>document.activeElement&&document.activeElement.closest&&document.activeElement.closest(b);   /* 正在打字就不重畫（游標才不會跳） */
-  if(!typing("#agNoteBody")){$("#agNoteBody").innerHTML=trk?agTrkHTML():agNoteHTML(it);const t=$("#agTx,#agTrk");AG.box=t?t.value:null;AG.ime=false}
+  const at=AG.doc.date+"|"+AG.sel;   /* 框裡是哪一天、哪個部門：文件換到別天、別的部門時一定重畫，不然接著打會寫到別的地方 */
+  if(!typing("#agNoteBody")||at!==AG.boxAt){AG.boxAt=at;$("#agNoteBody").innerHTML=trk?agTrkHTML():agNoteHTML(it);const t=$("#agTx,#agTrk");AG.box=t?t.value:null;AG.ime=false}
   else agBoxSync(it);
   if(!typing("#agCardBody"))$("#agCardBody").innerHTML=agCardBodyHTML(it);
 }
@@ -507,7 +508,7 @@ function agFill(d=AG.doc){
 /* 每種欄位：目前的值、寫回、輸入元件（title／date／xt／dec 是單行，其餘多行） */
 const AGF={
   title:{get:()=>agTitle(AG.doc),set:v=>{const t=agCut(v,30).trim();AG.doc.title=!t||t===agTitle({date:AG.doc.date})?"行政會議":t},one:true,max:30},   /* 跟自動算的一樣＝留預設（換日期照樣跟著週次） */
-  date:{get:()=>AG.doc.date,set:v=>{if(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==AG.doc.date){const had=(state.agendas||[]).find(a=>a.date===v);if(had)agTake(v);else{AG.doc.date=v;delete AG.doc.id;delete AG.doc.at;delete AG.doc.by;delete AG.doc.prev;delete AG.doc.drive}}},type:"date",one:true},
+  date:{get:()=>AG.doc.date,type:"date",one:true},   /* 改日期走 agDateTo */
   time:{get:()=>AG.doc.time||"",set:v=>{AG.doc.time=agCut(v,20).trim()},one:true,max:20},
   place:{get:()=>AG.doc.place||"",set:v=>{AG.doc.place=agCut(v,40).trim()},one:true,max:40},
   term:{get:()=>AG.doc.term||"",set:v=>{AG.doc.term=agCut(v,30).trim()},one:true,max:30},
@@ -526,11 +527,34 @@ async function agEditStart(el){
   el.replaceChildren(w);el.classList.add("is-ed");w.focus();if(!f.type)w.setSelectionRange(w.value.length,w.value.length);
   let done=false;
   const end=async save=>{if(done)return;done=true;const v=w.value;
-    if(save&&v!==val&&k==="date"&&(state.agendas||[]).some(a=>a.date===v)){   /* 日期改成已經有會議資料的那一天＝換到那一場：現在這份先存好或先問 */
-      AG.ed=null;if(await agLeave())f.set(v,o);renderAgenda();return}
+    if(save&&v!==val&&k==="date"){AG.ed=null;await agDateTo(v);return}
     AG.ed=null;if(save&&v!==val){try{f.set(v,o)}catch(_){}agChanged()}renderAgenda()};
   w.addEventListener("blur",()=>end(true));
   w.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();end(false)}else if(e.key==="Enter"&&!e.isComposing&&(f.one||e.ctrlKey||e.metaKey)){e.preventDefault();end(true)}});
+}
+/* 改日期：那一天已經有會議資料＝換到那一場（現在這份先存好或先問）；沒有＝這一份整份帶過去，當成那天還沒存過的。
+   別人剛寫好、這台還不知道的：先跟伺服器確認那一天。連不上就先帶過去，合併基準記成帶過去那一刻的樣子（AG.carry＝這一份是帶過去的，AG.from＝從哪一天、帶之前是不是打過還沒存的字）：
+   之後收到那一天的內容，帶過去的字不算這台改的，不會拿別天的字蓋掉別人寫好的（agRemote） */
+async function agDateTo(v){
+  const d=AG.doc,has=()=>(state.agendas||[]).some(a=>a.date===v);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return renderAgenda();
+  if(!has()&&fsMode()){
+    const a=await busyRun(async()=>{try{return await Promise.race([(await storeWriteGet()).readAgenda(CFG.firebase,v),new Promise((_,no)=>setTimeout(()=>no(new Error("等太久")),5000))])}catch(e){fsReadErr("讀 "+v+" 的會議資料",e);return null}},"讀取中…");
+    if(AG.doc!==d)return renderAgenda();
+    if(a&&!has())agPut(a)}
+  if(has()){if(await agLeave())agTake(v);return renderAgenda()}
+  if(agSaved()&&agAsks()&&!await busyRun(agSaveNow,"儲存中…"))return renderAgenda();   /* 剛改的先存回原本那一天；沒存成就先不換（狀態列寫著） */
+  const n=AG.doc,again=AG.carry===n;AG.from={date:n.date,typed:again?AG.from.typed||JSON.stringify(n)!==JSON.stringify(AG.base):AG.draft===n};
+  n.date=v;["id","at","by","prev","drive"].forEach(k=>delete n[k]);AG.carry=n;AG.base=agCopy(n);agChanged();renderAgenda();
+}
+/* 帶過去之後才知道那一天別人已經寫好、而這台帶之前有打過還沒存的字：先問。換過去，或回到原本的日期、字留著 */
+async function agLand(a){
+  if(AG.land)return;AG.land=true;
+  while(fsDlgOpen())await new Promise(r=>setTimeout(r,500));
+  const ok=AG.carry===AG.doc&&await ask(`${fmt(a.date)} 已經有會議資料了`,[],{note:"換成那一份，剛才打的內容會不見。要留著先按「取消」，會回到原本的日期。"});AG.land=false;
+  if(AG.carry!==AG.doc)return;
+  if(ok){agPut(a);AG.mod=false;AG.draft=null;agTake(a.date)}else{AG.doc.date=AG.from.date;AG.carry=null}
+  renderAgenda();
 }
 /* 封面時間膠囊：調一格（不重畫整頁，只換那一段的數字；停 0.8 秒後再重畫紙，內文的日期時間行跟著換） */
 function agTmTick(sg,dir){
@@ -685,7 +709,8 @@ function agWatchSync(){
   if(AG.off){AG.off();AG.off=null;agLiveSet(AG.wDate,null)}
   clearInterval(AG.beat);clearTimeout(AG.liveT);AG.wDate=want;AG.live={};AG.liveSec="";AG.liveNo=false;
   if(!want)return;
-  if(AG.draft===AG.doc)AG.base=agFill(agBlank(want));else if(!agSaved())AG.base=agCopy(AG.doc);   /* 改過、還沒存過的草稿（關掉再打開、換了日期）：上一版是剛打開時的樣子，不是這台打了字的那份，也不是別人後來存的。存過的不動（見 agTake） */
+  if(AG.carry===AG.doc);   /* 從別天帶過來的：基準是帶過來那一刻的樣子（agDateTo） */
+  else if(AG.draft===AG.doc)AG.base=agFill(agBlank(want));else if(!agSaved())AG.base=agCopy(AG.doc);   /* 改過、還沒存過的草稿（關掉再打開）：上一版是剛打開時的樣子，不是這台打了字的那份，也不是別人後來存的。存過的不動（見 agTake） */
   storeWriteGet().then(W=>{if(AG.wDate!==want||AG.off)return;
     AG.off=W.watchAgenda(CFG.firebase,want,r=>{if(AG.wDate===want)agRemote(r)});
     agLiveBeat(true);AG.beat=setInterval(()=>agLiveBeat(true),60000);
@@ -697,6 +722,7 @@ function agRemote(r){
   AG.me=r.me||"";AG.live=r.live||{};
   const a=r.agenda,J=v=>JSON.stringify(sortKeys(v));
   if(a&&AG.doc&&AG.doc.date===a.date&&J(a)!==J(AG.base)){
+    if(AG.carry===AG.doc&&AG.from.typed){agLand(a);return}
     AG.doc=agMerge3(agBase(AG.base,AG.doc,a),AG.doc,a);AG.base=agCopy(a);agPut(a);
     if(AG.mod&&!AG.t&&!AG.busy&&!AG.deny)agChanged();   /* 這台還有沒存的（別人先存了同一場）：這一場存過了，跟著自動存 */
     renderAgenda();return}

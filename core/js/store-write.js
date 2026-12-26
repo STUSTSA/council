@@ -15,7 +15,7 @@
    - 送出後斷線、收不到回覆的那一批：先讀伺服器上現在的內容，認出是自己剛寫的就算寫好（run 的重送、settle），不會被當成別人改的。
    錯誤一律丟出帶 code 的 Error（conflict、permission-denied、unavailable、badtime…）；e.committed＝失敗前已經寫入的批數。 */
 import { fb, authReady } from "./fb-app.js";
-import { doc, collection, query, where, getDoc, getDocs, runTransaction, serverTimestamp, Timestamp, onSnapshot, setDoc, deleteField }
+import { doc, collection, query, where, getDoc, getDocFromServer, getDocs, runTransaction, serverTimestamp, Timestamp, onSnapshot, setDoc, deleteField }
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const MAX_READS = 20;
@@ -431,6 +431,12 @@ async function saveAgenda(cfg, date, agenda, merge) {
     });
   } catch (e) { throw e && e.code ? e : fail("error"); }
 }
+/* 伺服器上某一天的議程（沒有＝null）；連不上就丟錯誤，不用這台裝置上剩的 */
+async function readAgenda(cfg, date) {
+  await authReady(cfg);
+  const s = await getDocFromServer(doc(fb(cfg).db, "meetingMinutes", date)), a = s.exists() ? s.data().agenda : null;
+  return a && Array.isArray(a.items) ? a : null;
+}
 /* 即時監聽一天的議程（2026-12-16 多人同時編輯）：別人存了就 cb({agenda,live,me})；自己還沒送到伺服器的寫入（hasPendingWrites）不回報。
    live＝{uid:{n 名字,sec 正在看的段落,at 伺服器時間毫秒}}。讀不到（沒有權限）就安靜不回報。回傳取消監聽的函式 */
 function watchAgenda(cfg, date, cb) {
@@ -502,5 +508,5 @@ async function run(units, sent = new Map()) {
   return { batches: committed };
 }
 
-window.BoardStoreWrite = { saveDept, saveMeeting, setMeetGrant, setFavorite, setKeep, setTermDays, saveMinutes, saveAgenda, watchAgenda, setAgendaLive };
+window.BoardStoreWrite = { saveDept, saveMeeting, setMeetGrant, setFavorite, setKeep, setTermDays, saveMinutes, saveAgenda, readAgenda, watchAgenda, setAgendaLive };
 dispatchEvent(new Event("board-store-write-ready"));

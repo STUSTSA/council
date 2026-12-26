@@ -37,7 +37,7 @@ const ALL=['rights','president','secretariat','marketing','finance','events','af
     await ctx.route(`${BASE}/dept/config.js*`,r=>{let s=cfgSrc;for(const x of ALL)s=s.replace(new RegExp(`(\\{ id: "${x}",[^\\n]*?)( \\},?\\n)`),`$1, source: "firestore"$2`);
       s=s.replace(/firebase: \{[^}]*\}/,`firebase: { apiKey: "demo-key", authDomain: "", projectId: "${PROJECT}", appId: "", emulator: { host: "${h}", port: ${pt}, auth: "http://${AEMU}" } }`);
       r.fulfill({contentType:'text/javascript',body:s})});
-    const p=await ctx.newPage();p.errs=[];p.toasts=[];p.puts=puts;p.cons=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('console',m=>{if(m.type()==='error')p.cons.push(m.text())});
+    const p=await ctx.newPage();p.ctx=ctx;p.errs=[];p.toasts=[];p.puts=puts;p.cons=[];p.on('pageerror',e=>p.errs.push(e.message));p.on('console',m=>{if(m.type()==='error')p.cons.push(m.text())});
     await p.exposeFunction('__toast',m=>p.toasts.push(m));
     await p.addInitScript(()=>{new MutationObserver(()=>{const t=document.querySelector('#toast,.toast');if(t&&t.textContent)window.__toast(t.textContent)}).observe(document,{subtree:true,childList:true,characterData:true})});
     await p.goto(`${BASE}/index.html?d=${dept}`);
@@ -107,6 +107,19 @@ const ALL=['rights','president','secretariat','marketing','finance','events','af
   ok(its(await ag(),'marketing')==='B 開著很久才改'&&its(await ag(),'events')==='活動部又更新的','開著很久、手上是舊週報的那一台再存：不會把新的換回舊的（'+its(await ag(),'events')+'）');
   /* 3d. 會長室要不要報告（2026-12-27）：還沒存過的，自動帶入的週報不算；以前存過、沒有記開關的照舊 */
   ok(await pa.evaluate(()=>{const it=[{dept:'president',text:'週報',auto:true}],d=today();return [agPresOn({date:d,items:it}),agPin({date:d,items:it},true).pres,agPresOn({id:'x',date:d,items:it}),agPresOn({date:d,items:[{dept:'president',text:'自己打的'}]})].join()})==='false,false,true,true','會長室：自動帶入的不會自己打開；以前存過的、自己打的照樣在');
+  /* 3e. 改日期改到「別人剛寫好、這台還不知道」的那一天（2026-12-27）：換到那一場，不會拿今天的字蓋掉；斷線時先帶過去，連上了再換成那一份 */
+  {const day=n=>pa.evaluate(n=>addDays(today(),n),n),put=(d,tx)=>admin(x=>x.doc('meetingMinutes/'+d).set({date:d,deptId:'secretariat',agenda:{id:'ag'+d,date:d,title:'行政會議',by:'同事',at:today+' 00:01',place:'同事的地點',items:[{dept:'rights',deptName:'權益部',text:tx}]}})),
+    of=async d=>{const v=await read('meetingMinutes/'+d);return v&&v.agenda?[v.agenda.place,its(v.agenda,'rights')].join('｜'):''},to=async d=>{await pa.click('#agDoc [data-ed="date"]');await pa.fill('#agDoc [data-ed="date"] input',d);await pa.keyboard.press('Enter')},
+    scr=()=>pa.evaluate(()=>[AG.doc.date,AG.doc.place,(agItemOf('rights')||{}).text].join('｜')),press=re=>pa.evaluate(re=>[...document.querySelectorAll('#dlg button')].find(b=>new RegExp(re).test(b.textContent)).click(),re),asks=()=>pa.evaluate(()=>$('#dlg').open?$('#dlg').innerText.replace(/\s+/g,' '):'');
+    const [d1,d2,d3]=await Promise.all([day(10),day(11),day(12)]);const TX='同事寫的權益部';
+    await put(d1,TX);await to(d1);ok(await until(async()=>await scr()===d1+'｜同事的地點｜'+TX),'改日期：換到同事剛寫好的那一場（'+await scr()+'）');await sleep(2500);ok(await of(d1)==='同事的地點｜'+TX,'……同事寫的沒有被蓋掉（'+await of(d1)+'）');
+    await pa.evaluate(()=>{agTake(today());renderAgenda()});await sleep(600);await put(d2,TX);await pa.ctx.setOffline(true);await to(d2);await until(()=>pa.evaluate(d=>AG.doc.date===d,d2),9000);await typ(pa,'marketing','帶過去以後才打的');await pa.ctx.setOffline(false);
+    ok(await until(async()=>await of(d2)==='同事的地點｜'+TX&&its((await read('meetingMinutes/'+d2)).agenda,'marketing')==='帶過去以後才打的'&&await scr()===d2+'｜同事的地點｜'+TX,40000),'斷線時改日期：連上後是同事那一份，加上帶過去以後才打的（'+await of(d2)+'／'+await scr()+'）');
+    const d0=await day(13);await pa.evaluate(d=>{agTake(d);renderAgenda()},d0);await sleep(900);await typ(pa,'rights','還沒存過的草稿');await put(d3,TX);await pa.ctx.setOffline(true);await to(d3);await until(()=>pa.evaluate(d=>AG.doc.date===d,d3),9000);await pa.ctx.setOffline(false);
+    ok(await until(async()=>/已經有會議資料了/.test(await asks()),40000),'草稿打過字、斷線時改日期：連上後先問（'+await asks()+'）');await press('取消');
+    ok(await until(async()=>await scr()===d0+'｜｜還沒存過的草稿')&&await of(d3)==='同事的地點｜'+TX,'……按「取消」：回到原本的日期、字還在，同事的也還在（'+await scr()+'）');
+    await pa.click('#agTx');await pa.evaluate(d=>{AG.mod=false;AG.draft=null;agTake(d);renderAgenda()},d3);ok(await pa.evaluate(()=>document.querySelector('#agTx').value)===TX,'游標在編輯框裡時換到別天：框裡一定是那一天的字');
+    await pa.evaluate(()=>{AG.mod=false;AG.draft=null;agTake(today());renderAgenda()});await until(()=>pa.evaluate(()=>/也在編輯/.test($('#agSt').textContent)))}
   /* 4. 誰也在編輯 */
   ok(await until(()=>pa.evaluate(()=>/secb 同學（[^）]+）\s*也在編輯/.test($('#agSt').textContent))),'A 的狀態列寫「secb 同學（部門）也在編輯」');
   ok(await until(()=>pb.evaluate(()=>/seca 同學.*也在編輯/.test($('#agSt').textContent))),'B 的狀態列寫 A 也在編輯');

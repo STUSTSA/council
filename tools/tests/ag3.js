@@ -41,7 +41,7 @@ h=await has();A(h.doc&&h.sw==='true'&&remote().agendas.find(a=>a.date==='2026-11
 await p.click('#agPast [data-md-pick="2026-11-06"]');await p.waitForTimeout(600);
 h=await has();A(!h.doc&&h.sw==='false','舊議程（沒有 pres）會長室沒寫東西：不顯示');
 /* 還沒存過的草稿換成過去的日期再存：自動帶入的會長室週報不算寫過，仍然是關的 */
-await p.evaluate(()=>{AG.doc=agDraftOf(today());renderAgenda();AGF.date.set('2026-10-02');renderAgenda()});await p.waitForTimeout(400);
+await p.evaluate(()=>{AG.doc=agDraftOf(today());renderAgenda();return agDateTo('2026-10-02')});await p.waitForTimeout(400);
 await p.evaluate(()=>{const it=agItemOf('president')||(AG.doc.items.push({dept:'president',deptName:'會長室',weekDate:'',text:''}),agItemOf('president'));it.text='自動帶入的';it.auto=true;agItemOf('marketing').text='有寫';agItemOf('marketing').auto=false;return agSaveDoc(false)});await p.waitForTimeout(1500);
 h=await has();A(!h.doc&&h.sw==='false'&&remote().agendas.find(a=>a.date==='2026-10-02').pres===false,'草稿換成過去的日期再存：會長室仍然是關的');
 await p.click('#agPast [data-md-pick=""]');await p.waitForTimeout(600);
