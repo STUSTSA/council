@@ -94,7 +94,7 @@ const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x
     const D='rights',C=id=>`cards/${D}__${id}`,p=await open(D);
     await sleep(1200);ok(await p.evaluate(()=>!acct.user&&!window.BoardStoreWrite),'甲：沒登入的人只看，不載寫入的程式');
     p.net.block=/store-write\.js/;
-    await p.evaluate(()=>{const l=BoardFirestore.loadDept;BoardFirestore.loadDept=()=>{BoardFirestore.loadDept=l;return Promise.reject(Object.assign(new Error('offline'),{code:'unavailable'}))}});
+    await p.evaluate(()=>{BoardFirestore.loadDept=()=>Promise.reject(Object.assign(new Error('offline'),{code:'unavailable'}))});   /* 一直讀不到（連上後自己讀回來由 lag1.js 戊 測） */
     const uid=await p.evaluate(async()=>{const m=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');return (await m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential(JSON.stringify({sub:'ka',email:'ka@example.test',email_verified:true,name:'甲'})))).user.uid});
     await admin(d=>d.doc(`roles/${uid}`).set({super:false,depts:{[D]:'editor'},rev:1,lastVia:'manual',lastRef:'bootstrap',updatedAt:TS.now(),updatedBy:'su'}));
     ok(await until(()=>p.evaluate(()=>acct.user&&acct.roles&&storeFsErr&&!storeFsBase&&boardLocked())),'甲：登入後重新讀的那一刻斷線，先唯讀（沒登入時讀到的少了時間，不能拿來編輯）');

@@ -9,14 +9,14 @@
      只能改報告卡片的名稱、說明（逐行內容）、已有時間標記的內容（規則 cards 的 meetingEdit、events 的 meetingEditOfReportedCard）；
      會議紀錄寫進 meetingMinutes/{日期}（秘書處與總管理員讀得到）。
    - 「會議要報告」標記由各部門手動取消（生成週報不會清；週三自動清待規則更新）；這裡不改標記本身。 */
-const MT={depts:new Map(),loading:false,at:0,own:null,lag:false,off:null,tries:0};   /* dept id → {data,base,sha,err,dirty,fs,lag}；fs＝{src,orig}（firestore 的部門，寫回用）；lag＝沒有連上：data 是這台裝置上剩的，或還沒讀到（整批只要有一個就 MT.lag，見 mtBack）；own＝秘書處自己不管學期的全部資料（只有看上學期的會議資料時才讀，見 agOld） */
+const MT={depts:new Map(),loading:false,at:0,own:null,lag:false,tries:0};   /* dept id → {data,base,sha,err,dirty,fs,lag}；fs＝{src,orig}（firestore 的部門，寫回用）；lag＝沒有連上：data 是這台裝置上剩的，或還沒讀到（整批只要有一個就 MT.lag，見 mtBack）；own＝秘書處自己不管學期的全部資料（只有看上學期的會議資料時才讀，見 agOld） */
 function withState(s,fn){const keep=state;state=s;try{return fn()}finally{state=keep}}
 const mtOf=el=>{const b=el&&el.closest&&el.closest("[data-mtdept]");return b?MT.depts.get(b.dataset.mtdept):null};
-async function mtLoadAll(force,old=!!force&&agOld()){   /* 五分鐘內不重讀；上次沒有連上的不算，再進來就重讀。old＝不管學期全部讀（看上學期的會議資料時按「刷新」、補讀沒讀到的部門，見 agOld） */
+async function mtLoadAll(force,old=!!force&&agOld(),on){   /* 五分鐘內不重讀；上次沒有連上的不算，再進來就重讀。old＝不管學期全部讀（看上學期的會議資料時按「刷新」、補讀沒讀到的部門，見 agOld） */
   if(!CFG.meeting||MT.loading||(!force&&!MT.lag&&Date.now()-MT.at<3e5&&MT.depts.size))return;
   if(editing&&[...MT.depts.values()].some(x=>x.dirty))return;   /* 改到一半不要被覆蓋 */
   MT.loading=true;renderMeet();
-  if(MT.lag)try{const fs=await storeFsGet();if(fs.wake)await fs.wake(CFG.firebase)}catch(_){}   /* 上次沒有連上：馬上重連，不然拿到的還是舊的 */
+  if(MT.lag&&!on)try{const fs=await storeFsGet();if(fs.wake)await fs.wake(CFG.firebase)}catch(_){}   /* 上次沒有連上：馬上重連，不然拿到的還是舊的。on＝剛確定連上了（mtBack），再重連會打斷部門頁正在讀的 */
   const cc=cloudCfg(),tok=ghToken();
   await Promise.all((window.BOARD_DEPTS||[]).filter(d=>d.id!==CFG.deptId).map(async d=>{
     let data=null,sha=null,err="",fsr=null,lag=false;const had=MT.depts.get(d.id);
@@ -36,8 +36,7 @@ async function mtLoadAll(force,old=!!force&&agOld()){   /* 五分鐘內不重讀
 const mtLag=id=>!!(MT.depts.get(id)||{}).lag;
 /* 沒有連上時等連線：連上了、還在看會議資料就自己再讀一次；沒在看就等下次進來（mtLoadAll 看 MT.lag）。連上了還是有部門讀不到，最多自己試三次 */
 function mtBack(){
-  if(!MT.lag||MT.off||MT.tries>=3)return;MT.off=()=>{};
-  storeFsGet().then(fs=>{if(!fs.back){MT.off=null;return}MT.off=fs.back(CFG.firebase,()=>{MT.off=null;MT.tries++;if(MT.lag&&mtSee()&&!document.hidden)mtLoadAll(false,agOld())})}).catch(()=>{MT.off=null});
+  if(MT.lag&&MT.tries<3)storeWhenBack("mt",()=>{MT.tries++;if(MT.lag&&mtSee()&&!document.hidden)mtLoadAll(false,agOld(),true)});
 }
 /* 會長室的授權：會長室資料的 meetGrant.date 是今天才算開放（過了那天自動失效） */
 function mtGrant(){const pr=MT.depts.get("president"),g=pr&&pr.data&&pr.data.meetGrant;return g&&g.date===today()?g:null}
@@ -407,6 +406,15 @@ const agCut=(v,n)=>String(v||"").slice(0,n);
 function agTermDefault(){const t=termCfg(),m=String(t.yearLabel||"").match(/\d+/);return m?`${m[0]} 學年度${t.semester==="up"?"第一學期":t.semester==="down"?"第二學期":""}`:""}
 const agBlank=date=>({date,title:"行政會議",term:agTermDefault(),items:[]});
 const agDraftOf=date=>{const a=(state.agendas||[]).find(x=>x.date===date);return a?JSON.parse(JSON.stringify(a)):agBlank(date)};
+/* AG.doc＝手上的這一份、AG.base＝它是從哪一版來的（逐欄合併時共同的上一版），一定一起換，不然別人改的會被當成這台刪掉的。
+   agFresh：存過的那一份在 state 裡換了（存別的卡片、強制刷新、重新連線都會重讀），這台沒有還沒存的就換成新的；有就留著，打開、存檔時再逐欄合併。
+   文件開著時由監聽併（agRemote），不走這裡 */
+function agTake(date){AG.doc=agDraftOf(date);AG.base=agCopy(AG.doc)}
+function agFresh(){
+  if(!AG.doc)return agTake(today());
+  if(AG.mod||AG.busy||AG.ed||AG.draft===AG.doc||AG.wDate===AG.doc.date)return;
+  const had=(state.agendas||[]).find(a=>a.date===AG.doc.date),J=v=>JSON.stringify(sortKeys(v));if(had&&J(had)!==J(AG.base))agTake(AG.doc.date);
+}
 const agSaved=()=>!!AG.doc&&(state.agendas||[]).some(a=>a.date===AG.doc.date);
 const agItemOf=dept=>AG.doc.items.find(i=>i.dept===dept);
 /* 這個部門現在要報告的卡片（會議要報告、還沒完成） */
@@ -611,9 +619,20 @@ function agRenderTools(){
   const l=$("#agLeft");if(l&&!l.querySelector(".is-drag"))l.innerHTML=agLeftHTML();
   $("#agNoteD").textContent=trk?"專案追蹤":it?it.deptName:"";$("#agCardD").textContent=it?it.deptName:"";
   const typing=b=>document.activeElement&&document.activeElement.closest&&document.activeElement.closest(b);   /* 正在打字就不重畫（游標才不會跳） */
-  if(!typing("#agNoteBody"))$("#agNoteBody").innerHTML=trk?agTrkHTML():agNoteHTML(it);
+  if(!typing("#agNoteBody")){$("#agNoteBody").innerHTML=trk?agTrkHTML():agNoteHTML(it);const t=$("#agTx,#agTrk");AG.box=t?t.value:null;AG.ime=false}
+  else agBoxSync(it);
   if(!typing("#agCardBody"))$("#agCardBody").innerHTML=agCardBodyHTML(it);
 }
+/* 游標在框裡時文件換了新的（連上後重讀、別人改的）：框裡的字跟著換，游標留在原位；不換的話，接著打一個字就把舊的整段蓋回去。
+   AG.box＝框裡的字上一次跟文件一樣時的樣子（剛清空＝null）：框裡有還沒收進文件的字、正在選字（注音）時不換；剛清空的不拿自動帶入的填回來，別人寫的才換 */
+function agBoxSync(it){
+  const t=document.activeElement,a=t.value,trk=t.id==="agTrk";if(!(trk||t.id==="agTx"&&it&&t.dataset.agd===it.dept)||AG.ime||(AG.box===null?a.trim()||(trk?AG.doc.track==null:it.auto):a!==AG.box))return;
+  const b=String(trk?AG.doc.track!=null?AG.doc.track:agTrkAuto():it.text||"").replace(/\r\n?/g,"\n");if(a===b)return;
+  let p=0,q=0;const n=Math.min(a.length,b.length);while(p<n&&a[p]===b[p])p++;while(q<n-p&&a[a.length-1-q]===b[b.length-1-q])q++;   /* 前後沒變的字數：游標在前段就不動，在後段就跟著往後移 */
+  const at=c=>c<=p&&c<a.length?c:a.length-c<=q?b.length-(a.length-c):Math.min(c,b.length),s=at(t.selectionStart),e=at(t.selectionEnd);
+  t.value=AG.box=b;t.setSelectionRange(s,e);
+}
+["compositionstart","compositionend"].forEach(k=>document.addEventListener(k,e=>{if(e.target.matches&&e.target.matches("#agTx,#agTrk"))AG.ime=k==="compositionstart"}));
 function agSelect(dept,scroll){
   if(!dept)return;const same=dept===AG.sel;AG.sel=dept;if(!same)AG.card="";
   document.querySelectorAll("#agDoc .md-sec[data-md]").forEach(x=>x.classList.toggle("is-sel",x.dataset.md===dept));
@@ -645,7 +664,7 @@ function agPeekHTML(){
 }
 function renderAgenda(){
   const e=$("#agEntry");if(!e||!$("#agOv"))return;e.hidden=!CFG.meeting;if(!CFG.meeting)return;
-  if(!AG.doc)AG.doc=agDraftOf(today());
+  agFresh();
   agFill();
   $("#agPeek").innerHTML=agPeekHTML();
   agWatchSync();
@@ -683,7 +702,7 @@ function agFill(d=AG.doc){
 /* 每種欄位：目前的值、寫回、輸入元件（title／date／xt／dec 是單行，其餘多行） */
 const AGF={
   title:{get:()=>agTitle(AG.doc),set:v=>{const t=agCut(v,30).trim();AG.doc.title=!t||t===agTitle({date:AG.doc.date})?"行政會議":t},one:true,max:30},   /* 跟自動算的一樣＝留預設（換日期照樣跟著週次） */
-  date:{get:()=>AG.doc.date,set:v=>{if(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==AG.doc.date){const had=(state.agendas||[]).find(a=>a.date===v);if(had)AG.doc=JSON.parse(JSON.stringify(had));else{AG.doc.date=v;delete AG.doc.id;delete AG.doc.at;delete AG.doc.by;delete AG.doc.prev;delete AG.doc.drive}}},type:"date",one:true},
+  date:{get:()=>AG.doc.date,set:v=>{if(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==AG.doc.date){const had=(state.agendas||[]).find(a=>a.date===v);if(had)agTake(v);else{AG.doc.date=v;delete AG.doc.id;delete AG.doc.at;delete AG.doc.by;delete AG.doc.prev;delete AG.doc.drive}}},type:"date",one:true},
   time:{get:()=>AG.doc.time||"",set:v=>{AG.doc.time=agCut(v,20).trim()},one:true,max:20},
   place:{get:()=>AG.doc.place||"",set:v=>{AG.doc.place=agCut(v,40).trim()},one:true,max:40},
   term:{get:()=>AG.doc.term||"",set:v=>{AG.doc.term=agCut(v,30).trim()},one:true,max:30},
@@ -706,7 +725,7 @@ async function agEditStart(el){
       AG.ed=null;if(await agLeave())f.set(v,o);renderAgenda();return}
     AG.ed=null;if(save&&v!==val){try{f.set(v,o)}catch(_){}agChanged()}renderAgenda()};
   w.addEventListener("blur",()=>end(true));
-  w.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();end(false)}else if(e.key==="Enter"&&(f.one||e.ctrlKey||e.metaKey)){e.preventDefault();end(true)}});
+  w.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();end(false)}else if(e.key==="Enter"&&!e.isComposing&&(f.one||e.ctrlKey||e.metaKey)){e.preventDefault();end(true)}});
 }
 /* 封面時間膠囊：調一格（不重畫整頁，只換那一段的數字；停 0.8 秒後再重畫紙，內文的日期時間行跟著換） */
 const agP2=n=>String(n).padStart(2,"0");
@@ -762,13 +781,14 @@ async function agTagPop(btn){
   const sc=()=>end(inp.value);
   addEventListener("pointerdown",out,true);$("#agOv .ag-scroll").addEventListener("scroll",sc,{passive:true});
   pop.addEventListener("click",e=>{const o=e.target.closest("[data-agtv]");if(o)end(o.dataset.agtv)});
-  inp.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();end(null)}else if(e.key==="Enter"){e.preventDefault();end(inp.value)}});
+  inp.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();end(null)}else if(e.key==="Enter"&&!e.isComposing){e.preventDefault();end(inp.value)}});
   if(k==="chair"&&AT.members===undefined&&typeof atSee==="function"&&atSee())atLoad().then(()=>{if(!done){const q=pop.querySelector(".ag-tops");const t=document.createElement("div");t.innerHTML=agTagPopHTML(k,inp.value);q.replaceWith(t.querySelector(".ag-tops"));const p=pop.querySelector(".sub");if(p&&agTagOpts(k).length)p.remove()}});   /* 名冊還沒讀過：讀完補上選項 */
 }
 /* 改過：存過的自動存（停 0.9 秒），還沒存的留在草稿（AG.draft＝改過、還沒存過的那一份）。AG.mod＝有還沒存進去的改動（存失敗的也算） */
 function agChanged(){clearTimeout(AG.t);AG.t=0;AG.mod=true;AG.wait=0;if(agSaved())AG.t=setTimeout(()=>{AG.t=0;agSaveDoc(true)},900);else AG.draft=AG.doc}
 /* 還有沒寫完的會議資料：離開這一頁前等它（store.js 的 fsIdle）；都寫完＝null */
-const agIdle=()=>fsMode()&&AG.doc&&(AG.busy||AG.mod&&agSaved())?agSaveNow():null;
+const agIdle=()=>fsMode()&&AG.doc&&(AG.busy||AG.mod&&agSaved())?agFlush():null;
+async function agFlush(){while(AG.busy)await new Promise(r=>setTimeout(r,80));return !AG.mod||agSaved()&&agSaveNow()}   /* 正在存的存完就好，之後又改過的（或沒存成的）才再存一次 */
 /* 沒存成的自己再存：斷線的等連回來；網路還在的（訊號差、別人正在存同一場）隔 5、10、20…最久 60 秒再試，不再跳提示；沒有權限的不試 */
 const agRetry=quiet=>{if(AG.mod&&!AG.t&&!AG.busy&&agSaved())agSaveDoc(true,quiet)};
 addEventListener("online",()=>agRetry());
@@ -858,7 +878,7 @@ function agWatchSync(){
   if(AG.off){AG.off();AG.off=null;agLiveSet(AG.wDate,null)}
   clearInterval(AG.beat);clearTimeout(AG.liveT);AG.wDate=want;AG.live={};AG.liveSec="";AG.liveNo=false;
   if(!want)return;
-  const had=(state.agendas||[]).find(a=>a.date===want);AG.base=AG.draft===AG.doc?agFill(agBlank(want)):agCopy(had||AG.doc);   /* 改過、還沒存過的草稿（關掉再打開、換了日期）：上一版是剛打開時的樣子，不是這台打了字的那份，也不是別人後來存的 */
+  if(AG.draft===AG.doc)AG.base=agFill(agBlank(want));else if(!agSaved())AG.base=agCopy(AG.doc);   /* 改過、還沒存過的草稿（關掉再打開、換了日期）：上一版是剛打開時的樣子，不是這台打了字的那份，也不是別人後來存的。存過的不動（見 agTake） */
   storeWriteGet().then(W=>{if(AG.wDate!==want||AG.off)return;
     AG.off=W.watchAgenda(CFG.firebase,want,r=>{if(AG.wDate===want)agRemote(r)});
     agLiveBeat(true);AG.beat=setInterval(()=>agLiveBeat(true),60000);
@@ -898,7 +918,7 @@ document.addEventListener("click",async e=>{
   if(!t.closest("#agOv"))return;
   if(t.closest("#agRight button")&&document.activeElement&&document.activeElement.blur)document.activeElement.blur();   /* 按鈕按下去後編輯欄要能重畫 */
   const tg=t.closest("[data-ag-tg]");if(tg){tg.closest(".ag-tools").classList.toggle("is-open");return}
-  const pk=t.closest("[data-md-pick]");if(pk){if(!(await agLeave()))return;AG.doc=agDraftOf(pk.dataset.mdPick||today());AG.sel="";renderAgenda();return}
+  const pk=t.closest("[data-md-pick]");if(pk){if(!(await agLeave()))return;agTake(pk.dataset.mdPick||today());AG.sel="";renderAgenda();return}
   const ps0=t.closest("[data-ag-pres]");if(ps0){if(!(await agLogin()))return;   /* 會長室要報告：開關只換 .on（滑動有過渡），再重畫紙與膠囊 */
     const want=!agPresOn(AG.doc);AG.doc.pres=want;ps0.classList.toggle("on",want);ps0.setAttribute("aria-checked",want);
     if(!want&&AG.sel===AG_PRES){AG.sel="";AG.card=""}
@@ -1018,11 +1038,11 @@ document.addEventListener("pointerdown",e=>{
 let agRedraw=0;
 document.addEventListener("input",async e=>{
   const ta=e.target;if(!ta.matches||!ta.matches("#agTx,#agRec,#agCc,#agTrk,[data-agk],[data-agx]"))return;
-  if(ta.id==="agTrk"){if(!(await agLogin()))return;const v=agCut(ta.value,2000);if(v.trim())AG.doc.track=v;else delete AG.doc.track;agChanged();clearTimeout(agRedraw);agRedraw=setTimeout(renderAgenda,300);return}
+  if(ta.id==="agTrk"){if(!(await agLogin()))return;const v=agCut(ta.value,2000);if(v.trim())AG.doc.track=v;else delete AG.doc.track;AG.box=v.trim()?ta.value:null;agChanged();clearTimeout(agRedraw);agRedraw=setTimeout(renderAgenda,300);return}
   const it=agItemOf(ta.dataset.agd);if(!it)return;
   if(!(await agLogin()))return;
   const id=ta.dataset.ev;
-  if(ta.id==="agTx"){it.text=agCut(ta.value,6000);delete it.auto}   /* 自己打過字：之後不再跟著週報自動換（agFill） */
+  if(ta.id==="agTx"){it.text=agCut(ta.value,6000);AG.box=it.text.trim()?ta.value:null;delete it.auto}   /* 自己打過字：之後不再跟著週報自動換（agFill） */
   else if(ta.id==="agRec")it.rec=agCut(ta.value,2000);
   else if(ta.id==="agCc")it.notes={...(it.notes||{}),[id]:agCut(ta.value,1000)};
   else if(ta.dataset.agx){const y=(it.extra||[])[+ta.dataset.j];if(!y)return;y[ta.dataset.agx]=agCut(ta.value,ta.dataset.agx==="title"?100:1000)}

@@ -5,7 +5,8 @@ function projHead(){
   const p=projCur();if(!p)return;const nm=$("#dhName"),en=$("#dhEn"),d=p.end||p.start||"";
   const n=d?Math.round((pd(d.slice(0,10))-pd(today()))/864e5):null,who=(p.staff||[]).map(staffName).filter(x=>x&&x!==STAFF_GONE)[0]||"";
   document.title=p.title||CFG.dept.name;if(nm&&nm.textContent!==p.title)nm.textContent=p.title||"";
-  const t=["PROJECT",...(d?[`${+d.slice(5,7)}/${+d.slice(8,10)}`,p.doneAt?"已結案":n===0?"D-DAY":n>0?`D−${n}`:`D+${-n}`]:[]),...(who?[who]:[])].join("　");
+  const when=d?[`${+d.slice(5,7)}/${+d.slice(8,10)}`,p.doneAt?"已結案":n===0?"D-DAY":n>0?`D−${n}`:`D+${-n}`]:[];
+  const t=[...(d&&matchMedia("(max-width:640px)").matches?when.reverse():["PROJECT",...when]),...(who?[who]:[])].join("　");
   if(en&&en.textContent!==t){en.textContent=t;en.hidden=false}
 }
 /* 專案頁標題列的圖示：專案自己挑的圖示（議題的 icon），沒挑就是旗子；不放活動部的標誌（專案是自己的一頁）。
@@ -121,9 +122,10 @@ function renderGantt(){
   h+="</div>";
   /* 空狀態：唯讀＝「目前沒有進行中的議題」；已登入＝只寫狀態（DESIGN.md「介面不放教學說明文字」；ui-11）；github 模式還沒登入的照舊 */
   h=h.replace(/<\/div>$/,favU.map(x=>`<div class="g-row g-issue g-fav g-undated" data-fk="gf${esc(x.dept)}${esc(x.i.id)}"><div class="g-name">${favLink(x.i,x.dept)}<span class="sub" style="font-size:11.5px">${esc(deptName(x.dept))} · 未排程</span></div><div class="g-track">${grid}</div></div>`).join("")+"</div>");
-  if(fvw){if(!favA.length)h+=`<p class="empty">目前沒有收藏的${ISS}。</p>`;else if(!favI.length&&!favU.length)h+=`<p class="empty">這段期間沒有收藏的${ISS}。</p>`}
-  else if(!act.length)h+=`<p class="empty">${boardLocked()?`目前沒有進行中的${ISS}。`:loggedIn()?`還沒有${ISS}。`:`還沒有${ISS}，登入後按「+ ${ISS}」開始。`}</p>`;
-  else if(!all.length)h+=`<p class="empty">這段期間沒有${ISS}。</p>`;
+  const none=t=>{h=h.replace(/<\/div>$/,`<p class="empty">${t}</p></div>`)};
+  if(fvw){if(!favA.length)none(`目前沒有收藏的${ISS}。`);else if(!favI.length&&!favU.length)none(`這段期間沒有收藏的${ISS}。`)}
+  else if(!act.length)none(storeLag==="none"?STORE_NONE:boardLocked()?`目前沒有進行中的${ISS}。`:loggedIn()?`還沒有${ISS}。`:`還沒有${ISS}，登入後按「+ ${ISS}」開始。`);
+  else if(!all.length)none(`這段期間沒有${ISS}。`);
   morphTo($("#gantt"),h);   /* 原位更新（morph.js）：沒變的列、時程條、註記都是同一個節點 */
 }
 

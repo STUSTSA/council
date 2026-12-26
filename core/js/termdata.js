@@ -93,7 +93,7 @@ function termPanel(){
       if(D.tdt){TD.term=D.tdt;TD.open.clear();TD.seen.clear();tdDraw()}
       else if(D.tdo){const on=!TD.open.has(D.tdo);TD.open[on?"add":"delete"](D.tdo);TD.seen.add(D.tdo);tdDraw();if(on&&D.tdo.startsWith("done|")){const n=tdNow();if(n.c&&n.c.src)tdTimes(n.c,find(D.tdo))}}
       else if(D.tdback){const x=find(D.tdback);if(x)tdMark(x,!TD.keep.has(x.key))}
-      else if(D.tdcopy){const x=find(D.tdcopy);if(x)navigator.clipboard.writeText(x.o.text||"").then(()=>toast("已複製"),()=>toast("無法複製，請手動選取文字"))}
+      else if(D.tdcopy){const x=find(D.tdcopy);if(x)navigator.clipboard.writeText(x.o.text||"").then(()=>toast("已複製"),()=>toast("複製失敗，請手動選取文字"))}
       else if(D.tdretry){TD.data.delete(D.tdretry);tdDraw()}
       else if(b.matches(".ds-x")){TD.q="";tdDraw();p.box.querySelector("[data-tdq]").focus()}
     });

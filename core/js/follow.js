@@ -113,8 +113,8 @@ document.addEventListener("click",async e=>{
     await W.setFavorite(CFG.firebase,{dept:CFG.deptId,kind:b.dataset.favk,ref:id,on});
     FAV.keys[on?"add":"delete"](favKey(CFG.deptId,id));fwCache.delete("president");
     if(window.BoardFirestore&&BoardFirestore.dropCache)BoardFirestore.dropCache();
-    toast(on?"已收藏，會長室的追蹤看得到":"已取消收藏");
-  }catch(err){toast(err&&err.code==="permission-denied"?"沒有權限收藏（需要會長室的部長或總管理員）":"收藏失敗，請再試一次")}
+    toast(on?"已收藏，會長室的收藏看得到":"已取消收藏");
+  }catch(err){toast(err&&err.code==="permission-denied"?"沒有權限收藏（需要會長、副會長或總管理員）":"收藏失敗，請再試一次")}
   FAV.busy=false;render();
 });
 
