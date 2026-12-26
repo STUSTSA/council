@@ -30,9 +30,10 @@ function wkParse(text,w){
   });
 }
 /* 那一週的報告（一週通常一份；以前手動存過的可能有好幾份）：{id,date,auto,man,text,rows,from,to}；from～to＝收錄哪幾天的進度（當下重排的才知道）。
+   兩個人同時存下這一週的第一筆會多出一份自動的（weekAutoSync 之後會把每一份都排成一樣）：自動而且內容一樣的只列一份。
    這一輪（repWeek）：部門編輯者看當下重排的；其他人看存起來的那一份（有勾選項目），還沒有人存過（週五剛進入新的一輪）就用看得到的卡片當場排，不會是空的 */
 function wkDocs(w){
-  const rs=state.weeks.filter(x=>x.date&&wkStart(x.date)===w).sort((a,b)=>b.date.localeCompare(a.date)),saved=x=>({id:x.id,date:x.date,text:x.text,rows:wkParse(x.text,w)});
+  const rs=state.weeks.filter(x=>x.date&&wkStart(x.date)===w).sort((a,b)=>b.date.localeCompare(a.date)).filter((x,i,a)=>!wkLive(x)||a.findIndex(y=>wkLive(y)&&y.text===x.text)===i),saved=x=>({id:x.id,date:x.date,text:x.text,rows:wkParse(x.text,w)});
   if(w!==repWeek())return rs.map(saved);
   const live=rs.filter(wkLive),man=rs.filter(x=>!live.includes(x));
   if(man.length)return man.map(x=>({...saved(x),man:String(x.id).startsWith("wauto")}));
@@ -48,10 +49,11 @@ const wkRowsHTML=(rows,pre="")=>{const on=wkOnKey();return rows.map(r=>{
   const ref=wkRef(r.src),tag=ref?"button":"p";
   return `<${tag} class="wr-l lv${r.lv}${r.ex?" ex":""}${r.none?" none":""}${on&&wkKey(r.src)===on?" on":""}${whoSel&&r.src&&!whoHas(r.src)?" dim":""}"${ref?` type="button" data-wr="${esc(ref)}"`:""} data-fk="${esc(pre+r.key)}">${r.no?`<span class="wr-n num">${esc(r.no.trim())}</span>`:""}<span class="wr-x">${r.t?esc(r.t):"&nbsp;"}</span></${tag}>`}).join("")};
 const wkCpHTML=x=>{const on=dnOpen===x.id;return `<button type="button" class="cp done${on?" sel":""}${whoSel&&!whoHas(x.o)?" dim":""}" data-wr="done:${esc(x.id)}" data-done="${esc(x.id)}" data-st="done"${on?' aria-current="true"':""}><span class="live-dot" aria-hidden="true"></span><b>${esc(x.title)}</b><span class="cp-d num">${esc(fmt(x.d).slice(5))}</span></button>`};
-/* 報告下面：那一週完成、但沒有寫在上面的卡片，以及那一週勾起來的項目（只有過去的週；這一輪的已經在報告裡） */
+/* 報告下面：那一週完成、但上面沒有一行指到它的，以及那一週勾起來的項目（只有過去的週；這一輪的已經在報告裡）。
+   一筆一筆比，不看是不是同一張卡：同一週完成一段、後來整張也完成，報告只寫一行、只指到其中一筆，另一筆列在這裡——每一筆完成紀錄都要點得到 */
 function wkMore(w,docs){
-  const rows=docs.flatMap(d=>d.rows),inDoc=new Set(rows.map(r=>wkKey(r.src))),txt=new Set(rows.map(r=>r.t));
-  const done=doneItems().filter(x=>wkStart(x.d)===w&&!inDoc.has(wkKey(x.o)));
+  const rows=docs.flatMap(d=>d.rows),inDoc=new Set(rows.map(r=>r.src)),txt=new Set(rows.map(r=>r.t));
+  const done=doneItems().filter(x=>wkStart(x.d)===w&&!inDoc.has(x.o));
   const cks=(w===repWeek()?[]:wkChecks(w)||[]).filter(x=>!txt.has(x.text)&&!txt.has(x.ev.name+"："+x.text));
   const ck=x=>`<button type="button" class="cp done ck${whoSel&&!whoHas(x.ev)?" dim":""}" data-st="done" data-wr="${esc(wkRef(x.ev))}" aria-label="${esc(x.text)}（${esc(x.time?x.time+"，":"")}來自 ${esc(evName(x.ev))}）"><span class="cp-ic" aria-hidden="true">${ico(x.time?"calendar":"check","sm")}</span><b>${esc(x.text)}</b><span class="cp-d">${esc(evName(x.ev))}</span></button>`;
   return done.length||cks.length?`<div class="wr-more"><div class="cps">${done.length?`<div class="cps-h" data-key="h-done">${docs.length?"這週另外完成":"這週完成"} <span class="num">${done.length}</span></div>${done.map(wkCpHTML).join("")}`:""}${cks.length?`<div class="cps-h" data-key="h-ck">勾選項目</div>${cks.map(ck).join("")}`:""}</div></div>`:"";
@@ -97,10 +99,10 @@ function wkFlash(el){
   const row=el.matches(".wr-l"),a=el.getAnimations({subtree:true}).find(x=>x.id==="wr-hit");if(a){a.currentTime=0;return}   /* 一直打字：同一個動畫重頭算，不疊 */
   el.animate(row?[{opacity:1},{opacity:.9,offset:.35},{opacity:0}]:[{backgroundColor:"color-mix(in srgb,var(--acc2) 24%,transparent)"},{backgroundColor:"color-mix(in srgb,var(--acc2) 0%,transparent)"}],{id:"wr-hit",duration:1900,easing:"ease-out",...(row?{pseudoElement:"::before"}:{})});
 }
-/* 只捲報告自己的捲動區，頁面不動 */
+/* 只捲報告自己的捲動區，頁面不動。離上下緣留 28（捲動區很矮時放中間） */
 function wkReveal(el,smooth){
   const b=el.closest(".wr-b,.lc-wki");if(!b||!b.clientHeight)return;
-  const r=el.getBoundingClientRect(),q=b.getBoundingClientRect(),d=r.top<q.top+8?r.top-q.top-28:r.bottom>q.bottom-8?r.bottom-q.bottom+28:0;
+  const r=el.getBoundingClientRect(),q=b.getBoundingClientRect(),g=Math.max(0,Math.min(28,(q.height-r.height)/2)),e=Math.min(8,g),d=r.top<q.top+e?r.top-q.top-g:r.bottom>q.bottom-e?r.bottom-q.bottom+g:0;
   if(d)b.scrollBy({top:d,behavior:smooth&&!reduceMotion()?"smooth":"auto"});
 }
 /* 正在看以前的週、又改到這一輪的報告（完成、勾選、標報告、改字）＝換回這一輪，亮那張卡片的行（id）；不然改了看不到。
@@ -158,7 +160,7 @@ document.addEventListener("click",e=>{
   const st=t.closest("[data-wrstep]");if(st){wkStep(+st.dataset.wrstep);return}
   const cp=t.closest("[data-wrcopy]");
   if(cp){const d=wkDocs(wkCur())[+cp.dataset.wrcopy];if(!d)return;copyText(d.text);cp.classList.add("copied");cp.innerHTML="已複製"+ico("check","sm");clearTimeout(cp._t);cp._t=setTimeout(()=>{cp.classList.remove("copied");cp.textContent="複製文字"},1500);return}
-  if(t.closest("[data-lcwk]")){wkStrip=!wkStrip;Sfx.play(wkStrip?"open":"back");const box=t.closest(".lc-wk");box.classList.toggle("on",wkStrip);renderWeek();if(wkStrip){const r=box.querySelector(".wr-l.on");if(r)setTimeout(()=>wkReveal(r,true),MO.base)}return}
+  if(t.closest("[data-lcwk]")){wkStrip=!wkStrip;Sfx.play(wkStrip?"open":"back");const box=t.closest(".lc-wk");box.classList.toggle("on",wkStrip);renderWeek();setTimeout(lcWkFit,MO.slow);return}
   if(t.closest("#wkBar")){wsOpen();return}
   if(t.closest("[data-wsx]"))wsClose();
 });
@@ -182,6 +184,9 @@ function lcWkIn(ev){
   return `<button type="button" class="lc-wkb" data-lcwk aria-expanded="${wkStrip}">${ico("doc","solo")}<b>${esc(wkLabel(w))}報告</b><span class="lc-wkt${tx?"":" none"}">${esc(tx||"還沒列入")}</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 6.5 6 2l4.5 4.5"/></svg></button>
     <div class="lc-wkd"${wkStrip?"":" inert"}><div class="lc-wki" data-flip="lcwk">${d?wkRowsHTML(d.rows,"s:"):""}</div></div>`;
 }
+/* 這一條展開、收起、螢幕鍵盤開關、手機轉向之後（高度變了）：這張卡片在報告裡的那一行、正在打的那一行都還要看得到（鍵盤那邊由 util.js 的 kbTrack 捲） */
+function lcWkFit(){const r=document.querySelector("#lcFull .lc-wk.on .wr-l.on");if(r)wkReveal(r,true);caretShow()}
+if(window.visualViewport){let t=0;visualViewport.addEventListener("resize",()=>{clearTimeout(t);t=setTimeout(lcWkFit,160)})}
 const lcWkHTML=ev=>projCur()?"":`<div class="lc-wk${wkStrip?" on":""}">${lcWkIn(ev)}</div>`;
 
 /* ===== 底部那一條與拉上來的報告（窄的畫面） ===== */

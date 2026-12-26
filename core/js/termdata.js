@@ -164,7 +164,8 @@ function tdBody(x,pick,kept){
 /* 打開設定直接到這一頁，q＝先填好的搜尋字、t＝哪個學期（不給＝上一個學期）；看完（沒有換去設定的別頁）就把設定收掉，回到原本那一頁 */
 async function termOpen(q="",t=""){
   if(!tdPick()&&!tdPast().length||setOpen||editing&&!(await lvEndEdit()))return;
-  if(typeof wsClose==="function")wsClose(true);   /* 從底部拉上來的報告（week.js）裡按的：先收掉，底下才點得到 */
+  const on=wsOn?"wksheet":notiOpen?"noti":"";if(on)Back.replace(on,"settings",i=>closeSettings(i));   /* 底下開著的那一層的瀏覽紀錄直接換成設定的（back.js 的 replace）：先退一筆再推一筆，晚到的那一退會把設定撤掉，按返回就離開部門頁 */
+  if(wsOn)wsClose(true);   /* 從底部拉上來的報告（week.js）裡按的：先收掉，底下才點得到 */
   TD.ask={q,t};if(HS.q)hsClear();if(notiOpen)closeNoti(true);
   await openSettings();
   await (PANE_MQ.matches?paneRun("terms",termPanel):subRun(termPanel));

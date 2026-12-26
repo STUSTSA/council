@@ -2,13 +2,15 @@
    1. 固定資料排出來的文字一字不差（貼到議程的格式是定案，改了這支就會失敗）：完成事項在前、勾選項目一項寫同一行、兩項以上分行、七天的邊界、分段的只列一次
    2. 畫面上的每一行接起來＝那份文字；存起來的報告拆行（wkParse）再接回去也一樣，對得到卡片的行指到同一張（名稱裡有冒號、同名、已刪除的都算）
    3. 名稱裡的標籤字元照原樣寫出來，不會變成標籤
-   4. 網頁開著從週四跨到週五：下一週那一份自己冒出來、標「下週」；正在編輯卡片時先不換，收好才換；星期一照舊是當週 */
+   4. 網頁開著從週四跨到週五：下一週那一份自己冒出來、標「下週」；正在編輯卡片時先不換，收好才換；星期一照舊是當週
+   5. 一筆一筆比：每一筆完成紀錄（同一週完成一段、後來整張也完成的兩筆都算）在完成那一週都點得到；兩份內容一樣的自動報告只列一份 */
 const c=require('./common');
 const B=(id,text,check)=>({id,text,check,timeId:null});
 const E=(id,name,o={})=>({id,name,desc:(o.blocks||[]).map(b=>(b.check?'☑ ':'☐ ')+b.text).join('\n'),createdAt:'2026-12-01',doneAt:null,staff:[],links:[],times:[],round:1,touched:[],report:false,...o});
 const DATA={schemaVersion:10,id:'rights',savedAt:'2026-12-25 09:00',title:'權益部',yearLabel:'115學年',termStart:'2026-09-07',semester:'',members:[],labels:[],docs:[],
   issues:[{id:'I1',title:'停車費：減免',desc:'',tags:['提案','執行'],cur:1,stageDates:[],markers:[],createdAt:'2026-11-01',doneAt:'2026-12-21'}],
-  weeks:[{id:'w1',date:'2026-12-07',text:'三、學權部\n    （一）完成事項\n        1. 早就刪掉的卡片\n        2. 停車費：減免\n    （二）週例行政工作回報\n    說 明：本週行政工作相關執行狀況如下：\n        1. 冬至活動：場地'}],
+  weeks:[...['wautoA','wautoB'].map(id=>({id,date:'2026-11-23',auto:true,text:'三、學權部\n    （一）完成事項\n        1. 招募說明會\n    （二）週例行政工作回報\n    說 明：本週行政工作相關執行狀況如下：\n        本週沒有標記報告的項目'})),
+    {id:'w1',date:'2026-12-07',text:'三、學權部\n    （一）完成事項\n        1. 早就刪掉的卡片\n        2. 停車費：減免\n    （二）週例行政工作回報\n    說 明：本週行政工作相關執行狀況如下：\n        1. 冬至活動：場地'}],
   events:[
     E('a','冬至活動：場地',{report:true,reportAt:'2026-12-24 10:00',blocks:[B('a1','借桌椅',true),B('a2','印海報',true),B('a3','還沒做',false)]}),
     E('b','問卷 <b>第一版</b>',{report:true,reportAt:'2026-12-23 10:00',blocks:[B('b1','題目定稿',true)]}),
@@ -17,7 +19,10 @@ const DATA={schemaVersion:10,id:'rights',savedAt:'2026-12-25 09:00',title:'權�
     E('e','六天前完成的',{doneAt:'2026-12-19',touchedAt:'2026-12-19T08:00'}),
     E('f','分段的卡片',{round:2,roundAt:'2026-12-22',touchedAt:'2026-12-22T08:00'}),
     E('g','分段的卡片',{fromEv:'f',round:1,doneAt:'2026-12-22',touchedAt:'2026-12-22T08:00'}),
-    E('h','標記過期的',{report:true,reportAt:'2026-12-15 10:00'})]};
+    E('h','標記過期的',{report:true,reportAt:'2026-12-15 10:00'}),
+    E('k','招募說明會',{round:3,doneAt:'2026-11-20',touchedAt:'2026-11-20T08:00'}),   /* 分三段：第 2 段與結案在同一週 */
+    E('k2','招募說明會',{fromEv:'k',round:2,doneAt:'2026-11-16',touchedAt:'2026-11-16T08:00'}),
+    E('k1','招募說明會',{fromEv:'k',round:1,doneAt:'2026-11-10',touchedAt:'2026-11-10T08:00'})]};
 const WANT=`三、學權部
     （一）完成事項
         1. 今天完成的
@@ -49,6 +54,15 @@ await Promise.all([(async()=>{
   await p.evaluate(()=>wkGo('2026-12-07'));await T(p,700);
   const o=await p.$$eval('#wkPane .wr-l',x=>x.map(e=>[e.tagName,e.dataset.wr||'',e.innerText.replace(/\s+/g,' ').trim()]));
   ok(o.some(x=>x[2]==='1. 早就刪掉的卡片'&&x[0]==='P')&&o.some(x=>x[1]==='done:I1')&&o.some(x=>x[1]==='live:a'),'過去的週：刪掉的卡片只是文字，其他的點得開 '+JSON.stringify(o.filter(x=>x[2].startsWith('1.')||x[2].startsWith('2.'))));
+  /* 5 */
+  const all=await p.evaluate(()=>doneItems().map(x=>{const d=document.createElement('div');d.innerHTML=wrHTML(wkStart(x.d));return [x.id,!!d.querySelector(`button[data-wr="done:${x.id}"]`)]}));
+  ok(all.length===8&&all.every(x=>x[1]),`每一筆完成紀錄在完成那一週都點得到（${all.length} 筆${all.some(x=>!x[1])?'，點不到：'+all.filter(x=>!x[1]).map(x=>x[0]).join('、'):''}）`);
+  await p.evaluate(()=>wkGo('2026-11-16'));await T(p,700);
+  const seg=await p.$$eval('#wkPane [data-wr]',x=>x.map(e=>e.dataset.wr+' '+(e.querySelector('b,.wr-x').textContent)));
+  await p.click('#wkPane [data-wr="done:k2"]');await T(p,900);
+  ok(await p.evaluate(()=>dnOpen==='k2'&&/第 2 段/.test(document.querySelector('#evDetail .lc-title').textContent)),'同一週完成的一段與結案各是一筆，那一段點得開：'+seg.join('、'));
+  await p.keyboard.press('Escape');await T(p,600);await p.evaluate(()=>wkGo('2026-11-23'));await T(p,700);
+  ok(await p.$$eval('#wkPane .wr-doc',x=>x.length)===1&&await p.evaluate(()=>state.weeks.filter(x=>x.date==='2026-11-23').length)===2,'兩份內容一樣的自動報告只列一份（資料不動）');
   await p.evaluate(()=>wkGo(repWeek()));await T(p,600);
   ok(await p.evaluate(()=>!document.querySelector('#wkPane .wr-b b:not(.cp b)')&&/<b>第一版<\/b>/.test(document.querySelector('#wkPane .wr-b').textContent)),'名稱裡的標籤字元照原樣寫出來');
   ok(!p.errs.length,'沒有錯誤 '+p.errs.join('|'));

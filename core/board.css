@@ -255,7 +255,7 @@ body.searching .layout{display:none}
 .dr-dot[data-st="stall"]{background:var(--st-stall)}
 .dr-dot[data-st="done"]{background:var(--ok)}
 .dr-none{margin:0;padding:34px 0;border-radius:var(--r-lg);text-align:center;color:var(--muted);font-size:15px}
-@media print{.dsearch,.dres{display:none}body.searching .layout{display:grid}}   /* 搜尋中列印：印看板，不印搜尋結果 */
+@media print{.dsearch,.dres{display:none}body.searching .layout{display:block}}   /* 搜尋中列印：印看板，不印搜尋結果 */
 @media (max-width:640px){
   .dsearch{margin-bottom:14px}
   .dr-list{grid-template-columns:minmax(0,1fr)}
@@ -416,6 +416,17 @@ button.lc-tag{min-height:26px;padding:2px 12px 0;border:0;font-size:12.5px;trans
 .lc-host[hidden]{display:none}
 .lc.full{--pad:clamp(18px,5vw,56px);position:absolute;inset:0;min-height:0;padding:calc(14px + var(--sa-top)) var(--pad) 0;border-radius:0;box-shadow:none}
 .lc.full.ro{padding-bottom:calc(16px + var(--sa-bottom))}
+/* 螢幕鍵盤開著（util.js 的 kbTrack：html.kb-on）剩不到半個畫面：收起狀態與專員、母議題這兩排（標專員在工具列也有）、沒有字的儲存回饋不佔位，工具列貼著鍵盤，位置留給正在打的字與下面的報告；鍵盤收起就回來。
+   手機橫放時高度本來就少：展開報告連上下張那一排也收，鍵盤再打開就只留名稱、內容、工具列 */
+.kb-on .lc.full :is(.lc-meta,.lc-pa){display:none}
+.kb-on .lc.full .lc-body{margin-top:10px}
+.kb-on .lc.full .lc-save{min-height:0}
+.kb-on .lc.full .lc-tools{padding-block:8px calc(8px + var(--kb,0px))}
+@media (max-height:480px){
+  .lc.full .lc-save{min-height:0}
+  .lc.full:has(.lc-wk.on) :is(.lc-nav,.lc-meta),.kb-on .lc.full :is(.lc-nav,.lc-wk){display:none}
+  .lc.full:has(.lc-wk.on) .lc-body{margin-top:10px}
+}
 /* 寬螢幕編輯中：整頁不捲（卡片內容自己捲） */
 body.lc-lock #pageMain{overflow:hidden}
 @container lc (max-width:560px){
@@ -1184,14 +1195,15 @@ button.wr-l:focus-visible{outline-offset:-2px}
 .wk-pane{position:sticky;display:flex;flex-direction:column;min-width:0;height:calc(100dvh - var(--dhd-h,64px) - 36px);padding:22px 24px 0;border-radius:var(--r-lg);background:var(--blk);color:var(--ink);box-shadow:var(--blk-sh)}
 .wk-pane[hidden]{display:none}
 /* --- 其他寬度：底部那一條（#wkBar）：＋圓鈕左邊、工具列上面，寫第幾週與筆數；點一下或往上滑打開。左緣對齊工具列；沒有＋圓鈕的人（唯讀）撐滿 --- */
-.wk-bar{--bm:max(12px,(100vw - 480px) / 2);position:fixed;left:var(--bm);right:var(--bm);bottom:calc(110px + var(--sa-bottom));z-index:36;display:flex;align-items:center;justify-content:flex-start;gap:10px;height:52px;min-height:52px;padding:0 18px;border:0;border-radius:999px;background:var(--pop);color:var(--ink);box-shadow:0 0 0 1px var(--hair),0 14px 30px -10px var(--stack-sh);font-size:15px;text-align:left;touch-action:none}
+.wk-bar{--bm:max(12px,(100vw - 480px) / 2);position:fixed;left:var(--bm);right:var(--bm);bottom:calc(110px + var(--sa-bottom));z-index:36;display:flex;align-items:center;justify-content:flex-start;gap:10px;height:52px;min-height:52px;padding:0 18px;border:0;border-radius:999px;background:var(--pop);color:var(--ink);box-shadow:0 0 0 1px var(--hair),0 14px 30px -10px var(--stack-sh);font-size:15px;text-align:left;touch-action:none;container:wkbar/inline-size}
 .wk-bar[hidden]{display:none}
 body.fab-room .wk-bar{right:calc(var(--bm) + 71px)}
 .wk-bar>.ico{flex:none;width:19px;height:19px}
 .wk-bar b{min-width:0;font-weight:700;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis}
 .wk-bar .wr-tag{margin-left:0}
-@media (max-width:345px){.wk-bar .wr-tag{display:none}}   /* 很窄的手機：先讓「第 N 週報告」完整 */
-.wk-bn{margin-left:auto;font-size:14px;color:var(--muted)}
+.wk-bn{flex:none;margin-left:auto;font-size:14px;color:var(--muted)}
+@container wkbar (max-width:243px){.wk-bn{display:none}.wk-bc{margin-left:auto}}   /* 窄的手機：「第 N 週報告」要完整，先收起筆數，再窄才收起「下週」 */
+@container wkbar (max-width:211px){.wk-bar .wr-tag{display:none}}
 .wk-bc,.lc-wkb>svg:last-child{flex:none;width:12px;height:8px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media (min-width:900px){.wk-bar{left:auto;right:calc(max(16px,var(--sa-right)) + clamp(0px,3vw,40px));bottom:calc(36px + var(--sa-bottom));width:min(420px,100vw - var(--rail-in) - 190px)}body.fab-room .wk-bar{right:calc(max(16px,var(--sa-right)) + clamp(0px,3vw,40px) + 72px)}}
 /* 底部有兩層（這一條＋工具列）時，清單在它們後面用底色淡掉，不從兩條中間露出半行字；拖著的膠囊（33）、標題列（31）在它上面 */
@@ -1213,15 +1225,17 @@ body.fab-room .wk-bar{right:calc(var(--bm) + 71px)}
 .ws .wr-l{padding-block:6px;font-size:15px}   /* 手指點得到 */
 .ws .wr-l.lv3{font-size:14.5px}
 /* --- 全螢幕卡片裡的那一條（lcWkHTML）：這張卡片在報告裡寫了什麼；點開＝下半部整份報告、上半部照樣編輯 --- */
-.lc-wk{flex:none;position:relative;z-index:1;margin:0 calc(-1*var(--pad));border-top:1px solid var(--hair);background:var(--blk)}
-.lc-wkb{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;height:46px;min-height:46px;padding:0 var(--pad);border:0;border-radius:0;font-size:13.5px;text-align:left}
+.lc-wk{flex:0 1 auto;display:flex;flex-direction:column;min-height:47px;position:relative;z-index:1;margin:0 calc(-1*var(--pad));border-top:1px solid var(--hair);background:var(--blk)}
+.lc.full:has(.lc-wk.on) .lc-in{min-height:auto}   /* 高度不夠時報告先變矮：上面正在編輯的內容至少留三行（專員的名字很長、折成好幾行也一樣） */
+.lc.full:has(.lc-wk.on) .lc-body{flex-basis:0px;min-height:clamp(112px,(100dvh - var(--kb,0px))*.24,220px)}
+.lc-wkb{flex:none;display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;height:46px;min-height:46px;padding:0 var(--pad);border:0;border-radius:0;font-size:13.5px;text-align:left}
 .lc-wkb>.ico{flex:none;width:17px;height:17px;margin:0}
 .lc-wkb b{flex:none;font-weight:700}
 .lc-wkt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lc-wkt.none{color:var(--muted)}
 .lc-wkb>svg:last-child{transition:transform var(--mo-base) var(--mo-spring)}
 .lc-wk.on .lc-wkb>svg:last-child{transform:rotate(180deg)}
-.lc-wkd{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--mo-slow) var(--mo-out)}
+.lc-wkd{display:grid;min-height:0;grid-template-rows:0fr;transition:grid-template-rows var(--mo-slow) var(--mo-out)}
 .lc-wk.on .lc-wkd{grid-template-rows:1fr}
 .lc-wki{min-height:0;max-height:min(42dvh,(100dvh - var(--kb,0px))*.4);padding:0 calc(var(--pad) - 10px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .lc-wki>:last-child{margin-bottom:14px}
@@ -1240,7 +1254,10 @@ body.fab-room .wk-bar{right:calc(var(--bm) + 71px)}
    原地絕對定位（top／left／width 由程式寫）、不能點，退出去之後拿掉 */
 .sgroup:not(.cur){display:none}
 .sgroup.sg-out{display:grid;position:absolute;pointer-events:none}
-@media print{.sgroup:not(.cur){display:grid}}   /* 列印照舊印全部區塊（依序往下排） */
+@media print{   /* 列印照舊印全部區塊（依序往下排）。用一般的區塊排，不用 grid：時程圖不能跨頁（#progPanel 的 break-inside），在 grid 裡放不下時瀏覽器會把它前面的整份清單一起推到下一頁，第一頁只剩部門名稱 */
+  :is(.layout,.sgroup,.sgroup:not(.cur)){display:block}
+  :is(.layout,.sgroup)>*+*{margin-top:16px}
+}
 
 /* ===== 開頁進場畫面（學生會）：2026-11-06 起樣式在 core/splash.css（看板與總覽頁共用） ===== */
 

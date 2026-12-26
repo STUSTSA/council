@@ -5,6 +5,8 @@
      視窗變窄：開著的卡片變全螢幕、右欄收掉、底部那一條出來。
    手機 390：底部那一條（在工具列上面、不蓋圓鈕、捲到底不蓋住最後一顆）；點一下或往上滑＝報告拉上來、底下不能點；點一行＝卡片蓋上來，系統返回一層一層退（卡片 → 報告 → 清單）；
      往下拖把手收起；卡片裡那一條寫這張在報告裡的樣子、點開看整份；看過以前的週再收起，底部那一條還是這一輪。
+   小手機 360×640、鍵盤開著（假的 visualViewport）、專員名字很長、內容很長：展開報告，編輯區至少三行、游標那一行一直看得到、報告這張的那一行也看得到、工具列貼著鍵盤。
+   底部那一條在各種手機寬度「第 N 週報告」都完整。列印用一般的區塊排（時程圖放不下時不會把整份清單推到第二頁）。
    名稱裡的 HTML 一律照字面。截圖到 SHOTS（預設不存） */
 const c=require('./common'),fs=require('fs'),os=require('os'),path=require('path');
 const NOW=new Date('2026-12-25T19:30:00+08:00'),X='<img src=x onerror=window.__x=1>';
@@ -92,6 +94,10 @@ const desk=async([w,h])=>{
     ok(await p.evaluate(()=>!lvWide()&&$('#wkPane').hidden&&!$('#lcFull').hidden)&&!!(await p.$('#lcFull .lc-wk')),g+'縮成 700 寬：卡片變全螢幕（裡面有報告那一條）、右欄收掉');
     await p.keyboard.press('Escape');await T(900);ok(!!(await R(p,'#wkBar')),g+'收起卡片：底部那一條出來');
     await p.setViewportSize({width:w,height:h});await T(900);ok(!(await R(p,'#wkBar'))&&!!(await R(p,'#wkPane')),g+'拉寬回來：右欄回來、底部那一條收掉');
+    /* 列印：每一區是一般的區塊，不是 grid（grid 裡 #progPanel 放不下時會把前面整份清單一起推到下一頁） */
+    await p.emulateMedia({media:'print'});
+    ok(await p.evaluate(()=>[...document.querySelectorAll('.layout,.sgroup:not(.sg-noti,.sg-cal)')].filter(e=>e.offsetParent).every(e=>getComputedStyle(e).display==='block')&&$('#wkPane').offsetHeight>0&&$('#events').offsetHeight>0),g+'列印：每一區都是一般的區塊、清單與報告都印');
+    await p.emulateMedia({media:'screen'});
   }else{
     await p.keyboard.press('Escape');await T(700);ok(await p.evaluate(()=>!lcCur())&&!(await p.$('#evDetail .lc')),g+'Esc 收起卡片，回到兩欄');
     {const q=await R(p,'#addEvent'),wp=await R(p,'#wkPane');ok(q&&q.r<=wp.l&&wp.l-q.r<60,`${g}收起之後＋圓鈕還在清單那一欄的右下角（${q&&Math.round(q.r)}／報告從 ${Math.round(wp.l)} 開始）`)}
@@ -135,5 +141,32 @@ const phone=async sc=>{
   ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),g+'沒有橫向捲動');
   ok(!p.errs.filter(e=>!/404/.test(e)).length,g+'沒有錯誤 '+p.errs.join('|'));await S.b.close();
 };
-await Promise.all([...[[1366,768],[1920,1080],[1229,556]].map(desk),...['light','dark'].map(phone)].map(x=>x.catch(e=>ok(false,'例外 '+e.message+' '+String(e.stack).split('\n').find(l=>/lw1\.js/.test(l))))));   /* 各種寬度同時跑 */
+/* ===== 小手機＋螢幕鍵盤 ===== */
+const small=async()=>{
+  const {S,p}=await start(360,640,true),g='360×640 ';await S.login(p);await T(400);   /* 登入才有＋圓鈕，那一條最窄 */
+  for(const w of [320,346,360,375,390,412]){await p.setViewportSize({width:w,height:640});await T(250);
+    const o=await p.evaluate(()=>{const b=document.querySelector('#wkBar b'),v=q=>{const e=document.querySelector('#wkBar '+q);return !!e&&e.checkVisibility()},c=document.querySelector('#wkBar .wk-bc').getBoundingClientRect(),B=document.querySelector('#wkBar').getBoundingClientRect();return {t:b.textContent,cut:b.scrollWidth-b.clientWidth,tag:v('.wr-tag'),n:v('.wk-bn'),in:c.right<=B.right-10}});
+    if(o.cut>0||!o.in)ok(false,`${w} 寬：底部那一條的名稱被切掉 ${JSON.stringify(o)}`);else if(w===360||w===390)ok(o.t==='第 17 週報告'&&o.tag&&(w===360)===!o.n,`${w} 寬：名稱完整${o.n?'':'（先收起筆數）'} ${JSON.stringify(o)}`)}
+  await p.setViewportSize({width:360,height:640});await T(400);
+  const kb=n=>p.evaluate(n=>{const v=visualViewport,H=innerHeight-n;Object.defineProperty(v,'height',{configurable:true,get:()=>H});v.dispatchEvent(new Event('resize'))},n).then(()=>T(700));
+  await p.evaluate(()=>{const e=state.events.find(e=>e.id==='a1');e.staff=['很長很長的專員名字甲乙丙丁','另一個很長很長的專員名字','第三位專員的名字也很長'];
+    e.blocks=Array.from({length:24},(_,i)=>({id:'n'+i,text:`第 ${i+1} 行內容${i%5===4?'，這一行比較長，會折成兩行，看游標還在不在':''}`,check:null,timeId:null}));render();lcShow('live','a1')});await T(900);
+  /* 編輯區、報告、工具列的位置；游標那一行（字型寬度一樣的輸入框另外排一份量） */
+  const M=()=>p.evaluate(()=>{const R=q=>document.querySelector('#lcFull '+q).getBoundingClientRect(),a=document.activeElement,b=R('.lc-body'),w=R('.lc-wki'),r=R('.wr-l.on'),t=R('.lc-tl'),o={body:Math.round(b.height),rep:Math.round(w.height),row:r.top>=w.top-2&&r.bottom<=w.bottom+2,tools:Math.round(t.bottom)};
+    if(a.tagName==='TEXTAREA'){const m=a.cloneNode();m.value=a.value.slice(0,a.selectionEnd);m.style.cssText=`position:absolute;visibility:hidden;height:auto;width:${a.clientWidth}px`;a.after(m);const y=a.getBoundingClientRect().top+m.scrollHeight;m.remove();o.line=y-23>=b.top-2&&y<=b.bottom+2}return o});
+  await p.tap('#lcFull [data-lcwk]');await T(900);let m=await M();
+  ok(m.body>=112&&m.rep>=60&&m.row&&m.tools<=640,g+'專員名字折成好幾行、展開報告：編輯區 '+m.body+'、報告 '+m.rep+'，這張的那一行看得到');await shot(p,'s_strip');
+  for(const i of [11,23]){
+    await p.locator(`#lcFull [data-kpgo="n${i}"]`).scrollIntoViewIfNeeded();await p.tap(`#lcFull [data-kpgo="n${i}"]`);await T(500);await kb(262);m=await M();
+    ok(m.body>=112&&m.rep>=50&&m.row&&m.line&&m.tools<=378,`${g}鍵盤打開、點第 ${i+1} 行：編輯區 ${m.body}、報告 ${m.rep}、游標那一行與報告的那一行都看得到、工具列在鍵盤上面 ${JSON.stringify(m)}`);
+    await p.keyboard.type('字');await T(300);m=await M();ok(m.line,`${g}打字後游標那一行還在畫面裡（不會跳回最上面）`);
+    if(i===11)await shot(p,'s_kb');
+    await p.tap('#lcFull [data-lcwk]');await T(800);m=await M();ok(m.body>=160&&m.line&&await p.evaluate(()=>document.activeElement.tagName==='TEXTAREA'),`${g}收起報告：編輯區 ${m.body}，游標還在`);
+    await p.tap('#lcFull [data-lcwk]');await T(800);m=await M();ok(m.body>=112&&m.line,g+'再展開：游標那一行還看得到');
+    await kb(0);ok(await p.evaluate(()=>['.lc-meta','.lc-pa'].every(q=>document.querySelector('#lcFull '+q).checkVisibility())),g+'鍵盤收起：專員與母議題那兩排回來');
+    await p.keyboard.press('Escape');await T(2400);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});if(await p.evaluate(()=>!lvOpen)){await p.evaluate(()=>lcShow('live','a1'));await T(800)}
+  }
+  ok(!p.errs.filter(e=>!/404/.test(e)).length,g+'沒有錯誤 '+p.errs.join('|'));await S.b.close();
+};
+await Promise.all([...[[1366,768],[1920,1080],[1229,556]].map(desk),...['light','dark'].map(phone),small()].map(x=>x.catch(e=>ok(false,'例外 '+e.message+' '+String(e.stack).split('\n').find(l=>/lw1\.js/.test(l))))));   /* 各種寬度同時跑 */
 fs.unlinkSync(file);console.log(bad?'FAILED '+bad:'ALL OK');process.exit(bad?1:0)})();

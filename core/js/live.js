@@ -336,9 +336,14 @@ async function kpStart(id,o={}){
   else kpAdd(ev,0);
   return true;
 }
-/* 逐行內容是自動折行的輸入框：高度跟著內容（渲染後、輸入時、視窗寬度變了都重算；折行只是視覺，一行還是一筆） */
-function kpFit(el){el.style.height="auto";if(el.scrollHeight)el.style.height=el.scrollHeight+"px"}
-function kpFitAll(){document.querySelectorAll(".lc-ed textarea.tx").forEach(kpFit)}
+/* 逐行內容是自動折行的輸入框：高度跟著內容（渲染後、輸入時、視窗寬度變了都重算；折行只是視覺，一行還是一筆）。
+   量的時候高度要先放掉，內容很長時內容區（.lc-body，自己捲）會跟著跳回上面：量完放回原本的位置 */
+function kpFit(...els){
+  const b=els.length?els[0].closest(".lc-body"):null,y=b?b.scrollTop:0;
+  els.forEach(el=>{el.style.height="auto";if(el.scrollHeight)el.style.height=el.scrollHeight+"px"});
+  if(b&&b.scrollTop!==y)b.scrollTop=y;
+}
+function kpFitAll(){kpFit(...document.querySelectorAll(".lc-ed textarea.tx"))}
 window.addEventListener("resize",()=>{if(kp)kpFitAll()});
 /* 游標放到某一行（或名稱）的文字最後；sel＝true 時全選（新卡片的名稱） */
 function kpFocus(id,sel){
@@ -501,8 +506,8 @@ function kpGrpIn(a,ev){
 }
 document.addEventListener("input",e=>{
   const a=e.target,ev=kp&&a.closest&&a.closest(".lc-ed")&&kpEv();if(!ev)return;
-  if(a.tagName==="TEXTAREA"&&a.classList.contains("tx")&&a.dataset.kpgrp===undefined){if(/[\r\n]/.test(a.value)){const c=a.selectionStart;a.value=a.value.replace(/[\r\n]+/g," ");a.setSelectionRange(c,c)}kpFit(a)}   /* 貼上多行文字＝接成一行；高度跟著內容 */
-  if(a.dataset.kpgrp!==undefined){kpGrpIn(a,ev);kpFit(a)}
+  if(a.tagName==="TEXTAREA"&&a.classList.contains("tx")&&a.dataset.kpgrp===undefined){if(/[\r\n]/.test(a.value)){const c=a.selectionStart;a.value=a.value.replace(/[\r\n]+/g," ");a.setSelectionRange(c,c)}kpFit(a);caretShow(true)}   /* 貼上多行文字＝接成一行；高度跟著內容 */
+  if(a.dataset.kpgrp!==undefined){kpGrpIn(a,ev);kpFit(a);caretShow(true)}
   else if(a.dataset.kptitle!==undefined){ev.name=a.value;const b=document.querySelector(`#events .cp[data-cp="${CSS.escape(ev.id)}"]>b`);if(b)b.textContent=ev.name}   /* 清單那一顆跟著打的字變 */
   else if(a.dataset.kptx!==undefined){const b=ev.blocks.find(x=>x.id===a.dataset.kptx);if(b){b.text=a.value.replace(/[\r\n]+/g," ");const t=b.timeId&&ev.times.find(x=>x.id===b.timeId);if(t)t.label=b.text}}
   else if(a.dataset.kplb!==undefined){const t=ev.times.find(x=>x.id===a.dataset.kplb);if(t)t.label=a.value}

@@ -24,8 +24,10 @@ document.addEventListener("click",async e=>{
   if(t.closest("[data-fabx]")){fabClose();return}
   if(t.closest("#addEvent")&&!editing&&canEdit()){fabOn?fabClose():fabOpen();return}
   const fa=t.closest("[data-fabadd]");
-  if(fa&&!editing&&canEdit()){const kind=fa.dataset.fabadd;fabClose(true);const ev={id:uid("e"),name:"新的即時回報",desc:"",blocks:[],createdAt:today(),staff:[whoId()].filter(Boolean),links:[],times:[],round:1,touched:[],...(projCur()?{issueId:PROJ_ID}:{})};   /* 專案頁：新卡片掛在這個專案底下；正在只看某個人負責的（live.js 的 whoSel）：直接標他 */
-    if(await startEdit("e:"+ev.id,()=>{evTouch(ev);state.events.push(ev);lcSet("live",ev.id);dirty=true})){lcOpened("live");kpSeed(kind)}return}
+  if(fa&&!editing&&canEdit()){const kind=fa.dataset.fabadd;
+    if(!lvWide())Back.replace("fab","card",lcBack);fabClose(true);   /* 全螢幕卡片：選單那一筆瀏覽紀錄直接換成卡片的（back.js 的 replace）；先退一筆再推一筆，晚到的那一退會把卡片撤掉，按返回就離開部門頁、剛打的字不見 */
+    const ev={id:uid("e"),name:"新的即時回報",desc:"",blocks:[],createdAt:today(),staff:[whoId()].filter(Boolean),links:[],times:[],round:1,touched:[],...(projCur()?{issueId:PROJ_ID}:{})};   /* 專案頁：新卡片掛在這個專案底下；正在只看某個人負責的（live.js 的 whoSel）：直接標他 */
+    if(await startEdit("e:"+ev.id,()=>{evTouch(ev);state.events.push(ev);lcSet("live",ev.id);dirty=true})){lcOpened("live");kpSeed(kind)}else Back.closed("card");return}
   /* 「+ 議題」：加一個議題、換到它的詳情，游標直接在名稱上（整段選取，打字就換掉；沒有對話框）；沒命名就點外面／Esc＝不留（inmCommit） */
   if(t.closest("#addIssue")&&!editing){const it={id:uid("i"),title:"新"+ISS,tags:[...CFG.stageTags],cur:0,start:"",end:"",doneAt:null,markers:[],links:[]};
     if(await startEdit("i:"+it.id,()=>{state.issues.push(it);keepIds.add(it.id);inm={id:it.id,isNew:true};dirty=true}))progShow(it.id,()=>inmFocus(true));return}
