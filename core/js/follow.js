@@ -88,9 +88,9 @@ function renderDoneFav(){
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-favgo]");if(!b)return;
   location.href=`index.html?d=${encodeURIComponent(b.dataset.favgo)}${b.dataset.favtab?"&tab="+b.dataset.favtab:""}`});
 if(CFG.follow){
-  /* 重新讀、讀到再換，不先清空（不會閃）。每次都是整個部門重讀，所以分頁在背景時不讀、切回來距上次不到 1 分鐘也不讀（省每日讀取額度） */
+  /* 重新讀、讀到再換，不先清空（不會閃）。自己部門的（學期資料留下的舊項目，termdata.js）不用讀。每次都是整個部門重讀，所以分頁在背景時不讀、切回來距上次不到 1 分鐘也不讀（省每日讀取額度） */
   let last=Date.now();
-  const refresh=()=>{if(document.hidden||Date.now()-last<6e4)return;last=Date.now();[...new Set((state.follows||[]).map(f=>f.dept))].forEach(id=>fwLoad(id,true).then(favRedraw))};
+  const refresh=()=>{if(document.hidden||Date.now()-last<6e4)return;last=Date.now();[...new Set((state.follows||[]).map(f=>f.dept))].filter(id=>id!==CFG.deptId).forEach(id=>fwLoad(id,true).then(favRedraw))};
   setInterval(refresh,3e5);document.addEventListener("visibilitychange",refresh);
 }
 

@@ -60,7 +60,10 @@
 
 | 檔案:函式 | 用在哪 | 查詢 | 需要的索引 | `firestore.indexes.json` | 開發專案實測 |
 |---|---|---|---|---|---|
-| store-firestore `loadDept` | 看板、跨部門讀取 | `cards` deptId ==, state in [open, done] | 等號（in）免複合；有 `deptId, state, order` 也可用 | 有 | 正常（看板讀得到） |
+| store-firestore `loadDept`（還在第一個學期、或要全部學期時） | 看板、跨部門讀取 | `cards` deptId ==, state in [open, done] | 等號（in）免複合；有 `deptId, state, order` 也可用 | 有 | 正常（看板讀得到） |
+| store-firestore `loadDept`（過了下一個開學日，2026-12-25）、`loadTerm`（學期資料） | 同上；設定 → 學期資料 | `cards` deptId ==, state == done, doneAt >=（、<）, order by doneAt DESC；進行中的另外讀 deptId ==, state == open | `deptId ASC, state ASC, doneAt DESC` | 有 | 還沒測（2027-02-22 之後才會用到；缺索引時程式自己退回上一列的查法） |
+| 同上 | 同上 | `weeks` deptId ==, date >=（、<）, order by date DESC | `deptId ASC, date DESC` | 有 | 同上 |
+| store-firestore `loadDept`（過了下一個開學日） | 看板、跨部門讀取 | `events` deptId ==, start >=, order by start；早於這個範圍的照文件 ID 補讀（`documentId() in`，免索引） | `deptId ASC, start ASC` | 有 | 同上 |
 | store-firestore `loadDept` | 同上 | `issues`／`weeks`／`labels`／`events`／`legacyIdentities` deptId == | 單一欄位 | 自動 | 正常 |
 | store-firestore `versionsSince` | 會長室編輯量、編輯紀錄的稽核部分、回復檢查 | CG `versions` deptId ==, at >=, order by at | CG `deptId ASC, at ASC` | 有 | 正常 |
 | store-firestore `versionsPage` | 設定 → 編輯紀錄 | CG `versions` deptId ==, order by at, endBefore, **limitToLast** | CG `deptId ASC, at DESC` | **缺，這次補** | **failed-precondition** |
@@ -82,7 +85,7 @@
 | fb-account `onRoles`／`inviteWatch` | 角色即時監聽、QR 狀態 | 單一文件 | 不用 | — | 正常 |
 | migrate-web `io.list`／`listGroup`、`exportAll` | 匯入的驗證、匯出全部資料 | 整個集合；CG `versions` 沒有條件 | 不用 | — | 匯入正常（S-1）；匯出還沒測 |
 
-結論：這次只缺 Q9b 一個。`firestore.indexes.json` 裡目前沒有前端查詢用到的複合索引（保留，給後續階段的設計用，不刪）：`departments (active, order)`、`cards (deptId, state, doneAt DESC)`、`cards (report, state, deptId)`、`cards (issueId, state)`、`issues (deptId, order)`、`weeks (deptId, date DESC)`、`events (deptId, start)`、`invitations (status, expiresAt)`、預約與點名的六個。`cards (deptId, state, order)` 是 `loadDept` 可以用但不一定要用的。
+結論：這次只缺 Q9b 一個。`firestore.indexes.json` 裡目前沒有前端查詢用到的複合索引（保留，給後續階段的設計用，不刪；`cards (deptId, state, doneAt DESC)`、`weeks (deptId, date DESC)`、`events (deptId, start)` 三個 2026-12-25 起用到，見上表）：`departments (active, order)`、`cards (report, state, deptId)`、`cards (issueId, state)`、`issues (deptId, order)`、`invitations (status, expiresAt)`、預約與點名的六個。`cards (deptId, state, order)` 是 `loadDept` 可以用但不一定要用的。
 
 ## 5. 待驗證
 

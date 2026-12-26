@@ -110,13 +110,14 @@ function acctGateHTML(){
 function acctSettingsInner(){
   if(!FB_ON)return homeSec();
   if(!acct.ready)return `<div class="set-gate"><span class="set-gate-ico">${GATE_LOCK}</span></div>`+homeSec();
-  if(!acct.user)return acctGateHTML()+refreshSec()+homeSec();   /* 登入留在這裡（部門的設定要先登入）；帳號頁本身在主頁（nav.js 的 homeSec） */
+  if(!acct.user)return acctGateHTML()+termSec()+refreshSec()+homeSec();   /* 登入留在這裡（部門的設定要先登入）；帳號頁本身在主頁（nav.js 的 homeSec） */
   /* 02D：有這個部門角色的人多報告、編輯紀錄（版本歷史，team.js 的 fsLoadLog）、部門成員、標籤；備份（只有匯出）放在系統管理裡、只有總管理員看得到；學年與開學日（只有總管理員能寫 org/config）、人員（舊身分）不出現。
      2026-12-13 起只放這個部門自己的：帳號、使用說明、安裝、外觀搬到主頁的設定層（最後一列 homeSec 指過去）；部門成員從帳號頁拿出來自己一列 */
   const ed=fsWriter()?setSec(setRow("members","people","部門成員")+setRow("labels","tag","標籤")):"";
   /* 06 登入了但還沒有任何部門角色：設定最上面一列「申請編輯權限」，點進帳號頁（有說明與申請）；看板內容照常可看，不強制跳頁 */
   const apply=!acctSuper()&&!Object.keys(acctDepts()).length?setSec(setRow("apply","edit","申請編輯權限")):"";
   return apply+(fsWriter()?setSec(setRow("report","doc","工作報告")+setRow("log","history","編輯紀錄")):"")
+    +termSec()   /* 學期資料（termdata.js）：有過去的學期就每個人都看得到 */
     +ed
     +(acctSuper()?setSec(setRow("council","flag","系統管理")):"")
     +refreshSec()
@@ -125,6 +126,11 @@ function acctSettingsInner(){
 }
 /* 強制刷新（2026-11-23）：平常用這台裝置存的讀取結果（fs-cache.js）省讀取量；趕資料（催交、開會前）按一下就作廢本裝置的快取、立刻重讀目前這個部門。
    只立刻讀目前的部門（一次讀取量＝這個部門的文件數）；別的部門、行事曆、名單下次用到時才重讀。有未儲存的修改時不動，免得蓋掉。 */
+async function acctReload(){   /* 強制刷新、改了開學日之後（termdata.js）共用 */
+  const fs=await storeFsGet();await fs.dropCache();
+  if(typeof fwCache!=="undefined")fwCache.clear();if(typeof MT!=="undefined")MT.at=0;
+  const r=await storeFsLoad(true);storeFsErr=null;storeFsUse(r);render();
+}
 const refreshSec=()=>setSec(`<button type="button" class="set-row" data-fb-refresh><span class="sr-ico">${ico("refresh","solo sr-spin")}</span><b class="sr-t">強制刷新</b></button>`);
 let acctRefreshing=false;
 async function acctRefresh(btn){
@@ -132,10 +138,7 @@ async function acctRefresh(btn){
   if(editing||dirty){toast("有還沒儲存的修改，先儲存或取消再刷新");return}
   acctRefreshing=true;btn.setAttribute("aria-busy","true");const t=btn.querySelector(".sr-t");t.textContent="更新中…";
   try{
-    const fs=await storeFsGet();await fs.dropCache();
-    if(typeof fwCache!=="undefined")fwCache.clear();if(typeof MT!=="undefined")MT.at=0;
-    const r=await storeFsLoad(true);storeFsErr=null;storeFsUse(r);render();
-    toast("已更新為最新內容");
+    await acctReload();toast("已更新為最新內容");
   }catch(e){fsReadErr("強制刷新",e);toast("更新失敗，請稍後再試")}
   finally{acctRefreshing=false;btn.removeAttribute("aria-busy");t.textContent="強制刷新"}
 }
@@ -145,6 +148,7 @@ const ACCT_FLOWS={
   members:()=>membersPanel(),   /* 05：這個部門有編輯權限的人看得到名單；部長多了邀請、撤銷與審核申請（2026-12-13 起是部門設定自己一列，不在帳號頁） */
   apply:()=>acctHub(),
   council:()=>councilHub(),
+  terms:()=>termPanel(),
 };
 document.addEventListener("click",async e=>{
   if(!e.target.closest)return;
@@ -292,6 +296,7 @@ async function councilHub(){
     {k:"people",ic:"people",t:"人員",flow:()=>peoplePanel()},
     {k:"requests",ic:"doc",t:"申請",flow:()=>requestsPanel()},
     {k:"audit",ic:"history",t:"紀錄",flow:()=>auditPanel()},
+    {k:"termday",ic:"calendar",t:"開學日",flow:()=>termDays()},   /* 學期分界（termdata.js）：全會共用 */
     {k:"import",ic:"cloud",t:"匯入",flow:()=>importPanel()},
     {k:"backup",ic:"download",t:"匯出這個部門備份",act:()=>exportBackup()},   /* 原本設定清單的「備份」列（2026-11-22 搬進來，只有總管理員）；匯出功能不變 */
     {k:"export",ic:"download",t:"匯出全部資料",act:exportAllData},
