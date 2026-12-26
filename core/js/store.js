@@ -43,19 +43,25 @@ function storePreload(){
     .forEach(u=>{const l=document.createElement("link");l.rel="modulepreload";l.href=u;document.head.append(l)});
 }
 let storeFsPre=null;   /* 看板頁提早讀的第一份資料（boot.js 開始讀時拿走，只用一次；之後的重新讀取照常重讀） */
-function storeFsLoad(force){if(storeFsPre&&!force){const p=storeFsPre;storeFsPre=null;return p}storeFsPre=null;return storeFsGet().then(fs=>fs.loadDept(CFG.firebase,CFG.deptId,force))}   /* force＝一定重讀（寫入之後、寫入前的衝突檢查、手動重新載入）；其他情況期限內用這台裝置上存的（fs-cache.js） */
+function storeFsLoad(force){if(storeFsPre&&!force){const p=storeFsPre;storeFsPre=null;return p}storeFsPre=null;return storeDeptFull(CFG.deptId,force,!!PROJ_ID)}   /* force＝一定重讀（寫入之後、寫入前的衝突檢查、手動重新載入）；其他情況期限內用這台裝置上存的（fs-cache.js） */
 if(document.getElementById("state")&&fsMode()&&location.protocol!=="file:"&&CFG.firebase&&CFG.firebase.projectId){   /* 只有看板頁（index.html 有 #state）、而且這個部門讀新資料庫 */
   storePreload();
-  storeFsPre=storeFsGet().then(fs=>fs.loadDept(CFG.firebase,CFG.deptId));storeFsPre.catch(()=>{});   /* 失敗也要等 boot.js 拿去處理，這裡只是避免「沒人接的錯誤」警告 */
+  storeFsPre=storeFsLoad();storeFsPre.catch(()=>{});   /* 失敗也要等 boot.js 拿去處理，這裡只是避免「沒人接的錯誤」警告 */
 }
 /* 02D D-b：跨部門讀取（會長室追蹤、秘書處讀各部門、讀秘書處學年設定、行事曆的「會長室」「其他」）跟著那個部門的資料來源：
    firestore 的部門讀新資料庫（跟它自己的看板同一組查詢；要登入才讀得到＝permission-denied），github／frozen 的部門照舊讀資料檔（呼叫端）。
    回傳 schemaVersion 13 格式的部門資料（還沒 normalize） */
-function storeDeptFull(id,force){   /* {data, src, orig}：秘書處的會議編輯要留著 src／orig 才能寫回（meeting.js） */
+function storeDeptFull(id,force,all){   /* {data, src, orig}：秘書處的會議編輯要留著 src／orig 才能寫回（meeting.js）。平常只讀這學期的（term.js）；all＝不管學期全部讀（活動專案頁、匯出備份、期間比這學期早的工作報告與會議資料） */
   if(!(CFG.firebase&&CFG.firebase.projectId))return Promise.reject(Object.assign(new Error("firebase"),{code:"unavailable"}));
-  return storeFsGet().then(fs=>fs.loadDept(CFG.firebase,id,force));
+  return storeFsGet().then(fs=>fs.loadDept(CFG.firebase,id,force,all));
 }
 const storeDeptData=id=>storeDeptFull(id).then(r=>r.data);
+/* 匯出備份、工作報告要用到比現行畫面更早的資料時（學期分界之後，term.js）：等背景儲存寫完，把這個部門不管學期全部讀一次。
+   day＝最早要用到哪一天（不給＝全部）；畫面上已經有的就回傳 null。只拿來算，不放上畫面 */
+async function storeAll(day=""){
+  const from=fsMode()&&storeFsBase&&storeFsBase.src.from;if(!from||day>=from)return null;
+  return busyRun(async()=>{await (fsIdle()||0);return normalize((await storeDeptFull(CFG.deptId,true,true)).data)},"讀取中…");
+}
 /* ui-06：行事曆的「活動」「會議」（scope 是 all-activity／all-meeting 的時間事件）。只有新資料庫有 scope：
    有部門已切到 firestore 時才讀（要登入）；都還在 github／frozen 時讀不到這一類（storeScopeOn 為假，畫面顯示空的）。
    測試部門（test:true，例如實測 Google 登入時的水果部）切到 firestore 不算：不讓一個測試部門改變其他部門與主頁全會行事曆的行為（2026-11-19） */
@@ -92,7 +98,7 @@ const FS_PART={conflict:"部分修改已寫入；有的資料剛被別人改過�
    離開這一頁（回主頁、換部門）時還沒寫完：pagefx.js 的 leave 等 fsIdle() 再走；直接關分頁由 events.js 的 beforeunload 提醒。
    o.quiet（03 原位編輯器）：成功、失敗都不跳提示與對話框，失敗原因放在 fsLastErr（畫面在卡片上顯示儲存回饋） */
 let fsRun=null,fsNext=null,fsNextArg=null;
-const fsIdle=()=>fsNext||fsRun;   /* 還在寫（或排隊中）＝等它的 Promise；都寫完＝null */
+const fsIdle=()=>fsNext||fsRun||(typeof termBusy==="function"?termBusy():null);   /* 還在寫（或排隊中；學期資料勾的保留也算，termdata.js）＝等它的 Promise；都寫完＝null */
 const FS_LISTS=["events","issues","weeks","labels"];
 const fsRemoves=()=>!!storeFsBase&&FS_LISTS.some(k=>{const now=new Set((state[k]||[]).map(x=>x.id));return (storeFsBase.state[k]||[]).some(x=>!now.has(x.id))});
 function fsQueue(msg,o){

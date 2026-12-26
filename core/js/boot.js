@@ -45,8 +45,8 @@ setBaseline();
 render();
 acctStart();   /* 02B：新資料庫的部門、或網址帶 QR 邀請時，開始監聽 Google 登入（account.js） */
 if(!cloudOn())remBoot();
-/* 學年、開學日、甘特圖預設學期跟著秘書處（state.js 的 termCfg）：讀到秘書處的資料檔就重畫 */
-if(!termOwn())fwLoad(TERM_OWNER).then(c=>{if(c&&c.data){termSrc={yearLabel:c.data.yearLabel,termStart:c.data.termStart,semester:c.data.semester};render()}});
+/* 學年、開學日、甘特圖預設學期跟著秘書處（state.js 的 termCfg）：讀到秘書處的資料檔就重畫。兩邊都在新資料庫時不用（這三個值讀自己部門時就一起讀到了，不為了它把整個秘書處讀一遍） */
+if(!termOwn()&&!(fsMode()&&deptSourceOf(TERM_OWNER)==="firestore"))fwLoad(TERM_OWNER).then(c=>{if(c&&c.data){termSrc={yearLabel:c.data.yearLabel,termStart:c.data.termStart,semester:c.data.semester};render()}});
 if(cloudOn())(async()=>{
   const r=await cloudPull({force:true});
   if(r!=="offline"&&navigator.onLine)netFail=false;
@@ -63,6 +63,7 @@ if(HOSTED)(async()=>{
   render();
 })();
 boardSplashOut();
+termNotice();   /* 開學前後的提示（學期資料，termdata.js）：該出現時等進場、登入狀態都好了才問，平常什麼都不做 */
 /* 從主頁的設定層進來（app.js 的 appStartSet）：等登入狀態讀到（最多 5 秒）再打開那一頁，帳號頁才知道是誰 */
 if(appStartSet)(fsMode()||acctOn()?Promise.race([acctKnown,new Promise(r=>setTimeout(r,5000))]):Promise.resolve()).then(()=>setShared(appStartSet,true));
 {const t0=Date.now();   /* firestore 模式等角色讀到（account.js 的 acctKnown，最多 5 秒）再判斷，有編輯權限的人不提示唯讀 */
