@@ -17,7 +17,7 @@ async function persistTo(msg,o={}){
   if(fsMode())return fsPersist(msg,{block:o.block});   /* 02D：firestore 模式寫進新資料庫（store.js） */
   weekAutoSync();   /* 這一週的每週報告跟著這次儲存重排（weekly.js；firestore 模式在 fsPersist 裡） */
   const fail=m=>{persistErr=m;toast(m);return false};
-  if(storeLocked())return fail(STORE_NOTE[storeSource()]);   /* 搬家中或已搬到新資料庫：不寫資料檔（store.js） */
+  if(storeLocked())return fail(storeNote());   /* 搬家中或已搬到新資料庫：不寫資料檔（store.js） */
   if(artifactNS){
     try{await artifactNS.publish(selfDoc());return done(msg||"已發布，所有人都會看到最新版")}
     catch(e){
@@ -95,7 +95,7 @@ async function saveJsonFile(name,doc,label,kind={mime:"application/json",ext:".j
 }
 async function copyText(t){
   try{await navigator.clipboard.writeText(t);toast("已複製")}
-  catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.append(ta);ta.select();try{document.execCommand("copy");toast("已複製")}catch(_){toast("無法複製，請手動選取")}ta.remove()}
+  catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.append(ta);ta.select();try{document.execCommand("copy");toast("已複製")}catch(_){toast("複製失敗，請手動選取文字")}ta.remove()}
 }
 const findIssue=el=>state.issues.find(i=>i.id===el.closest("[data-issue]")?.dataset.issue);
 const changed=()=>{dirty=true;render()};

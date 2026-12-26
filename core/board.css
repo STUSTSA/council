@@ -15,7 +15,7 @@
 :root{--surface:var(--blk);--pop:var(--blk);--stack-sh:color-mix(in srgb,var(--ink) 38%,transparent);--line:var(--ink);--ok-dot:var(--ok);--teal:var(--pri);--warn:var(--late);--onteal:var(--pri-ink);--done:var(--ok);--red:var(--late);--green:var(--ok);--rest:var(--blk2);--prog-hi:var(--green);--prog-lo:var(--red);--prog-hi-ink:var(--prog-hi);--prog-lo-ink:var(--prog-lo);--st-ok:var(--ok);--st-ok-ink:var(--ok-ink);--st-go:var(--su-yellow);--st-go-ink:var(--deep);--st-stall:var(--red);--st-stall-ink:var(--lite);--ease:cubic-bezier(.2,.8,.2,1);--flash:var(--ink);accent-color:var(--ink)}
 /* 材質只有平面（DESIGN-next 第三節）：沒有漸層、毛玻璃、光暈。陰影只給浮在內容上面的東西：--pop-sh 彈出層（對話框、下拉選單、搜尋結果），
    --stack-sh 浮在內容上的色塊（工具列，加一圈 1px --hair）；平鋪的色塊只帶 --blk-sh（只有柔光主題有值） */
-/* 實心色塊上的字（ui-08 G：顏色一律從主題變數來，不寫死）：--lite 永遠是淺色（淺色模式＝--blk、深色模式＝--ink），放在紅、綠實心（--late、--ok）上與 QR 碼的底；
+/* 實心色塊上的字（ui-08 G：顏色一律從主題變數來，不寫死）：--lite 永遠是淺色（淺色模式＝--blk、深色模式＝--ink），放在紅底實心（--late）上與 QR 碼的底；
    --deep 永遠是深色（淺色模式＝--ink、深色模式＝--bg），放在學生會黃（--su-yellow）上；綠底 --ok 上的字用各主題的 --ok-ink（theme.css，九組淺深色都 ≥ 4.5:1） */
 :root{--lite:var(--blk);--deep:var(--ink)}
 /* 例外：部門標誌的黃（不跟主題；狀態燈「持續進行」用） */
@@ -245,9 +245,7 @@ body.searching .layout{display:none}
 .dr-item{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-width:0;height:54px;padding:0 20px;border:0;border-radius:999px;background:var(--blk);box-shadow:var(--blk-sh);text-align:left;white-space:nowrap}
 .dr-item b{flex:1;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis}
 .dr-item small{flex:none;max-width:46%;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;color:var(--muted)}
-.dr-item.done{opacity:.5}
 .dr-item.on{outline:2px solid var(--ink);outline-offset:-2px}   /* 上下鍵選到的那一筆 */
-.dr-item.done.on{opacity:1}
 @media (hover:hover){.dr-item:hover{transform:scale(1.025)}}
 :is(.dr-item,.trm-t) mark{background:var(--acc);color:var(--acc-ink);border-radius:3px;padding:0 1px}
 .dr-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--st-ok)}
@@ -310,7 +308,7 @@ button.add-row:hover{color:var(--ink);transform:none;box-shadow:none}
 .who-r{display:flex;flex-wrap:wrap;gap:8px;min-height:36px;margin:0 0 16px}
 .who-r[hidden]{display:none}
 .who-b{flex:none;gap:7px;height:36px;min-height:36px;padding:1px 14px 0;border:0;background:var(--blk);box-shadow:var(--blk-sh);font-size:14px;line-height:1;transition:transform .24s var(--mo-spring),background-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out)}
-.who-b b{max-width:9em;font-weight:500;line-height:1.4;overflow:hidden;text-overflow:ellipsis}
+.who-b b{padding-top:2px;max-width:9em;font-weight:500;line-height:1.4;overflow:hidden;text-overflow:ellipsis}
 .who-b .num{font-size:12.5px;color:var(--muted);transition:color var(--mo-base) var(--mo-out)}
 .who-b[aria-pressed="true"]{background:var(--ink);color:var(--blk)}
 .who-b[aria-pressed="true"] .num{color:inherit;opacity:.7}
@@ -382,6 +380,7 @@ input.lc-title:focus{outline:none}
 .lc-act{flex:none;height:30px;min-height:30px;padding:0 14px;border:0;font-size:13px;line-height:1;transition:background-color var(--mo-fast) var(--mo-out),color var(--mo-fast) var(--mo-out)}
 .lc-act.del{box-shadow:inset 0 0 0 1.5px var(--hair);color:var(--late)}
 .lc-act.del:hover{background:var(--late);box-shadow:none;color:var(--lite)}
+@media (pointer:coarse){.lc :is(.lc-cnt,.lc-tri,.lc-rep,.lc-act,.fav-btn){position:relative}.lc :is(.lc-tri,.lc-rep,.lc-act)::after{content:"";position:absolute;inset:-5px}.lc .lc-act.del::after{left:-2px}.lc .lc-cnt::after{content:"";position:absolute;inset:-9px -4px}.lc .fav-btn::after{content:"";position:absolute;inset:-2px}}   /* 觸控：看起來一樣大，按得到的範圍補到 40px */
 /* 收藏鈕＝書籤圖示（會長在別的部門看板；follow.js 的 favBtnHTML）：即時回報詳情的上下張列右側、議題卡片標題列；
    圓鈕 38px、圖示 22px、文字色外框（比一般次要鈕明顯）；收藏後整個填滿成實心 */
 .fav-btn{flex:none;display:inline-grid;place-items:center;width:38px;height:38px;min-height:38px;padding:0;border:0;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--ink);background:transparent;transition:background-color .2s,color .2s,scale .3s var(--mo-spring)}
@@ -478,7 +477,7 @@ button.tmc{display:inline-flex;align-items:center;height:26px;min-height:26px;pa
 button.tmc.late{color:var(--late)}
 /* 超連結：檢視是膠囊（.lnks；名稱太長時膠囊跟著變高、字留在膠囊裡，不再超出固定 32px 高，2026-12-21）；編輯中一組兩欄（按鈕名稱、網址）＋刪除 */
 .lnks{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-a.lnk{display:inline-flex;align-items:center;max-width:100%;min-height:32px;padding:6px 14px;overflow-wrap:anywhere;border-radius:999px;background:color-mix(in srgb,var(--acc2) 14%,var(--blk));color:var(--acc2);font-size:13px;line-height:1.3;text-decoration:none;transition:transform .24s var(--mo-spring)}
+a.lnk{display:inline-flex;align-items:center;max-width:100%;min-height:32px;padding:7.4px 14px 4.6px;overflow-wrap:anywhere;border-radius:999px;background:color-mix(in srgb,var(--acc2) 14%,var(--blk));color:color-mix(in srgb,var(--acc2) 35%,var(--ink));font-size:13px;line-height:1.3;text-decoration:none;transition:transform .24s var(--mo-spring)}
 @media (hover:hover){a.lnk:hover{transform:scale(1.05)}}
 .lk{display:flex;align-items:center;gap:8px;min-height:40px}
 .lk input{flex:1;min-width:0;height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--bg)}
@@ -516,8 +515,8 @@ a.lnk{display:inline-flex;align-items:center;max-width:100%;min-height:32px;padd
 .te-nm:placeholder-shown{border-bottom:1.5px dashed var(--acc2)}
 .te-nm:focus{outline:none;border-bottom-color:var(--ink)}
 .te-rw{display:flex;flex-wrap:wrap;gap:8px}
-.te-pl{position:relative;display:inline-flex;align-items:center;height:36px;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:color-mix(in srgb,var(--acc2) 15%,var(--blk));color:var(--acc2);font-size:14px;line-height:1}
-button.te-pl.dsh{background:transparent;border:1.5px dashed var(--acc2);color:color-mix(in srgb,var(--acc2) 60%,transparent)}
+.te-pl{position:relative;display:inline-flex;align-items:center;height:36px;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:color-mix(in srgb,var(--acc2) 15%,var(--blk));color:color-mix(in srgb,var(--acc2) 35%,var(--ink));font-size:14px;line-height:1}
+button.te-pl.dsh{background:transparent;border:1.5px dashed var(--acc2);color:var(--muted)}
 button.te-pl.plus{min-width:70px;justify-content:center;font-size:18px}
 .sg{position:relative;min-height:0;padding:3px 4px;border:0;border-radius:7px;color:inherit;font-size:14px;line-height:1;touch-action:none;transition:background-color var(--mo-fast) var(--mo-out),color var(--mo-fast) var(--mo-out)}
 .sg::before{content:"";position:absolute;inset:-8px -3px}   /* 手指按的範圍上下補到整顆膠囊（36px）：按在數字上下一點點也算按到這一段（一起 touch-action:none），不會變成滑頁面 */
@@ -543,7 +542,7 @@ html.ev-drag-on,html.ev-drag-on *{-webkit-user-select:none;user-select:none;curs
 .lz{position:fixed;top:0;z-index:32;display:grid;width:min(200px,38vw);aspect-ratio:1;color:var(--lite);pointer-events:none;opacity:0;transition:opacity var(--mo-base) var(--mo-out),transform var(--mo-base) var(--mo-spring)}
 .lz.show{opacity:calc(.14 + var(--k,0)*.86)}
 .lz.del{left:0;place-items:start;padding:26px 0 0 26px;border-radius:0 0 100% 0;background:var(--late);transform-origin:0 0}
-.lz.ok{right:0;place-items:start end;padding:26px 26px 0 0;border-radius:0 0 0 100%;background:var(--ok);transform-origin:100% 0}
+.lz.ok{right:0;place-items:start end;padding:26px 26px 0 0;border-radius:0 0 0 100%;background:var(--ok);color:var(--ok-ink);transform-origin:100% 0}
 .lz.hot{transform:scale(1.2)}
 .lz .ico{width:30px;height:30px;stroke-width:2.2}
 .fete{position:fixed;inset:0;z-index:48;overflow:hidden;pointer-events:none}
@@ -864,7 +863,7 @@ a.doc-pill:active{scale:.96}
 .at-prog i.lv{background:none;box-shadow:inset 0 0 0 1.5px var(--ink)}
 .at-prog i.ab{background:var(--late)}
 .at-prog i.no{background:var(--blk2)}
-.at-prog i[style*="flex-grow: 0"]{margin-left:-3px}   /* 數量 0 的那一段不佔間隔 */
+.at-prog i:is([style*="flex-grow:0"],[style*="flex-grow: 0"]){margin-left:-3px}   /* 數量 0 的那一段不佔間隔（HTML 裡寫的沒有空格、JS 改過之後瀏覽器會補一格，兩種都要認） */
 .at-hint{grid-column:1/-1;margin:0;font-size:12px;color:var(--muted)}
 .at-foot{display:grid;gap:8px;margin-top:18px}
 .at-foot:empty{display:none}
@@ -922,6 +921,7 @@ a.doc-pill:active{scale:.96}
 .range input{width:auto}
 .gantt{overflow-x:auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-color:var(--hair)}
 .g-row{display:grid;grid-template-columns:170px 1fr;transition:background-color .2s,opacity .2s}   /* 不畫格線（每一列的時程條本身就分得出每一列） */
+.gantt .empty{position:sticky;left:0;width:max-content}
 .g-name{position:sticky;left:0;padding:calc(8px + var(--g-pt,0px)) 10px var(--g-pb,8px) 0;font-size:13.5px;font-weight:500;line-height:1.35;display:flex;flex-direction:column;justify-content:center;z-index:6;background:var(--surface)}
 .g-name a{color:var(--ink);text-decoration:none;overflow-wrap:anywhere}   /* 很長、沒有空格的名稱（英數、網址）在名稱欄裡折行，不跨到右邊的時程條上 */
 /* 名稱跟時程條上下置中：條不在列的正中（上方要留註記標籤的位置），layoutTrack 量好條的中線，把名稱的上內距加大（--g-pt）補上，下內距 --g-pb 歸零；表頭「議題」（.g-nh）跟月份標籤同一條中線 */
@@ -1110,7 +1110,6 @@ a.link:active{transform:scale(.96)}
 @keyframes flash2{0%,100%{box-shadow:0 0 0 0 transparent}45%{box-shadow:0 0 0 2px var(--flash,var(--ink))}}
 
 /* ===== 進度條上的註記 ===== */
-.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 .marker .lbl{z-index:3;position:absolute;left:0;transform:translateX(-50%);font-size:12px;white-space:nowrap;background:var(--blk2);border:1px solid transparent;max-width:160px;overflow:hidden;text-overflow:ellipsis;line-height:1;border-radius:999px;padding:calc((22px - 2px - 1cap)/2) 8px;text-box:trim-both cap alphabetic;transition:transform .18s var(--ease),box-shadow .18s,border-color .18s,padding .2s}
 .marker .stem{z-index:1;position:absolute;left:-.5px;width:1px;background:var(--mc);opacity:.55}
 /* 註記：時程條「上方」一根細長條（2026-11-05 改長條；2026-11-06 使用者嫌疊在刻度上又半透明粗糙，改成立在刻度上方、不重疊、實色）：
@@ -1828,7 +1827,7 @@ body:has(#wkBar:not([hidden])) .toast{--up:72px}   /* 底部有每週報告那�
    柔光主題的陰影（ui-10 C）：三個捲動容器（清單 .set-scroll、右側面板 .set-pane、手機子頁 .set-sub-body）左右各多留 --set-sx 的內距、再用同樣的負邊距抵掉，
    色塊的位置、寬度不變，陰影畫在內距裡、不被 overflow 切成直線；--set-sx＝陰影外擴距離（theme.css 的 --sh-pad，只有柔光有值）但不超過設定層自己的左右留白（捲動容器不會伸出螢幕）。
    清單最上面一列的上緣也留 --sh-pad（.set-inner）。其他主題 --sh-pad＝0，三個容器跟原本一樣。標題列圓鈕的陰影不被設定層蓋掉：見「部門標題列」段 body.set-open .dhead */
-.set-ov{--set-sx:min(var(--sh-pad),clamp(14px,3vw,40px));position:fixed;inset:var(--set-top,0px) 0 0;z-index:38;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:10px;padding:0 max(clamp(14px,3vw,40px),var(--sa-right)) 0 calc(var(--rail-in) + max(clamp(14px,3vw,40px),var(--sa-left)))}
+.set-ov{--set-sx:min(var(--sh-pad),clamp(14px,3vw,40px));position:fixed;inset:var(--set-top,0px) 0 0;z-index:38;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:10px;padding:0 calc(max(0px,50% - 750px) + max(clamp(14px,3vw,40px),var(--sa-right))) 0 calc(max(0px,50% - 750px) + var(--rail-in) + max(clamp(14px,3vw,40px),var(--sa-left)))}
 .set-ov[hidden]{display:none}
 body.set-open #pageMain{overflow:hidden}
 /* 清單（.set-scroll）與右側面板（.set-pane）：平常清單佔滿、內容置中；
@@ -2001,7 +2000,7 @@ body.set-open #pageMain{overflow:hidden}
 .ob-ck{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--ok);color:var(--ok-ink);font-size:13px;font-style:normal}
 /* 登入還是註冊：兩張大卡 */
 .ob-two{display:grid;gap:10px}
-.ob-card{display:grid;justify-items:start;gap:4px;min-height:0;padding:22px 24px 20px;border:0;border-radius:var(--r-xl);background:var(--blk);box-shadow:0 10px 24px var(--wal-sh);text-align:left}
+.ob-card{display:grid;justify-items:start;justify-content:start;gap:4px;min-height:0;padding:22px 24px 20px;border:0;border-radius:var(--r-xl);background:var(--blk);box-shadow:0 10px 24px var(--wal-sh);text-align:left}
 .ob-card b{font-size:22px;font-weight:700;letter-spacing:.1em}
 .ob-card small{color:var(--muted);font-size:14px}
 .ob-card:first-child{background:var(--pri);color:var(--pri-ink)}
@@ -2953,7 +2952,6 @@ body.ag-open{overflow:hidden}
 .card.open>*:nth-child(4){animation-delay:.06s}
 .card.open>*:nth-child(5){animation-delay:.09s}
 .card.open>*:nth-child(6){animation-delay:.12s}
-.card.open>*:not(.card-top){animation:none}
 .card.opening>*:not(.card-top){animation:dropIn .6s var(--ease) both}
 .card.opening>*:nth-child(2){animation-delay:0.07s}
 .card.opening>*:nth-child(3){animation-delay:0.14s}
@@ -3247,7 +3245,6 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
   .ag-left{order:1}.ag-center{order:2;overflow:visible;padding:0}.ag-right{order:3;padding-top:0}
   .ag-tools{overflow:visible;padding:10px 12px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--hair);-webkit-mask-image:none;mask-image:none}
   .ag-dp,.ag-pres{min-height:40px}   /* 手指點的高度 */
-  .ag-lk{padding-block:10px}
   .ag-tx{min-height:260px}
   .ag-tg{display:flex;min-height:28px}
   .ag-tools:not(.is-open) .ag-tb{grid-template-rows:0fr}
@@ -3282,6 +3279,7 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 .ag-st{margin:0;font-size:12.5px}
 .ag-ds:not([hidden]),.ag-lks{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
 .ag-lk{min-height:0;padding:4px 0;border:0;background:none;color:var(--ink);font-size:inherit;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
+@media (max-width:999px){.ag-lk{padding-block:10px}}   /* 手指點的高度 */
 /* 列印（存成 PDF，meeting.js 的 agPrint）：只印白紙，A4；左右工具、頁首按鈕都不印。封面一頁、目錄一頁、內文接著排；選到那一段的標示與「加上…」的提示字不印，沒交的紅字照印。
    紙張邊界上 64pt、左右 42pt、下 56pt（2026-12-07 第六版），跟螢幕上的紙一樣。頁首、頁碼、標誌放在邊界框裡，每一頁都有：
    內容有會議名稱、日期，所以 @page 的邊界框由 meeting.js 的 agPageCss 產生（<style id="agPageCss">），這裡只放紙張大小與邊界。紙張與 html／body 的列印設定跟「工作報告」段共用 */

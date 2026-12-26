@@ -19,7 +19,9 @@ const fsDelOk=()=>!fsMode()||fsAdmin();
 const fsProj=()=>fsMode()&&!!storeFsBase&&CFG.deptId==="events"&&!!(typeof acct!=="undefined"&&acct.user&&acct.proj)&&!fsWriter();
 const storeLocked=()=>storeSource()!=="github"&&!fsWriter()&&!fsProj();
 const boardLocked=()=>!!state.locked||storeLocked()||(typeof projCur!=="undefined"&&!!(projCur()||{}).doneAt)||(fsProj()&&typeof curSec!=="undefined"&&curSec!=="progress");   /* 看板唯讀：定型版（state.locked）、凍結、或 firestore 模式沒有編輯權限（專案權限只有「專案」分頁能改）、或是已結案專案的專案頁（render.js 的 projCur） */
-const STORE_NOTE={frozen:"這個部門正在搬到新資料庫，暫停編輯。",firestore:"這個部門已搬到新資料庫，目前只能檢視。"};
+const STORE_NOTE={frozen:"這個部門正在搬到新資料庫，暫停編輯。",firestore:"你沒有這個部門的編輯權限，只能檢視。"};
+/* 唯讀的原因：還沒讀到資料或角色時不能說「沒有權限」（有權限的人剛好網路慢也會走到這裡） */
+const storeNote=()=>storeSource()!=="firestore"?STORE_NOTE[storeSource()]:!storeFsBase?"還沒讀到最新內容，請重新整理再試。":acctOn()&&!(acct.ready&&acctSeen)?"還沒讀到你的權限，目前只能檢視。":STORE_NOTE.firestore;
 /* Firestore 模式：第一次用到才載入橋接模組（type=module，SDK 從 gstatic 載入）；回傳 {data（schemaVersion 13 格式）, src, orig}（store-firestore.js）。
    載不到（斷線）丟 unavailable，而且只記住載好的：失敗就忘掉，網路回來再用到時重新載。有的瀏覽器會記住同一個網址載過、失敗，不再連線，所以重載時網址後面加 ?r=次數 */
 let storeFsMod=null;
@@ -75,7 +77,7 @@ const storeDeptIssues=(id,o)=>storeFsGet().then(fs=>fs.issuesOf(CFG.firebase,id,
 /* 讀取新資料庫失敗時把原始錯誤記到 console（2026-11-20：開發專案缺索引時畫面只寫「讀取失敗」、查不到原因）。畫面照舊只顯示簡短原因：
    原始訊息可能含專案網址與建索引的連結，不放上畫面。沒登入或沒權限（permission-denied）是預期中會發生的，用 warn */
 const fsReadErr=(where,e)=>{(e&&e.code==="permission-denied"?console.warn:console.error)(`Firestore 讀取失敗（${where}）`,e)};
-const STORE_XERR=e=>e&&e.code==="permission-denied"?"這個部門已搬到新資料庫，登入後才看得到":"讀不到這個部門的資料";
+const STORE_XERR=e=>e&&e.code==="permission-denied"?"登入後才看得到":"讀不到這個部門的資料";
 /* 02D：稽核紀錄屬於哪個部門（編輯紀錄、各部門編輯量用）：部門設定的修改＝那個部門；卡片刪除、議題／週報／標籤的刪除（D-d）＝被刪文件的部門；其他（角色、邀請、遷移）不算 */
 const fsAuditDept=a=>a.col==="deptSettings"&&a.action==="update"?a.docId
   :(a.col==="cards"&&a.action==="purge")||(["issues","weeks","labels"].includes(a.col)&&a.action==="delete")?(a.before||{}).deptId||"":"";
@@ -159,7 +161,7 @@ function fsMovedApply(s,m){
 }
 async function fsPersistRun(msg,o={}){
   fsLastErr="";fsFail=null;
-  if(!storeFsBase){if(!o.quiet)toast(STORE_NOTE.firestore);fsLastErr="只能檢視";fsFail={m:STORE_NOTE.firestore};return false}
+  if(!storeFsBase){const m=storeNote();if(!o.quiet)toast(m);fsLastErr="只能檢視";fsFail={m};return false}
   const opt={admin:fsAdmin(),super:fsRole()==="super"},sentJ=JSON.stringify(state),sent=JSON.parse(sentJ);
   let err=null,W=null,draft=null,wrote=new Set();
   try{

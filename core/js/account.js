@@ -51,7 +51,7 @@ function acctChanged(){
   if(w!==acctCanW){acctCanW=w;if(fsMode()&&typeof render==="function")render();}
 }
 /* 登入狀態與第一次的角色都讀到了（boot.js 等它再決定要不要提示唯讀） */
-let acctKnownOk;const acctKnown=new Promise(r=>acctKnownOk=r);
+let acctKnownOk,acctSeen=false;const acctKnown=new Promise(r=>acctKnownOk=r);acctKnown.then(()=>{acctSeen=true});
 /* 開頁時的名稱用這台裝置上存的（半天內；人數 × 1 次讀取，是一次進部門的大半）。要顯示的人有名字不在裡面（剛加入的人）就重讀一次，十分鐘內不再重讀：
    卡片上的專員（名稱讀到時、storeFsUse）、專員名單與編輯紀錄（team.js，帶 ids） */
 const NAMES_MS=12*3600e3;let namesAt=0;   /* namesAt：上次重讀的時間 */
@@ -652,7 +652,7 @@ function auditWhat(l){
     return {act:{invite:"QR 加入",request:"核准申請",manual:"手動調整",revoke:"撤權",bootstrap:"建立總管理員"}[l.action]||l.action,obj:nameOf(l.docId),diff:ch.join("、")};
   }
   if(l.col==="cards"&&l.action==="purge")return {act:"刪除卡片",obj:`${(l.before||{}).title||""}`,diff:deptNameOf((l.before||{}).deptId||"")};
-  if(l.action==="delete"&&{issues:1,weeks:1,labels:1}[l.col])return {act:{issues:"刪除議題",weeks:"刪除週報",labels:"刪除標籤"}[l.col],obj:`${(l.before||{}).title||""}`,diff:deptNameOf((l.before||{}).deptId||"")};   /* 02D D-d */
+  if(l.action==="delete"&&{issues:1,weeks:1,labels:1}[l.col])return {act:{issues:"刪除議題",weeks:"刪除每週報告",labels:"刪除標籤"}[l.col],obj:`${(l.before||{}).title||""}`,diff:deptNameOf((l.before||{}).deptId||"")};   /* 02D D-d */
   if(l.col==="invitations")return {act:l.action==="create"&&l.ref?"重新產生 QR":l.action==="revoke"&&l.ref?"撤銷 QR（重新產生）":{create:"建立 QR",redeem:"QR 加入",revoke:"撤銷 QR"}[l.action]||l.action,obj:`QR #${l.docId.slice(0,6)}`,diff:""};
   if(l.col==="grants")return {act:{open:"開放秘書處會議編輯",close:"關閉秘書處會議編輯",import:"匯入會議授權"}[l.action]||l.action,obj:"會議授權",diff:""};   /* 2026-11-20：會長室的開關（store-write.js 的 setMeetGrant） */
   if(l.col==="roleRequests")return {act:{request:"送出申請",approve:"核准申請",reject:"拒絕申請",cancel:"撤回申請"}[l.action]||l.action,obj:`申請 #${l.docId.slice(0,6)}`,diff:""};
