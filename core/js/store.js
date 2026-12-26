@@ -102,7 +102,7 @@ const FS_PART={conflict:"部分修改已寫入；有的資料剛被別人改過�
    離開這一頁（回主頁、換部門）時還沒寫完：pagefx.js 的 leave 等 fsIdle() 再走；直接關分頁由 events.js 的 beforeunload 提醒。
    o.quiet（03 原位編輯器）：成功、失敗都不跳提示與對話框，失敗原因放在 fsLastErr（畫面在卡片上顯示儲存回饋） */
 let fsRun=null,fsNext=null,fsNextArg=null;
-const fsIdle=()=>fsNext||fsRun||(typeof termBusy==="function"?termBusy():null);   /* 還在寫（或排隊中；學期資料勾的保留也算，termdata.js）＝等它的 Promise；都寫完＝null */
+const fsIdle=()=>fsNext||fsRun||(typeof termBusy==="function"?termBusy():null)||(typeof agIdle==="function"?agIdle():null);   /* 還在寫（或排隊中；學期資料勾的保留、會議資料的自動存也算，termdata.js、meeting.js）＝等它的 Promise；都寫完＝null */
 const FS_LISTS=["events","issues","weeks","labels"];
 const fsRemoves=()=>!!storeFsBase&&FS_LISTS.some(k=>{const now=new Set((state[k]||[]).map(x=>x.id));return (storeFsBase.state[k]||[]).some(x=>!now.has(x.id))});
 function fsQueue(msg,o){

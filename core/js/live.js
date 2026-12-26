@@ -287,7 +287,14 @@ async function lcBack(){const cur=lcCur();if(!cur){lcGone();return}
 }
 /* 編輯中先存檔並離開編輯：回傳 true＝已經不在編輯（存檔可能還在進行，結果顯示在卡片上）；名稱空白等不合格＝false、留在編輯 */
 async function lvEndEdit(){
-  if(!editing)return true;if(!kp)return false;
+  if(!editing)return true;
+  if(!kp){   /* 完成的卡片（逐欄編輯，沒有 kp）：沒改就直接離開；改過就先存，等它寫完（沒存成時 save.js 的 fsSave 會回到編輯，卡片不能先關掉） */
+    if(!fldCommitOpen())return false;
+    if(!dirty){cancelEdit();return true}
+    await saveFlow();if(editing)return false;
+    await busyRun(()=>fsIdle()||0,"儲存中…");await new Promise(r=>setTimeout(r));
+    return !editing;
+  }
   const p=kpCommit();
   for(;;){if(!editing)return true;const r=await Promise.race([p.then(v=>({v})),new Promise(res=>setTimeout(res,30))]);if(r&&"v" in r)return !editing}
 }
@@ -380,8 +387,7 @@ function kpSeed(kind){
 /* 新增一個時間行：今天、現在的時刻（分鐘取 5 的倍數）；回傳時間標記 */
 function lvAddTime(ev){
   if(ev.blocks.length>=StoreMap.BLK_MAX){kpSay("bad",`最多 ${StoreMap.BLK_MAX} 行`);return null}
-  const d=new Date(),m=Math.round(d.getMinutes()/5)*5,h=(d.getHours()+(m===60?1:0))%24;
-  const t={id:uid("t"),label:"",start:`${today()}T${pad(h)}:${pad(m%60)}`,end:"",place:"",toIssue:false};
+  const t={id:uid("t"),label:"",start:`${today()}T${nowHM()}`,end:"",place:"",toIssue:false};
   ev.times.push(t);ev.blocks.push({id:uid("b"),text:"",check:false,timeId:t.id});kpSync(ev);return t;
 }
 function kpSay(st,msg){if(st==="bad")Sfx.play("no");kpSt={id:kp&&kp.id,st,msg};const s=document.querySelector(".lc-ed .kp-st");if(s){s.dataset.st=st;s.textContent=msg}}
@@ -444,8 +450,8 @@ function lvEdClick(t,ev){
   const tm=t.closest("[data-kptm]");if(tm){lvPane="time";lvSeg=tm.dataset.kptm?{tid:tm.dataset.kptm,k:"d",buf:""}:null;render();document.querySelector(".lc-ed .sg.on")?.focus({preventScroll:true});lvBodyIn();return true}
   if(t.closest("[data-kplkdel]")){const lk=t.closest(".kp-lk");ev.links=ev.links.filter(x=>x.id!==lk.dataset.lk);render();return true}
   const sg=t.closest("[data-sg]");if(sg){lvSeg={tid:sg.dataset.tid,k:sg.dataset.sg,buf:""};document.querySelectorAll(".lc-ed .sg.on").forEach(x=>x.classList.remove("on"));sg.classList.add("on");sg.focus({preventScroll:true});tePick(sg);return true}
-  const set=t.closest("[data-teset]");if(set){const tt=ev.times.find(x=>x.id===set.dataset.tid);if(!tt)return true;const o=teSplit(tt),k=set.dataset.teset,d=new Date();
-    if(k==="s"){const m=Math.round(d.getMinutes()/5)*5;o.h=`${pad((d.getHours()+(m===60?1:0))%24)}:${pad(m%60)}`;lvSeg={tid:tt.id,k:"h",buf:""}}
+  const set=t.closest("[data-teset]");if(set){const tt=ev.times.find(x=>x.id===set.dataset.tid);if(!tt)return true;const o=teSplit(tt),k=set.dataset.teset;
+    if(k==="s"){o.h=nowHM();lvSeg={tid:tt.id,k:"h",buf:""}}
     else if(k==="e"){const h=Math.min(23,+(o.h||"00").slice(0,2)+1);o.eh=pad(h)+":"+(o.h||"00:00").slice(3);if(!o.ed&&o.eh<=o.h)o.eh=o.h<"23:55"?"23:55":"";lvSeg={tid:tt.id,k:"eh",buf:""}}   /* 開始在 23 點多：同一天加一小時會超過，先給 23:55（不然按了沒反應） */
     else{o.ed=addDays(o.d,1);lvSeg={tid:tt.id,k:"ed",buf:""}}
     teJoin(tt,o);kpSync(ev);render();document.querySelector(".lc-ed .sg.on")?.focus({preventScroll:true});return true}
