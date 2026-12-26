@@ -29,12 +29,12 @@ const vis=p=>p.evaluate(()=>[...document.querySelectorAll('.layout>.sgroup')].ma
 // ---------- 桌面 ----------
 {const {p,ctx}=await mk();
  await p.evaluate(()=>localStorage.setItem('workboard:ghtoken','TOK_A_123'));
- const tabs=await p.$$eval('#tabbar .tab',x=>x.map(b=>b.dataset.tab+(b.classList.contains('on')?'*':'')));log('D tabs:',tabs);A(tabs.join()==='live*,progress,done','tabs');
+ const tabs=await p.$$eval('#tabbar .tab',x=>x.map(b=>b.dataset.tab+(b.classList.contains('on')?'*':'')));log('D tabs:',tabs);A(tabs.join()==='live*,progress,cal','tabs');
  log('D header:',await p.$$eval('.dhead .dh-btn:not([hidden])',x=>x.map(b=>(b.id||b.className)+'@'+Math.round(b.getBoundingClientRect().top))));   /* ui-07：舊頁首 .hero-rule .actions 已拿掉（原本印出空陣列），改印標題列的圓鈕 */
  const lv=await vis(p);log('D layout live:',lv);A(/^live\*:\d+x/.test(lv),'live first');await p.screenshot({path:'v2_d_live.png'});
  await p.click('#tabbar [data-tab=progress]');await p.waitForTimeout(250);await p.screenshot({path:'v2_d_mid.png'});await p.waitForTimeout(700);
  const lp=await vis(p);log('D layout progress:',lp);A(/progress\*:/.test(lp),'progress selected');await p.screenshot({path:'v2_d_prog.png'});
- await p.click('#tabbar [data-tab=done]');await p.waitForTimeout(1000);const ld=await vis(p);log('D layout done:',ld);A(/done\*:/.test(ld),'done selected');await p.screenshot({path:'v2_d_done.png'});
+ await p.click('#tabbar [data-tab=cal]');await p.waitForTimeout(1000);const ld=await vis(p);log('D layout cal:',ld);A(/cal\*:/.test(ld),'cal selected');await p.screenshot({path:'v2_d_cal.png'});
  log('D gutter:',await p.evaluate(()=>getComputedStyle($('#pageMain')).scrollbarGutter));
  // 動畫：不自動全螢幕、工具列留在 body
  // 設定頁（未登入）
@@ -61,7 +61,7 @@ const vis=p=>p.evaluate(()=>[...document.querySelectorAll('.layout>.sgroup')].ma
  A(ed.editing&&ed.cardEdit==='e:'+eid,'card edit started');A(!d1.ev&&!d1.inner,'editing live card has no delete button (ui-05: drag to the corner)');
  await p.screenshot({path:'v2_d_edit.png'});
  /* ui-05 審查 P1-1：以前這裡按卡片上的「刪除」確認「先問、膠囊不會被切換開合」；ui-05 起即時回報卡沒有刪除鈕（拖到左上角刪除，先確認、有時間標記再確認一次，在 ui5.js 第 8 項），這條斷言拿掉 */
- await p.click('#evH');await p.waitForTimeout(900);   /* 03：即時回報卡沒有「取消」，點卡片外面＝收合（沒改就不存） */
+ await p.click('#evH',{position:{x:20,y:12}});await p.waitForTimeout(900);   /* 03：即時回報卡沒有「取消」，點卡片外面＝收合（沒改就不存） */
  const ac=await p.evaluate(i=>({editing,cardEdit,still:!!state.events.find(e=>e.id===i)}),eid);log('D after click outside:',ac);A(!ac.editing&&!ac.cardEdit&&ac.still,'click outside ends editing, event kept');
  log('D errs:',p.errs);A(!p.errs.length,'desktop errors');
  // 重新整理：第一個身分建立時預設記住這台裝置 → 重新整理後自動登入（boot.js 的 remBoot）
@@ -95,16 +95,16 @@ remote=JSON.parse(fs.readFileSync('data_test.json','utf8'));sha='m0';
  const mh=await p.evaluate(()=>({editBtn:!!$('#editBtn'),inHead:!!document.querySelector('.dhead #notiBtn'),noti:(r=>[Math.round(r.width),Math.round(r.height)])($('#notiBtn').getBoundingClientRect())}));log('M header:',mh);A(!mh.editBtn&&mh.inHead&&mh.noti[0]===52&&mh.noti[1]===52,'mobile header: no edit, 52px bell in title bar');   /* 2026-11-06 頁首按鈕列拿掉；ui-04 起通知鈕在標題列（52px） */
  await p.screenshot({path:'v2_m_live.png'});
  await p.tap('#tabbar [data-tab=progress]');await p.waitForTimeout(800);const mp=await vis(p);log('M progress:',mp);A(/progress\*:\d+x/.test(mp)&&/live:hidden/.test(mp),'mobile shows one section');await p.screenshot({path:'v2_m_prog.png'});
- // 觸控拖曳：從「進度」拖到「完成紀錄」
+ // 觸控拖曳：從「進度」拖到「行事曆」
  const cdp=await ctx.newCDPSession(p);
  const pt=async k=>p.$eval(`#tabbar .tab[data-tab=${k}] .tab-ind`,e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}});
- const a=await pt('progress'),z=await pt('done');
+ const a=await pt('progress'),z=await pt('cal');
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:a.x,y:a.y}]});
  for(let i=1;i<=12;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:a.x+(z.x-a.x)*i/12,y:a.y}]});await p.waitForTimeout(16)}
  const midDrag=await p.evaluate(()=>({dragging:$('#tabbar').classList.contains('dragging'),lens:Math.round(lens.x)}));
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(1000);
- const md=await p.evaluate(()=>({cur:curSec,dragging:$('#tabbar').classList.contains('dragging')}));log('M touch drag:',midDrag,'→',md,await vis(p));A(midDrag.dragging&&md.cur==='done'&&!md.dragging,'touch drag to done');
- await p.screenshot({path:'v2_m_done.png'});
+ const md=await p.evaluate(()=>({cur:curSec,dragging:$('#tabbar').classList.contains('dragging')}));log('M touch drag:',midDrag,'→',md,await vis(p));A(midDrag.dragging&&md.cur==='cal'&&!md.dragging,'touch drag to cal');
+ await p.screenshot({path:'v2_m_cal.png'});
  // icon：按一下只跑一次（頁首「編輯」已拿掉，改用通知鈕）
  await p.tap('#tabbar [data-tab=live]');await p.waitForTimeout(800);
  await p.dispatchEvent('#notiBtn','pointerdown',{pointerType:'touch',isPrimary:true});await p.waitForTimeout(60);

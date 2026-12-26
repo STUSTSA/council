@@ -1,9 +1,9 @@
 /* ui3：新介面第 3 步（畫面更新機制：同畫面原位更新、換畫面保留標題列）。github 模式（data_test.json），固定 8300 埠（run-tests.sh 換埠時會一起換）。
    驗證方式照 docs/DESIGN-next.md 第五節「畫面更新」：
    1. 即時回報卡片原位編輯中打字，同時重畫（render、別張卡片的資料更新）：activeElement 是同一個節點、selectionStart 不變、值不變
-   2. 捲動到中間後重畫（即時回報、完成紀錄）：scrollTop 不變
+   2. 捲動到中間後重畫（即時回報、進度）：scrollTop 不變
    3. 重畫後沒變的膠囊是同一個 DOM 節點（重畫前掛 JS 屬性），沒有加上進場的 class、沒有新的 Web Animation（document.getAnimations() 前後比對）
-   4. 換分頁（即時回報→進度→完成紀錄→設定→通知→回來）：頁首是同一個節點、頁首不參加進場動畫；設定、通知的標題列沿用時也不參加
+   4. 換分頁（即時回報→進度→設定→通知→行事曆→回來）：頁首是同一個節點、頁首不參加進場動畫；設定、通知的標題列沿用時也不參加
    5. 進場動畫（Element.animate 從透明開始的那些）的目標裡沒有 SVG 或圖示零件
    6. 編輯中按卡片上的按鈕（+ 一行、核取框）：按下那一下輸入欄不失焦，放開後照規則把游標移到新的一行／那一行
    7. 正在播的圖示動作不會被重畫打斷（同一個 Animation、時間接著走）
@@ -31,13 +31,13 @@ const HOOK=()=>{window.__an=[];const o=Element.prototype.animate;Element.prototy
   const id=live[0];
 
   /* 3. 沒變的膠囊是同一個節點、沒有新的動畫 */
-  {const r=await p.evaluate(()=>{document.querySelectorAll('#events .cp,#events .cp b,#events .live-dot,#doneList .cp,#gantt .g-row').forEach(el=>el.__m=1);
+  {const r=await p.evaluate(()=>{document.querySelectorAll('#events .cp,#events .cp b,#events .live-dot,#wkPane .wr-l,#gantt .g-row').forEach(el=>el.__m=1);
       const before=new Set(document.getAnimations()),cls=[...document.querySelectorAll('#events .cp')].map(e=>e.className).join('|');window.__an=[];
       render();
-      const same=[...document.querySelectorAll('#events .cp,#events .cp b,#events .live-dot,#doneList .cp,#gantt .g-row')].every(el=>el.__m===1);
+      const same=[...document.querySelectorAll('#events .cp,#events .cp b,#events .live-dot,#wkPane .wr-l,#gantt .g-row')].every(el=>el.__m===1);
       const fresh=document.getAnimations().filter(a=>!before.has(a));
       return {same,n:document.querySelectorAll('#events .cp').length,fresh:fresh.length,an:window.__an.length,cls:cls===[...document.querySelectorAll('#events .cp')].map(e=>e.className).join('|')}});
-    ok(r.same&&r.n>0,`重畫後膠囊、燈號、完成紀錄、甘特圖列都是同一個節點（${r.n} 顆膠囊）`);
+    ok(r.same&&r.n>0,`重畫後膠囊、燈號、每週報告、甘特圖列都是同一個節點（${r.n} 顆膠囊）`);
     ok(r.fresh===0&&r.an===0,`重畫後沒有新的動畫（getAnimations 多 ${r.fresh}、animate() ${r.an} 次）`);
     ok(r.cls,'重畫後膠囊的 class 沒變（沒有加上進場的 class）');}
   /* 別張卡片的資料變了：只有那一張變，其他同一個節點、沒有新的動畫 */
@@ -82,7 +82,7 @@ const HOOK=()=>{window.__an=[];const o=Element.prototype.animate;Element.prototy
     ok(mid2,'編輯中按下核取框的那一下：輸入欄沒有失焦');
     ok(aft2.kp===ck&&aft2.on===true,`放開後：勾起來、游標到那一行（照原本的規則；${aft2.kp===ck}、${aft2.on}）`);}
   /* 8. FLIP：同一頁重畫時位置變了的滑過去（同一個節點）、新的浮現、不見的留分身 */
-  await p.click('#evH');await p.waitForTimeout(2600);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});await p.waitForTimeout(400);
+  await p.click('#evH',{position:{x:20,y:12}});await p.waitForTimeout(2600);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});await p.waitForTimeout(400);
   {const r=await p.evaluate(()=>{const evs=()=>[...document.querySelectorAll('#events .cp')];evs().forEach(el=>el.__m=1);
       const ids=evs().map(e=>e.dataset.ev),a=state.events.findIndex(e=>e.id===ids[0]),z=state.events.findIndex(e=>e.id===ids[ids.length-1]);
       [state.events[a],state.events[z]]=[state.events[z],state.events[a]];window.__an=[];render();
@@ -111,7 +111,7 @@ const HOOK=()=>{window.__an=[];const o=Element.prototype.animate;Element.prototy
 
   /* 4. 換分頁：頁首同一個節點、不參加進場動畫；5. 進場動畫的目標沒有 SVG 或圖示零件 */
   {await p.evaluate(()=>{document.querySelector('.dhead').__m=1;window.__an=[]});
-    const seq=[['tab','progress'],['tab','done'],['set'],['sub'],['unsub'],['unset'],['noti'],['unnoti'],['tab','cal'],['tab','live']];   /* 2026-12-13：多了行事曆分頁 */
+    const seq=[['tab','progress'],['set'],['sub'],['unsub'],['unset'],['noti'],['unnoti'],['tab','cal'],['tab','live']];   /* 2026-12-13：多了行事曆分頁 */
     let topSame=true,setTopKept=true;
     for(const s of seq){
       if(s[0]==='tab')await p.click(`#tabbar .tab[data-tab="${s[1]}"]`);
@@ -159,20 +159,18 @@ const HOOK=()=>{window.__an=[];const o=Element.prototype.animate;Element.prototy
   /* 2. 捲動到中間後重畫：scrollTop 不變（手機寬） */
   {const q=await mk(412,700,'dark',true);await q.evaluate(HOOK);
     await q.evaluate(()=>{const e=state.events.find(e=>!e.doneAt);for(let i=0;i<14;i++)state.events.push({...JSON.parse(JSON.stringify(e)),id:'ui3x'+i,name:'捲動用 '+i});render()});await q.waitForTimeout(900);   /* ui-05：膠囊不會就地展開，多放幾顆讓清單夠長 */
-    for(const sec of ['live','done']){
+    for(const sec of ['live','progress']){
       await q.evaluate(s=>{setSection(s,{instant:true});render()},sec);await q.waitForTimeout(700);
-      const r=await q.evaluate(()=>{const sc=document.getElementById('pageMain'),max=sc.scrollHeight-sc.clientHeight;sc.scrollTop=Math.round(max/2);const t=sc.scrollTop;
+      const r=await q.evaluate(()=>{const sc=[document.getElementById('pageMain'),...document.querySelectorAll('#pageMain *')].find(e=>e.scrollHeight>e.clientHeight+100&&/auto|scroll/.test(getComputedStyle(e).overflowY)&&e.getClientRects().length)||document.getElementById('pageMain'),max=sc.scrollHeight-sc.clientHeight;   /* 手機捲的是標題列下面那一層 */sc.scrollTop=Math.round(max/2);const t=sc.scrollTop;
         render();const t1=sc.scrollTop;state.savedAt='2026-11-17 12:00';render();return {max,t,t1,t2:sc.scrollTop}});
       ok(r.max>100&&r.t>50&&r.t1===r.t&&r.t2===r.t,`${sec}：捲到中間（${r.t}／${r.max}）重畫後 scrollTop 不變（${r.t1}、${r.t2}）`);
     }
     await q.context().close()}
 
   /* 10. 關掉動態：換分頁、開關設定、重畫都沒有動畫 */
-  {const ctx=await b.newContext({viewport:{width:412,height:800},reducedMotion:'reduce',hasTouch:true,isMobile:true,serviceWorkers:'block'});
-    await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
-    await ctx.addInitScript(HOOK);const q=await ctx.newPage();await q.goto('http://127.0.0.1:8300/index.html');await q.waitForTimeout(1800);
+  {const q=await mk(412,800,'light',true),ctx=q.context();await q.emulateMedia({reducedMotion:'reduce'});await ctx.addInitScript(HOOK);await q.reload();await q.waitForTimeout(1800);
     await q.evaluate(()=>{window.__an=[]});
-    for(const t of ['progress','done','live']){await q.tap(`#tabbar .tab[data-tab="${t}"]`);await q.waitForTimeout(300)}
+    for(const t of ['progress','cal','live']){await q.tap(`#tabbar .tab[data-tab="${t}"]`);await q.waitForTimeout(300)}
     await q.tap('#setBtn');await q.waitForTimeout(400);await q.tap('#setBtn');await q.waitForTimeout(400);
     await q.evaluate(()=>{const ev=state.events.filter(e=>!e.doneAt);[ev[0].name,ev[1].name]=[ev[1].name,ev[0].name];state.events.push({...JSON.parse(JSON.stringify(ev[0])),id:'rm1'});render();state.events=state.events.filter(e=>e.id!=='rm1');render()});
     const r=await q.evaluate(()=>({an:window.__an.length,run:document.getAnimations().filter(a=>a.playState==='running'&&!(a instanceof CSSAnimation)&&!(a instanceof CSSTransition)).length}));

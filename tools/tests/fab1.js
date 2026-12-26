@@ -1,5 +1,6 @@
 /* fab1：右下角圓鈕展開「時間／清單／文字」三個選項（nav.js fabOpen、events.js、live.js kpSeed）。固定 8300 埠。
-   展開：背景淡暗、三顆膠囊、圓鈕轉 ×；點背景、再按圓鈕、Esc、系統返回都收起；選一個＝新卡片先放好那一種的第一行；沒填就點外面＝不留。手機 412 深色、桌面 1300 */
+   展開：背景淡暗、三顆膠囊、圓鈕轉 ×；點背景、再按圓鈕、Esc、系統返回都收起；選一個＝新卡片先放好那一種的第一行；沒填就點外面＝不留。手機 412 深色、桌面 1300
+   手機的新卡片按系統返回：存好、回到清單，不離開部門頁（2026-12-26：選單那一筆瀏覽紀錄直接換成卡片的，events.js 的 [data-fabadd]） */
 const c=require('./common');const OUT=process.env.SHOTS||'.';
 (async()=>{let bad=0;const ok=(x,m)=>{console.log((x?'OK  ':'FAIL')+' '+m);if(!x)bad++};
 for(const [w,h,sc,tag] of [[412,900,'dark','m'],[1300,860,'light','d']]){
@@ -32,6 +33,15 @@ for(const [k,exp] of [['text',b0=>b0.check===null&&!b0.timeId],['check',b0=>b0.c
 /* 有填名稱就留 */
 await p.click('#addEvent');await p.waitForTimeout(500);await p.click('[data-fabadd="check"]');await p.waitForSelector('.lc-ed [data-kptitle]');await p.fill('.lc-ed [data-kptitle]','三選項測試');await p.keyboard.press('Escape');await p.waitForTimeout(1500);
 ok(await p.evaluate(()=>state.events.some(e=>e.name==='三選項測試')),tag+' 填了名稱就存下來');
+if(tag==='m'){const url=p.url(),hs=()=>p.evaluate(()=>({url:location.href,depth:Back.depth(),top:Back.top(),bl:history.state&&history.state.bl||'',open:!!lcCur()}));
+  if(await p.evaluate(()=>!!lcCur())){await p.keyboard.press('Escape');await p.waitForTimeout(900)}   /* 剛才存好的那張還開著：收起來 */
+  await p.click('#addEvent');await p.waitForTimeout(500);await p.click('[data-fabadd="text"]');await p.waitForSelector('.lc-ed [data-kptitle]');await p.waitForTimeout(700);let h=await hs();
+  ok(h.depth===1&&h.top==='card'&&h.bl==='card',tag+' 新卡片開著：瀏覽紀錄只多卡片那一筆 '+JSON.stringify(h));
+  await p.keyboard.type('返回鍵測試');await p.goBack().catch(()=>{});await p.waitForTimeout(1500);
+  ok(p.url()===url,tag+' 打字後按系統返回：還在部門頁 '+p.url());
+  if(p.url()===url){h=await hs();ok(!h.open&&!h.depth&&!h.bl&&await p.evaluate(()=>state.events.some(e=>e.name==='返回鍵測試')),tag+' 卡片收起、剛打的字留著 '+JSON.stringify(h));
+    const n=await p.evaluate(()=>state.events.length);await p.click('#addEvent');await p.waitForTimeout(500);await p.click('[data-fabadd="check"]');await p.waitForSelector('.lc-ed [data-kptitle]');await p.waitForTimeout(700);await p.goBack().catch(()=>{});await p.waitForTimeout(1500);
+    ok(p.url()===url&&await p.evaluate(()=>state.events.length)===n,tag+' 什麼都沒填按系統返回：不留卡片、還在部門頁')}}
 ok(!p.errs.length,tag+' 沒有錯誤 '+p.errs.join('|'));
 await b.close()}
 process.exitCode=bad?1:0})();

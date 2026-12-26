@@ -7,7 +7,7 @@
 const PANEL_EN={"工作報告":"REPORT","生成每週報告":"WEEKLY REPORT","匯出工作報告":"REPORT","編輯紀錄":"HISTORY",
   "身分與專員":"MEMBERS","人員":"MEMBERS","標籤":"TAGS","學年與開學日":"TERM","學年":"ACADEMIC YEAR","開學日":"TERM START","備份":"BACKUP",
   "這台裝置":"DEVICE","外觀":"APPEARANCE","網站管理":"SITE ADMIN","雲端同步設定（GitHub）":"CLOUD SYNC",
-  "帳號":"ACCOUNT","部門成員":"DEPT MEMBERS","系統管理":"SYSTEM ADMIN","名稱":"NAME","申請編輯權限":"REQUEST ACCESS","匯入":"IMPORT","QR 邀請":"QR INVITE","申請":"REQUESTS",
+  "學期資料":"TERM RECORDS","帳號":"ACCOUNT","部門成員":"DEPT MEMBERS","系統管理":"SYSTEM ADMIN","名稱":"NAME","申請編輯權限":"REQUEST ACCESS","匯入":"IMPORT","QR 邀請":"QR INVITE","申請":"REQUESTS",
   "使用說明":"GUIDE","紀錄":"AUDIT LOG","權限歷史":"ROLE HISTORY"};
 const panelEn=t=>PANEL_EN[t]||PANEL_EN[String(t).split("・")[0]]||"";
 /* 面板與對話視窗的標題：<b class="sec-h" data-en="英文">中文</b>（標題文字一律在這裡跳脫）；fb＝表上沒有時用的英文小標（跳出的對話視窗用，見 ask） */
@@ -56,14 +56,14 @@ function dlgPaneCancel(){
    note＝標題下面的使用提示（一般文字，可以多行）；
    欄位的 hint(值)＝標題右邊跟著值變的短字（見 fieldHTML）；
    validate(值)＝按「確定」時先檢查，回傳錯誤文字就在視窗裡用紅字顯示、視窗不關（可以是 async）；回傳空值才關掉並回傳結果 */
-function ask(title,fields,{danger,wide,alt,note,validate}={}){
+function ask(title,fields,{danger,wide,alt,note,validate,ok:okT="確定",cancel:noT="取消"}={}){   /* ok、cancel＝那兩顆鈕的字（只有訊息、直接帶去某一頁的視窗用，例如 termdata.js 的開學提示） */
   return new Promise(res=>{
     const d=$("#dlg"),f=$("#dlgForm"),modal=!fields.length||fields.every(x=>x.type==="password"||x.type==="check");
     d.classList.toggle("wide",!!wide);
     f.innerHTML=panelHead(title,dlgHost(modal)||fields.length?"":danger?"CONFIRM":"NOTICE")   /* 標題＝區塊標題（英文小標＋標題）；跳出、沒有欄位的：確認刪除＝CONFIRM、只有訊息＝NOTICE */+(note?`<p class="dlg-note">${esc(note).replace(/\n/g,"<br>")}</p>`:"")+`<p class="dlg-err" role="alert" hidden></p>`+fields.map(fieldHTML).join("")
       +(!fields.length&&danger
         ?`<div class="dlg-actions"><button type="button" data-act="delete" class="danger-solid">${esc(danger)}</button><button type="button" data-act="cancel">取消</button></div>`
-        :`<div class="dlg-actions"><button type="button" data-act="ok" class="primary">確定</button><button type="button" data-act="cancel">取消</button>${danger?`<button type="button" data-act="delete" class="danger-btn">${esc(danger)}</button>`:""}${alt?`<button type="button" data-act="alt" class="ghost alt-btn">${esc(alt)}</button>`:""}</div>`);
+        :`<div class="dlg-actions"><button type="button" data-act="ok" class="primary">${esc(okT)}</button><button type="button" data-act="cancel">${esc(noT)}</button>${danger?`<button type="button" data-act="delete" class="danger-btn">${esc(danger)}</button>`:""}${alt?`<button type="button" data-act="alt" class="ghost alt-btn">${esc(alt)}</button>`:""}</div>`);
     /* 數字上下按鈕：按一下加減 1，數字往按的方向滾一下 */
     f.querySelectorAll(".stepper").forEach(st=>st.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{
       const inp=st.querySelector("input"),n=st.querySelector(".stepper-n"),d=+b.dataset.step,v=Math.min(+st.dataset.max,Math.max(+st.dataset.min,(+inp.value||0)+d));
@@ -180,9 +180,9 @@ document.addEventListener("click",e=>{const t=e.target;if(!t.closest)return;cons
 document.addEventListener("keydown",e=>{const sg=e.target.closest&&e.target.closest(".ts-f .sg[data-sg]");if(!sg||(e.key!=="ArrowUp"&&e.key!=="ArrowDown"))return;e.preventDefault();e.stopPropagation();tsTick(sg.closest(".ts-f"),sg.dataset.sg,e.key==="ArrowUp"?1:-1)},true);
 
 /* ---------- 自製下拉選單：外觀在每個瀏覽器都一樣 ---------- */
-/* x＝{name,value,options:[[值,文字]],cls（外框多帶的 class）,label（沒有欄位標題時給按鈕的 aria-label）}；選了會在隱藏的 input 觸發 change */
+/* x＝{name,value,options:[[值,文字,右邊的小字（可省）]],cls（外框多帶的 class）,aria（沒有欄位標題時給按鈕的 aria-label）}；選了會在隱藏的 input 觸發 change */
 function cselHTML(x){const cur=x.options.find(o=>o[0]===x.value)||x.options[0]||["",""];
-  return `<div class="csel${x.cls?" "+x.cls:""}"><input type="hidden" name="${esc(x.name)}" value="${esc(cur[0])}"><button type="button" class="csel-btn" aria-haspopup="listbox" aria-expanded="false"${x.aria?` aria-label="${esc(x.aria)}"`:""}><span class="csel-v">${esc(cur[1])}</span><svg class="csel-chev" viewBox="0 0 12 8" width="11" height="7" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="csel-list" role="listbox" hidden>${x.options.map(([v,t])=>`<button type="button" role="option" class="csel-opt" data-v="${esc(v)}" aria-selected="${v===cur[0]}">${esc(t)}</button>`).join("")}</div></div>`}
+  return `<div class="csel${x.cls?" "+x.cls:""}"><input type="hidden" name="${esc(x.name)}" value="${esc(cur[0])}"><button type="button" class="csel-btn" aria-haspopup="listbox" aria-expanded="false"${x.aria?` aria-label="${esc(x.aria)}"`:""}><span class="csel-v">${esc(cur[1])}</span><svg class="csel-chev" viewBox="0 0 12 8" width="11" height="7" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="csel-list" role="listbox" hidden>${x.options.map(([v,t,s])=>`<button type="button" role="option" class="csel-opt" data-v="${esc(v)}" aria-selected="${v===cur[0]}">${s?`<span class="csel-t">${esc(t)}</span><small class="num">${esc(s)}</small>`:esc(t)}</button>`).join("")}</div></div>`}
 function cselClose(c,focus){
   const l=c.querySelector(".csel-list"),b=c.querySelector(".csel-btn");if(!c.classList.contains("open"))return;
   c.classList.remove("open");b.setAttribute("aria-expanded","false");
@@ -201,7 +201,7 @@ function cselOpen(c){
 document.addEventListener("click",e=>{
   const t=e.target;if(!t.closest)return;
   const b=t.closest(".csel-btn");if(b){const c=b.closest(".csel");c.classList.contains("open")?cselClose(c):cselOpen(c);return}
-  const o=t.closest(".csel-opt");if(o){const c=o.closest(".csel");const inp=c.querySelector("input"),chg=inp.value!==o.dataset.v;inp.value=o.dataset.v;c.querySelector(".csel-v").textContent=o.textContent;if(chg)inp.dispatchEvent(new Event("change",{bubbles:true}));c.querySelectorAll(".csel-opt").forEach(x=>x.setAttribute("aria-selected",x===o));cselClose(c,true);return}
+  const o=t.closest(".csel-opt");if(o){const c=o.closest(".csel");const inp=c.querySelector("input"),chg=inp.value!==o.dataset.v;inp.value=o.dataset.v;c.querySelector(".csel-v").textContent=(o.querySelector(".csel-t")||o).textContent;if(chg)inp.dispatchEvent(new Event("change",{bubbles:true}));c.querySelectorAll(".csel-opt").forEach(x=>x.setAttribute("aria-selected",x===o));cselClose(c,true);return}
   document.querySelectorAll(".csel.open").forEach(c=>{if(!c.contains(t))cselClose(c)});
 });
 document.addEventListener("keydown",e=>{

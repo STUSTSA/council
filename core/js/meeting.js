@@ -9,17 +9,17 @@
      只能改報告卡片的名稱、說明（逐行內容）、已有時間標記的內容（規則 cards 的 meetingEdit、events 的 meetingEditOfReportedCard）；
      會議紀錄寫進 meetingMinutes/{日期}（秘書處與總管理員讀得到）。
    - 「會議要報告」標記由各部門手動取消（生成週報不會清；週三自動清待規則更新）；這裡不改標記本身。 */
-const MT={depts:new Map(),loading:false,at:0};   /* dept id → {data,base,sha,err,dirty,fs}；fs＝{src,orig}（firestore 的部門，寫回用） */
+const MT={depts:new Map(),loading:false,at:0,own:null};   /* dept id → {data,base,sha,err,dirty,fs}；fs＝{src,orig}（firestore 的部門，寫回用）；own＝秘書處自己不管學期的全部資料（只有看上學期的會議資料時才讀，見 agOld） */
 function withState(s,fn){const keep=state;state=s;try{return fn()}finally{state=keep}}
 const mtOf=el=>{const b=el&&el.closest&&el.closest("[data-mtdept]");return b?MT.depts.get(b.dataset.mtdept):null};
-async function mtLoadAll(force){
+async function mtLoadAll(force,old=!!force&&agOld()){   /* old＝不管學期全部讀（看上學期的會議資料時按「刷新」、補讀沒讀到的部門，見 agOld） */
   if(!CFG.meeting||MT.loading||(!force&&Date.now()-MT.at<3e5&&MT.depts.size))return;
   if(editing&&[...MT.depts.values()].some(x=>x.dirty))return;   /* 改到一半不要被覆蓋 */
   MT.loading=true;renderMeet();
   const cc=cloudCfg(),tok=ghToken();
   await Promise.all((window.BOARD_DEPTS||[]).filter(d=>d.id!==CFG.deptId).map(async d=>{
     let data=null,sha=null,err="",fsr=null;
-    if(deptSourceOf(d.id)==="firestore"){try{const r=await storeDeptFull(d.id,force);data=r.data;fsr={src:r.src,orig:r.orig}}catch(e){fsReadErr("讀部門 "+d.id,e);err=STORE_XERR(e)}}   /* 02D D-b：已切到新資料庫的部門讀 Firestore；src／orig 留著給 firestore 模式的會議編輯寫回。force（按「刷新」）＝不用這台裝置的快取、一定重讀（2026-12-15：部門剛更新，秘書處按刷新還是舊的） */
+    if(deptSourceOf(d.id)==="firestore"){try{const r=await storeDeptFull(d.id,force,old);data=r.data;fsr={src:r.src,orig:r.orig}}catch(e){fsReadErr("讀部門 "+d.id,e);err=STORE_XERR(e)}}   /* 02D D-b：已切到新資料庫的部門讀 Firestore；src／orig 留著給 firestore 模式的會議編輯寫回。force（按「刷新」）＝不用這台裝置的快取、一定重讀（2026-12-15：部門剛更新，秘書處按刷新還是舊的） */
     else try{
       if(cc.owner&&cc.repo&&tok){const r=await fetch(apiURL({...cc,path:d.path})+`?ref=${encodeURIComponent(cc.branch)}&t=${Date.now()}`,{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+tok},cache:"no-store"});
         if(r.ok){const j=await r.json();sha=j.sha;data=JSON.parse(b64dec(j.content))}else if(r.status===404)err="還沒有資料"}
@@ -28,6 +28,7 @@ async function mtLoadAll(force){
     if(data)data=normalize(data);
     MT.depts.set(d.id,{id:d.id,name:d.name,data,base:data&&JSON.parse(JSON.stringify(data)),sha,err,dirty:false,fs:fsr});
   }));
+  MT.own=old?!force&&MT.own||await storeAll().catch(()=>null):null;
   MT.loading=false;MT.at=Date.now();render();
 }
 /* 會長室的授權：會長室資料的 meetGrant.date 是今天才算開放（過了那天自動失效） */
@@ -291,6 +292,8 @@ function agItems(){
    哪一輪：跟每週報告的紅點同一個算法（weekly.js 的 weekDue）——會議日期往前最近的週五起算七天，日期落在裡面的最新一份（週五到週日提前生成、歸在下週一的，與週一到會議前補交的都算）。
    沒交的部門不放舊週報：紙上那一段寫紅字、左邊膠囊照舊亮紅。秘書手動打的文字不會被蓋掉；文字跟最新週報不一樣（改過，或部門重新生成）先問要不要換。只動文件上的文字，不改部門資料。 */
 const agCycle=date=>addDays(date,-((pd(date).getDay()-WEEK_DUE_DAY+7)%7));
+/* 正在看的會議資料比現行畫面讀的還早（上學期的日期，term.js）：按「刷新」、補讀沒讀到的部門（agReady）時不管學期全部讀，才找得到那一輪的週報（mtLoadAll） */
+const agOld=()=>fsMode()&&!!AG.doc&&agCycle(AG.doc.date)<Term.cut();
 /* 這一輪部門還沒有週報（部門編輯者這週還沒存過東西，自動週報沒建起來）、但有要報告的卡片或完成事項：用部門自己的資料當場排一份同格式的週報
    （weekly.js 的 weeklyText，跟部門的「每週報告」同一個產生器），所以每個部門在紙上都是「（一）完成事項，（二）週例行政工作回報、說明、編號」，
    不會有的部門變成卡片清單加狀態小字（2026-12-07，DievE：秘書處的格式跟權益部不同）。只用在這一輪或之後的會議；過去的會議不補。 */
@@ -331,15 +334,40 @@ async function agPull(){
    檔名照秘書處正式檔的命名（DievE 2026-12-07 給的範例）：【第八次行政會議｜會議資料】 南臺科大學生會 STUSTSA；會議名稱就是封面上的標題（沒改過＝行政會議） */
 const agFileName=d=>`【${agTitle(d).replace(/[\\/:*?"<>|]/g," ").trim()||"行政會議"}｜會議資料】 南臺科大學生會 STUSTSA`;
 /* 會議名稱（2026-12-15，DievE：上面沒寫第幾次會議，可以從第幾週抓）：沒改過（空的或預設的「行政會議」）＝依會議日期是開學第幾週，寫「第○次行政會議」
-   （週次跟完成紀錄同一個算法 views.js 的 wkNo，開學日在設定頁；正式檔 10/27＝第八次，開學 9/7 起算正好第 8 週）；算不出來（沒設開學日、超出範圍）就寫「行政會議」。
+   （週次跟每週報告同一個算法 views.js 的 wkNo，開學日在設定頁；正式檔 10/27＝第八次，開學 9/7 起算正好第 8 週）；算不出來（沒設開學日、超出範圍）就寫「行政會議」。
    秘書處在封面點名稱改過就照他寫的；改成跟自動算的一樣＝存回預設，之後換日期照樣跟著週次 */
 function agTitle(d){
   const t=String(d&&d.title||"").trim();if(t&&t!=="行政會議")return t;
   const n=d&&/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")&&typeof wkNo==="function"?wkNo(wkStart(d.date)):0;
   return n?`第${agCn(n-1)}次行政會議`:"行政會議";
 }
+/* 要放進文件、資料卻還沒讀到的部門：紙上會整段不見；複製的文字只剩之前帶入、存過的（沒有就整段不見） */
+const agMiss=()=>(window.BOARD_DEPTS||[]).filter(d=>!mnData(d.id)&&(d.id!==AG_PRES||agPresOn(AG.doc))&&(MT.depts.get(d.id)||{}).err!=="還沒有資料").map(d=>d.name);
+const agMissMsg=(miss,what)=>`讀不到${miss.join("、")}的資料，現在${what}少掉${miss.length>1?"這些":"這個"}部門。`;
+/* 整份拿出去之前（存到雲端、存成 PDF、複製文字）：各部門還在讀就等它讀完（讀完 mtLoadAll 會重畫、帶入週報），上次沒讀到的再讀一次；回傳還是讀不到的部門 */
+async function agReady(){
+  for(const t=Date.now();MT.loading&&Date.now()-t<6e4;)await new Promise(r=>setTimeout(r,80));   /* 最多等一分鐘，還沒好就當成讀不到 */
+  if(agMiss().length){MT.at=0;await mtLoadAll(false,agOld())}
+  return agMiss();
+}
+/* 存成 PDF、複製文字要等的時候：有部門讀不到就問要不要照樣做（只影響自己拿到的這一份；存到雲端會蓋掉完整的檔，所以那邊直接不傳）。
+   回傳 "ok"＝都讀好了、"ask"＝使用者說照樣做、""＝不做（按取消；等的時候關掉頁面、切到別場，或按「先關掉」後又按了一次，只做最後那一次）。validate＝按「確定」當下要做的事（dialog.js 的 ask） */
+let agWaitN=0;
+async function agWait(title,what,validate){
+  const my=++agWaitN,date=AG.doc.date,gone=()=>my!==agWaitN||$("#agOv").hidden||AG.doc.date!==date,miss=await busyRun(agReady,"讀取各部門週報…");
+  if(gone())return "";if(!miss.length)return "ok";
+  return await ask(title,[],{note:agMissMsg(miss,what)+"先按取消、等一下再按一次，會重新讀取。",validate})&&!gone()?"ask":"";
+}
+/* 複製文字：都讀好了就馬上複製，中間不能等（iPhone 只准在點按的當下寫進剪貼簿）；所以有部門讀不到時在按「確定」的當下複製，等完才複製不進去就請使用者再按一次 */
+async function agCopyAll(){
+  const put=()=>navigator.clipboard.writeText(agDocText(AG.doc)).then(()=>{toast("已複製議程與會議紀錄");return ""},()=>"複製失敗"),wait=MT.loading||agMiss().length>0;
+  if(wait&&await agWait("照樣複製？","複製的話可能",put)!=="ok")return;
+  const no=await put();if(no)toast(wait?"都讀好了，再按一次「複製文字」":no);
+}
 /* 存 PDF 前等網頁字型（Noto Sans TC，Google Fonts）都到了才印，不然 PDF 會是別的字型。最多等 8 秒 */
 async function agPrint(){
+  if((MT.loading||agMiss().length)&&!(await agWait("照樣存成 PDF？","存的話 PDF 會")))return;
+  void $("#agDoc").offsetHeight;   /* 剛補上的部門先排版，瀏覽器才知道還要載哪些字 */
   try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,8000))])}catch(_){}
   printDoc(agFileName(AG.doc));
 }
@@ -362,7 +390,7 @@ function agText(date,items,prev,title,when){
   const trk=prev&&prev.items&&prev.items.length?[`上次決議追蹤（${fmt(prev.date)}）\n`+prev.items.map(i=>`    ${i.deptName}：${i.decision}`).join("\n")]:[];
   return [`${title||"行政會議議程"}　${fmt(date)}${when?"　"+when:""}`,...trk,...items.filter(x=>String(x.text||"").trim()).map(x=>String(x.text).trim())].join("\n\n");
 }
-const mnData=id=>id===CFG.deptId?state:(MT.depts.get(id)&&MT.depts.get(id).data)||null;
+const mnData=id=>id===CFG.deptId?agOld()&&MT.own||state:(MT.depts.get(id)&&MT.depts.get(id).data)||null;
 const agCut=(v,n)=>String(v||"").slice(0,n);
 /* 封面的學年度學期預設值：設定頁的學年（例「114學年」）加學期（上學期＝第一學期），沒設就留白 */
 function agTermDefault(){const t=termCfg(),m=String(t.yearLabel||"").match(/\d+/);return m?`${m[0]} 學年度${t.semester==="up"?"第一學期":t.semester==="down"?"第二學期":""}`:""}
@@ -459,9 +487,9 @@ function agTimeHTML(v){
 }
 const AG_TAG={place:{ico:"pin",ph:"加上地點",max:40,l:"地點"},chair:{ico:"user",ph:"加上主席",max:40,l:"主席"}};
 const agTagHTML=(k,v)=>`<button type="button" class="ag-tag${v?"":" dsh"}" data-agtag="${k}" aria-haspopup="dialog">${ico(AG_TAG[k].ico,"solo")}<span>${v?esc(v):AG_TAG[k].ph}</span></button>`;
+const AG_ORG="南臺科技大學學生會",agHdt=d=>`${AG_ORG}${d.term?" "+d.term:""} | ${agTitle(d)} 會議資料`;   /* 每一頁右上角第一行（紙上、列印、存到雲端的 PDF 都用這一行） */
 function agDocHTML(){
-  const d=AG.doc,its=agItems(),prev=agPrev(d.date),ag=AG.mode!=="minutes",trk=ag?agTrk():"",secs=agList(d).map(i=>its.find(x=>x.dept===i.dept)).filter(Boolean),org="南臺科技大學學生會",title=agTitle(d);
-  const hdt=`${org}${d.term?" "+d.term:""} | ${title} 會議資料`;
+  const d=AG.doc,its=agItems(),prev=agPrev(d.date),ag=AG.mode!=="minutes",trk=ag?agTrk():"",secs=agList(d).map(i=>its.find(x=>x.dept===i.dept)).filter(Boolean),org=AG_ORG,title=agTitle(d),hdt=agHdt(d);
   const hd=`<header class="ag-hd"><span class="ag-stamp">機密文件</span><span class="ag-hdt"><b>${esc(hdt)}</b><span class="num">${esc(agRoc(d.date,true))}</span></span></header>`;
   const ft=n=>`<footer class="ag-ft"><span class="ag-pn">- ${n} -</span><span class="ag-logo">${suLogoColor("南臺科大學生會")}</span></footer>`;
   const cover=`<section class="ag-sheet ag-cover"><div class="ag-cv-mid"><p class="ag-cv-org">- ${org} ${agEd("term",d.term,"加上學年度學期")} -</p>
@@ -497,10 +525,11 @@ const agSvgUrl=svg=>`url("data:image/svg+xml,${encodeURIComponent(svg).replace(/
 /* 列印頁首「機密文件」章的字（2026-12-15，DievE：機密文件也要標楷）：章是邊界框裡的 SVG 圖，圖裡的字用不到網站字檔，沒有標楷體的電腦會變黑體；
    所以直接畫成全字庫正楷體的字形外框（tools/fonts/mk-kai-bold.py 同一套 fontTools，tw-kai-common.woff2，11px、字距 1、基線 13.4，52×19 的框裡置中） */
 const AG_STAMP_D="M5.3 10.6Q5.2 10.7 5.1 10.9Q5 11 4.7 11.4Q4.5 11.8 4.3 12Q4 12.2 3.7 12.5Q3.4 12.7 3.2 12.8L3.1 12.9Q3 12.9 3 12.9Q3 12.8 3 12.8L3.2 12.6L3.5 12.3Q3.7 12 3.9 11.8Q4.1 11.5 4.4 11.1Q4.6 10.7 4.8 10.4Q5 10.1 5.2 9.7L5.3 9.4L4.8 9.5Q4.5 9.5 4.4 9.5Q4.2 9.5 4.1 9.5Q3.9 9.5 3.8 9.5Q3.6 9.4 3.6 9.4Q3.5 9.3 3.6 9.3Q3.6 9.2 3.7 9.2L4 9.2Q4.2 9.1 4.5 9.1Q4.8 9 5 9L5.3 8.9L5.3 7.5L5.3 7.1L5.3 6.9Q5.2 6.7 5.2 6.6Q5.2 6.5 5.2 6.4Q5.1 6.2 5.1 6.2Q5 6.1 5 6Q5 6 5.1 5.9Q5.2 5.9 5.3 6Q5.5 6 5.6 6.1Q5.7 6.1 5.9 6.2Q6 6.3 6 6.4Q6 6.5 6 6.6Q5.9 6.7 5.9 6.9Q5.9 7.1 5.8 7.3Q5.8 7.5 5.8 7.7L5.8 8.8Q5.9 8.7 6 8.7Q6.1 8.7 6.2 8.7Q6.3 8.7 6.4 8.8Q6.6 8.9 6.6 9Q6.6 9 6.5 9.1Q6.4 9.1 6.2 9.2L5.8 9.3L5.7 9.9L6.1 10Q6.2 10.1 6.3 10.2Q6.4 10.2 6.5 10.3Q6.6 10.4 6.6 10.6Q6.6 10.7 6.6 10.8Q6.5 10.9 6.4 10.9Q6.4 11 6.3 10.9Q6.2 10.8 6.1 10.7L6 10.5L5.7 10.2L5.7 13.5Q5.7 13.9 5.6 14Q5.6 14.1 5.6 14.2Q5.6 14.2 5.5 14.4Q5.5 14.5 5.4 14.6Q5.3 14.6 5.3 14.6Q5.3 14.6 5.2 14.6Q5.2 14.5 5.1 14.4Q5.1 14.3 5 14.2Q5 14 5 13.9Q4.9 13.8 4.9 13.7Q4.9 13.6 5 13.4Q5 13.2 5.1 13L5.1 12.5Q5.2 12.2 5.2 12ZM7.7 11.4Q7.5 11.5 7.5 11.5Q7.4 11.6 7.3 11.6Q7.2 11.6 7 11.5Q6.9 11.5 6.7 11.4Q6.6 11.4 6.6 11.3Q6.6 11.3 6.6 11.2Q6.7 11.2 6.8 11.2L7.1 11.1Q7.1 11.1 7.5 11L8.4 10.8L9.3 10.6Q9.3 10.4 9.3 10.3L9.1 9.3Q9 8.7 8.9 8.2Q8.8 7.7 8.7 7.2Q8.7 6.6 8.6 6.4Q8.6 6.2 8.5 6Q8.4 5.8 8.4 5.7Q8.3 5.6 8.3 5.5Q8.3 5.5 8.3 5.4Q8.4 5.4 8.5 5.4Q8.6 5.4 8.7 5.4Q8.8 5.5 9 5.5Q9.1 5.6 9.2 5.7Q9.2 5.7 9.2 5.8Q9.2 5.9 9.2 6.1Q9.2 6.3 9.2 6.5V7Q9.2 7.1 9.2 7.4L9.3 8.2Q9.3 8.5 9.4 9.2Q9.6 9.9 9.7 10.2L9.7 10.5Q9.9 10.4 10 10.4L10.4 10.3Q10.5 10.2 10.6 10.2Q10.7 10.2 11 10.3Q11.2 10.3 11.3 10.4Q11.4 10.5 11.4 10.5Q11.4 10.6 11.3 10.7Q11.3 10.7 11.2 10.7L10.8 10.7L10.3 10.8L9.9 10.8L10.1 11.5Q10.3 11.9 10.4 12.1L10.5 12.3Q10.6 12.2 10.7 12.1Q10.8 12 10.8 11.8Q10.9 11.7 11 11.5Q11 11.4 11 11.3Q11 11.1 11.1 11.1Q11.1 11.1 11.2 11.1Q11.3 11.1 11.3 11.2Q11.4 11.2 11.5 11.3Q11.6 11.4 11.7 11.5Q11.7 11.6 11.7 11.7Q11.7 11.7 11.6 11.8Q11.5 11.9 11.3 12.2Q11.1 12.4 11 12.5L10.8 12.8L10.9 13Q11 13.2 11.3 13.4Q11.4 13.6 11.6 13.7Q11.8 13.9 11.9 13.9Q12.1 14 12.2 14Q12.3 14 12.3 13.9Q12.4 13.8 12.4 13.7L12.6 13.3Q12.6 13.1 12.7 12.9L12.7 12.7Q12.7 12.6 12.8 12.6Q12.8 12.6 12.8 12.8L12.8 13Q12.8 13.1 12.8 13.3Q12.8 13.5 12.8 13.8Q12.9 14 12.9 14.2Q12.9 14.4 13 14.5Q13 14.7 13 14.8Q13 14.9 12.9 14.9Q12.8 14.9 12.7 14.9Q12.5 14.9 12.3 14.9Q12.2 14.8 12 14.7Q11.9 14.7 11.7 14.6Q11.6 14.5 11.3 14.2Q11.1 14 10.9 13.8Q10.7 13.6 10.6 13.4L10.4 13.1L10 13.3Q9.8 13.4 9.6 13.5Q9.3 13.6 9.1 13.7Q8.9 13.7 8.8 13.8L8.7 13.8Q8.6 13.8 8.6 13.8Q8.6 13.7 8.7 13.7L8.8 13.6Q8.8 13.6 9 13.5L9.4 13.2Q9.7 13.1 9.9 12.9L10.1 12.7L9.9 12.2Q9.8 12 9.5 11.3L9.4 10.9Q8.9 11 8.8 11.1L8.1 11.3Q8.2 11.3 8.3 11.4Q8.4 11.4 8.4 11.5Q8.4 11.6 8.4 11.6L8.3 11.7L8.2 11.9L8.6 12Q8.7 12 8.9 12.1Q9 12.2 9.1 12.3Q9.1 12.4 9.1 12.5Q9.1 12.7 9 12.7Q8.9 12.8 8.8 12.8Q8.7 12.8 8.7 12.7Q8.6 12.6 8.5 12.5Q8.4 12.4 8.4 12.4L8.1 12.1Q8 12.3 8 12.5Q7.9 12.6 7.7 12.9Q7.5 13.2 7.3 13.4Q7.1 13.6 7 13.7Q6.8 13.8 6.6 13.9L6.5 13.9Q6.4 14 6.4 13.9Q6.3 13.9 6.4 13.9L6.5 13.7L6.7 13.6Q6.9 13.4 7.1 13.2Q7.3 12.9 7.4 12.7Q7.5 12.4 7.6 12.1Q7.6 11.9 7.7 11.7ZM7.8 8.8Q7.7 8.9 7.5 9Q7.4 9 7.3 9.1Q7.1 9.2 7.1 9.2Q7 9.2 7 9.1Q6.9 9.1 6.9 8.9Q6.8 8.7 6.8 8.7Q6.8 8.6 6.9 8.6Q6.9 8.5 7 8.4L7.1 8.2Q7.2 8.2 7.3 7.8Q7.4 7.4 7.4 7.4Q7.5 7.3 7.5 7.1Q7.5 7 7.5 6.9Q7.5 6.8 7.5 6.8Q7.5 6.8 7.6 6.8Q7.6 6.8 7.7 6.8Q7.9 6.9 8 7.1Q8.1 7.2 8.1 7.2Q8.1 7.3 8.1 7.4L7.9 7.6Q7.9 7.7 7.7 8Q7.6 8.4 7.5 8.5Q7.4 8.6 7.5 8.7Q7.5 8.7 7.6 8.7L7.7 8.6L8 8.6L8.1 8.3Q8.2 8.2 8.2 8.1Q8.2 8 8.2 8Q8.2 8 8.3 8Q8.4 8 8.5 8.1Q8.5 8.2 8.6 8.3Q8.7 8.4 8.6 8.5Q8.6 8.5 8.6 8.6Q8.5 8.6 8.3 8.8L7.6 9.8L7.4 10Q7.4 10.1 7.4 10.1Q7.4 10.1 7.5 10.1Q7.5 10.1 7.6 10.1L7.9 10L8.2 9.8L8.1 9.7Q8 9.5 8 9.5Q8 9.5 8.1 9.5Q8.1 9.4 8.1 9.5Q8.2 9.5 8.4 9.5Q8.6 9.6 8.7 9.7Q8.8 9.8 8.8 9.9Q8.8 10 8.8 10.1Q8.8 10.2 8.7 10.3Q8.6 10.3 8.6 10.3Q8.4 10.3 8.4 10.2L8.3 10Q8.1 10.1 8 10.2Q7.8 10.2 7.8 10.3L7.5 10.4Q7.3 10.5 7.2 10.6Q7.1 10.7 7.1 10.7Q7 10.7 6.9 10.6Q6.8 10.5 6.8 10.4Q6.8 10.3 6.8 10.2Q6.8 10.2 6.9 10.2Q7 10.1 7 10Q7.1 10 7.2 9.8Q7.3 9.7 7.6 9.2ZM11.1 9.1 11 8.9Q11 8.8 11 8.8Q11 8.7 11.1 8.7Q11.2 8.8 11.3 8.8Q11.4 8.8 11.5 8.9Q11.6 9 11.7 9.1Q11.8 9.2 11.8 9.3Q11.8 9.4 11.8 9.5Q11.8 9.6 11.7 9.6Q11.7 9.7 11.6 9.7Q11.5 9.7 11.5 9.7Q11.4 9.7 11.3 9.5L11.2 9.3L10.6 9.6Q10.4 9.6 10.3 9.7L10.2 9.8Q10.1 9.9 10 9.9Q10 9.9 9.9 9.8Q9.8 9.8 9.8 9.6Q9.7 9.5 9.7 9.5Q9.7 9.5 9.8 9.4Q9.9 9.4 9.9 9.3L10.1 9.1L10.4 8.7L10.7 8.3Q10.4 8.3 10.4 8.4Q10.3 8.4 10.2 8.4L10 8.5Q9.9 8.5 9.8 8.5Q9.8 8.5 9.7 8.4Q9.6 8.3 9.6 8.2Q9.6 8.1 9.6 8Q9.6 8 9.7 7.9Q9.8 7.8 9.9 7.6Q10 7.4 10.1 7.3L10.2 6.9Q10.3 6.8 10.3 6.7Q10.3 6.6 10.3 6.5Q10.3 6.3 10.3 6.3Q10.4 6.2 10.4 6.2Q10.5 6.2 10.6 6.3Q10.7 6.4 10.8 6.5Q11 6.6 11 6.7Q11 6.7 10.9 6.8Q10.8 6.9 10.7 7.1L10.4 7.5Q10.3 7.8 10.3 7.9Q10.2 8 10.3 8Q10.3 8.1 10.3 8.1Q10.4 8.1 10.5 8L10.9 8L11.1 7.7Q11.1 7.6 11.1 7.5L11.2 7.4Q11.2 7.2 11.2 7.2Q11.2 7.2 11.3 7.2Q11.3 7.2 11.4 7.2Q11.5 7.3 11.6 7.4Q11.7 7.6 11.7 7.6Q11.7 7.7 11.6 7.8Q11.4 7.9 11.4 7.9L10.4 9.2Q10.3 9.4 10.3 9.4Q10.3 9.4 10.4 9.4L10.7 9.3ZM12.7 10.8Q12.6 11 12.5 11Q12.4 11 12.2 10.9Q12.1 10.9 11.9 10.6L11.6 10.3Q11.5 10.2 11.5 10.1Q11.5 10 11.5 10Q11.5 10 11.6 10Q11.8 10 12 10.1Q12.2 10.1 12.4 10.2Q12.6 10.3 12.7 10.4Q12.8 10.5 12.7 10.6Q12.7 10.8 12.7 10.8ZM18.9 10.4Q18.7 10.3 18.7 10.1Q18.6 10 18.5 9.7Q18.4 9.4 18.3 9.3Q18.3 9.1 18.2 9Q18.2 8.9 18.2 8.9Q18.2 8.8 18.3 8.8Q18.4 8.8 18.5 8.9Q18.6 9 18.7 9Q18.7 9 18.7 9.1Q18.7 9.2 18.8 9.4Q18.8 9.6 18.9 9.7Q19 9.8 19 9.9L19.2 10.1L19.6 9.7Q19.8 9.6 20.1 9.3Q20.4 8.9 20.6 8.7Q20.7 8.5 20.8 8.4Q20.9 8.2 20.9 8Q21 7.8 21 7.8Q21 7.7 21.1 7.7Q21.1 7.7 21.2 7.7Q21.3 7.8 21.4 7.9Q21.5 7.9 21.6 8Q21.7 8.1 21.8 8.3Q21.8 8.4 21.8 8.4Q21.8 8.5 21.6 8.6Q21.5 8.7 21.4 8.8L20.7 9.5Q20.4 9.8 19.8 10.3L19.7 10.5Q19.9 10.6 20.1 10.6Q20.3 10.7 20.8 10.7Q21.3 10.7 21.5 10.6Q21.7 10.4 21.7 10.4Q21.7 10.3 21.6 10.1L21.6 9.8L21.5 9.6Q21.4 9.5 21.5 9.5Q21.5 9.5 21.6 9.6L21.9 9.8L22.2 10.1Q22.4 10.2 22.5 10.3Q22.7 10.4 22.8 10.5Q22.8 10.5 22.8 10.6Q22.9 10.7 22.8 10.8Q22.8 10.9 22.5 11Q22.3 11.1 21.9 11.2Q21.6 11.3 21.2 11.3Q20.6 11.3 20.2 11.2Q19.7 11.1 19.6 11L19.3 10.8Q18.9 11.1 18.5 11.4Q18.2 11.6 17.8 11.9Q17.3 12.1 16.9 12.3Q16.6 12.4 16.3 12.5L15.8 12.6Q15.7 12.6 15.7 12.6Q15.7 12.5 15.8 12.5L16.2 12.3L16.7 12Q17 11.8 17.6 11.5Q18.1 11.1 18.3 10.9ZM16.8 9.9 17.1 9.4 17.3 9Q17.4 8.9 17.4 9Q17.5 9 17.5 9.1Q17.6 9.3 17.6 9.4Q17.6 9.6 17.5 9.9Q17.5 10.1 17.3 10.4Q17.2 10.6 17 10.7Q16.9 10.8 16.8 10.8Q16.7 10.8 16.6 10.7Q16.5 10.6 16.5 10.4Q16.5 10.2 16.6 10.1ZM18.1 13.9 19.8 13.8 19.8 12.6Q19.8 12.3 19.8 12.1Q19.8 11.9 19.8 11.7L19.7 11.6Q19.6 11.5 19.7 11.4Q19.7 11.4 19.8 11.4Q19.9 11.4 20.2 11.5Q20.4 11.6 20.5 11.6Q20.6 11.7 20.6 11.8Q20.6 11.8 20.5 12Q20.5 12 20.5 12.2Q20.4 12.3 20.4 12.5L20.4 13.7L22.1 13.6L22.1 12.9V12.7Q22.1 12.6 22 12.4Q22 12.3 22 12.2Q22 12.1 22 12.1Q22 12 22.2 12.1Q22.3 12.1 22.5 12.2Q22.8 12.3 22.9 12.4Q23 12.5 23 12.5Q23 12.6 22.9 12.7Q22.9 12.8 22.9 12.9Q22.8 13 22.8 13.1Q22.8 13.2 22.8 13.3L22.7 14.1Q22.7 14.2 22.6 14.4Q22.5 14.6 22.5 14.6Q22.4 14.7 22.3 14.7Q22.3 14.7 22.2 14.6Q22.1 14.6 22.1 14.5Q22.1 14.4 22.1 14.3L22.1 13.9L19.4 14.3Q19 14.4 18.8 14.4Q18.7 14.5 18.3 14.6Q18 14.7 17.9 14.7Q17.8 14.8 17.7 14.8Q17.7 14.8 17.6 14.7Q17.6 14.7 17.4 14.6Q17.3 14.4 17.3 14.3Q17.3 14.2 17.3 14.1Q17.3 14.1 17.4 14Q17.5 13.9 17.6 13.6Q17.7 13.4 17.7 13.3Q17.8 13.2 17.8 13Q17.8 12.8 17.8 12.7L17.7 12.4Q17.7 12.3 17.7 12.3Q17.7 12.2 17.9 12.2Q18 12.3 18.2 12.4Q18.4 12.5 18.5 12.6Q18.6 12.8 18.6 12.9Q18.6 12.9 18.5 13Q18.4 13 18.4 13.2Q18.3 13.3 18.3 13.4ZM19.4 8.7 19 8.2Q19 8.1 18.9 8Q18.9 7.9 18.9 7.9Q19 7.9 19.1 7.9Q19.2 7.9 19.5 8Q19.8 8.1 19.9 8.2Q20 8.3 20 8.4Q20.1 8.6 20 8.8Q20 8.9 19.9 9Q19.8 9 19.7 8.9Q19.5 8.9 19.4 8.7ZM23.3 9.9 22.6 9.3 22.3 9Q22.2 8.9 22.2 8.9Q22.2 8.8 22.3 8.8Q22.5 8.9 22.9 9Q23.3 9.1 23.4 9.1Q23.5 9.2 23.6 9.2Q23.8 9.3 23.8 9.4Q23.9 9.4 24 9.5Q24 9.6 24 9.8Q24 10 24 10Q23.9 10.1 23.8 10.2Q23.7 10.2 23.6 10.1Q23.4 10 23.3 9.9ZM20.2 7 20 6.9Q20 6.8 19.9 6.7L19.7 6.4L19.5 5.9Q19.4 5.8 19.4 5.8Q19.4 5.7 19.5 5.7Q19.5 5.6 19.6 5.6Q19.8 5.7 20.1 5.8Q20.4 6 20.5 6.1Q20.6 6.3 20.6 6.5Q20.6 6.7 20.6 6.8L20.5 6.9L22.2 6.7Q22.8 6.6 23 6.6Q23.1 6.6 23.2 6.6Q23.3 6.6 23.4 6.6Q23.5 6.7 23.8 7Q24.1 7.3 24.2 7.4Q24.3 7.5 24.3 7.6Q24.3 7.6 24.2 7.7Q24.2 7.7 24.1 7.7Q24 7.7 23.5 7.9Q23.1 7.9 23 8L22.6 8.1Q22.5 8.1 22.5 8.1Q22.5 8.1 22.6 7.9L22.8 7.6Q22.9 7.3 23 7.2Q23 7.2 23 7.1Q22.9 7.1 22.7 7.1L22.1 7.1L20.6 7.3L18.4 7.5L17.7 7.6L17.3 7.6Q17.3 7.7 17.3 7.8Q17.3 7.9 17.1 8.2Q17 8.4 16.9 8.5Q16.8 8.6 16.7 8.7Q16.6 8.8 16.5 8.8Q16.4 8.8 16.3 8.7Q16.3 8.6 16.2 8.4Q16.2 8.2 16.3 8.1Q16.3 8.1 16.5 7.8L16.7 7.4Q16.9 7.1 16.9 7.1L17 6.8Q17.1 6.6 17.1 6.6Q17.2 6.6 17.3 6.7L17.4 7.2L18.5 7.1ZM31.2 11.8Q30.9 11.5 30.8 11.4Q30.7 11.2 30.4 10.9Q30.1 10.6 29.9 10.5L29.5 10.2Q29.4 10.1 29.3 10.1Q29.2 10 29 10Q28.9 10 28.9 10Q28.9 10 28.9 9.9Q28.9 9.9 29 9.8Q29 9.8 29.2 9.8Q29.3 9.8 29.4 9.8L29.6 9.8Q29.6 9.9 29.8 10Q30 10.1 30.2 10.2Q30.3 10.3 30.5 10.5L31.1 11L31.5 11.4L31.9 10.9Q32 10.7 32.2 10.3Q32.4 9.9 32.5 9.5Q32.5 9.1 32.5 8.9L32.5 8.6Q31.8 8.7 31.6 8.7Q31.3 8.7 30.4 8.9Q29.5 9 29.2 9.1Q28.8 9.2 28.7 9.2Q28.5 9.2 28.3 9.2Q28.2 9.1 28 9Q27.9 9 27.9 8.9Q27.9 8.8 27.9 8.8Q27.9 8.8 28 8.7L28.3 8.7L28.4 8.7Q28.7 8.7 29.5 8.6L31 8.3L31.4 8.3Q31.3 8.2 31.3 8.2Q31.2 8.1 31.1 8Q30.9 7.8 30.7 7.5L30.4 6.9L30.3 6.7Q30.3 6.7 30.4 6.7Q30.4 6.6 30.5 6.6L30.7 6.7Q30.8 6.7 31.1 6.8Q31.4 7 31.5 7.1Q31.7 7.2 31.8 7.3Q31.8 7.5 31.8 7.7Q31.8 7.9 31.8 8L31.7 8.2L33.2 8Q33.6 7.9 33.9 7.9Q34.1 7.8 34.2 7.8Q34.3 7.8 34.5 7.9Q34.8 8 35 8.1Q35.1 8.2 35.1 8.3Q35.1 8.4 35.1 8.4Q35 8.4 34.9 8.4Q34.8 8.5 34.6 8.5Q34.5 8.5 34.1 8.5Q33.7 8.5 33.5 8.5L32.9 8.6Q33 8.7 33.2 8.8Q33.4 8.9 33.4 9Q33.5 9.1 33.5 9.2Q33.5 9.2 33.4 9.3L33.3 9.4Q33.3 9.5 33.2 9.7L33 10.2Q32.6 11 32.5 11.2L32.1 11.8Q32.4 12.1 32.7 12.3Q33.1 12.6 33.5 12.8Q33.9 13.1 34.6 13.3Q35.2 13.6 35.7 13.7L36.5 14L36.7 14.1Q36.8 14.1 36.8 14.2Q36.8 14.3 36.7 14.3L36.6 14.3Q36.3 14.3 35.5 14.4Q34.6 14.5 34.4 14.5Q34.1 14.5 33.8 14.4Q33.6 14.3 33.4 14.1Q33.2 14 32.9 13.7Q32.6 13.4 32 12.7L31.6 12.3Q31.2 12.7 30.9 13Q30.5 13.2 30 13.5Q29.5 13.7 28.9 13.9Q28.3 14 27.9 14Q27.6 14 27.5 14L27.3 14Q27.2 14 27.2 13.9Q27.2 13.9 27.3 13.8L27.6 13.8Q27.9 13.7 28.4 13.6Q28.9 13.4 29.5 13.1Q30.2 12.7 30.6 12.3ZM41.6 8.9Q41.7 9 41.8 9Q41.9 9.1 41.9 9.2Q42 9.2 42 9.3Q42 9.4 41.9 9.6Q41.9 9.6 41.9 9.8Q41.9 9.9 41.9 10.2Q41.9 10.4 41.9 10.6L41.8 13.1L41.8 13.9Q41.8 14 41.7 14.1Q41.7 14.1 41.7 14.3Q41.6 14.4 41.6 14.5Q41.5 14.5 41.4 14.5Q41.4 14.5 41.3 14.4Q41.2 14.4 41.2 14.3Q41.2 14.1 41.1 14L41 13.8Q41 13.7 41 13.6Q41 13.6 41.1 13.4L41.2 13Q41.2 12.8 41.2 12.6Q41.3 12.4 41.3 12.1Q41.3 11.8 41.4 11.5Q41.4 11.2 41.4 10.8Q41.4 10.3 41.4 10.1Q41.4 9.9 41.4 9.7Q41.4 9.4 41.4 9.4L41.3 9.2L41 9.6Q40.9 9.8 40.7 10Q40.5 10.2 40.3 10.4Q40.1 10.6 39.9 10.7Q39.7 10.8 39.6 10.9L39.4 11Q39.3 11.1 39.3 11Q39.2 11 39.3 10.9L39.4 10.7Q39.7 10.5 39.9 10.3Q40 10.1 40.3 9.7Q40.6 9.4 40.8 9.1Q41 8.8 41.1 8.5Q41.3 8.2 41.5 7.8Q41.7 7.3 41.8 7.2Q41.9 7 41.9 6.8L41.9 6.5Q42 6.4 42 6.3Q42 6.2 42 6.2Q42 6.1 42.1 6.1Q42.1 6.1 42.3 6.2Q42.4 6.2 42.6 6.4Q42.7 6.5 42.8 6.6Q42.9 6.7 42.8 6.8Q42.8 6.8 42.7 6.9Q42.6 7 42.6 7.1Q42.5 7.2 42.3 7.6Q42.1 8 41.9 8.3L41.7 8.7ZM45.2 10.6V9L44.7 9Q44.4 9.1 44.2 9.1Q43.9 9.1 43.8 9L43.6 8.9Q43.4 9.3 43.2 9.4Q43.1 9.6 43 9.6L42.7 9.9Q42.6 10 42.6 10Q42.5 9.9 42.6 9.8L42.7 9.6Q42.8 9.5 42.9 9.2Q43.1 8.9 43.2 8.7Q43.3 8.5 43.4 8.2Q43.4 8 43.5 7.8L43.5 7.6Q43.5 7.5 43.5 7.4Q43.5 7.2 43.6 7.2Q43.6 7.2 43.7 7.2Q43.7 7.1 43.8 7.2L44 7.3Q44.1 7.3 44.3 7.4Q44.4 7.5 44.4 7.6Q44.4 7.6 44.4 7.7L44.2 7.9Q44.2 7.9 44.1 8.1L43.9 8.4L43.7 8.7L44.4 8.6Q44.7 8.6 44.7 8.6L45.2 8.5L45.2 6.8Q45.2 6.5 45.1 6.3Q45.1 6 45 5.9Q45 5.7 45 5.6Q45 5.6 45 5.5Q45.1 5.5 45.2 5.5Q45.2 5.5 45.4 5.6L45.7 5.6Q45.8 5.7 45.9 5.8Q46 5.8 46 5.9Q46 6 46 6.2Q45.9 6.3 45.9 6.5Q45.9 6.7 45.8 7L45.8 8.4Q46.2 8.3 46.3 8.3Q46.5 8.2 46.7 8.2Q46.9 8.1 47 8.1Q47.1 8.1 47.2 8.2Q47.4 8.2 47.5 8.3Q47.5 8.3 47.6 8.4Q47.6 8.5 47.6 8.5Q47.5 8.5 47.4 8.6Q47.3 8.6 47 8.7L45.8 8.9L45.8 10.5L46.9 10.3Q47.1 10.3 47.4 10.3Q47.7 10.2 47.9 10.2Q48 10.2 48.1 10.2Q48.3 10.3 48.4 10.4Q48.5 10.4 48.7 10.5Q48.8 10.6 48.8 10.6Q48.8 10.7 48.7 10.7Q48.7 10.8 48.6 10.8Q48.5 10.8 48.2 10.8L47.5 10.9L46.6 10.9L45.8 11L45.8 12.7Q45.8 13 45.7 13.5Q45.7 13.9 45.7 14L45.6 14.5Q45.6 14.8 45.5 14.9Q45.4 15.1 45.4 15Q45.3 15 45.3 14.9Q45.2 14.8 45.2 14.6L45.2 13.8Q45.1 13.4 45.2 12.9L45.2 11.1L43.8 11.3Q43.5 11.3 43.4 11.4Q43.2 11.4 43.2 11.4Q43 11.4 42.8 11.4Q42.7 11.3 42.5 11.2Q42.4 11.1 42.4 11Q42.4 11 42.5 11L42.7 10.9Z";
+const AG_STAMP=`<svg xmlns="http://www.w3.org/2000/svg" width="52" height="19" viewBox="0 0 52 19"><rect x=".5" y=".5" width="51" height="18" rx="2.5" fill="none" stroke="#c00000" stroke-width="1"/><path fill="#c00000" d="${AG_STAMP_D}"/></svg>`;
 function agPageCss(line,date){
   let st=document.getElementById("agPageCss");if(!st){st=document.createElement("style");st.id="agPageCss";document.head.appendChild(st)}
   const logo=w=>agSvgUrl(suLogoColor("南臺科大學生會").replace("<svg ",`<svg width="${w}" height="${Math.round(w*186/547)}" `));   /* 標誌的 viewBox 547×186；寬度用 px（1pt＝4/3px） */
-  const stamp=agSvgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="52" height="19" viewBox="0 0 52 19"><rect x=".5" y=".5" width="51" height="18" rx="2.5" fill="none" stroke="#c00000" stroke-width="1"/><path fill="#c00000" d="${AG_STAMP_D}"/></svg>`);
+  const stamp=agSvgUrl(AG_STAMP);
   const css=`@page agenda{
   @top-left{content:${stamp};vertical-align:top;padding-top:26pt}
   @top-right{content:${agCss(line)} "\\A" ${agCss(date)};white-space:pre;text-align:right;vertical-align:top;padding-top:26pt;font:500 9pt/1.4 ${AG_FONT};color:#5d5d66}
@@ -508,6 +537,17 @@ function agPageCss(line,date){
   @bottom-left{content:${logo(71)};vertical-align:bottom;padding:0 0 20pt}}
 @page agenda:first{@top-left{content:none}@top-right{content:none}@bottom-center{content:none}@bottom-left{content:${logo(97)};padding:0 0 26pt}}`;
   if(st.textContent!==css)st.textContent=css;
+}
+/* 直接做成 PDF 檔（2026-12-25，存到雲端用）：內文、樣式、換頁跟「存成 PDF」同一份（pdf.js 把列印樣式打開來排，紙張與邊界同 board.css 的 @page agenda）。
+   頁首頁尾列印時是上面 agPageCss 的邊界框，程式拿不到，所以照同樣的位置、字級、顏色在這裡給（單位 pt；改的時候兩邊一起改，tools/tests/agcloud2.js 會比對） */
+async function agPdfBlob(){
+  const d=AG.doc,html=agDocHTML(),M=await storeModLoad("pdf.js","board-pdf-ready","BoardPdf"),P={w:595.32,h:841.92,t:64,r:42,b:56,l:42},F=AG_FONT.replace(/"/g,"'"),one=s=>esc(String(s).replace(/[\r\n]+/g," "));
+  const logo=(px,bottom)=>{const h=Math.round(px*186/547)*.75;return {svg:suLogoColor("南臺科大學生會"),x:P.l,y:P.h-bottom-h,w:px*.75,h}};
+  const top=`<div style="position:absolute;right:${P.r}pt;top:26pt;white-space:pre;text-align:right;font:500 9pt/1.4 ${F};color:#5d5d66">${one(agHdt(d))}\n${one(agRoc(d.date,true))}</div>`;
+  const no=n=>`<div style="position:absolute;left:0;right:0;top:${P.h-P.b+10}pt;text-align:center;font:9pt ${F};letter-spacing:.1em;color:#5d5d66">- ${n} -</div>`;
+  return M.make({title:agFileName(d),body:"ag-open",sheet:".ag-sheet",page:P,
+    html:`<div id="agOv" data-mode="agenda"><div class="ag-scroll"><div class="ag-wrap"><div class="ag-center"><article class="md-doc ag-paper" id="agDoc">${html}</article></div></div></div></div>`,
+    deco:n=>n===1?{art:[logo(97,26)]}:{html:top+no(n),art:[{svg:AG_STAMP,x:P.l,y:26,w:39,h:14.25},logo(71,20)]}});
 }
 /* 編輯頁（2026-11-23 照 DievE 畫的排版）：最左窄欄＝會議與部門膠囊（點一個部門＝加進文件並選到那一段，已在文件裡的＝跳到那一段），中間白紙，
    編輯欄（#agRight）上下兩塊：文字備註（選到那一段的純文字記錄，印在紙上該段的紅字「記錄」）、卡片編輯（要報告的卡片、改部門卡片的「會議報告事項」）；
@@ -603,7 +643,7 @@ function renderAgenda(){
    $("#agNoteT").textContent=mn?"會議記錄":"編輯";$("#agRight").dataset.focus=mn?($("#agRight").dataset.focus||"card"):"note"}
   const y=$("#agDoc"),top=$("#agOv .ag-scroll").scrollTop;y.innerHTML=agDocHTML();$("#agOv .ag-scroll").scrollTop=top;agRenderTools();
   const ok=agList(AG.doc).some(agKeep);
-  $("#agGo").disabled=AG.busy||!ok;$("#agCopy").disabled=!ok;$("#agPdf").disabled=!ok;{const d=$("#agDrive");d.hidden=!driveReady();d.disabled=!ok}
+  $("#agGo").disabled=AG.busy||!ok;$("#agCopy").disabled=!ok;$("#agPdf").disabled=!ok;$("#agDrive").disabled=!ok;
   agStatus();
 }
 /* 狀態列：存了沒、誰最後存的；別人也開著同一天的會議資料就接「○○（學權部）也在編輯」 */
@@ -611,6 +651,7 @@ function agStatus(){
   const st=$("#agSt");if(!st)return;
   const who=agLiveNames();
   st.textContent=(AG.busy?"儲存中…":agSaved()?`已存（${(AG.doc.at||"").slice(5,16)}${AG.doc.by?"　"+AG.doc.by:""}）；之後每改一處會自動存。`:"草稿：還沒存。點文字就地修改，按「儲存」存成這一天的議程。")+(who?`　${who} 也在編輯`:"");
+  agCloudSt();
 }
 /* ---- 就地編輯 ---- */
 /* 預設把所有部門都放進文件（順序可以在左邊長按拖曳改）：有要報告的卡片就印卡片，什麼都沒有的整塊紅色警示；資料晚到的部門之後自動補上。
@@ -629,7 +670,7 @@ function agFill(){
 /* 每種欄位：目前的值、寫回、輸入元件（title／date／xt／dec 是單行，其餘多行） */
 const AGF={
   title:{get:()=>agTitle(AG.doc),set:v=>{const t=agCut(v,30).trim();AG.doc.title=!t||t===agTitle({date:AG.doc.date})?"行政會議":t},one:true,max:30},   /* 跟自動算的一樣＝留預設（換日期照樣跟著週次） */
-  date:{get:()=>AG.doc.date,set:v=>{if(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==AG.doc.date){const had=(state.agendas||[]).find(a=>a.date===v);if(had)AG.doc=JSON.parse(JSON.stringify(had));else{AG.doc.date=v;delete AG.doc.id;delete AG.doc.at;delete AG.doc.by;delete AG.doc.prev}}},type:"date",one:true},
+  date:{get:()=>AG.doc.date,set:v=>{if(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v!==AG.doc.date){const had=(state.agendas||[]).find(a=>a.date===v);if(had)AG.doc=JSON.parse(JSON.stringify(had));else{AG.doc.date=v;delete AG.doc.id;delete AG.doc.at;delete AG.doc.by;delete AG.doc.prev;delete AG.doc.drive}}},type:"date",one:true},
   time:{get:()=>AG.doc.time||"",set:v=>{AG.doc.time=agCut(v,20).trim()},one:true,max:20},
   place:{get:()=>AG.doc.place||"",set:v=>{AG.doc.place=agCut(v,40).trim()},one:true,max:40},
   term:{get:()=>AG.doc.term||"",set:v=>{AG.doc.term=agCut(v,30).trim()},one:true,max:30},
@@ -711,9 +752,9 @@ async function agTagPop(btn){
 /* 改過：存過的自動存（停 0.9 秒），還沒存的留在草稿 */
 function agChanged(){if(agSaved()){clearTimeout(AG.t);AG.t=setTimeout(()=>agSaveDoc(true),900)}}
 async function agSaveDoc(quiet){
-  if(AG.busy){AG.again=true;return}
-  const d=AG.doc,items=d.items;if(!items.some(agKeep))return;   /* 空的部門也存（2026-12-16）：報告順序才完整留著，多人同時編輯時各台的順序一致 */
-  if(!(await ensureLogin())){if(fsMode())toast("需要秘書處的編輯權限才能儲存");return}
+  if(AG.busy){AG.again=true;return false}
+  const d=AG.doc,items=d.items;if(!items.some(agKeep))return false;   /* 空的部門也存（2026-12-16）：報告順序才完整留著，多人同時編輯時各台的順序一致 */
+  if(!(await ensureLogin())){if(fsMode())toast("需要秘書處的編輯權限才能儲存");return false}
   const had=(state.agendas||[]).find(a=>a.date===d.date);
   const a={...d,id:d.id||(had&&had.id)||uid("ag"),title:d.title||"行政會議",by:mtWho()||"",at:nowStr(),items:items.map(i=>({...i}))},pv=agPrev(a.date);
   if(pv)a.prev=pv;else delete a.prev;
@@ -723,6 +764,12 @@ async function agSaveDoc(quiet){
     AG.doc=agMerge3(a,now,fin);AG.base=agCopy(fin)}
   if(AG.again){AG.again=false;agChanged()}
   renderAgenda();
+  return !!fin;
+}
+/* 馬上存好（存到雲端用）：正在自動存就等它存完再存一次；回傳有沒有存成 */
+async function agSaveNow(){
+  clearTimeout(AG.t);while(AG.busy)await new Promise(r=>setTimeout(r,80));
+  clearTimeout(AG.t);return agSaveDoc(true);
 }
 /* 存一份議程：GitHub 模式進秘書處資料檔，firestore 模式進 meetingMinutes/{日期} 的 agenda 欄位 */
 /* merge：firestore 模式交易裡拿伺服器上現在那一份併成要寫的（別人剛存的不會被整份蓋掉）；回傳實際存進去的那一份，失敗回 null */
@@ -835,8 +882,9 @@ document.addEventListener("click",async e=>{
     const it=agItemOf(xa.dataset.mdXadd);if(!it)return;it.extra=it.extra||[];if(it.extra.length>=20){toast("臨時項目最多 20 個");return}
     it.extra.push({id:uid("x"),title:"",note:""});agChanged();renderAgenda();const r=document.querySelector(`#agNoteBody [data-agx=title][data-j="${it.extra.length-1}"]`);if(r)r.focus();return}
   const xd=t.closest("[data-md-xdel]");if(xd){if(!(await agLogin()))return;const it=agItemOf(xd.dataset.mdXdel);if(it&&it.extra)it.extra.splice(+xd.dataset.j,1);agChanged();renderAgenda();return}
-  if(t.closest("#agDrive")){const d=t.closest("#agDrive");if(d.disabled)return;const n=`行政會議資料_${AG.doc.date.replaceAll("-","")}`;driveSave(n,driveText(n,agDocText(AG.doc)));return}
-  if(t.closest("#agCopy")){navigator.clipboard.writeText(agDocText(AG.doc)).then(()=>toast("已複製議程與會議紀錄"),()=>toast("複製失敗"));return}
+  if(t.closest("#agDrive")){agCloud();return}   /* 存到雲端、換資料夾：drive.js */
+  if(t.closest("[data-ag-folder]")){agCloud(true);return}
+  if(t.closest("#agCopy")){agCopyAll();return}
   if(t.closest("#agGo")){clearTimeout(AG.t);agSaveDoc(false);return}
   if(t.closest("#agPull")){agPull();return}
   const ts=t.closest("#agDoc [data-agtset]");if(ts){if(!(await agLogin()))return;   /* 加上時間（預設 12:00）／加上結束時刻（開始後一小時） */

@@ -357,7 +357,7 @@ const fsLog={vers:[],cur:null,audits:[]};
 const FS_DEL_T={issues:"議題",weeks:"週報",labels:"標籤"};   /* 02D D-d 刪除紀錄 */
 const FS_FIELD={title:"頁面名稱",range:"時間軸",reportBase:"週報基準",docs:"文件",follows:"追蹤"};
 const fsLogLine=x=>x.kind==="ver"?`${x.imported?"遷移｜匯入":x.version===1?"即時回報｜新增":"即時回報｜修改"}｜${x.title}`
-  :x.col==="cards"?`即時回報｜刪除｜${x.before.title||""}`:FS_DEL_T[x.col]?`${FS_DEL_T[x.col]}｜刪除｜${x.before.title||""}`:`設定｜${((x.after.fields||[]).map(f=>FS_FIELD[f]||f).join("、"))||"頁面設定"}`;
+  :x.col==="cards"?`即時回報｜刪除｜${x.before.title||""}`:FS_DEL_T[x.col]?`${FS_DEL_T[x.col]}｜刪除｜${x.before.title||""}`:`設定｜${((x.after.fields||[]).map(f=>f==="follows"&&x.docId!=="president"?"學期資料保留的項目":FS_FIELD[f]||f).join("、"))||"頁面設定"}`;   /* follows：會長室是收藏，其他部門是學期資料勾的保留（termdata.js） */
 function fsLogItems(rows){
   const out=[];
   rows.slice().sort((a,b)=>b.t-a.t).forEach(x=>{const g=out[out.length-1];

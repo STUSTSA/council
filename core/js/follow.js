@@ -1,14 +1,14 @@
 /* 核心｜會長室收藏的別的部門項目與跨部門讀取（設定檔 follow:true 的部門才有收藏）
-   follows[]：{id,dept,kind,ref}；kind＝live 即時回報／issue 議題進度／done 完成紀錄／week 週報（ref:"latest"＝永遠最新一份）
+   follows[]：{id,dept,kind,ref}；kind＝live 即時回報／issue 議題進度／done 完成的卡片／week 週報（ref:"latest"＝永遠最新一份）
    其他部門的資料只讀：先用 GitHub 讀（有權杖時最新），不行再讀網站上的檔案；每 5 分鐘、回到分頁時重新整理。
    02D D-b：已切到新資料庫（source:"firestore"）的部門改讀 Firestore（store.js 的 storeDeptData；要登入），還沒切換的照舊讀資料檔。
    會長室追蹤、秘書處會議的授權、行事曆的「會長室」「其他」（notify.js）、讀秘書處學年設定都經過這裡 */
-const FW_KIND={live:"即時回報",issue:"進度",done:"完成紀錄",week:"週報"};
+const FW_KIND={live:"即時回報",issue:"進度",done:"完成事項",week:"週報"};
 const fwCache=new Map();   /* dept id → {at,data|null,err} */
 const fwDept=id=>(window.BOARD_DEPTS||[]).find(d=>d.id===id);
 async function fwLoad(id,force){
   const c=fwCache.get(id);if(c&&!force&&Date.now()-c.at<3e5)return c;
-  const d=fwDept(id);if(!d)return {at:Date.now(),data:null,err:"沒有這個部門"};
+  const d=fwDept(id);if(!d){const v={at:Date.now(),data:null,err:"沒有這個部門"};fwCache.set(id,v);return v}   /* 也要記下來：收藏裡有清單上沒有的部門（例：測試用的水果部）時，favItems 才不會一直重讀、整頁卡住 */
   let data=null,err="";
   if(deptSourceOf(id)==="firestore"){try{data=await storeDeptData(id)}catch(e){fsReadErr("讀部門 "+id,e);err=STORE_XERR(e)}}
   else try{
@@ -22,7 +22,7 @@ async function fwLoad(id,force){
 /* 會長收藏的項目（state.follows 裡的 live／issue）→ 讀到的別的部門資料裡還在進行中的那幾筆；自動出現在會長室自己的甘特圖（views.js 的 renderGantt）
    與即時回報清單（live.js 的 renderEvents）。還沒讀過的部門在背景讀，讀完重畫；讀不到的就不顯示（不重試成迴圈：失敗的結果也記在 fwCache） */
 const fwBusy=new Set();
-const favRedraw=()=>{if(!editing){renderGantt();renderEvents();if(favOn("done"))renderDone()}};   /* 只重畫收藏會出現的地方（編輯中不動） */
+const favRedraw=()=>{if(!editing){renderGantt();renderEvents()}};   /* 只重畫收藏會出現的地方（編輯中不動） */
 function favItems(){
   const out={live:[],issue:[]};
   if(!CFG.follow)return out;
@@ -38,17 +38,15 @@ function favItems(){
   need.forEach(id=>{if(fwBusy.has(id))return;fwBusy.add(id);fwLoad(id).finally(()=>{fwBusy.delete(id);favRedraw()})});
   return out;
 }
-/* ---------- 會長室前三格的「自己／收藏」（2026-12-13 DievE：「底下四項都有 但是前三項 回報 紀錄 進度 直接分成 自己/收藏」） ----------
-   長按工具列的即時回報、完成紀錄、進度浮出「自己」「收藏」（nav.js 的 tbMenu）。收藏＝會長在別的部門按書籤收藏的項目，照分頁分開放：
-   即時回報＝收藏的進行中卡片（live.js 的 renderEvents，點了照舊原地打開唯讀卡片）、進度＝收藏的進行中議題（views.js 的 renderGantt）、
-   完成紀錄＝收藏的項目後來完成的（renderDoneFav，點了到那個部門的完成紀錄或進度）。自己＝會長室自己的，不再混進收藏。
-   取代 2026-12-06 的「收藏一覽」頁（#favPanel）。只記在這次開頁（重新整理回到自己） */
-const FAVV={live:false,done:false,progress:false};
+/* ---------- 會長室前兩格的「自己／收藏」（2026-12-13 DievE：「底下四項都有 但是前三項 回報 紀錄 進度 直接分成 自己/收藏」；2026-12-25 完成紀錄併進即時回報） ----------
+   長按工具列的即時回報、進度浮出「自己」「收藏」（nav.js 的 tbMenu）。收藏＝會長在別的部門按書籤收藏的項目，照分頁分開放：
+   即時回報＝收藏的進行中卡片（live.js 的 renderEvents，點了照舊原地打開唯讀卡片），下面接後來已完成的（favDoneHTML，點了到那個部門）、進度＝收藏的進行中議題（views.js 的 renderGantt）。
+   自己＝會長室自己的，不再混進收藏。取代 2026-12-06 的「收藏一覽」頁（#favPanel）。只記在這次開頁（重新整理回到自己） */
+const FAVV={live:false,progress:false};
 const favOn=k=>!!CFG.follow&&!!FAVV[k];
 function favPaint(k){
-  if(k==="live"){if(lvOpen||fvOpen){lvOpen=fvOpen=null;lcGone()}renderEvents()}
-  else if(k==="progress"){if(progOpen)progShow(null);renderGantt()}
-  else{if(dnOpen){dnOpen=null;lcGone()}if(doneWeek)doneWeekShow(null,{instant:true});renderDone()}
+  if(k==="live"){wsClose(true);if(lcCur()){lvOpen=dnOpen=fvOpen=null;lcGone()}renderEvents();renderWeek()}
+  else{if(progOpen)progShow(null);renderGantt()}
 }
 async function favPick(k,on){
   if(!CFG.follow||!(k in FAVV))return;
@@ -61,7 +59,7 @@ async function favPick(k,on){
   }
   if(secShown()!==k)tabGo(k);
 }
-/* 完成紀錄的「收藏」：收藏的即時回報、議題，在那個部門已經完成的（讀過的部門資料裡有 doneAt），新完成的在前 */
+/* 收藏的即時回報、議題，在那個部門已經完成的（讀過的部門資料裡有 doneAt），新完成的在前 */
 function favDoneItems(){
   const out=[];if(!CFG.follow)return out;
   favItems();   /* 順便讀還沒讀過的部門（讀完 favRedraw 重畫） */
@@ -73,28 +71,21 @@ function favDoneItems(){
   });
   return out.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
 }
-/* 完成紀錄那一區：收藏時換成收藏的清單（週疊卡、每週報告藏起來，board.css「會長室的自己／收藏」）；回傳 true＝現在是收藏 */
-function renderDoneFav(){
-  const p=$("#donePanel"),on=favOn("done");if(!p)return on;
-  p.classList.toggle("fav-v",on);
-  const h=$("#doneH"),t=h&&h.firstChild;if(t&&t.nodeType===3)t.nodeValue=on?"收藏的完成紀錄":"完成紀錄";
-  const box=$("#doneFav");if(!box)return on;
-  box.hidden=!on;if(!on){if(box.firstChild)box.textContent="";return false}
-  const xs=favDoneItems();$("#doneCount").textContent=xs.length;
-  morphTo(box,xs.length?`<div class="cps">${xs.map(x=>`<button type="button" class="cp fav-cp" data-key="fd${esc(x.dept+"|"+x.kind+"|"+x.id)}" data-favgo="${esc(x.dept)}" data-favtab="${x.kind==="issue"?"progress":"done"}" data-st="done"><span class="live-dot" aria-hidden="true"></span><b>${esc(x.name)}</b><span class="cp-d">${esc(deptName(x.dept))} · ${esc(fmt(String(x.at).slice(0,10)).slice(5))}</span></button>`).join("")}</div>`
-    :`<p class="empty">目前沒有收藏的完成紀錄。</p>`);
-  return true;
+/* 收藏那一頁的下半：已完成的（live.js 的 renderEvents 接在進行中的後面） */
+function favDoneHTML(){
+  const xs=favDoneItems();
+  return xs.length?`<div class="cps-h" data-key="fd-h">已完成 <span class="num">${xs.length}</span></div>`+xs.map(x=>`<button type="button" class="cp done fav-cp" data-key="fd${esc(x.dept+"|"+x.kind+"|"+x.id)}" data-favgo="${esc(x.dept)}" data-favtab="${x.kind==="issue"?"progress":"live"}" data-st="done"><span class="live-dot" aria-hidden="true"></span><b>${esc(x.name)}</b><span class="cp-d">${esc(deptName(x.dept))} · ${esc(fmt(String(x.at).slice(0,10)).slice(5))}</span></button>`).join(""):"";
 }
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-favgo]");if(!b)return;
   location.href=`index.html?d=${encodeURIComponent(b.dataset.favgo)}${b.dataset.favtab?"&tab="+b.dataset.favtab:""}`});
 if(CFG.follow){
-  /* 重新讀、讀到再換，不先清空（不會閃）。每次都是整個部門重讀，所以分頁在背景時不讀、切回來距上次不到 1 分鐘也不讀（省每日讀取額度） */
+  /* 重新讀、讀到再換，不先清空（不會閃）。自己部門的（學期資料留下的舊項目，termdata.js）不用讀。每次都是整個部門重讀，所以分頁在背景時不讀、切回來距上次不到 1 分鐘也不讀（省每日讀取額度） */
   let last=Date.now();
-  const refresh=()=>{if(document.hidden||Date.now()-last<6e4)return;last=Date.now();[...new Set((state.follows||[]).map(f=>f.dept))].forEach(id=>fwLoad(id,true).then(favRedraw))};
+  const refresh=()=>{if(document.hidden||Date.now()-last<6e4)return;last=Date.now();[...new Set((state.follows||[]).map(f=>f.dept))].filter(id=>id!==CFG.deptId).forEach(id=>fwLoad(id,true).then(favRedraw))};
   setInterval(refresh,3e5);document.addEventListener("visibilitychange",refresh);
 }
 
-/* ---------- 收藏（2026-11-23，DievE）：會長在別的部門看板（即時回報、完成紀錄、進度）按「收藏」＝加進會長室自己的甘特圖與即時回報 ----------
+/* ---------- 收藏（2026-11-23，DievE）：會長在別的部門看板（即時回報、進度）按「收藏」＝加進會長室自己的甘特圖與即時回報 ----------
    存在 deptSettings/president 的 follows（跟「+ 追蹤項目」同一份；store-write.js 的 setFavorite，規則本來就允許會長室管理員與總管理員）。
    只有會長室管理員與總管理員、在「不是會長室」的部門看板、會長室已在新資料庫時才有這顆鈕；收藏的進行中項目自動出現在會長室自己的甘特圖（進度）與即時回報清單（favItems），點了開原看板；要取消收藏回原看板再按一次書籤 */
 const FAV={keys:null,busy:false,loading:false};
@@ -105,7 +96,7 @@ function favLoad(){
   FAV.loading=true;
   fwLoad("president").then(c=>{FAV.loading=false;if(c.data){FAV.keys=new Set((c.data.follows||[]).map(f=>favKey(f.dept,f.ref)));render()}}).catch(()=>{FAV.loading=false});
 }
-/* kind：live 即時回報／issue 進度／done 完成紀錄；id：卡片或議題的 ID。還沒讀到會長室的清單時鈕先停用 */
+/* kind：live 即時回報／issue 進度／done 完成的卡片；id：卡片或議題的 ID。還沒讀到會長室的清單時鈕先停用 */
 function favBtnHTML(kind,id){
   if(!favOk()||kind==="done")return "";
   favLoad();
