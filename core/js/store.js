@@ -54,16 +54,15 @@ if(document.getElementById("state")&&fsMode()&&location.protocol!=="file:"&&CFG.
 /* 02D D-b：跨部門讀取（會長室追蹤、秘書處讀各部門、讀秘書處學年設定、行事曆的「會長室」「其他」）跟著那個部門的資料來源：
    firestore 的部門讀新資料庫（跟它自己的看板同一組查詢；要登入才讀得到＝permission-denied），github／frozen 的部門照舊讀資料檔（呼叫端）。
    回傳 schemaVersion 13 格式的部門資料（還沒 normalize） */
-function storeDeptFull(id,force,all){   /* {data, src, orig}：秘書處的會議編輯要留著 src／orig 才能寫回（meeting.js）。平常只讀這學期的（term.js）；all＝不管學期全部讀（活動專案頁、匯出備份、期間比這學期早的工作報告與會議資料） */
+function storeDeptFull(id,force,all){   /* {data, src, orig, stale}：stale＝沒有連上，給的是這台裝置上剩的，呼叫端要說出來、連上後再讀；秘書處的會議編輯要留著 src／orig 才能寫回（meeting.js）。平常只讀這學期的（term.js）；all＝不管學期全部讀（活動專案頁、匯出備份、期間比這學期早的工作報告與會議資料） */
   if(!(CFG.firebase&&CFG.firebase.projectId))return Promise.reject(Object.assign(new Error("firebase"),{code:"unavailable"}));
   return storeFsGet().then(fs=>fs.loadDept(CFG.firebase,id,force,all));
 }
-const storeDeptData=id=>storeDeptFull(id).then(r=>r.data);
 /* 匯出備份、工作報告要用到比現行畫面更早的資料時（學期分界之後，term.js）：等背景儲存寫完，把這個部門不管學期全部讀一次。
-   day＝最早要用到哪一天（不給＝全部）；畫面上已經有的就回傳 null。只拿來算，不放上畫面 */
+   day＝最早要用到哪一天（不給＝全部）；畫面上已經有的就回傳 null。只拿來算，不放上畫面。一定要連到伺服器：備份、報告不能悄悄用這台裝置上剩的 */
 async function storeAll(day=""){
   const from=fsMode()&&storeFsBase&&storeFsBase.src.from;if(!from||day>=from)return null;
-  return busyRun(async()=>{await (fsIdle()||0);return normalize((await storeDeptFull(CFG.deptId,true,true)).data)},"讀取中…");
+  return busyRun(async()=>{await (fsIdle()||0);return normalize((await storeDeptFull(CFG.deptId,"server",true)).data)},"讀取中…");
 }
 /* ui-06：行事曆的「活動」「會議」（scope 是 all-activity／all-meeting 的時間事件）。只有新資料庫有 scope：
    有部門已切到 firestore 時才讀（要登入）；都還在 github／frozen 時讀不到這一類（storeScopeOn 為假，畫面顯示空的）。

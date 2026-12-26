@@ -149,7 +149,7 @@ function secSwap(prev,k,dir,instant){
   const toTop=()=>{const d=lay.getBoundingClientRect().top-sc.getBoundingClientRect().top-dtopH()-12;if(d<0)sc.scrollTop+=d};
   secFxStop(groups);
   const r0=out&&out.offsetParent?out.getBoundingClientRect():null;
-  renderSections();if(k==="progress"&&ganttOld)renderGantt();if(k==="agenda")mtLoadAll();if(k==="attend")renderAttendance();layoutAll();toTop();   /* 甘特圖、會議資料、點名：進到那一頁才畫、才讀。放在這裡，從通知頁換過去（closeNoti）也算 */
+  renderSections();if(k==="progress"&&ganttOld)renderGantt();if(k==="agenda")mtLoadAll();if(k==="attend")atEnter();layoutAll();toTop();   /* 甘特圖、會議資料、點名：進到那一頁才畫、才讀。放在這裡，從通知頁換過去（closeNoti）也算 */
   if(instant||reduceMotion()||document.hidden||!r0||!inn)return;
   const lr=lay.getBoundingClientRect();
   /* 新的：一塊一塊滑進來（淡入的終點是元件自己的透明度）。els＝要動的那幾塊 */

@@ -7,7 +7,7 @@
    規則不讓秘書處刪除文件，所以「退回還沒點」是把 status 寫成 none（2026-12-06）；讀的時候 none 當成沒有這份紀錄。
    錯誤一律丟出帶 code 的 Error（permission-denied、unavailable…）。 */
 import { fb, authReady } from "./fb-app.js";
-import { doc, collection, query, where, orderBy, limit, getDocs, setDoc, updateDoc, writeBatch, serverTimestamp, Timestamp }
+import { doc, collection, query, where, orderBy, limit, getDocs, setDoc, updateDoc, writeBatch, serverTimestamp, enableNetwork, disableNetwork, Timestamp }
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const NOW = () => serverTimestamp();
@@ -17,6 +17,8 @@ const dayStart = date => Timestamp.fromMillis(Date.parse(`${date}T00:00:00+08:00
 
 /* 沒有網路時 getDocs 不會失敗，會回這次開頁讀過的（可能是空的）：當成讀不到，不然會畫成「還沒有名冊」「全部還沒點」 */
 const online = async q => { const s = await getDocs(q); if (s.metadata.fromCache) throw Object.assign(new Error("offline"), { code: "unavailable" }); return s; };
+/* 上次沒讀到、要再讀一次之前：馬上重連（SDK 自己隔 1～60 秒才再試，這之前再讀還是不行）。跟 store-firestore.js 的 wake 一樣；不共用，是因為發布新版時還開著的頁面手上是舊的那個模組 */
+const wake = async cfg => { const { db } = await ctx(cfg); await disableNetwork(db); await enableNetwork(db); };
 
 async function members(cfg) {
   const { db } = await ctx(cfg);
@@ -78,5 +80,5 @@ async function markMany(cfg, session, mids, status) {
   }
 }
 
-window.BoardAttendance = { members, addMembers, updateMember, sessions, addSession, records, recordsFor, mark, markMany };
+window.BoardAttendance = { wake, members, addMembers, updateMember, sessions, addSession, records, recordsFor, mark, markMany };
 dispatchEvent(new Event("board-attendance-ready"));

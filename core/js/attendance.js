@@ -39,11 +39,11 @@ function atSorted(all){
 }
 async function atLoad(){
   if(AT.loading){AT.again=true;return}
-  AT.loading=true;
+  AT.loading=true;let bad=!!AT.err;   /* bad＝上次沒有讀到 */
   do{
     AT.again=false;AT.err="";
     try{
-      const B=await atMod();[AT.members,AT.sessions]=await Promise.all([B.members(CFG.firebase),B.sessions(CFG.firebase)]);
+      const B=await atMod();if(bad&&B.wake)await B.wake(CFG.firebase);bad=false;[AT.members,AT.sessions]=await Promise.all([B.members(CFG.firebase),B.sessions(CFG.firebase)]);
       if(!AT.sessions.some(s=>s.id===AT.sel))AT.sel=(AT.sessions.find(s=>s.date===today())||{id:""}).id;   /* 預設＝今天的那一筆（同一天有幾筆取最新的）；今天還沒點過＝空 */
       const id=AT.sel,r=id?await B.records(CFG.firebase,id):{};
       if(AT.sel===id){AT.recs=r;AT.wait=false}else AT.again=true;   /* 讀的時候換看另一次：這份不能用，再讀 */
@@ -53,6 +53,9 @@ async function atLoad(){
   }while(AT.again);
   AT.loading=false;renderAttendance(true);
 }
+/* 換到點名這一頁：上次沒讀到（斷線）就再讀一次 */
+function atEnter(){if(AT.err&&!AT.loading&&atOn()&&atMe()&&atSee())atLoad();renderAttendance()}
+addEventListener("online",()=>{if(atOn()&&secShown()==="attend")atEnter()});
 /* 換看另一次（id 空＝今天）：先畫「讀取中…」再讀 */
 function atOpen(id){AT.sel=id;AT.recs={};AT.wait=true;renderAttendance(true);return atLoad()}
 const atCount=ms=>{const c={present:0,leave:0,absent:0};ms.forEach(m=>{const s=AT.recs[m.id];if(c[s]!==undefined)c[s]++});c.none=ms.length-c.present-c.leave-c.absent;return c};

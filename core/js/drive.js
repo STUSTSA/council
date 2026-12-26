@@ -135,9 +135,9 @@ async function agCloud(change){
    只給能編輯秘書處的人看（fsWriter）；頁面開著時權限被拿掉，account.js 的 acctChanged 會重畫，兩個一起收掉 */
 function agCloudSt(){
   const b=$("#agDrive"),st=$("#agDs");if(!b||!st||AG.ed||!AG.doc)return;
-  const on=fsWriter()&&AG.mode!=="minutes",to=on?agCloudTo():null,d=AG.doc.drive||{},up=!!(to&&d.id),lk=(u,x,l)=>`<a class="ag-lk" href="https://drive.google.com/${u}" target="_blank" rel="noopener" aria-label="${l}">${x}</a>`;
+  const on=fsWriter()&&AG.mode!=="minutes",to=on?agCloudTo():null,d=AG.doc.drive||{},up=!!(to&&d.id),no=up&&agMiss().length>0,lk=(u,x,l)=>`<a class="ag-lk" href="https://drive.google.com/${u}" target="_blank" rel="noopener" aria-label="${l}">${x}</a>`;
   b.hidden=!on;b.textContent=up?"更新雲端":"存到雲端";
-  const h=!to?"":`<span>${!up?"雲端資料夾":d.sig===agPaperSig()?"雲端已是最新":`雲端是 ${esc(String(d.at||"").slice(5,16))} 的${agMiss().length?"":"，之後有改過"}`}</span><span class="ag-lks">${up?lk(`file/d/${encodeURIComponent(d.id)}/view`,"開啟","開啟雲端上的這份會議資料")
+  const h=!to?"":`<span>${!up?"雲端資料夾":no?`雲端是 ${esc(String(d.at||"").slice(5,16))} 的`:d.sig===agPaperSig()?"雲端已是最新":`雲端是 ${esc(String(d.at||"").slice(5,16))} 的，之後有改過`}</span><span class="ag-lks">${up?lk(`file/d/${encodeURIComponent(d.id)}/view`,"開啟","開啟雲端上的這份會議資料")
     :lk(`drive/folders/${encodeURIComponent(to.folder)}`,esc(to.folderName||"開啟"),`開啟雲端資料夾 ${esc(to.folderName||"")}`)}<button type="button" class="ag-lk" data-ag-folder>換資料夾</button></span>`;
   if(MT.loading&&up)return;   /* 各部門的週報還在讀，紙上的字還沒到齊：先不說是不是最新，讀完會再叫一次 */
   st.hidden=!h;if(st._h!==h){st._h=h;st.innerHTML=h}   /* 沒變就不重畫：鍵盤焦點不會掉 */

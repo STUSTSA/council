@@ -72,7 +72,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
     await ctx.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop()),'utf8')}));
     await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
-    if(o.bad)await ctx.route(`${BASE}/core/js/store-firestore.js*`,r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(ROOT,'core/js/store-firestore.js'),'utf8').replace('q = (c, ...w) => many(','q = (c, ...w) => c === "events" && window.__bad && window.__bad(w.length) || many(')}));
+    if(o.bad)await ctx.route(`${BASE}/core/js/store-firestore.js*`,r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(ROOT,'core/js/store-firestore.js'),'utf8').replace('q = (col, ...w) => many(','q = (col, ...w) => col === "events" && window.__bad && window.__bad(w.length) || many(')}));
     await ctx.route(`${BASE}/dept/config.js*`,r=>r.fulfill({contentType:'text/javascript',body:o.cache?cfg.replace('terms: true','terms: true, cache: true'):cfg}));
     const p=await ctx.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>errs.push(e.message));p.ready=()=>p.waitForFunction(()=>typeof storeFsBase!=='undefined'&&storeFsBase&&document.querySelector('#events'));
     await p.goto(`${BASE}/index.html?${o.url||'d=rights'}`);await p.ready();return p};

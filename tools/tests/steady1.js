@@ -27,9 +27,9 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
     ok(/讀取中/.test(await body()),'換看之前的點名：先寫「讀取中…」，不是「全部還沒點」');
     await until(async()=>/讀取失敗/.test(await body()),20000);
     ok(/讀取失敗/.test(await body())&&!await p.$('#attPanel [data-at=rest]'),`沒有網路：寫「讀取失敗」，沒有「其餘都出席」可以按（${(await body()).slice(0,40)}）`);
-    await p.ctx.setOffline(false);await sleep(1500);await tap('[data-at=retry]');await until(()=>p.evaluate(()=>!AT.loading));
-    if(/讀取失敗/.test(await body())){await sleep(3000);await tap('[data-at=retry]');await until(()=>p.evaluate(()=>!AT.loading))}
-    ok(await p.evaluate(()=>{const c=atCount(AT.members);return c.present===5&&c.leave===2&&c.absent===2}),'連回來按「再試一次」：出席 5、請假 2、缺席 2 都在');
+    await p.ctx.setOffline(false);const back=()=>until(async()=>!/讀取失敗|讀取中/.test(await body())&&await p.evaluate(()=>!AT.loading),20000);await back();   /* 網路回來自己再讀一次 */
+    ok(await p.evaluate(()=>{const c=atCount(AT.members);return c.present===5&&c.leave===2&&c.absent===2}),'連回來：不用按，出席 5、請假 2、缺席 2 都在');
+    await p.evaluate(()=>{AT.recs={};AT.err='讀取失敗，請稍後再試';renderAttendance(true)});await tap('[data-at=retry]');await back();ok(await p.evaluate(()=>atCount(AT.members).present===5),'「再試一次」按得動');
     ok(JSON.stringify(await recs('sold'))===JSON.stringify({present:5,leave:2,absent:2}),'資料庫那一次沒有被動到');
     /* 讀 A 的時候改看今天：不能把 A 的結果當成今天的 */
     await p.evaluate(()=>{const o=BoardAttendance.records;BoardAttendance.records=async(...a)=>{const r=await o(...a);await new Promise(x=>setTimeout(x,900));return r};AT.page='past';renderAttendance(true)});
