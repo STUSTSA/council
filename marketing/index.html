@@ -77,10 +77,9 @@
 :root{--mo-fast:160ms;--mo-base:280ms;--mo-slow:460ms;--mo-layout:560ms;--mo-out:cubic-bezier(.2,.9,.25,1);--mo-in:cubic-bezier(.4,0,1,1);--mo-spring:cubic-bezier(.3,1.3,.5,1);--mo-soft:cubic-bezier(.25,1.12,.4,1);--ease:cubic-bezier(.2,.8,.2,1)}
 :root{--pop:var(--blk);--lite:var(--blk);--deep:var(--ink);--stack-sh:color-mix(in srgb,var(--ink) 38%,transparent);--pop-sh:0 14px 32px rgba(0,0,0,.16);accent-color:var(--ink)}
 :root[data-theme="dark"]{--lite:var(--ink);--deep:var(--bg);--pop-sh:0 16px 36px rgba(0,0,0,.5);--stack-sh:rgba(0,0,0,.62)}
-/* 工具列讓出的空間：手機在下方（--bar-in），桌面是左側細欄（--rail-in）；有浮動圓鈕的頁面在 body 加 .fab-room */
+/* 工具列讓出的空間：手機在下方（--bar-in），桌面是左側細欄（--rail-in） */
 :root{--bar-in:88px;--rail-in:0px;--fab-in:0px}
 @media (min-width:900px){:root{--bar-in:0px;--rail-in:78px}}
-body.fab-room{--fab-in:76px}
 *,*::before,*::after{box-sizing:border-box}
 html{height:100%;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y}
 body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.6 "DM Sans","Noto Sans TC",system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}
@@ -88,7 +87,6 @@ body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);
 .sub{color:var(--muted);font-size:13px}
 .empty{color:var(--muted);font-size:13px;margin:6px 0}
 .num{font-family:"DM Sans","Noto Sans TC",sans-serif;font-weight:400;letter-spacing:.02em}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 h1{margin:0;font-size:22px;font-weight:400;letter-spacing:.08em;line-height:1.2}
 @media (max-width:640px){h1{font-size:22px;letter-spacing:.04em}}
 /* 區塊標題：英文小標寫在 data-en */
@@ -104,7 +102,6 @@ button.danger-solid{background:var(--late);border-color:var(--late);color:var(--
 @media (hover:hover){button:hover{transform:scale(1.05)}button.primary:not(:disabled):hover{opacity:.85}}
 button:active{transform:scale(.96)}
 /* 圓鈕（頁首 52／圖示 22） */
-.rbtn{flex:none;width:52px;height:52px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--blk);box-shadow:var(--blk-sh)}
 /* 線條 icon */
 .ico{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -144,20 +141,12 @@ input:focus,textarea:focus{outline:2px solid var(--ink);outline-offset:1px}
 /* 一次只顯示一區（分頁） */
 .sgroup{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start;min-width:0}
 .sgroup:not(.cur){display:none}
-/* 電腦左右兩欄：左清單窄、右詳情寬並黏住 */
-@media (min-width:1000px){
-  .cols{display:grid;grid-template-columns:clamp(240px,34%,320px) minmax(0,1fr);gap:20px;align-items:start}
-  .cols-pane{position:sticky;top:calc(var(--dfix-h,150px) + 12px);border-radius:24px}
-}
 
 /* ===== 色塊與卡片 ===== */
 .blk{padding:0}
 /* ===== 膠囊清單項（可點的列）與可展開的膠囊（details） ===== */
 .pills{display:grid;gap:12px}
-.pill{display:flex;align-items:center;gap:10px;width:100%;height:54px;min-height:0;padding:0 20px;border:0;border-radius:999px;background:var(--blk);box-shadow:var(--blk-sh);color:var(--ink);font-size:15px;text-align:left;justify-content:flex-start}
-.pill b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
-@media (hover:hover){.pill:hover,.pill-d:hover{transform:scale(1.015)}}
-.pill[aria-current="true"]{background:var(--acc);color:var(--acc-ink)}
+@media (hover:hover){.pill-d:hover{transform:scale(1.015)}}
 .pill-d{display:block;border-radius:27px;background:var(--blk);box-shadow:var(--blk-sh);transition:border-radius var(--mo-layout) var(--mo-out),transform .22s var(--ease)}
 .pill-d[open]:not(.closing){border-radius:var(--r-lg)}
 .pill-d>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:54px;padding:0 20px}
@@ -166,23 +155,6 @@ input:focus,textarea:focus{outline:2px solid var(--ink);outline-offset:1px}
 .pill-d .dbody{padding:0 20px 18px}
 .pill-d[open]:not(.closing) .dbody>*{animation:dropIn .55s var(--ease) both}
 @keyframes dropIn{from{opacity:0;transform:translateY(-10px)}}
-/* 狀態燈：ok 綠、go 黃、stall 紅 */
-.dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--ok)}
-.dot.go{background:var(--acc)}
-.dot.stall{background:var(--late)}
-/* 小膠囊標籤：字用 text-box 置中（第七節），不支援時退回行高置中 */
-.tag{display:inline-block;padding:calc((22px - 1cap)/2) 9px;border-radius:999px;background:var(--blk2);font-size:13px;line-height:1;white-space:nowrap;text-box:trim-both cap alphabetic}
-.tag.ok{background:var(--ok);color:var(--ok-ink)}
-.tag.late{background:var(--late);color:var(--lite)}
-@supports not (text-box:trim-both cap alphabetic){.tag{display:inline-flex;align-items:center;height:22px;padding:1px 9px 0}}
-/* ===== 搜尋欄：聚焦時外框漸現、整條放大 1.015、放大鏡轉 90° ===== */
-.dsearch{display:flex;align-items:center;gap:10px;height:50px;margin:0 0 18px;padding:0 8px 0 18px;border-radius:999px;background:var(--blk);box-shadow:var(--blk-sh);color:var(--muted);cursor:text;outline:1.5px solid transparent;outline-offset:-1.5px;transition:outline-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out),transform var(--mo-base) var(--mo-spring)}
-.dsearch:focus-within{outline-color:var(--ink);color:var(--ink);transform:scale(1.015)}
-.ds-ico{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;transition:transform var(--mo-base) var(--mo-spring)}
-.dsearch:focus-within .ds-ico{transform:rotate(90deg) scale(1.08)}
-.dsearch input{flex:1;min-width:0;height:100%;padding:0;border:0;border-radius:0;background:transparent;font-size:15px;outline:none;-webkit-appearance:none;appearance:none}
-.dsearch input::placeholder{color:var(--muted);opacity:1;transition:opacity var(--mo-base) var(--mo-out)}
-.dsearch input:focus::placeholder{opacity:.5}
 /* ===== 對話框：平面色塊＋柔和陰影，寬 380（wide 720），遮罩＝底色 78% ===== */
 dialog{width:min(380px,calc(100vw - 40px));padding:26px;border:0;border-radius:var(--r-lg);background:var(--pop);color:var(--ink);box-shadow:var(--pop-sh)}
 dialog.wide{width:min(720px,calc(100vw - 40px))}
@@ -193,10 +165,8 @@ dialog form{display:grid;gap:18px}
 dialog form>b:first-child{font-size:22px;font-weight:700;letter-spacing:.04em}
 .dlg-actions{display:flex;flex-direction:row-reverse;gap:10px}
 .dlg-actions .danger{margin-right:auto}
-.dlg-err{margin:0;padding:8px 12px;border-radius:var(--r-sm);font-size:13px;line-height:1.6;color:var(--late);background:color-mix(in srgb,var(--late) 10%,transparent);border:1px solid color-mix(in srgb,var(--late) 40%,transparent);animation:shake .32s var(--ease)}
 @keyframes fade{from{opacity:0}}
 @keyframes dlgIn{from{opacity:0;transform:translateY(16px) scale(.94)}}
-@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 /* ===== 自製勾選、選項膠囊、下拉 ===== */
 label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink);cursor:pointer;-webkit-user-select:none;user-select:none}
 .fld-check input{-webkit-appearance:none;appearance:none;flex:none;display:grid;place-content:center;width:20px;height:20px;margin:-2.8px 0 0;padding:0;border:1.5px solid var(--muted);border-radius:6px;background:transparent;cursor:pointer;transition:background-color .2s,border-color .2s}
@@ -208,15 +178,6 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .chip input{position:absolute;opacity:0;pointer-events:none}
 .chip span{display:inline-flex;align-items:center;min-height:30px;padding:calc(3.5px + var(--oc,.115em)) 14px calc(3.5px - var(--oc,.115em));background:var(--blk2);border-radius:999px;font-size:13px;transition:background-color .2s,color .2s}
 .chip input:checked+span{background:var(--pri);color:var(--pri-ink)}
-.csel{position:relative;font-size:15px}
-.csel-btn{width:100%;justify-content:space-between;gap:10px;min-height:0;padding:8px 14px;border:1px solid transparent;border-radius:var(--r-sm);background:var(--blk);text-align:left}
-.csel-btn:hover,.csel-btn:active{transform:none}
-.csel-chev{flex:none;width:14px;height:14px;opacity:.7;transition:transform .3s var(--mo-out)}
-.csel.open .csel-chev{transform:rotate(180deg)}
-.csel-list{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;display:grid;gap:2px;padding:6px;max-height:min(280px,50vh);overflow:auto;border-radius:var(--r-md);transform-origin:top center;background:var(--pop);box-shadow:var(--pop-sh);animation:dlgIn var(--mo-base) var(--mo-out)}
-.csel-opt{justify-content:flex-start;width:100%;min-height:0;padding:9px 14px;border:0;border-radius:var(--r-sm);text-align:left}
-.csel-opt:hover,.csel-opt:active{transform:none;background:color-mix(in srgb,var(--muted) 18%,transparent)}
-.csel-opt[aria-selected="true"]{background:var(--acc);color:var(--acc-ink)}
 /* ===== 鏡片分頁列（Working 原文【C3】，平面色塊底色另外補上） ===== */
 .tb-main,.tb-gear{background:var(--blk)}
 .tb-main{position:relative;isolation:isolate}
@@ -297,19 +258,6 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .lseg>[data-k]:hover,.lseg>[data-k]:active{transform:none;box-shadow:none}
 .lseg>[data-k]:focus-visible{outline:none;text-decoration:underline;text-underline-offset:4px}
 
-/* ===== 浮動新增鈕：60 圓、--pri；展開時背景淡暗、選項膠囊往上排、加號轉成 × ===== */
-.fab,.fab-menu{--fab-r:calc(max(16px,var(--sa-right)) + clamp(0px,3vw,40px));--fab-b:calc(32px + var(--sa-bottom))}
-.fab{position:fixed;right:var(--fab-r);bottom:var(--fab-b);z-index:36;width:60px;height:60px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--pri);color:var(--pri-ink);box-shadow:0 12px 28px -8px var(--stack-sh)}
-.fab .ico{width:24px;height:24px;stroke-width:2;transition:transform var(--mo-base) var(--mo-spring)}
-.fab.open{z-index:48}
-.fab.open .ico{transform:rotate(135deg)}
-.fab-scrim{position:fixed;inset:0;z-index:47;background:color-mix(in srgb,var(--bg) 72%,transparent);animation:fade var(--mo-base) var(--mo-out)}
-.fab-opts{position:fixed;right:var(--fab-r);bottom:calc(var(--fab-b) + 74px);z-index:48;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
-.fab-opt{gap:12px;min-height:0;height:52px;padding:0 24px 0 20px;background:var(--pop);font-size:15px;letter-spacing:.06em;animation:rise var(--mo-base) var(--mo-out) backwards}
-.fab-opt:nth-last-child(2){animation-delay:40ms}
-.fab-opt:nth-last-child(3){animation-delay:80ms}
-@keyframes rise{from{opacity:0;transform:translateY(8px)}}
-@media (max-width:899px){.fab,.fab-menu{--fab-r:calc(max(12px,(100vw - 480px) / 2) + 1px);--fab-b:calc(106px + var(--sa-bottom))}}
 /* ===== 提示訊息：膠囊、底 --ink 字 --bg，在工具列與鍵盤上方 ===== */
 .toast{position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--sa-bottom) + var(--kb,0px) + var(--cfm-in,0px)) 50%;margin:0;border:0;overflow:visible;width:max-content;max-width:calc(100vw - 32px);text-align:center;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;background:var(--ink);color:var(--bg);padding:calc(8px + var(--oc,.115em)) 14px calc(8px - var(--oc,.115em));font-size:13px;opacity:0;pointer-events:none;z-index:98;border-radius:999px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -325,9 +273,6 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .busy.long .busy-pill{flex-wrap:wrap;justify-content:center;border-radius:22px}
 .busy.long .busy-x{display:inline-flex}
 @keyframes spin{to{transform:rotate(360deg)}}
-/* ===== 疊卡（錢包式卡片堆；引擎在 council-board-motion-sfx） ===== */
-.stk{position:relative;touch-action:none;-webkit-user-select:none;user-select:none}
-.stk-card{position:absolute;left:0;right:0;top:0;height:196px;padding:18px 20px;border-radius:var(--r-lg);background:var(--blk);box-shadow:0 0 0 1px var(--hair),0 14px 30px -10px var(--stack-sh);transform-origin:50% 0;will-change:transform;cursor:pointer}
 
 
 /* ===== 本站：頁首控制、分頁內容 ===== */
@@ -337,13 +282,9 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 .row.end{justify-content:flex-end}
 .grow{flex:1;min-width:0}
 .blk>.sec-h{margin-bottom:16px}
-.btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.btns button{width:100%}
 .fld2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 16px}
 .fgrid{display:grid;gap:16px}
-.checks{display:grid;gap:14px}
 .hint{color:var(--muted);font-size:13px;margin:0}
-@media (max-width:999px){.ge1000{display:none}}
 
 /* ===== 合併列印 ===== */
 /* 這一頁的灰字、紅字直接放在頁面底色上，底色比卡片深，字也要深一階才看得清楚（對比至少 4.5）；要多深每個主題不一樣 */
@@ -685,7 +626,6 @@ button:disabled:hover,button:disabled:active{transform:none}
 /* ===== 工具 ===== */
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const cssColor=(c,d="#0a2a4d")=>typeof c==="string"&&/^#[0-9a-f]{6}$/i.test(c)?c:d;   /* 放進 style 的顏色只收 #rrggbb */
 const reduceMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isPhone=()=>matchMedia("(max-width:640px)").matches;
 
@@ -775,64 +715,6 @@ document.addEventListener("click",e=>{const sm=e.target.closest(".pill-d>summary
   const d=sm.parentElement,box=d.parentElement;
   if(!d.open&&isPhone())box.querySelectorAll(":scope>.pill-d[open]").forEach(o=>{if(o!==d)expand(o,false)});   /* 手機一次只開一張 */
   expand(d,!d.open)});
-
-/* 選取鏡片（工具列與分段切換共用）：const bar=lensBar(容器, key=>{ 換頁 })；bar.set("a")
-   容器裡要有 <span class="tb-lens"></span> 和幾顆 <button class="tab" data-k="…">（工具列的圖示包在 .tab-ind 裡） */
-function lensBar(root,onPick){
-  const lens=root.querySelector(".tb-lens"),tabs=[...root.querySelectorAll(".tab")],host=lens.offsetParent||root;
-  const pos=el=>{let x=0,y=0;for(let n=el;n&&n!==host;n=n.offsetParent){x+=n.offsetLeft;y+=n.offsetTop}return {x,y}};
-  let cur=null;
-  function place(instant){const t=tabs.find(b=>b.dataset.k===cur);lens.classList.toggle("off",!t);if(!t)return;
-    const ind=t.querySelector(".tab-ind")||t,p=pos(ind),inBar=!!t.querySelector(".tab-ind");
-    if(!inBar)lens.style.width=ind.offsetWidth+"px";
-    if(instant)lens.style.transition="none";
-    lens.style.transform=`translate(${p.x+(ind.offsetWidth-(inBar?lens.offsetWidth:ind.offsetWidth))/2}px,${inBar?p.y:0}px)`;
-    if(instant){lens.offsetWidth;lens.style.transition=""}}
-  function set(k,instant){cur=k;tabs.forEach(b=>{const on=b.dataset.k===k;b.classList.toggle("lit",on);b.setAttribute("aria-selected",on)});place(instant)}
-  root.addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b||b.dataset.k===cur)return;set(b.dataset.k);onPick&&onPick(b.dataset.k)});
-  addEventListener("resize",()=>place(true));
-  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>place(true));
-  return {set,get cur(){return cur}};
-}
-
-/* 疊卡引擎：const S=Stack.make({onShow(i,els){}, onEnter(i){}}); S.bind(容器, 起始張)。卡片 class="stk-card" data-i="0…" */
-const Stack=(()=>{
-  const WU0=60,WH0=196,WG0=10,WDRAG=140;
-  function make(o){
-    const WU=o.WU||WU0,WH=o.WH||WH0,WG=o.WG||WG0,ST=o.STEP==null?.05:o.STEP,BK=o.BK||2;
-    const W={f:0,p:0,v:0,d:null,raf:0,lr:null,els:[]};
-    W.draw=()=>{const els=W.els,p=W.p,y0=WU*Math.max(0,Math.min(p,BK)),rf=Math.max(0,Math.min(els.length-1,Math.round(p)));
-      els.forEach((el,i)=>{const d=i-p,y=d<=0?y0+Math.max(d,-BK)*WU-(d<-BK?Math.min(1,-BK-d)*16:0):d<=1?y0+d*(WH+WG):y0+WH+WG+(d-1)*WU,sc=d<0?1+Math.max(d,-3)*ST:1;
-        el.style.transform=`translate3d(0,${y.toFixed(1)}px,0) scale(${sc.toFixed(4)})`;el.style.opacity=d>=-BK?"":Math.max(0,BK+1+d).toFixed(3)});
-      if(W.lr!==rf){if(W.lr!=null&&W.d&&W.d.moved&&typeof Sfx!=="undefined")Sfx.play("roll");W.lr=rf;o.onShow&&o.onShow(rf,els);
-        els.forEach((el,i)=>{const on=i===rf;el.style.zIndex=10+i;el.classList.toggle("on",on);el.tabIndex=on?0:-1})}};
-    W.run=()=>{cancelAnimationFrame(W.raf);
-      if(reduceMotion()){W.p=W.f;W.v=0;W.raf=0;W.draw();return}
-      let last=performance.now();const K=230,C=2*.74*Math.sqrt(K);
-      const step=now=>{const dt=Math.min(.032,Math.max(.001,(now-last)/1000));last=now;for(let k=0;k<2;k++){W.v+=(-K*(W.p-W.f)-C*W.v)*dt/2;W.p+=W.v*dt/2}
-        if(Math.abs(W.p-W.f)<.002&&Math.abs(W.v)<.02){W.p=W.f;W.v=0;W.raf=0;W.draw();return}W.draw();W.raf=requestAnimationFrame(step)};
-      W.raf=requestAnimationFrame(step)};
-    W.bind=(w,start)=>{
-      W.els=[...w.querySelectorAll(".stk-card")];W.f=W.p=start||0;W.v=0;W.lr=null;
-      w.style.height=(WU*Math.min(BK,W.els.length-1)+WH+WG+WU*2)+"px";W.draw();
-      w.addEventListener("pointerdown",e=>{if(e.button>0)return;cancelAnimationFrame(W.raf);W.raf=0;
-        W.d={id:e.pointerId,y:e.clientY,p:W.p,moved:false,t:e.target.closest(".stk-card"),ly:e.clientY,lt:e.timeStamp,vy:0};try{w.setPointerCapture(e.pointerId)}catch(_){}});
-      w.addEventListener("pointermove",e=>{const d=W.d;if(!d||e.pointerId!==d.id)return;const dy=e.clientY-d.y;if(!d.moved&&Math.abs(dy)<6)return;d.moved=true;
-        const dt=e.timeStamp-d.lt;if(dt>0){d.vy=d.vy*.4+(e.clientY-d.ly)/dt*.6;d.ly=e.clientY;d.lt=e.timeStamp}
-        const n=W.els.length;let q=d.p-dy/WDRAG;if(q<0)q*=.35;else if(q>n-1)q=n-1+(q-n+1)*.35;W.p=q;W.draw()});
-      const up=e=>{const d=W.d;if(!d||e.pointerId!==d.id)return;W.d=null;const n=W.els.length;
-        if(!d.moved){if(d.t&&e.type==="pointerup"){const i=+d.t.dataset.i;if(i===Math.round(W.f)&&Math.abs(W.p-W.f)<.2){o.onEnter&&o.onEnter(i);return}
-          if(i!==W.f&&typeof Sfx!=="undefined")Sfx.play("move");W.f=i}W.run();return}
-        const v=e.timeStamp-d.lt>90?0:d.vy,b=Math.round(d.p);
-        let to=Math.round(W.p-v*170/WDRAG);if(to===b&&Math.abs(v)>.35)to=b+(v<0?1:-1);
-        W.f=Math.max(0,Math.min(n-1,Math.max(b-3,Math.min(b+3,to))));W.v=-v*1000/WDRAG;W.run()};
-      w.addEventListener("pointerup",up);w.addEventListener("pointercancel",up);
-      w.addEventListener("keydown",e=>{if(e.key==="Enter"&&o.onEnter)o.onEnter(W.lr);
-        if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();W.f=Math.max(0,Math.min(W.els.length-1,W.f+(e.key==="ArrowDown"?1:-1)));W.run()}})};
-    return W;
-  }
-  return {make};
-})();
 
 /* ===== 處理中：await busyRun(()=>存檔())。可巢狀 ===== */
 const BUSY_SHOW=350,BUSY_LONG=12000,Busy={n:0,el:null,t:0,t2:0};
@@ -1299,21 +1181,6 @@ const getPdfLib=()=>loadLib("pdflib",["https://cdnjs.cloudflare.com/ajax/libs/pd
 const GF={serif:"Noto+Serif+TC",kai:"LXGW+WenKai+TC"},gfP={};
 const gfCss=k=>GF[k]&&(gfP[k]||=new Promise(r=>{const l=document.createElement("link");l.rel="stylesheet";l.href=`https://fonts.googleapis.com/css2?family=${GF[k]}:wght@400;700&display=swap`;l.onload=()=>r();l.onerror=()=>{gfP[k]=null;l.remove();r()};document.head.append(l)}));
 async function serifFont(weight,text){await gfCss("serif");try{await document.fonts.load(`${weight} 24px "Noto Serif TC"`,text||"字")}catch(_){}}
-/* 自製下拉 */
-function cselMake(host,onPick){
-  host.innerHTML=`<button type="button" class="csel-btn" aria-haspopup="listbox"><span class="grow" style="overflow:hidden;text-overflow:ellipsis"></span>${ICO.chev}</button>`;
-  const btn=host.firstElementChild;let opts=[],val=null,list=null;
-  const close=()=>{if(!list)return;const l=list;list=null;host.classList.remove("open");btn.setAttribute("aria-expanded","false");
-    if(reduceMotion()){l.remove();return}l.animate([{opacity:1},{opacity:0,transform:"translateY(-4px)"}],{duration:MO.fast,easing:MO.in}).finished.then(()=>l.remove(),()=>l.remove())};
-  btn.addEventListener("click",()=>{if(list){close();return}
-    list=document.createElement("div");list.className="csel-list";list.setAttribute("role","listbox");
-    list.innerHTML=opts.map(o=>`<button type="button" class="csel-opt" role="option" data-v="${esc(o.v)}" aria-selected="${o.v===val}">${esc(o.l)}</button>`).join("");
-    host.append(list);host.classList.add("open");btn.setAttribute("aria-expanded","true");
-    list.addEventListener("click",e=>{const b=e.target.closest(".csel-opt");if(!b)return;close();if(b.dataset.v!==val)onPick(b.dataset.v)})});
-  document.addEventListener("pointerdown",e=>{if(list&&!host.contains(e.target))close()});
-  return {set(o,v){opts=o;val=v;btn.firstElementChild.textContent=(o.find(x=>x.v===v)||{}).l||""}};
-}
-
 /* ================= 版面：分頁、頁首 ================= */
 const TTL={mm:["合併列印","MAIL MERGE"],cm:["設計委託單","DESIGN REQUEST"]};
 let curTab="mm";
