@@ -5,7 +5,7 @@
    回傳 {data（schemaVersion 13 的部門資料）, src（每份文件 {id, ...時間值換成 __ts}）, orig（原始文件，寫入時沿用沒改的欄位，時間戳記保留微秒）}。 */
 import { fb, authReady, wipePersistence } from "./fb-app.js";
 import { cached, drop, stats } from "./fs-cache.js";
-import { doc, getDoc, getDocs, collection, collectionGroup, query, where, orderBy, limitToLast, endBefore, documentId, Timestamp }
+import { doc, getDoc, getDocs, getDocFromServer, getDocsFromServer, collection, collectionGroup, query, where, orderBy, limitToLast, endBefore, documentId, Timestamp }
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const plain = v => window.StoreMap.plain(v);                 /* Timestamp → {__ts}（store-map.js） */
@@ -14,26 +14,28 @@ const plain = v => window.StoreMap.plain(v);                 /* Timestamp → {_
 const TTL_PRES = 2 * 60e3, /* 會長室含「開放秘書處會議編輯」的授權，要比較即時 */ TTL_DEPT = 10 * 60e3, TTL_HIST = 5 * 60e3, TTL_EVENTS = 10 * 60e3, TTL_TERM = 30 * 60e3; /* 過去的學期幾乎不再變動 */
 const uidOf = cfg => (fb(cfg).auth.currentUser || {}).uid || "anon";
 const T = Timestamp;
-const one = async (ref, o) => { const s = await getDoc(ref); stats.docs += 1; if (!s.exists()) return null; if (o) o[s.id] = s.data(); return { id: s.id, ...plain(s.data()) }; };
-const many = async (q, o) => (await getDocs(q).then(r => { stats.docs += Math.max(1, r.docs.length); return r; })).docs.map(s => { if (o) o[s.id] = s.data(); return { id: s.id, ...plain(s.data()) }; });
+/* 讀一份、讀一批。srv＝一定要連到伺服器：平常連不到時，SDK 會拿這台裝置上存著的舊內容當成讀到了（離線打開看得到上次的內容，照舊）；
+   寫入之後、重新載入、強制刷新不能這樣，不然剛存好的會跳回舊的、之後那張卡片一直被當成別人改過。連不到就丟 unavailable，由呼叫端處理 */
+const one = async (ref, o, srv) => { const s = await (srv ? getDocFromServer : getDoc)(ref); stats.docs += 1; if (!s.exists()) return null; if (o) o[s.id] = s.data(); return { id: s.id, ...plain(s.data()) }; };
+const many = async (q, o, srv) => (await (srv ? getDocsFromServer : getDocs)(q).then(r => { stats.docs += Math.max(1, r.docs.length); return r; })).docs.map(s => { if (o) o[s.id] = s.data(); return { id: s.id, ...plain(s.data()) }; });
 
 /* 一個部門的資料。過了下一個開學日（term.js 的 cut）就只讀這學期的：還沒完成的全部、這學期完成的、部門勾了留下的；之前的在「設定 → 學期資料」（loadTerm）。
    all＝不管學期，全部讀（活動專案頁、匯出備份、期間比這學期早的工作報告）。
    先照這台裝置記得的開學日讀；連線讀完才知道總管理員改過開學日（loadDeptNet 的 learn）時，照新的再讀一次（每台裝置改一次只會多讀這一次）。
-   force（寫入之後、衝突檢查、刷新）：這台裝置存著的這個部門每一份（這學期的、全部的、學期資料的）先一起作廢。只換自己那一份的話，部門頁存檔後，活動專案頁拿到的還是寫入前的 */
+   force（寫入之後、衝突檢查、刷新）＝不用這台裝置暫存的、重讀；"server"＝而且一定要連到伺服器（store.js 的 storeFsLoad）。這台裝置存著的這個部門每一份（這學期的、全部的、學期資料的）先一起作廢。只換自己那一份的話，部門頁存檔後，活動專案頁拿到的還是寫入前的 */
 async function loadDept(cfg, dept, force, all) {
   await authReady(cfg);
   if (force) await dropDept(cfg, dept);
   const from = all ? "" : window.Term.cut();
-  const r = await cached(`${uidOf(cfg)}|dept|${dept}${from && "|" + from}`, dept === "president" ? TTL_PRES : TTL_DEPT, () => loadDeptNet(cfg, dept, from), T, force);
-  return all || window.Term.cut() === from ? r : loadDept(cfg, dept, true);
+  const r = await cached(`${uidOf(cfg)}|dept|${dept}${from && "|" + from}`, dept === "president" ? TTL_PRES : TTL_DEPT, () => loadDeptNet(cfg, dept, from, force === "server"), T, force);
+  return all || window.Term.cut() === from ? r : loadDept(cfg, dept, force || true);
 }
 const SAFE = id => typeof id === "string" && window.StoreMap.SAFE_ID.test(id);
 const dayTs = day => Timestamp.fromMillis(window.StoreMap.parseTaipei(day).ms);
 /* 卡片、週報、時間事件三份清單。from 空的＝全部；有值＝只要 from 以後完成的卡片、from 以後的週報與時間，加上還沒完成的卡片。
    索引（cards：deptId＋state＋doneAt、weeks：deptId＋date、events：deptId＋start）都是本來就有的；萬一正式專案缺索引（failed-precondition）就退回全部讀，畫面跟以前一樣 */
-async function deptLists(d, dept, from) {
-  const orig = { cards: {}, weeks: {}, events: {} }, q = (c, ...w) => many(query(collection(d, c), where("deptId", "==", dept), ...w), orig[c]);
+async function deptLists(d, dept, from, srv) {
+  const orig = { cards: {}, weeks: {}, events: {} }, q = (c, ...w) => many(query(collection(d, c), where("deptId", "==", dept), ...w), orig[c], srv);
   try {
     const [open, done, weeks, events] = await Promise.all([
       q("cards", from ? where("state", "==", "open") : where("state", "in", ["open", "done"])),
@@ -44,48 +46,49 @@ async function deptLists(d, dept, from) {
     return { from, cards: open.concat(done), weeks, events, orig };
   } catch (e) {
     if (!from || e.code !== "failed-precondition") throw e;
-    console.error("缺索引，改成全部讀", e);return deptLists(d, dept, "");
+    console.error("缺索引，改成全部讀", e);return deptLists(d, dept, "", srv);
   }
 }
-async function loadDeptNet(cfg, dept, from) {
+async function loadDeptNet(cfg, dept, from, srv) {
   const d = fb(cfg).db, by = () => where("deptId", "==", dept);
+  const none = v => e => { if (srv && e.code !== "permission-denied") throw e;return v; };   /* 沒有權限讀的當成沒有；srv 時連不到伺服器不算「沒有」，整份失敗 */
   const orig = { settings: {}, issues: {}, labels: {} };
   const [settings, org, grant, list, issues, labels, legacy, minutes] = await Promise.all([
-    one(doc(d, "deptSettings", dept), orig.settings),
-    one(doc(d, "org", "config")),
-    dept === "president" ? one(doc(d, "grants", "meetingEdit")).catch(() => null) : null,   /* 06：沒登入讀不到（只有登入的人看得到會議授權），不影響看板 */
-    deptLists(d, dept, from),
-    many(query(collection(d, "issues"), by()), orig.issues),
-    many(query(collection(d, "labels"), by()), orig.labels),
-    many(query(collection(d, "legacyIdentities"), by())).catch(() => []),   /* 06：舊身分（歷史卡片負責人的名字）要登入才讀得到；沒登入時負責人不顯示（team.js staffName） */
+    one(doc(d, "deptSettings", dept), orig.settings, srv),
+    one(doc(d, "org", "config"), null, srv),
+    dept === "president" ? one(doc(d, "grants", "meetingEdit"), null, srv).catch(none(null)) : null,   /* 06：沒登入讀不到（只有登入的人看得到會議授權），不影響看板 */
+    deptLists(d, dept, from, srv),
+    many(query(collection(d, "issues"), by()), orig.issues, srv),
+    many(query(collection(d, "labels"), by()), orig.labels, srv),
+    many(query(collection(d, "legacyIdentities"), by()), null, srv).catch(none([])),   /* 06：舊身分（歷史卡片負責人的名字）要登入才讀得到；沒登入時負責人不顯示（team.js staffName） */
     /* 秘書處的會議紀錄（2026-11-20）：只有秘書處與總管理員讀得到；其他人讀不到就當成沒有（不影響看板） */
-    dept === "secretariat" ? many(collection(d, "meetingMinutes")).catch(() => null) : null,
+    dept === "secretariat" ? many(collection(d, "meetingMinutes"), null, srv).catch(none(null)) : null,
   ]);
   window.Term.learn(org && org.termStart);
   Object.assign(orig, list.orig);
   /* from：這一份從哪一天開始讀的（空的＝全部） */
   const src = { from: list.from, settings, org, grant, cards: list.cards, issues, weeks: list.weeks, labels, events: list.events || [], legacy, minutes };
-  if (src.from) await keepOld(d, dept, src, orig, !!list.events);
+  if (src.from) await keepOld(d, dept, src, orig, !!list.events, srv);
   return { data: window.StoreMap.toState(dept, src), src, orig };
 }
 /* 只讀這學期時要補回來、收起來的：
    1. 部門勾了留下的舊卡片、舊週報（deptSettings 的 follows 裡部門自己的項目，termdata.js）：一份一份讀。
    2. 結案的議題：這學期結案的、勾了留下的、讀到的卡片還掛著的（卡片的母議題要對得到）留著，其他不放進畫面。議題一學期只有幾件，照舊整份讀、在這裡篩。
    3. 讀到的卡片早於 from 的時間標記照 ID 補讀（times＝這個人讀得到時間事件）：一張卡片的時間要是完整的，少了存檔時會被當成刪掉。補讀失敗就整份失敗，不放一份缺時間的進畫面。 */
-async function keepOld(d, dept, src, orig, times) {
+async function keepOld(d, dept, src, orig, times, srv) {
   const st = src.settings, kept = kind => (Array.isArray(st && st.follows) ? st.follows : []).filter(f => f && f.dept === dept && f.kind === kind && SAFE(f.ref)).map(f => f.ref);
   const lack = (ids, list) => { const has = new Set(list.map(x => x.id));return [...new Set(ids)].filter(id => SAFE(id) && !has.has(id)); };
-  const more = (col, ids) => Promise.all(lack(ids, src[col]).map(id => one(doc(d, col, id), orig[col]).catch(e => { if (e.code !== "permission-denied") throw e;return null; })))
+  const more = (col, ids) => Promise.all(lack(ids, src[col]).map(id => one(doc(d, col, id), orig[col], srv).catch(e => { if (e.code !== "permission-denied") throw e;return null; })))
     .then(a => src[col].push(...a.filter(x => x && x.deptId === dept && (col !== "cards" || x.state === "open" || x.state === "done"))));   /* 已經刪掉的文件讀起來是 permission-denied：略過 */
   await Promise.all([more("cards", kept("done")), more("weeks", kept("week"))]);
   const on = new Set([...kept("issue"), ...src.cards.map(c => c.issueId)]);
   src.issues = src.issues.filter(i => !i.doneAt || String(i.doneAt) >= src.from || on.has(i.id));
-  if (times) src.events.push(...await timesOf(d, lack(src.cards.flatMap(c => Array.isArray(c.timeIds) ? c.timeIds : []), src.events), orig.events));
+  if (times) src.events.push(...await timesOf(d, lack(src.cards.flatMap(c => Array.isArray(c.timeIds) ? c.timeIds : []), src.events), orig.events, srv));
 }
 /* 照 ID 讀時間標記（一次查詢最多 30 個 ID） */
-async function timesOf(d, ids, o) {
+async function timesOf(d, ids, o, srv) {
   const parts = [];for (let i = 0; i < ids.length; i += 30) parts.push(ids.slice(i, i + 30));
-  return (await Promise.all(parts.map(p => many(query(collection(d, "events"), where(documentId(), "in", p)), o)))).flat();
+  return (await Promise.all(parts.map(p => many(query(collection(d, "events"), where(documentId(), "in", p)), o, srv)))).flat();
 }
 /* 學期資料（2026-12-25，termdata.js，唯讀）：[lo, hi) 之間完成的卡片與每週報告；lo 空的＝最早的學期（更早的、沒有完成時間的舊資料都算進來）。
    議題整份給（結案的由 termdata.js 照日期挑，其他的當卡片的母議題名稱）。時間標記不在這裡讀：打開一張才讀那一張的（loadTimes） */

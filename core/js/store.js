@@ -20,17 +20,20 @@ const fsProj=()=>fsMode()&&!!storeFsBase&&CFG.deptId==="events"&&!!(typeof acct!
 const storeLocked=()=>storeSource()!=="github"&&!fsWriter()&&!fsProj();
 const boardLocked=()=>!!state.locked||storeLocked()||(typeof projCur!=="undefined"&&!!(projCur()||{}).doneAt)||(fsProj()&&typeof curSec!=="undefined"&&curSec!=="progress");   /* 看板唯讀：定型版（state.locked）、凍結、或 firestore 模式沒有編輯權限（專案權限只有「專案」分頁能改）、或是已結案專案的專案頁（render.js 的 projCur） */
 const STORE_NOTE={frozen:"這個部門正在搬到新資料庫，暫停編輯。",firestore:"這個部門已搬到新資料庫，目前只能檢視。"};
-/* Firestore 模式：第一次用到才載入橋接模組（type=module，SDK 從 gstatic 載入）；回傳 {data（schemaVersion 13 格式）, src, orig}（store-firestore.js） */
+/* Firestore 模式：第一次用到才載入橋接模組（type=module，SDK 從 gstatic 載入）；回傳 {data（schemaVersion 13 格式）, src, orig}（store-firestore.js）。
+   載不到（斷線）丟 unavailable，而且只記住載好的：失敗就忘掉，網路回來再用到時重新載。有的瀏覽器會記住同一個網址載過、失敗，不再連線，所以重載時網址後面加 ?r=次數 */
 let storeFsMod=null;
+const storeModBad={};
 function storeModLoad(file,ev,name){
   return new Promise((ok,no)=>{
     if(window[name])return ok(window[name]);
     addEventListener(ev,()=>ok(window[name]),{once:true});
-    const s=document.createElement("script");s.type="module";s.src="core/js/"+file;s.onerror=()=>no(new Error("load"));
+    const n=storeModBad[file]||0,s=document.createElement("script");s.type="module";s.src="core/js/"+file+(n?"?r="+n:"");
+    s.onerror=()=>{storeModBad[file]=n+1;no(Object.assign(new Error("load"),{code:"unavailable"}))};
     document.head.append(s);
   });
 }
-const storeFsGet=()=>storeFsMod||(storeFsMod=storeModLoad("store-firestore.js","board-firestore-ready","BoardFirestore"));
+const storeFsGet=()=>storeFsMod||(storeFsMod=storeModLoad("store-firestore.js","board-firestore-ready","BoardFirestore").catch(e=>{storeFsMod=null;throw e}));
 /* 進部門提速（2026-11-21）：Firebase 的模組（fb-app／store-firestore／fb-account 加 gstatic 的三個 SDK 檔，約 190KB gzip）只提前下載（modulepreload，不執行、不連線），
    讓真正要用時直接從瀏覽器快取拿。SDK 版本要跟 fb-app.js 的 import 網址同一個（改版時兩邊一起改）。
    看板頁（index.html）一載入 store.js 就開始，並且立刻讀這個部門的資料（storeFsPre）：不用等後面四十幾支腳本載完、boot.js 才開始；主頁（home.js）在點進部門的那一刻與閒置時呼叫 */
@@ -43,7 +46,7 @@ function storePreload(){
     .forEach(u=>{const l=document.createElement("link");l.rel="modulepreload";l.href=u;document.head.append(l)});
 }
 let storeFsPre=null;   /* 看板頁提早讀的第一份資料（boot.js 開始讀時拿走，只用一次；之後的重新讀取照常重讀） */
-function storeFsLoad(force){if(storeFsPre&&!force){const p=storeFsPre;storeFsPre=null;return p}storeFsPre=null;return storeDeptFull(CFG.deptId,force,!!PROJ_ID)}   /* force＝一定重讀（寫入之後、寫入前的衝突檢查、手動重新載入）；其他情況期限內用這台裝置上存的（fs-cache.js） */
+function storeFsLoad(force){if(storeFsPre&&!force){const p=storeFsPre;storeFsPre=null;return p}storeFsPre=null;return storeDeptFull(CFG.deptId,force&&"server",!!PROJ_ID)}   /* force＝一定重讀、而且一定要連到伺服器，連不到就失敗（寫入之後、寫入前的衝突檢查、手動重新載入）；其他情況期限內用這台裝置上存的（fs-cache.js） */
 if(document.getElementById("state")&&fsMode()&&location.protocol!=="file:"&&CFG.firebase&&CFG.firebase.projectId){   /* 只有看板頁（index.html 有 #state）、而且這個部門讀新資料庫 */
   storePreload();
   storeFsPre=storeFsLoad();storeFsPre.catch(()=>{});   /* 失敗也要等 boot.js 拿去處理，這裡只是避免「沒人接的錯誤」警告 */
@@ -76,9 +79,10 @@ const STORE_XERR=e=>e&&e.code==="permission-denied"?"這個部門已搬到新資
 /* 02D：稽核紀錄屬於哪個部門（編輯紀錄、各部門編輯量用）：部門設定的修改＝那個部門；卡片刪除、議題／週報／標籤的刪除（D-d）＝被刪文件的部門；其他（角色、邀請、遷移）不算 */
 const fsAuditDept=a=>a.col==="deptSettings"&&a.action==="update"?a.docId
   :(a.col==="cards"&&a.action==="purge")||(["issues","weeks","labels"].includes(a.col)&&a.action==="delete")?(a.before||{}).deptId||"":"";
-/* 讀到的內容放上畫面，並記下這一份（寫入時拿它跟畫面比對，只寫改過的文件）；讀取失敗時 storeFsBase＝null（唯讀，不會把空白或舊的畫面存回去） */
+/* 讀到的內容放上畫面，並記下這一份（寫入時拿它跟畫面比對，只寫改過的文件）；讀取失敗時 storeFsBase＝null（唯讀，不會把空白或舊的畫面存回去）。
+   登入的人接著先把寫入的程式載好（storeWriteGet）：第一次存檔剛好斷線時，才不會連程式都載不到。這裡載不到就算了，存檔時會再載 */
 let storeFsBase=null;
-function storeFsUse(r){state=normalize(r.data);storeFsBase={src:r.src,orig:r.orig,state:JSON.parse(JSON.stringify(state))}}
+function storeFsUse(r){state=normalize(r.data);storeFsBase={src:r.src,orig:r.orig,state:JSON.parse(JSON.stringify(state))};acctKnown.then(()=>acct.user&&storeWriteGet()).catch(()=>{})}
 
 /* ---------- 02D：firestore 模式的儲存（save.js 的 persist 交給這裡） ----------
    store-write.js 算出改了哪些文件、照規則要求的形狀分批寫入（每批規則讀取不超過 20 次）；每一批用交易，先確認文件還是上次讀到的版本，
@@ -86,7 +90,7 @@ function storeFsUse(r){state=normalize(r.data);storeFsBase={src:r.src,orig:r.ori
    02D 審查：前面的批已寫入、後面失敗（e.committed＞0）時，重新讀一次，用新讀到的內容當比對基準，只補寫這次要寫、還沒寫進去的文件
    （fsFinish；最多試 3 輪）。期間被別人改過的文件不寫，比對基準留在舊的那一份（下次儲存照樣被版本檢查擋下，不會蓋掉別人的）。 */
 let storeWriteMod=null,fsLastErr="";
-const storeWriteGet=()=>storeWriteMod||(storeWriteMod=storeModLoad("store-write.js","board-store-write-ready","BoardStoreWrite"));
+const storeWriteGet=()=>storeWriteMod||(storeWriteMod=storeModLoad("store-write.js","board-store-write-ready","BoardStoreWrite").catch(e=>{storeWriteMod=null;throw e}));
 const FS_ERR={conflict:"資料剛被別人改過，沒有儲存","permission-denied":"沒有權限，沒有儲存",unavailable:"沒有連上網路，沒有儲存",badtime:"時間格式不正確，沒有儲存"};
 const FS_PART={conflict:"部分修改已寫入；有的資料剛被別人改過，那部分沒有儲存（還在畫面上）","permission-denied":"部分修改已寫入；其餘沒有權限、沒有儲存（還在畫面上）",
   unavailable:"部分修改已寫入；其餘因為沒有連上網路沒有儲存（還在畫面上）"};
@@ -161,22 +165,24 @@ async function fsPersistRun(msg,o={}){
   try{
     W=await storeWriteGet();
     const done=await W.saveDept(CFG.firebase,CFG.deptId,storeFsBase,JSON.parse(sentJ),opt);draft=done.draft;wrote=done.wrote;
-  }catch(e){err=e}
+  }catch(e){err=e;draft=e.draft||null}   /* 送出後斷線的可能已經寫進去了：換過的時間標記 ID 一樣套回畫面，下次儲存才對得上 */
   if(err&&err.committed>0&&err.draft){toast("部分修改已寫入，正在補寫其餘的修改…");wrote=err.intended||wrote;const r=await fsFinish(W,err,opt);err=r.err;draft=r.draft}
-  if(draft){const m=fsMoved(sent,draft);fsMovedApply(state,m);fsMovedApply(sent,m)}   /* 已經寫進去的（含只寫了一部分）：畫面上的時間標記換成寫入時用的 ID */
+  if(draft){const m=fsMoved(sent,draft);fsMovedApply(state,m);fsMovedApply(sent,m)}   /* 寫進去的（含只寫了一部分、不確定有沒有寫進去）：畫面上的時間標記換成寫入時用的 ID */
   if(err){
     const m=err.part?(FS_PART[err.code]||"部分修改已寫入；其餘沒有儲存（還在畫面上）"):(FS_ERR[err&&err.code]||"儲存失敗");
     fsLastErr=err.part?"部分修改已寫入":({conflict:"資料剛被別人改過","permission-denied":"沒有權限",unavailable:"沒有連上網路",badtime:"時間格式不正確"})[err&&err.code]||"";
     if(!o.quiet){toast(m);fsFailSoon(m)}
     return false;
   }
-  try{
-    const prev=storeFsBase,r=await storeFsLoad(true),fresh=normalize(r.data);
+  let r=null;
+  try{r=await storeFsLoad(true)}catch(e){fsReadErr("儲存後重新讀取",e)}   /* 已經寫入、但斷線讀不到新的：畫面與比對基準都留著繼續改，下次儲存一開始會先認出自己剛寫的（store-write.js 的 settle） */
+  if(r)try{
+    const prev=storeFsBase,fresh=normalize(r.data);
     storeFsBase={src:r.src,orig:r.orig,state:JSON.parse(JSON.stringify(fresh))};
     fsRebase(state,sent,fresh);
     fsHoldForeign(prev,wrote);
     if(editing&&snapshot)snapshot=JSON.stringify(fsRebase(JSON.parse(snapshot),sent,JSON.parse(JSON.stringify(fresh))));   /* 寫入途中開始的編輯：「取消」要回到的那一份也跟上 */
-  }catch(e){fsReadErr("儲存後重新讀取",e);storeFsBase=null}   /* 已寫入但重新讀取失敗：先唯讀，重新整理後再編輯 */
+  }catch(e){console.error("併入重新讀到的內容",e);storeFsBase=null}   /* 併到一半出錯：畫面不能再存回去，先唯讀，重新整理後再編輯 */
   try{if(!(editing||fsDlgOpen()))render()}catch(e){console.error(e)}   /* 編輯中、對話框開著：不重畫（游標與填到一半的欄位留著），資料已經更新，下次重畫就是新的 */
   if(!o.quiet)toast(msg||"已儲存");return true;
 }
@@ -217,22 +223,22 @@ async function fsFinish(W,e,opt){
   return part(e);
 }
 /* 被別人改過、這次沒寫的文件：比對基準換回上次讀到的那一份（下次儲存時版本不同＝被擋下，不會蓋掉別人剛存的內容） */
-function fsHold(prev,paths){
-  const b=storeFsBase;
-  for(const p of paths){
-    const [col,id]=p.split("/");
-    if(col==="deptSettings"){b.src.settings=prev.src.settings;b.orig.settings=prev.orig.settings;continue}
-    const old=(prev.src[col]||[]).find(d=>d.id===id),list=(b.src[col]||[]).filter(d=>d.id!==id);
-    b.src[col]=old?list.concat([old]):list;
-    if(prev.orig[col]&&prev.orig[col][id])b.orig[col][id]=prev.orig[col][id];
+const fsHold=(prev,paths)=>fsBaseSet(CFG.deptId,storeFsBase,paths.map(p=>{const [col,id]=p.split("/");return [p,(prev.orig[col==="deptSettings"?"settings":col]||{})[id]]}));
+/* 比對基準 b 換掉幾份文件：docs＝[[路徑, 原始內容]…]，沒有內容＝這份不在了。比對用的畫面資料也照新的重算（被別人刪掉的不會被當成新的再建一次）。
+   store-write.js 的 settle 也用：斷線時其實寫進去了的那幾份，換成自己剛寫的 */
+function fsBaseSet(dept,b,docs){
+  for(const [p,data] of docs){
+    const [col,id]=p.split("/"),d=data?{id,...StoreMap.plain(data)}:null,o=b.orig[col==="deptSettings"?"settings":col];
+    if(col==="deptSettings")b.src.settings=d;else b.src[col]=(b.src[col]||[]).filter(x=>x.id!==id).concat(d||[]);
+    if(data)o[id]=data;else delete o[id];
   }
-  b.state=JSON.parse(JSON.stringify(normalize(StoreMap.toState(CFG.deptId,b.src))));   /* 比對的畫面資料也照這一份重算（被別人刪掉的不會被當成新的再建一次） */
+  b.state=JSON.parse(JSON.stringify(normalize(StoreMap.toState(dept,b.src))));
 }
 /* 失敗時：重新載入＝放棄畫面上的修改、讀最新的內容；取消＝留在原畫面（修改還在）。背景儲存：別的對話框開著就等它關掉再問 */
 function fsFailSoon(m){setTimeout(()=>fsDlgOpen()?fsFailSoon(m):fsFailAsk(m),fsDlgOpen()?500:0)}
 async function fsFailAsk(m){
   if(await ask("儲存失敗",[],{danger:"重新載入",note:m})!=="delete")return;
+  let r;try{r=await storeFsLoad(true)}catch(e){fsReadErr("重新載入",e);toast("讀取失敗，修改還在畫面上");return}   /* 還在斷線：什麼都不動，連上後可以再存，或再重新載入一次 */
   editing=false;cardEdit="";dirty=false;evFld=null;ifFld=null;
-  try{storeFsUse(await storeFsLoad(true))}catch(e){fsReadErr("重新載入",e);storeFsBase=null;toast("讀取失敗，請重新整理")}
-  render();
+  storeFsUse(r);render();
 }
