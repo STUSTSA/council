@@ -54,23 +54,23 @@ if(document.getElementById("state")&&fsMode()&&location.protocol!=="file:"&&CFG.
 /* 02D D-b：跨部門讀取（會長室追蹤、秘書處讀各部門、讀秘書處學年設定、行事曆的「會長室」「其他」）跟著那個部門的資料來源：
    firestore 的部門讀新資料庫（跟它自己的看板同一組查詢；要登入才讀得到＝permission-denied），github／frozen 的部門照舊讀資料檔（呼叫端）。
    回傳 schemaVersion 13 格式的部門資料（還沒 normalize） */
-function storeDeptFull(id,force,all){   /* {data, src, orig}：秘書處的會議編輯要留著 src／orig 才能寫回（meeting.js）。平常只讀這學期的（term.js）；all＝不管學期全部讀（活動專案頁、匯出備份、期間比這學期早的工作報告與會議資料） */
+function storeDeptFull(id,force,all){   /* {data, src, orig, stale}：stale＝沒有連上，給的是這台裝置上剩的，呼叫端要說出來、連上後再讀；秘書處的會議編輯要留著 src／orig 才能寫回（meeting.js）。平常只讀這學期的（term.js）；all＝不管學期全部讀（活動專案頁、匯出備份、期間比這學期早的工作報告與會議資料） */
   if(!(CFG.firebase&&CFG.firebase.projectId))return Promise.reject(Object.assign(new Error("firebase"),{code:"unavailable"}));
   return storeFsGet().then(fs=>fs.loadDept(CFG.firebase,id,force,all));
 }
-const storeDeptData=id=>storeDeptFull(id).then(r=>r.data);
 /* 匯出備份、工作報告要用到比現行畫面更早的資料時（學期分界之後，term.js）：等背景儲存寫完，把這個部門不管學期全部讀一次。
-   day＝最早要用到哪一天（不給＝全部）；畫面上已經有的就回傳 null。只拿來算，不放上畫面 */
+   day＝最早要用到哪一天（不給＝全部）；畫面上已經有的就回傳 null。只拿來算，不放上畫面。一定要連到伺服器：備份、報告不能悄悄用這台裝置上剩的 */
 async function storeAll(day=""){
   const from=fsMode()&&storeFsBase&&storeFsBase.src.from;if(!from||day>=from)return null;
-  return busyRun(async()=>{await (fsIdle()||0);return normalize((await storeDeptFull(CFG.deptId,true,true)).data)},"讀取中…");
+  return busyRun(async()=>{await (fsIdle()||0);return normalize((await storeDeptFull(CFG.deptId,"server",true)).data)},"讀取中…");
 }
 /* ui-06：行事曆的「活動」「會議」（scope 是 all-activity／all-meeting 的時間事件）。只有新資料庫有 scope：
    有部門已切到 firestore 時才讀（要登入）；都還在 github／frozen 時讀不到這一類（storeScopeOn 為假，畫面顯示空的）。
    測試部門（test:true，例如實測 Google 登入時的水果部）切到 firestore 不算：不讓一個測試部門改變其他部門與主頁全會行事曆的行為（2026-11-19） */
 const storeScopeOn=()=>!!(CFG.firebase&&CFG.firebase.projectId)&&BOARD_DEPTS.some(d=>d.source==="firestore"&&!d.test);
 function storeScopeEvents(scope,from,to,o){return storeFsGet().then(fs=>fs.eventsByScope(CFG.firebase,scope,from,to,o))}   /* o.pub＝公共版（沒登入時只查公開事件） */
-const storeCheckedBefore=since=>storeFsGet().then(fs=>fs.checkedBefore(CFG.firebase,CFG.deptId,since));   /* 生成週報：這段期間開始前各卡片已經勾起來的行（weekly.js 的 weeklyBuild） */
+const storeCheckedBefore=(since,until)=>storeFsGet().then(fs=>fs.checkedBefore(CFG.firebase,CFG.deptId,since,until));   /* 生成週報：這段期間開始前各卡片已經勾起來的行（weekly.js 的 weekBase、wkCkAt） */
+const storeWeekKeep=(ms,make)=>storeFsGet().then(fs=>fs.weekKeep(CFG.firebase,CFG.deptId,ms,make));   /* 上面那一份在這台裝置存 ms 毫秒 */
 const storeDeptIssues=(id,o)=>storeFsGet().then(fs=>fs.issuesOf(CFG.firebase,id,o));   /* 某個部門的議題（行事曆「活動」讀活動部的專案用，要登入；主頁的專案卡片帶 {open:true}，沒登入也讀） */
 /* 讀取新資料庫失敗時把原始錯誤記到 console（2026-11-20：開發專案缺索引時畫面只寫「讀取失敗」、查不到原因）。畫面照舊只顯示簡短原因：
    原始訊息可能含專案網址與建索引的連結，不放上畫面。沒登入或沒權限（permission-denied）是預期中會發生的，用 warn */
@@ -82,7 +82,7 @@ const fsAuditDept=a=>a.col==="deptSettings"&&a.action==="update"?a.docId
 /* 讀到的內容放上畫面，並記下這一份（寫入時拿它跟畫面比對，只寫改過的文件）；讀取失敗時 storeFsBase＝null（唯讀，不會把空白或舊的畫面存回去）。
    登入的人接著先把寫入的程式載好（storeWriteGet）：第一次存檔剛好斷線時，才不會連程式都載不到。這裡載不到就算了，存檔時會再載 */
 let storeFsBase=null;
-function storeFsUse(r){state=normalize(r.data);storeFsBase={src:r.src,orig:r.orig,state:JSON.parse(JSON.stringify(state))};acctKnown.then(()=>acct.user&&storeWriteGet()).catch(()=>{})}
+function storeFsUse(r){state=normalize(r.data);storeFsBase={src:r.src,orig:r.orig,state:JSON.parse(JSON.stringify(state))};acctNamesFill();acctKnown.then(()=>acct.user&&storeWriteGet()).catch(()=>{})}
 
 /* ---------- 02D：firestore 模式的儲存（save.js 的 persist 交給這裡） ----------
    store-write.js 算出改了哪些文件、照規則要求的形狀分批寫入（每批規則讀取不超過 20 次）；每一批用交易，先確認文件還是上次讀到的版本，
@@ -183,7 +183,7 @@ async function fsPersistRun(msg,o={}){
     fsHoldForeign(prev,wrote);
     if(editing&&snapshot)snapshot=JSON.stringify(fsRebase(JSON.parse(snapshot),sent,JSON.parse(JSON.stringify(fresh))));   /* 寫入途中開始的編輯：「取消」要回到的那一份也跟上 */
   }catch(e){console.error("併入重新讀到的內容",e);storeFsBase=null}   /* 併到一半出錯：畫面不能再存回去，先唯讀，重新整理後再編輯 */
-  try{if(!(editing||fsDlgOpen()))render()}catch(e){console.error(e)}   /* 編輯中、對話框開著：不重畫（游標與填到一半的欄位留著），資料已經更新，下次重畫就是新的 */
+  try{if(!(editing||fsDlgOpen()||typeof kpSaving!=="undefined"&&kpSaving))render()}catch(e){console.error(e)}   /* 編輯中、對話框開著、卡片正在存（live.js 的 kpSave 存完自己會畫）：不重畫（游標與填到一半的欄位留著），資料已經更新，下次重畫就是新的 */
   if(!o.quiet)toast(msg||"已儲存");return true;
 }
 /* 併完之後，畫面上還有沒寫進去的修改（送出後才改的）：那些文件如果在這一輪寫入期間被別人改過或刪掉（重新讀到的版本跟上一份不同，而且不是這一輪自己寫的那幾份），

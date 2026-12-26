@@ -212,9 +212,10 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'通過 ':'失敗 ')+m);if(
     /* 03 審查 P1-1：超連結、議題註記的顏色與位置（資料檔讀進來時 normalize 清一次；畫面組 HTML 時 cssColor／cssNum 再擋一次：直接改 state 不經 normalize 再畫） */
     const css=sel=>g.evaluate(sel=>[...document.querySelectorAll(sel)].map(a=>{const c=getComputedStyle(a);return {pos:c.position,bg:c.backgroundImage,st:a.getAttribute('style')}}),sel);
     const cssOk=l=>l.length>0&&l.every(x=>x.pos!=='fixed'&&!/url\(/.test(x.bg)&&!/attacker|position/.test(x.st));
+    await g.evaluate(()=>renderGantt());   /* 不在進度分頁時甘特圖不重畫（render.js 的 ganttOld） */
     {const a=await css(`${sc} .lnks a`),m=await css('#gantt .g-mk');
       ok(cssOk(a)&&a.length===3&&cssOk(m)&&!g.reqs.length,`${tag} 檢視：超連結、甘特圖註記的惡意顏色與位置沒有變成 position:fixed、沒有背景圖、沒有對外請求（${JSON.stringify([a,m])}；請求 ${g.reqs.length}）`);}
-    await g.evaluate(([id,iid,XC,XA])=>{const e=state.events.find(x=>x.id===id),i=state.issues.find(x=>x.id===iid);e.links.forEach(l=>{l.color=XC});i.links.forEach(l=>{l.color=XC});i.markers.forEach(m=>{m.color=XC;m.at=XA});progOpen=iid;render()},[EID,IID,XC,XA]);await g.waitForTimeout(300);
+    await g.evaluate(([id,iid,XC,XA])=>{const e=state.events.find(x=>x.id===id),i=state.issues.find(x=>x.id===iid);e.links.forEach(l=>{l.color=XC});i.links.forEach(l=>{l.color=XC});i.markers.forEach(m=>{m.color=XC;m.at=XA});progOpen=iid;render();renderGantt()},[EID,IID,XC,XA]);await g.waitForTimeout(300);
     {const a=await css(`${sc} .lnks a`),m=await css('#gantt .g-mk,#cardDetail .marker,#cardDetail .log-dot,#cardDetail .links a');
       ok(cssOk(a)&&a.length===3&&cssOk(m)&&m.length>=3&&!g.reqs.length,`${tag} 檢視（不經 normalize 直接畫）：超連結、註記、處理紀錄的惡意顏色與位置擋在組 HTML 時（${JSON.stringify(m.map(x=>x.st))}；請求 ${g.reqs.length}）`);}
     await g.evaluate(()=>{progOpen=null;render()});

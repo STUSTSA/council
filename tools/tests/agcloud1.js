@@ -192,8 +192,8 @@ const GAPI_JS=GAPI+`;{const m=/[?&]onload=([^&]+)/.exec(document.currentScript.s
     const early=await secs();await pc.click('#agDrive');await pc.waitForTimeout(1500);const held=G.calls.length===n&&await pc.evaluate(()=>MT.loading&&Busy.n===1);await pc.evaluate(()=>{window.__go=true});await idle(pc);
     ok(early<8&&held&&G.calls.length===n+1&&last().m==='PATCH'&&last().id===id&&!lack(last().pdf).length&&await secs()===8,'一打開就按、有三個部門還沒讀完：等讀完才傳，八個部門都在 '+JSON.stringify([early,held,G.calls.length-n,lack(last().pdf)]));
     ok(/^雲端已是最新/.test((await btn(pc)).st),'等讀完才傳的那一份：狀態列寫「雲端已是最新」 '+(await btn(pc)).st);
-    await pc.evaluate(()=>{window.__hold={bad:['works']};MT.at=0;return mtLoadAll()});s=await btn(pc);ok(await secs()===7&&/^雲端是 \d\d-\d\d \d\d:\d\d 的 開啟 換資料夾$/.test(s.st),'有部門讀不到：狀態列只寫雲端是哪個時間的，不說「之後有改過」 '+s.st);
-    const n2=G.calls.length;await pc.click('#agDrive');await until(()=>dlg(pc));const x=await dlg(pc);await shot(pc,'8_dept');ok(/^還沒存到雲端 讀不到工務部的資料.*少掉這個部門.*再按一次/.test(x)&&G.calls.length===n2,'有部門讀不到：不傳，說是哪個部門、怎麼辦 '+x);await act(pc,'cancel');await idle(pc);
+    await pc.evaluate(()=>{window.__hold={bad:['works']};MT.at=0;return mtLoadAll()});s=await btn(pc);ok(await secs()===8&&/^雲端是 \d\d-\d\d \d\d:\d\d 的 開啟 換資料夾$/.test(s.st),'重讀時有部門讀不到：紙上留著上一次讀到的，狀態列只寫雲端是哪個時間的，不說「已是最新」「之後有改過」 '+s.st);
+    const n2=G.calls.length;await pc.click('#agDrive');await until(()=>dlg(pc));const x=await dlg(pc);await shot(pc,'8_dept');ok(/^還沒存到雲端 讀不到工務部最新的資料.*是舊的內容.*再按一次/.test(x)&&G.calls.length===n2,'有部門讀不到：不傳，說是哪個部門、怎麼辦 '+x);await act(pc,'cancel');await idle(pc);
     await pc.evaluate(()=>{window.__hold={bad:['president']}});await pc.click('#agDrive');await idle(pc);ok(!(await dlg(pc))&&G.calls.length===n2+1&&last().id===id&&!lack(last().pdf).length&&/錯誤測試/.test(pdfOf(last().pdf,'dept').text.replace(/\s/g,'')),'再按一次：重新讀到了就傳，八個部門都在；會長室不用報告，讀不到也不擋 '+(await dlg(pc)));
     ok(await pc.evaluate(()=>{AG.doc.pres=true;const a=agMiss().join();delete AG.doc.pres;return a+'|'+agMiss().join()})==='會長室|','會長室要報告的時候，讀不到會長室也算');await pc.context().close()}
 
@@ -241,7 +241,7 @@ const GAPI_JS=GAPI+`;{const m=/[?&]onload=([^&]+)/.exec(document.currentScript.s
   {const r=await pa.evaluate(async()=>{const me=acct.user,n=()=>window.__asks.length;window.__asks=[];await Drive.token();const a=n();acct.user={...me,uid:'someone'};await Drive.token();const b=n();acct.user=me;await Drive.token();return [a,b,n()]});ok(r.join()==='0,1,2','雲端權杖只給確認過的那個帳號用，換人登入要重新確認 '+r)}
 
   /* 11. 沒有權限的人看不到；安卓 App */
-  await po.evaluate(()=>setSection('agenda',{instant:true}));await po.waitForTimeout(400);await po.evaluate(()=>{openAgenda('agenda')});await po.waitForTimeout(600);await fakeTok(po);const n11=G.calls.length;po.toasts.length=0;
+  await po.evaluate(()=>setSection('agenda',{instant:true}));await po.waitForTimeout(400);await po.evaluate(()=>{openAgenda('agenda')});await until(()=>po.evaluate(()=>!$('#agOv').hidden),4000);await po.waitForTimeout(300);await fakeTok(po);const n11=G.calls.length;po.toasts.length=0;
   {const none=async(p,m)=>{const r=await btn(p);ok(r.hid&&!r.st&&!(await p.evaluate(()=>$('#agOv').hidden)),m+'：看不到「存到雲端」與雲端那一行 '+JSON.stringify([r.hid,r.st]))};await none(po,'別部門的編輯者');
     for(const [sub,m] of [['norole','登入了但沒有角色'],['','沒登入']]){const p=await open(sub);await p.evaluate(()=>{setSection('agenda',{instant:true});openAgenda('agenda')});await until(()=>p.evaluate(()=>!$('#agOv').hidden&&!MT.loading&&MT.depts.size>3),15000);await p.waitForTimeout(400);await none(p,m);await p.context().close()}}
   await po.evaluate(()=>agCloud());await po.waitForTimeout(500);ok(G.calls.length===n11&&!(await dlg(po))&&(await po.evaluate(()=>window.__asks.length))===0&&po.toasts.some(x=>/需要秘書處的編輯權限/.test(x)),'別部門的編輯者：不能存，也不會跳 Google 視窗');

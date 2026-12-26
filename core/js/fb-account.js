@@ -127,12 +127,16 @@ async function setName(name) {
 }
 
 /* ---------- 名稱與舊身分（L1，登入就能讀） ---------- */
-async function profiles() {   /* 全部使用者的名稱（人數 × 1 次讀取）：十分鐘內用這台裝置上存的，改自己的名稱時作廢 */
-  return cached(`${uid()}|profiles`, 10 * 60e3, async () => {
+/* 全部使用者的名稱（人數 × 1 次讀取）：預設十分鐘內用這台裝置上存的，改自己的名稱時作廢。開頁用 12 小時的那一份（account.js），自己的名稱另外讀一份新的：在別台裝置改過也馬上看得到 */
+async function profiles(ttl = 10 * 60e3) {
+  const me = uid(), own = ttl > 10 * 60e3 ? getDoc(ref("profiles", me)).catch(() => null) : null;
+  const all = await cached(`${me}|profiles`, ttl, async () => {
     const m = {};
     (await getDocs(collection(db, "profiles"))).forEach(s => { m[s.id] = s.data().displayName || ""; });
     return m;
-  }, Timestamp);
+  }, Timestamp), s = await own;
+  if (s && s.exists()) all[me] = s.data().displayName || "";
+  return all;
 }
 async function legacyList() { return (await getDocs(collection(db, "legacyIdentities"))).docs.map(s => ({ id: s.id, ...s.data() })); }
 

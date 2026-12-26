@@ -1,7 +1,7 @@
 /* 核心｜會長室收藏的別的部門項目與跨部門讀取（設定檔 follow:true 的部門才有收藏）
    follows[]：{id,dept,kind,ref}；kind＝live 即時回報／issue 議題進度／done 完成的卡片／week 週報（ref:"latest"＝永遠最新一份）
    其他部門的資料只讀：先用 GitHub 讀（有權杖時最新），不行再讀網站上的檔案；每 5 分鐘、回到分頁時重新整理。
-   02D D-b：已切到新資料庫（source:"firestore"）的部門改讀 Firestore（store.js 的 storeDeptData；要登入），還沒切換的照舊讀資料檔。
+   02D D-b：已切到新資料庫（source:"firestore"）的部門改讀 Firestore（store.js 的 storeDeptFull；要登入），還沒切換的照舊讀資料檔。
    會長室追蹤、秘書處會議的授權、行事曆的「會長室」「其他」（notify.js）、讀秘書處學年設定都經過這裡 */
 const FW_KIND={live:"即時回報",issue:"進度",done:"完成事項",week:"週報"};
 const fwCache=new Map();   /* dept id → {at,data|null,err} */
@@ -9,8 +9,8 @@ const fwDept=id=>(window.BOARD_DEPTS||[]).find(d=>d.id===id);
 async function fwLoad(id,force){
   const c=fwCache.get(id);if(c&&!force&&Date.now()-c.at<3e5)return c;
   const d=fwDept(id);if(!d){const v={at:Date.now(),data:null,err:"沒有這個部門"};fwCache.set(id,v);return v}   /* 也要記下來：收藏裡有清單上沒有的部門（例：測試用的水果部）時，favItems 才不會一直重讀、整頁卡住 */
-  let data=null,err="",no=false;   /* no＝沒有權限讀（不是一時連不上） */
-  if(deptSourceOf(id)==="firestore"){try{data=await storeDeptData(id)}catch(e){fsReadErr("讀部門 "+id,e);err=STORE_XERR(e);no=!!e&&e.code==="permission-denied"}}
+  let data=null,err="",no=false,old=false;   /* no＝沒有權限讀（不是一時連不上）；old＝沒有連上，拿到的是這台裝置上剩的 */
+  if(deptSourceOf(id)==="firestore"){try{const r=await storeDeptFull(id);data=r.data;old=!!r.stale}catch(e){fsReadErr("讀部門 "+id,e);err=STORE_XERR(e);no=!!e&&e.code==="permission-denied"}}
   else try{
     const cc=cloudCfg(),tok=ghToken();
     if(cc.owner&&cc.repo&&tok){const r=await fetch(apiURL({...cc,path:d.path})+`?ref=${encodeURIComponent(cc.branch)}`,{headers:{Accept:"application/vnd.github.raw+json",Authorization:"Bearer "+tok},cache:"no-store"});if(r.ok)data=await r.json();else if(r.status===404)err="這個部門還沒有資料"}
@@ -18,7 +18,7 @@ async function fwLoad(id,force){
   }catch(_){err="讀不到這個部門的資料"}
   if(data)data=normalize(data);
   else if(c&&c.data&&!no){c.at=Date.now()-3e5+3e4;return c}   /* 重讀時剛好連不上：畫面留著上一次讀到的，30 秒後再試 */
-  const v={at:data?Date.now():Date.now()-3e5+3e4,data,err:data?"":(err||"讀不到這個部門的資料")};fwCache.set(id,v);return v;   /* 讀不到的 30 秒後再試（不是 5 分鐘） */
+  const v={at:data&&!old?Date.now():Date.now()-3e5+3e4,data,err:data?"":(err||"讀不到這個部門的資料")};fwCache.set(id,v);return v;   /* 讀不到、拿到舊的，30 秒後再試（不是 5 分鐘） */
 }
 /* 會長收藏的項目（state.follows 裡的 live／issue）→ 讀到的別的部門資料裡還在進行中的那幾筆；自動出現在會長室自己的甘特圖（views.js 的 renderGantt）
    與即時回報清單（live.js 的 renderEvents）。還沒讀過的部門在背景讀，讀完重畫；讀不到的就不顯示（不重試成迴圈：失敗的結果也記在 fwCache） */
