@@ -348,26 +348,19 @@ function progShow(id,then){   /* then：換好畫面後要做的事（例如新�
   a.onfinish=()=>{swap();a.cancel()};
 }
 
-/* ===== 即時回報、完成的卡片、秘書處會議卡共用的小片段 =====
+/* ===== 即時回報、完成的卡片共用的小片段 =====
    即時回報專屬的畫面（膠囊、卡片、逐行內容、時間頁、整區 renderEvents）在 live.js。 */
-/* 時間標記清單（即時回報、完成的卡片、秘書處會議卡共用）；free＝只列沒有連到任何一行的（即時回報：連到行的畫在那一行上） */
+/* 時間標記清單（完成的卡片） */
 function evTimesHTML(ev){
   const par=parentOf(ev),ts=evTimesSorted(ev);if(!ts.length)return "";
   return `<ol class="ev-times">${ts.map(t=>`<li>${evTimeView(t,par)}</li>`).join("")}</ol>`;
 }
 /* 連結按鈕列 */
-function evLinksHTML(ev){
-  if(!ev.links.length)return "";
-  return `<div class="links ev-links">${ev.links.map(l=>`<a class="link" style="--c:${cssColor(l.color)}" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">${esc(l.name)}</a>`).join("")}</div>`;
-}
-/* ---------- 逐欄編輯（秘書處會議卡；議題、完成的卡片用同一套 fldRowHTML，見 issueFieldsHTML／doneFieldsHTML） ----------
+/* ---------- 逐欄編輯（議題、完成的卡片；見 issueFieldsHTML／doneFieldsHTML） ----------
    按了卡片的「編輯」之後，每一欄本身就是可以點的（滑過去底色微亮），點哪一欄只有那一欄變成輸入框，其他照常顯示。
-   「完成」（或 Enter、或直接點別欄）存回，「取消」（或 Esc）放棄。即時回報卡不用這一套（原位編輯器，在 live.js）。
-   一次只開一欄：evFld＝{ev:即時回報 id,k:欄位}；k＝name／desc／issue／staff／labels／t:時間標記 id／l:連結 id（t:+、l:+ 是新增）。
+   「完成」（或 Enter、或直接點別欄）存回，「取消」（或 Esc）放棄。一次只開一欄（ifFld）。即時回報卡不用這一套（原位編輯器，在 live.js）。
    存回在 events.js 的「逐欄編輯」段 */
-let evFld=null;
-const evFldOpen=(ev,k)=>!!evFld&&evFld.ev===ev.id&&evFld.k===k;
-/* 一欄（即時回報、進度、完成的卡片共用）：標題＋內容（整個內容是一顆按鈕，點了就編這一欄）；打開時換成輸入框＋取消／完成。
+/* 一欄：標題＋內容（整個內容是一顆按鈕，點了就編這一欄）；打開時換成輸入框＋取消／完成。
    o＝{open,k,label,view,editor（函式，打開時才產生）,del（多一顆刪除）,key／pen／fx（data 屬性名：欄位、點內容、按鈕）,attr（外框多帶的屬性）} */
 function fldRowHTML(o){
   const lb=o.label?`<span class="evf-l">${o.label}</span>`:"",at=o.attr?" "+o.attr:"";
@@ -375,52 +368,13 @@ function fldRowHTML(o){
         <div class="evf-btns">${o.del?`<button type="button" class="icon danger" data-${o.fx}="del">刪除</button><span class="evd-gap"></span>`:""}<button type="button" class="ghost" data-${o.fx}="cancel">取消</button><button type="button" class="primary" data-${o.fx}="ok">完成</button></div></div>`;
   return `<div class="evf" data-${o.key}="${esc(o.k)}"${at}>${lb}<button type="button" class="evf-v" data-${o.pen}="${esc(o.k)}">${o.view}</button></div>`;
 }
-function evFieldHTML(ev,k,label,view,editor,noDel){return fldRowHTML({open:evFldOpen(ev,k),k,label,view,editor,del:!noDel&&/^[tl]:(?!\+)/.test(k),key:"evfk",pen:"evpen",fx:"evfx"})}
-/* 時間的文字：「日期 時刻 名稱 期間 · 地點」（顯示與編輯中共用） */
+/* 時間的文字：「日期 時刻 名稱 期間 · 地點」 */
 function evTimeView(t,par){const x=evTimeText(t);
   return `<span class="num ev-t-when">${esc(x.when)}</span><span class="ev-t-label">${esc(t.label)}</span>${x.span?`<span class="sub num">${esc(x.span)}</span>`:""}${t.place?`<span class="ev-t-place">· ${esc(t.place)}</span>`:""}${t.toIssue&&par?`<span class="sub">（母議題）</span>`:""}`}
-/* 時間標記的輸入框（名稱、日期、時刻、結束、地點、寫進母議題） */
-function evTimeEditor(ev,tm){
-  const par=parentOf(ev),sp=x=>[(x||"").slice(0,10),(x||"").slice(11,16)],[sd,st]=tm?sp(tm.start):[today(),""],[ed,et]=tm?sp(tm.end):["",""];
-  const inp=(k,v,ph)=>`<input data-e="${k}" value="${esc(v||"")}" ${ph?`placeholder="${esc(ph)}"`:""}>`;
-  return `${inp("label",tm&&tm.label,"名稱")}
-          <span class="evf-when">${tsHTML({kind:"date",attr:'data-e="sd"',value:sd,label:"日期"})}${tsHTML({kind:"time",attr:'data-e="st"',value:st,label:"時刻",clear:true})}<span class="sub">～</span>${tsHTML({kind:"date",attr:'data-e="ed"',value:ed,label:"結束日期",clear:true})}${tsHTML({kind:"time",attr:'data-e="et"',value:et,label:"結束時刻",clear:true})}</span>
-          <span class="sub evf-hint">只填日期＝一個日子；加時刻＝具體時間；填結束＝一段期間</span>
-          <span class="evf-place">${inp("place",tm&&tm.place,"地點")}${placeQuickHTML()}</span>
-          ${par?`<label class="fld-check"><input type="checkbox" data-e="toIssue" ${tm&&tm.toIssue?"checked":""}><span>也寫進母議題的處理紀錄</span></label>`:""}`;
-}
-/* 連結的輸入框（顏色、名稱、網址；即時回報、議題共用）：n＝目前幾個連結（新增時輪流選顏色），fx＝按鈕的 data 屬性名 */
+/* 連結的輸入框（顏色、名稱、網址；議題用）：n＝目前幾個連結（新增時輪流選顏色），fx＝按鈕的 data 屬性名 */
 function linkEditorHTML(l,n,fx){
   const c=cssColor(l?l.color:COLORS[n%COLORS.length]);
   return `<span class="evf-row"><button type="button" class="evf-sw" style="background:${c}" data-${fx}="color" data-c="${c}" aria-label="換顏色"></button><input data-e="name" value="${esc(l?l.name:"")}" placeholder="按鈕名稱"><input data-e="url" value="${esc(l?l.url:"")}" placeholder="https://" inputmode="url"></span>`;
-}
-/* 秘書處會議卡（編輯中）的欄位：名稱、說明、母議題、專員、標籤、時間標記、超連結，每一欄各自可以點 */
-/* lim（2026-11-20，秘書處在 firestore 模式的會議編輯）：只能改名稱、說明、已有時間標記的內容（不能新增、刪掉時間標記）；
-   母議題、專員、標籤、超連結照原樣顯示、不能改（規則 cards 的 meetingEdit、events 的 meetingEditOfReportedCard 只開放這些） */
-function evFieldsHTML(ev,lim){
-  const par=parentOf(ev),ts=evTimesSorted(ev);
-  if(lim)return `<div class="evfs">
-      ${evFieldHTML(ev,"name","名稱",`<b>${esc(ev.name)}</b>`,()=>`<input class="evf-tt" data-e="name" value="${esc(ev.name)}" placeholder="請輸入文字">`)}
-      ${evFieldHTML(ev,"desc","說明",ev.desc?`<span class="evf-desc">${esc(ev.desc)}</span>`:noneTxt("沒有說明，點一下填寫"),()=>`<textarea data-e="desc" rows="4">${esc(ev.desc||"")}</textarea>`)}
-      ${ts.length?`<div class="evf-group"><span class="evf-l">時間標記</span>${ts.map(t=>evFieldHTML(ev,"t:"+t.id,"",evTimeView(t,par),()=>evTimeEditor(ev,t),true)).join("")}</div>`:""}
-    </div>${par?`<p class="ev-parent-full">母議題：${esc(par.title)}</p>`:""}${staffHTML(ev.staff)}${labelChipsHTML(ev.labels)}${evLinksHTML(ev)}`;
-  const so=staffOptsFor(ev);
-  const opts=[["","（不連結）"],...state.issues.map(i=>[i.id,i.title+(i.doneAt?"（已結案）":"")])];
-  const staffChips=staffNames(ev.staff).map(n=>`<span class="staff-chip">${esc(n)}</span>`).join("");
-  const lblChips=labelChipsHTML(ev.labels);
-  return `<div class="evfs">
-      ${evFieldHTML(ev,"name","名稱",`<b>${esc(ev.name)}</b>`,()=>`<input class="evf-tt" data-e="name" value="${esc(ev.name)}" placeholder="請輸入文字">`)}
-      ${evFieldHTML(ev,"desc","說明",ev.desc?`<span class="evf-desc">${esc(ev.desc)}</span>`:noneTxt("沒有說明，點一下填寫"),()=>`<textarea data-e="desc" rows="4">${esc(ev.desc||"")}</textarea>`)}
-      ${evFieldHTML(ev,"issue","母議題",par?esc(par.title):noneTxt("不連結"),()=>fieldHTML({name:"evIssue",label:"結案或完成一段時，會自動寫進這個議題的處理紀錄",type:"select",value:ev.issueId||"",options:opts}))}
-      ${so.length||(ev.staff||[]).length?evFieldHTML(ev,"staff","專員",staffChips||noneTxt("沒有標專員"),()=>fieldHTML({name:"staff",label:fsMode()?"可複選":"從本部門的身分挑選，可複選",type:"multi",value:ev.staff||[],options:so.map(o=>[o[0],o[1]])})):""}
-      ${evFieldHTML(ev,"labels","標籤",lblChips||noneTxt("沒有標籤"),()=>labelPickerHTML("labels",ev.labels))}
-      <div class="evf-group"><span class="evf-l">時間標記</span>
-        ${ts.map(t=>evFieldHTML(ev,"t:"+t.id,"",evTimeView(t,par),()=>evTimeEditor(ev,t))).join("")}
-        ${evFldOpen(ev,"t:+")?evFieldHTML(ev,"t:+","",'',()=>evTimeEditor(ev,null)):`<button type="button" class="ghost evd-add" data-evpen="t:+">${ico("calendar")}+ 時間</button>`}</div>
-      <div class="evf-group"><span class="evf-l">超連結</span>
-        ${ev.links.map(l=>evFieldHTML(ev,"l:"+l.id,"",`<span class="link" style="--c:${cssColor(l.color)}">${esc(l.name)}</span><span class="sub evf-url">${esc(l.url)}</span>`,()=>linkEditorHTML(l,ev.links.length,"evfx"))).join("")}
-        ${evFldOpen(ev,"l:+")?evFieldHTML(ev,"l:+","",'',()=>linkEditorHTML(null,ev.links.length,"evfx")):ev.links.length<StoreMap.LNK_MAX?`<button type="button" class="ghost evd-add" data-evpen="l:+">+ 超連結</button>`:""}</div>
-    </div>`;
 }
 /* 完成的卡片（DESIGN-next 第七節「完成紀錄」）：從每週報告的那一行、報告下面的膠囊（week.js）或搜尋打開，跟即時回報同一套卡片外框（live.js 的 lcFrame），
    寬螢幕在中間、其他全螢幕。完成的即時回報：狀態「完成」、專員、完成日、逐行內容唯讀、編輯次數；結案的議題：完成日、期間、階段、處理紀錄、連結。

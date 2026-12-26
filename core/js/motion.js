@@ -31,8 +31,6 @@ function animateDetails(d,open){
   d.open=true;
   d.classList.toggle("closing",!open);
   if(open){d.classList.add("opening");clearTimeout(d._ot);d._ot=setTimeout(()=>d.classList.remove("opening"),1400)}
-  /* 手機焦點：即時回報展開那一下像被拿起來——放大一點、歪一點，再落回平的（不會一直歪，展開後文字照常好讀） */
-  if(open&&d.matches(".ev")&&isPhone())d.animate([{scale:1,rotate:"0deg"},{scale:1.035,rotate:"-1.6deg",offset:.3},{scale:1,rotate:"0deg"}],{duration:640,easing:"cubic-bezier(.3,.7,.3,1)"});
   w.style.overflow="hidden";
   const wa=w.animate(open?[{height:"0px",opacity:0},{height:full+"px",opacity:1}]:[{height:cur+"px",opacity:1},{height:"0px",opacity:0}],{...EXPAND,duration:open?EXPAND.duration:380});
   const anims=[wa];
@@ -43,11 +41,9 @@ function animateDetails(d,open){
 }
 document.addEventListener("click",e=>{
   const sm=e.target.closest("summary");if(!sm)return;
-  const d=sm.parentElement;if(!d||!d.matches(".ev,.log"))return;
+  const d=sm.parentElement;if(!d||!d.matches(".log"))return;
   if(e.target.closest("input,button,a")){if(e.target.closest("summary button,summary input"))e.preventDefault();return}
   e.preventDefault();
-  /* 手機：秘書處的報告事項、週報膠囊一次只開一張（打開這張時，同一區開著的其他張一起收起） */
-  if(!d.open&&d.matches(".ev")&&isPhone()){const box=d.closest("#meetEdList,#wkBody");if(box)box.querySelectorAll(".ev[open]").forEach(o=>{if(o!==d)animateDetails(o,false)})}   /* 秘書處的報告事項、週報膠囊也照這條（2026-11-06 使用者：一次只能開一個） */
   animateDetails(d,!d.open);
 },true);
 
@@ -74,7 +70,7 @@ document.addEventListener("mouseover",e=>{const m=e.target.closest(".marker.quie
    動畫進行中自己造成的尺寸變化不理；動畫結束後如果內容又變了，ResizeObserver 會再收到一次，從目前高度接著滑 */
 /* 即時回報那一塊（#livePanel）不做：過渡期間容器要 overflow:clip，會把超出區塊的東西裁掉——桌面分欄時詳情卡、每週報告往上延伸到搜尋列那一行，
    每次開卡片、換卡片、新增都會看到卡片上面一截（標題那一排）不見、變成一塊空白（2026-11-25 回報）。這一塊沒有外框、下面也沒有別的區塊，本來就看不出高度在滑（跟 board.css 的 contain 排除同一個理由） */
-const FLOW_SEL=".panel:not(#livePanel),.ev[open],[data-flow],#setOv .set-list,#setOv .set-pane";   /* 動畫規則 1（anim.js）：新的容器加 data-flow 就有長度過渡 */
+const FLOW_SEL=".panel:not(#livePanel),[data-flow],#setOv .set-list,#setOv .set-pane";   /* 動畫規則 1（anim.js）：新的容器加 data-flow 就有長度過渡 */
 const flowLast=new WeakMap();
 const flowRO=typeof ResizeObserver==="function"?new ResizeObserver(es=>{
   for(const e of es){

@@ -33,10 +33,10 @@ const nowHM=()=>{const d=new Date(),n=Math.min(1435,Math.round((d.getHours()*60+
 const fmt=s=>s?String(s).slice(0,10).replaceAll("-","/"):"";
 const safeUrl=u=>!u?"#":/^https?:\/\//i.test(u)?u:"https://"+u;
 const clamp=(v,a=0,b=100)=>Math.min(b,Math.max(a,v));
-/* 關掉動態（prefers-reduced-motion）時直接跳到結果 */
 /* Google 登入失敗的說明（設定頁 account.js、主頁引導 onboard.js 共用）；沒失敗、自己關掉、轉去 Google 登入頁＝空字串 */
 const SIGNIN_ERR={"auth/unauthorized-domain":"這個網址還沒開放登入","auth/network-request-failed":"沒有連上網路，稍後再試","auth/operation-not-allowed":"還沒開放 Google 登入","auth/user-disabled":"這個帳號已停用"};
 const signInMsg=c=>!c||c==="redirect"||/popup-closed-by-user|cancelled-popup-request/.test(c)?"":SIGNIN_ERR[c]||`登入失敗（${c}）`;
+/* 關掉動態（prefers-reduced-motion）時直接跳到結果 */
 const reduceMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* 提示訊息：每次都重新放到最上層（popover；剛打開的對話框、全螢幕頁也蓋不住），淡出後才收起。樣式與位置在 board.css「提示訊息」段 */
 const toast=m=>{const t=$("#toast");if(!t)return;t.textContent=m;

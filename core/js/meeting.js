@@ -1,34 +1,27 @@
-/* 核心｜秘書處的「會議報告事項」（只能看）與「會議編輯」（會長室開放才能改）面板（設定檔 meeting:true），以及會長室的授權開關（grant:true）
-   - 列出各部門標了「會議要報告」（ev.report）的即時回報，依部門分組；會長室追蹤一樣的讀法，但會記住 sha 以便寫回。
-   - 「會議編輯」：會長室今天開放（會長室資料的 meetGrant.date＝今天）時，登入後按這區的「編輯」，，卡片跟部門自己的即時回報同一套逐欄編輯（點哪欄改哪欄：名稱、說明、母議題、專員、標籤、時間標記與地點、連結）。
-     做法：畫面與存回時把全域 state 暫時換成那個部門的資料（withState），所以 views.js／events.js 的逐欄編輯不用另寫一份。
-   - 按「儲存並同步」：秘書處自己的資料照常存；改過的部門各自寫回 data-代號.json（同一個 repo、同一把權杖），
-     commit 訊息照現行格式，作者是秘書處目前登入的身分（該部門的編輯紀錄會看到「〔秘書處 名字〕」）。按「取消」放棄。
-   - firestore 模式（2026-11-20）：秘書處看板是 firestore 時，改的是已搬到新資料庫的部門（還在 GitHub 的部門不能改，反過來也一樣）。
-     會長室的開放存在 grants/meetingEdit（總管理員才能開關，有稽核紀錄；到期時間＝當天結束）；寫回用 store-write.js 的 saveMeeting，
-     只能改報告卡片的名稱、說明（逐行內容）、已有時間標記的內容（規則 cards 的 meetingEdit、events 的 meetingEditOfReportedCard）；
-     會議紀錄寫進 meetingMinutes/{日期}（秘書處與總管理員讀得到）。
-   - 「會議要報告」標記由各部門手動取消（生成週報不會清；週三自動清待規則更新）；這裡不改標記本身。 */
-const MT={depts:new Map(),loading:false,at:0,own:null,lag:false,tries:0};   /* dept id → {data,base,sha,err,dirty,fs,lag}；fs＝{src,orig}（firestore 的部門，寫回用）；lag＝沒有連上：data 是這台裝置上剩的，或還沒讀到（整批只要有一個就 MT.lag，見 mtBack）；own＝秘書處自己不管學期的全部資料（只有看上學期的會議資料時才讀，見 agOld） */
+/* 核心｜秘書處的會議資料（設定檔 meeting:true）與會長室「秘書處會議編輯」的授權開關（設定檔 grant:true）
+   - 會議資料要用到每個部門的週報、要報告的卡片與活動部的專案：mtLoadAll 把各部門讀進 MT.depts（只讀；按「刷新」才強制重讀）。
+     畫各部門的東西時用 withState 把全域 state 暫時換成那個部門的資料，views.js／util.js 的函式不用另寫一份。
+   - 「會議要報告」標記（ev.report）由各部門自己標，每週三 00:00 失效（util.js 的 reportOn）；這裡不改部門的卡片。
+   - 秘書處頁「會議報告事項」「各部門週報」兩塊與會議紀錄匯出 2026-12-06 從畫面拿掉（DievE），程式 2026-12-27 一起拿掉。
+     會長室的開關、store-write.js 的 saveMeeting／saveMinutes 與資料庫規則還在；要不要一起拿掉由使用者決定。 */
+const MT={depts:new Map(),loading:false,at:0,own:null,lag:false,tries:0};   /* dept id → {data,err,lag}；lag＝沒有連上：data 是這台裝置上剩的，或還沒讀到（整批只要有一個就 MT.lag，見 mtBack）；own＝秘書處自己不管學期的全部資料（只有看上學期的會議資料時才讀，見 agOld） */
 function withState(s,fn){const keep=state;state=s;try{return fn()}finally{state=keep}}
-const mtOf=el=>{const b=el&&el.closest&&el.closest("[data-mtdept]");return b?MT.depts.get(b.dataset.mtdept):null};
 async function mtLoadAll(force,old=!!force&&agOld(),on){   /* 五分鐘內不重讀；上次沒有連上的不算，再進來就重讀。old＝不管學期全部讀（看上學期的會議資料時按「刷新」、補讀沒讀到的部門，見 agOld） */
   if(!CFG.meeting||MT.loading||(!force&&!MT.lag&&Date.now()-MT.at<3e5&&MT.depts.size))return;
-  if(editing&&[...MT.depts.values()].some(x=>x.dirty))return;   /* 改到一半不要被覆蓋 */
   MT.loading=true;renderMeet();
   if(MT.lag&&!on)try{const fs=await storeFsGet();if(fs.wake)await fs.wake(CFG.firebase)}catch(_){}   /* 上次沒有連上：馬上重連，不然拿到的還是舊的。on＝剛確定連上了（mtBack），再重連會打斷部門頁正在讀的 */
   const cc=cloudCfg(),tok=ghToken();
   await Promise.all((window.BOARD_DEPTS||[]).filter(d=>d.id!==CFG.deptId).map(async d=>{
-    let data=null,sha=null,err="",fsr=null,lag=false;const had=MT.depts.get(d.id);
-    if(deptSourceOf(d.id)==="firestore"){try{const r=await storeDeptFull(d.id,force,old);data=r.data;fsr={src:r.src,orig:r.orig};lag=!!r.stale}catch(e){fsReadErr("讀部門 "+d.id,e);err=STORE_XERR(e);lag=!(e&&e.code==="permission-denied")}}   /* 02D D-b：已切到新資料庫的部門讀 Firestore；src／orig 留著給 firestore 模式的會議編輯寫回。force（按「刷新」）＝不用這台裝置的快取、一定重讀（2026-12-15：部門剛更新，秘書處按刷新還是舊的） */
+    let data=null,err="",lag=false;const had=MT.depts.get(d.id);
+    if(deptSourceOf(d.id)==="firestore"){try{const r=await storeDeptFull(d.id,force,old);data=r.data;lag=!!r.stale}catch(e){fsReadErr("讀部門 "+d.id,e);err=STORE_XERR(e);lag=!(e&&e.code==="permission-denied")}}   /* 02D D-b：已切到新資料庫的部門讀 Firestore。force（按「刷新」）＝不用這台裝置的快取、一定重讀（2026-12-15：部門剛更新，秘書處按刷新還是舊的） */
     else try{
       if(cc.owner&&cc.repo&&tok){const r=await fetch(apiURL({...cc,path:d.path})+`?ref=${encodeURIComponent(cc.branch)}&t=${Date.now()}`,{headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+tok},cache:"no-store"});
-        if(r.ok){const j=await r.json();sha=j.sha;data=JSON.parse(b64dec(j.content))}else if(r.status===404)err="還沒有資料"}
+        if(r.ok)data=JSON.parse(b64dec((await r.json()).content));else if(r.status===404)err="還沒有資料"}
       if(!data&&!err&&location.protocol!=="file:"){const r=await fetch(d.path,{cache:"no-cache"});if(r.ok)data=await r.json();else err="還沒有資料"}
     }catch(_){err="讀不到資料"}
     if(!data&&lag&&had&&had.data){had.lag=true;return}   /* 重讀時沒連上：留著上一次讀到的 */
     if(data)data=normalize(data);
-    MT.depts.set(d.id,{id:d.id,name:d.name,data,base:data&&JSON.parse(JSON.stringify(data)),sha,err,dirty:false,fs:fsr,lag});
+    MT.depts.set(d.id,{id:d.id,name:d.name,data,err,lag});
   }));
   MT.own=old?!force&&MT.own||await storeAll().catch(()=>null):null;
   MT.loading=false;MT.at=Date.now();MT.lag=[...MT.depts.values()].some(m=>m.lag);if(!MT.lag)MT.tries=0;render();mtBack();
@@ -38,68 +31,13 @@ const mtLag=id=>!!(MT.depts.get(id)||{}).lag;
 function mtBack(){
   if(MT.lag&&MT.tries<3)storeWhenBack("mt",()=>{MT.tries++;if(MT.lag&&mtSee()&&!document.hidden)mtLoadAll(false,agOld(),true)});
 }
-/* 會長室的授權：會長室資料的 meetGrant.date 是今天才算開放（過了那天自動失效） */
-function mtGrant(){const pr=MT.depts.get("president"),g=pr&&pr.data&&pr.data.meetGrant;return g&&g.date===today()?g:null}
-const mtCanEdit=()=>secEd("meetedit")&&!!mtGrant();
-const mtSrcOk=id=>deptSourceOf(id)===(fsMode()?"firestore":"github");   /* 能改的部門：跟秘書處看板同一邊（GitHub 模式改 GitHub 的部門、firestore 模式改新資料庫的部門） */
 const mtWho=()=>(fsMode()&&typeof acct!=="undefined"&&acct.user&&acct.user.name)||meName();
-/* 一個部門的報告事項（ed＝畫成可以點欄位編輯）。一次只畫一個部門（MTS.sel）。
-   2026-11-06 使用者：秘書處看起來依然很臃腫，不要直接粗暴地條列——每一筆收成跟即時回報同一種膠囊（<details class="ev">，motion.js 的展開收合動畫），
-   收合只看燈號、名稱、狀態，點了才展開說明、時間、連結；哪幾筆開著記在 MTS.open，重畫後照舊 */
-const MTS={sel:"",open:new Set()};
-const mtEvs=m=>m&&m.data?m.data.events.filter(e=>!e.doneAt&&reportOn(e)):[];
-/* 一張報告事項卡（要在 withState(那個部門的資料) 裡呼叫）：ed＝逐欄編輯；tail＝卡片展開後最後面多放的 HTML（會議紀錄的結論欄）；open＝一開始是否展開 */
-function mtEvHTML(e,ed,open,tail){
-  const st=evStatus(e),par=parentOf(e);
-  return `<details class="ev mt-ev" data-ev="${esc(e.id)}" data-mtev="${esc(e.id)}" data-st="${st}"${open?" open":""}>
-    <summary><span class="live-dot" aria-hidden="true"></span><b>${esc(e.name)}</b><span class="mt-st">${EV_ST[st]}</span><span class="ev-chev" aria-hidden="true">▾</span></summary>
-    <div class="ev-body">${ed?evFieldsHTML(e,fsMode()):`${par?`<p class="ev-parent-full">母議題：${esc(par.title)}</p>`:""}${e.desc?`<p>${esc(e.desc)}</p>`:`<p class="sub">沒有說明</p>`}${evTimesHTML(e)}${staffHTML(e.staff)}${labelChipsHTML(e.labels)}${evLinksHTML(e)}`}${tail||""}</div></details>`;
-}
-function mtGroupHTML(m,ed){
-  const evs=mtEvs(m);if(!evs.length)return "";
-  return `<section class="mt-dept" data-mtdept="${esc(m.id)}" data-fk="mt${esc(m.id)}">${ed&&m.dirty?'<p class="sub mt-dirty">已修改，按「儲存」後寫回</p>':""}
-    <div class="events mt-list">${withState(m.data,()=>evs.map(e=>mtEvHTML(e,ed,MTS.open.has(e.id))).join(""))}</div></section>`;
-}
-document.addEventListener("toggle",e=>{const d=e.target;if(!d.matches||!d.matches("#meetEdList .mt-ev"))return;if(d.open)MTS.open.add(d.dataset.mtev);else MTS.open.delete(d.dataset.mtev)},true);
-/* 秘書處「會議」分頁的報告事項（2026-11-06 使用者：一個一個編輯每個部門釘選要報告的即時回報，最後根據改動的紀錄匯出會議紀錄 PDF）：
-   上面一排有報告事項的部門（件數；改過還沒儲存的部門有小圓點），一次看一個；下面上一個／下一個部門。
-   會長室今天開放時，按這張的「編輯」就能改（每個部門都能改，切換部門不會丟掉；按「儲存」才一起寫回）。沒有報告事項的部門列在最下面一行 */
 const mtSee=()=>secShown()==="agenda"||!!$("#agOv")&&!$("#agOv").hidden;   /* 正在看「會議資料」那一頁或打開的文件 */
 function renderMeet(){
-  const edp=$("#meetEdPanel");if(edp)edp.hidden=!CFG.meeting;if(!CFG.meeting)return;
+  if(!CFG.meeting)return;
   if(!MT.depts.size&&!MT.loading){if(mtSee())mtLoadAll();return}   /* 沒在看會議資料就不讀（一次是其他九個部門） */
-  if(!edp){renderAgenda();return}   /* 2026-12-06：「會議報告事項」「各部門週報」從畫面拿掉了（shell.js）；各部門資料照舊要讀，會議資料頁要用 */
-  const ms=[...MT.depts.values()],has=ms.filter(m=>mtEvs(m).length),none=ms.filter(m=>m.data&&!mtEvs(m).length),errs=ms.filter(m=>!m.data&&m.err!=="還沒有資料");
-  if(!has.some(m=>m.id===MTS.sel))MTS.sel=has[0]?has[0].id:"";
-  const g=mtGrant(),btn=edp.querySelector("[data-edit]");
-  btn.hidden=!g||!fsSecOk("s:meetedit");   /* 會長室今天有開放才有「編輯」（登入才看得到，見 board.css「單卡編輯」段）；firestore 模式要秘書處的編輯者以上（render.js 的 fsSecOk） */
-  /* 狀態只寫一行短的 */
-  $("#meetEdSt").innerHTML=g?`<span class="grant-on">開放修改中</span> · ${esc(g.by||"會長室")} ${esc((g.at||"").slice(11,16))} 開，今天有效`
-    :`<span class="grant-off">未開放修改</span> · 會長室開放當天才能改`;
-  $("#meetPick").innerHTML=has.map(m=>`<button type="button" role="tab" class="wk-d" data-mtpick="${esc(m.id)}" aria-selected="${m.id===MTS.sel}">${m.dirty?'<i class="wk-new" aria-label="已修改"></i>':""}${esc(m.name)}<span class="num">${mtEvs(m).length}</span></button>`).join("")
-    +(MTS.sel?`<a class="fw-open mt-open" href="?d=${encodeURIComponent(MTS.sel)}" target="_blank" rel="noopener">開啟部門頁面 →</a>`:"");   /* 開啟看板放在部門膠囊那一排的右邊，不另外佔一列 */
-  const ed=mtCanEdit()&&mtSrcOk(MTS.sel),loading=MT.loading&&!MT.depts.size?`<p class="sub">讀取各部門資料中…</p>`:"";
-  $("#meetEdList").innerHTML=loading+(MTS.sel?mtGroupHTML(MT.depts.get(MTS.sel),ed):MT.depts.size?`<p class="empty">目前沒有部門標「會議要報告」。各部門在自己的即時回報按「會議要報告」後會出現在這裡。</p>`:"")
-    +(none.length?`<p class="sub mt-none">沒有報告事項：${none.map(m=>esc(m.name)).join("、")}</p>`:"")
-    +(errs.length?`<p class="sub">讀不到：${errs.map(m=>esc(m.name)).join("、")}</p>`:"")+(mtCanEdit()&&!fsMode()&&!ghToken()?`<p class="sub">這台裝置沒有權杖，改了也寫不回其他部門。</p>`:"")
-    +(mtCanEdit()&&MTS.sel&&!mtSrcOk(MTS.sel)?`<p class="sub">${fsMode()?"這個部門還在 GitHub，這裡不能改。":"這個部門已搬到新資料庫，秘書處也切換後才能在這裡改。"}</p>`:"");
-  const i=has.findIndex(m=>m.id===MTS.sel);
-  $("#meetStep").innerHTML=has.length>1?`<button type="button" class="icon" data-mtstep="-1"${i>0?"":" disabled"}>${ico("prev")}${i>0?esc(has[i-1].name):"上一個部門"}</button><span class="sub num">${i+1} / ${has.length}</span><button type="button" class="icon" data-mtstep="1"${i<has.length-1?"":" disabled"}>${i<has.length-1?esc(has[i+1].name):"下一個部門"}${ico("next")}</button>`:"";
-  const mins=state.minutes||[];
-  $("#minutesInfo").textContent=mins.length?`已記錄 ${mins.length} 次會議（最近 ${fmt(mins[mins.length-1].date)}，${mins[mins.length-1].items.length} 項修改）`:"寫回各部門的修改會自動記下來，之後可以匯出成會議紀錄";
-  renderWeekRead();renderAgenda();
+  renderAgenda();
 }
-/* 換部門：清單淡出、新部門由下往上淡入 */
-function mtPick(id){
-  if(!id||id===MTS.sel)return;MTS.sel=id;const box=$("#meetEdList");
-  renderMeet();if(box&&!reduceMotion())box.animate([{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:MO.base,easing:MO.out});
-}
-document.addEventListener("click",e=>{
-  const t=e.target;if(!t.closest||!t.closest("#meetEdPanel"))return;
-  const p=t.closest("[data-mtpick]");if(p){mtPick(p.dataset.mtpick);return}
-  const st=t.closest("[data-mtstep]");if(st){const has=[...MT.depts.values()].filter(m=>mtEvs(m).length),i=has.findIndex(m=>m.id===MTS.sel)+(+st.dataset.mtstep);if(has[i]){mtPick(has[i].id);$("#meetEdPanel").scrollIntoView({block:"start",behavior:reduceMotion()?"auto":"smooth"})}return}
-  if(t.closest("#minutesBtn"))minutesDialog();
-});
 /* ---------- 會長室：開放秘書處會議編輯的開關（設定檔 grant:true） ----------
    切到「開放今天」＝寫入 state.meetGrant＝{date:今天,by,at}，立刻儲存並同步（編輯中就併入這次編輯）；隔天自動失效。
    要登入才能切；取消登入或儲存失敗就切回原本的位置。
@@ -133,146 +71,7 @@ async function fsGrantSet(want){
   }catch(e){console.error(e);toast(e&&e.code==="permission-denied"?"沒有權限，沒有切換":"切換失敗，請稍後再試")}
   grantBusy=false;render();
 }
-/* 存回：秘書處自己的資料存完後，改過的部門各自寫回 */
-async function mtPushAll(){
-  const dirty=[...MT.depts.values()].filter(m=>m.dirty&&m.data);if(!dirty.length)return;
-  if(fsMode())return mtPushFs(dirty);
-  const cc=cloudCfg(),tok=ghToken(),who=meName()?`秘書處 ${meName()}`:"秘書處";
-  if(!tok){toast("沒有權杖，其他部門的修改沒有寫回");return}
-  /* 寫回前再讀一次會長室的授權（可能剛被關掉或已過了當天） */
-  const pr=await fwLoad("president",true),g=pr&&pr.data&&pr.data.meetGrant;
-  if(!g||g.date!==today()){dirty.forEach(m=>{m.data=JSON.parse(JSON.stringify(m.base));m.dirty=false});render();toast("會長室的授權已經關閉或過期，其他部門的修改沒有寫回");return}
-  const fails=[],rec=[];
-  for(const m of dirty){
-    if(deptSourceOf(m.id)!=="github"){fails.push(m.name+(deptSourceOf(m.id)==="frozen"?"（搬家中，暫停編輯）":"（已搬到新資料庫，請到那個部門的頁面修改）"));continue}   /* 凍結或已搬家的部門不寫資料檔（store.js） */
-    const items=mtDiff(m);
-    const d=fwDept(m.id);m.data.savedAt=nowStr();m.data.savedBy=who;
-    const body={message:commitMessage(m.base,m.data,who),content:b64enc(JSON.stringify(m.data,null,1)),branch:cc.branch};if(m.sha)body.sha=m.sha;
-    try{const r=await fetch(apiURL({...cc,path:d.path}),{method:"PUT",headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+tok,"Content-Type":"application/json"},body:JSON.stringify(body)});
-      if(r.ok){const j=await r.json();m.sha=j.content&&j.content.sha;m.base=JSON.parse(JSON.stringify(m.data));m.dirty=false;rec.push(...items)}
-      else fails.push(m.name+(r.status===409||r.status===422?"（對方剛存過，請重新整理再改）":""))}
-    catch(_){fails.push(m.name)}
-  }
-  render();toast(fails.length?`沒有寫回：${fails.join("、")}`:`已寫回 ${dirty.map(m=>m.name).join("、")}`);
-  if(rec.length){mtRecord(rec);await persist("已記進今天的會議紀錄");render()}   /* 寫回成功的修改記進秘書處自己的資料（state.minutes），再存一次 */
-}
-/* firestore 模式的寫回（2026-11-20）：跟 GitHub 模式同一個流程——寫回前再讀一次會長室的授權、逐部門寫、成功的記進今天的會議紀錄。
-   每個部門用 saveMeeting 寫（只寫規則允許秘書處改的欄位）；寫完重新讀那個部門。失敗的部門畫面上的修改留著（跟 GitHub 模式一樣，重新整理再改） */
-const MT_FS_ERR={conflict:"（對方剛存過，請重新整理再改）","permission-denied":"（沒有權限，或會長室的授權已經關閉）","meeting-field":"（有會議裡不能改的欄位）",unavailable:"（沒有連上網路）",badtime:"（時間格式不正確）"};
-const mtPushFs=dirty=>busyRun(()=>mtPushFsRun(dirty),"寫回中…");
-async function mtPushFsRun(dirty){
-  const pr=await fwLoad("president",true),g=pr&&pr.data&&pr.data.meetGrant;
-  if(!g||g.date!==today()){dirty.forEach(m=>{m.data=JSON.parse(JSON.stringify(m.base));m.dirty=false});render();toast("會長室的授權已經關閉或過期，其他部門的修改沒有寫回");return}
-  const W=await storeWriteGet(),fails=[],rec=[];
-  for(const m of dirty){
-    if(!mtSrcOk(m.id)||!m.fs){fails.push(m.name+"（還在 GitHub）");continue}
-    const items=mtDiff(m);
-    try{await W.saveMeeting(CFG.firebase,m.id,{src:m.fs.src,orig:m.fs.orig,state:m.base},m.data);rec.push(...items)}
-    catch(e){console.error(e);fails.push(m.name+(MT_FS_ERR[e&&e.code]||""));continue}
-    try{const r=await storeDeptFull(m.id,true),d=normalize(r.data);Object.assign(m,{data:d,base:JSON.parse(JSON.stringify(d)),fs:{src:r.src,orig:r.orig},dirty:false})}
-    catch(e){fsReadErr("讀部門 "+m.id,e);m.base=JSON.parse(JSON.stringify(m.data));m.fs=null;m.dirty=false}   /* 已寫入但重新讀取失敗：先不能再改這個部門，重新整理後再改 */
-  }
-  render();toast(fails.length?`沒有寫回：${fails.join("、")}`:`已寫回 ${dirty.map(m=>m.name).join("、")}`);
-  if(!rec.length)return;
-  mtRecord(rec);render();
-  try{await W.saveMinutes(CFG.firebase,today(),(state.minutes||[]).filter(x=>x.date===today()));(await storeFsGet()).dropDept(CFG.firebase,CFG.deptId);toast("已記進今天的會議紀錄")}
-  catch(e){console.error(e);toast("今天的會議紀錄沒有寫進去，請稍後重新整理再看")}
-}
-/* ---------- 會議紀錄（2026-11-06）：寫回各部門成功時，記下改了哪一筆、哪些欄位、改完的內容 ----------
-   state.minutes[]＝{id,date,by:[名字],items:[{dept,deptName,ev,name,desc,times:[{label,start,end,place}],changed:[欄位],before:{desc}|null,at}]}，
-   同一天的修改併成一次會議；同一筆改很多次只留一列（欄位累加、內容是最後的樣子、before 是當天第一次改之前的說明）。
-   存在秘書處自己的資料檔（公開的 repo）。匯出：選日期 → report.js 的預覽（openReport 第三個參數）→ 存成 PDF */
-const MT_F=[["name","名稱"],["desc","說明"],["times","時間"],["links","連結"],["staff","專員"],["labels","標籤"],["issueId","母議題"]];
-function mtDiff(m){
-  const B=new Map((m.base.events||[]).map(e=>[e.id,e])),out=[];
-  (m.data.events||[]).forEach(e=>{const b=B.get(e.id);
-    const ch=b?MT_F.filter(([k])=>JSON.stringify(e[k]??null)!==JSON.stringify(b[k]??null)).map(f=>f[1]):["新增"];if(!ch.length)return;
-    out.push({dept:m.id,deptName:m.name,ev:e.id,name:e.name,desc:e.desc||"",times:(e.times||[]).map(t=>({label:t.label||"",start:t.start||"",end:t.end||"",place:t.place||""})),changed:ch,before:b?{desc:b.desc||""}:null})});
-  return out;
-}
-function mtRecord(items){
-  const day=today(),who=mtWho()||"秘書處";state.minutes=state.minutes||[];
-  let mn=state.minutes.find(x=>x.date===day);if(!mn){mn={id:uid("mn"),date:day,by:[],items:[]};state.minutes.push(mn)}
-  if(!mn.by.includes(who))mn.by.push(who);
-  items.forEach(x=>{const o=mn.items.find(y=>y.dept===x.dept&&y.ev===x.ev);
-    if(o)Object.assign(o,{...x,changed:[...new Set([...o.changed,...x.changed])],before:o.before,at:nowStr()});else mn.items.push({...x,at:nowStr()})});
-}
-/* 匯出：選哪一天的會議；可以順便列出那天沒有修改的報告事項（各部門目前的內容，只有選今天時有意義） */
-async function minutesDialog(){
-  const mins=[...(state.minutes||[])].sort((a,b)=>b.date.localeCompare(a.date));
-  if(!mins.length){await ask("還沒有會議紀錄",[],{note:"會長室開放當天，在這張卡片按「編輯」修改各部門的報告事項、按「儲存」寫回後，修改會自動記下來，就可以匯出會議紀錄。"});return}
-  const v=await ask("匯出會議紀錄",[{name:"d",label:"哪一次會議",type:"select",value:mins[0].id,options:mins.map(m=>[m.id,`${fmt(m.date)}（${m.items.length} 項修改）`])},
-    {name:"all",label:"也列出沒有修改的報告事項（各部門目前的內容）",type:"check",value:mins[0].date===today()}],
-    {note:"會打開會議紀錄的預覽：字都可以直接改，按「存成 PDF」用瀏覽器另存。預覽裡改的字不會存進系統。"});
-  if(!v||v==="alt")return;
-  const mn=mins.find(m=>m.id===v.d);if(!mn)return;
-  openReport(mn.date,mn.date,{label:"會議紀錄",k:"MINUTES",file:`會議紀錄_${mn.date.replaceAll("-","")}`,html:minutesHTML(mn,!!v.all)});
-}
-function minutesHTML(mn,all){
-  const dot=s=>esc(fmt(s).replaceAll("/",".")),when=t=>{const d=(t.start||"").slice(0,10),h=(t.start||"").slice(11,16),e=(t.end||"").slice(0,10),eh=(t.end||"").slice(11,16);
-    return `${d?fmt(d).slice(5):""}${h?" "+h:""}${t.end?` – ${e&&e!==d?fmt(e).slice(5):""}${eh?" "+eh:""}`:""}`};
-  const order=(window.BOARD_DEPTS||[]).map(d=>d.id),byDept=new Map();
-  mn.items.forEach(x=>{if(!byDept.has(x.dept))byDept.set(x.dept,{name:x.deptName,items:[]});byDept.get(x.dept).items.push(x)});
-  if(all)MT.depts.forEach(m=>mtEvs(m).forEach(e=>{if(!byDept.has(m.id))byDept.set(m.id,{name:m.name,items:[]});const g=byDept.get(m.id);
-    if(!g.items.some(x=>x.ev===e.id))g.items.push({dept:m.id,deptName:m.name,ev:e.id,name:e.name,desc:e.desc||"",times:(e.times||[]).map(t=>({label:t.label||"",start:t.start||"",end:t.end||"",place:t.place||""})),changed:[],before:null})}));
-  const depts=[...byDept.entries()].sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]));
-  const N="一二三四五六七八九十";
-  const item=x=>`<article class="rpt-issue"><h3>${esc(x.name)}<span class="rpt-st">${x.changed.length?`會議中修改：${esc(x.changed.join("、"))}`:"未修改"}</span></h3>
-    ${x.desc?`<p>${esc(x.desc).replace(/\n/g,"<br>")}</p>`:""}
-    ${x.times.length?`<h4>時間</h4><ul class="rpt-tl">${x.times.map(t=>`<li><span class="rpt-d">${esc(when(t))}</span>${esc(t.label)}${t.place?`（${esc(t.place)}）`:""}</li>`).join("")}</ul>`:""}
-    ${x.before&&x.changed.includes("說明")&&x.before.desc!==x.desc?`<h4>修改前的說明</h4><p class="rpt-none">${esc(x.before.desc)||"（空白）"}</p>`:""}</article>`;
-  const body=depts.map(([id,g],i)=>`<h3 class="rpt-h1">${N[i]||i+1}、${esc(g.name)}</h3>${g.items.map(item).join("")}`).join("")||'<p class="rpt-none">這次沒有報告事項</p>';
-  const cover=`<section class="rpt-page rpt-cover">
-    <div class="cv-top"><div class="cv-org"><span class="cv-logo">${suLogoColor("南臺科大學生會")}</span><b contenteditable="true">${esc(CFG.dept.name||"秘書處")}</b></div><span class="cv-date num" contenteditable="true">${dot(mn.date)}</span></div>
-    <div class="cv-mid"><p class="cv-k num">MEETING MINUTES</p><h1 contenteditable="true">會議紀錄</h1><p class="cv-sub" contenteditable="true">${termCfg().yearLabel?esc(termCfg().yearLabel)+"・":""}${dot(mn.date)}</p></div>
-    <div class="cv-foot"><div class="cv-col"><span>紀錄</span><span contenteditable="true">${esc(mn.by.join("、"))}</span><span contenteditable="true">南臺科技大學學生會　${esc(CFG.dept.name||"秘書處")}</span></div>
-      <div class="cv-col"><span>出席</span><span contenteditable="true" data-ph="出席人員（可留白）"></span><span class="num">製表 ${dot(today())}</span></div></div></section>`;
-  return cover+rptCh("mtrep","各部門報告事項",rptAuto(`<div class="rpt-body" contenteditable="true">${body}</div>`))
-    +rptCh("free","討論與決議",rptTextBlk("在這裡輸入會議的討論與決議…"))+rptCh("free","臨時動議",rptTextBlk("在這裡輸入臨時動議…"));
-}
-/* 取消編輯：丟掉其他部門的修改 */
-function mtDiscard(){MT.depts.forEach(m=>{if(m.dirty&&m.base){m.data=JSON.parse(JSON.stringify(m.base));m.dirty=false}})}
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-mtrefresh]");if(b){MT.at=0;mtLoadAll(true)}});
 if(CFG.meeting)document.addEventListener("visibilitychange",()=>{if(!document.hidden&&mtSee())mtLoadAll()});
-
-/* ---------- 秘書處：各部門週報調閱（2026-11-05，使用者要求「秘書處有按鈕可以擷取每個部門的每週概述跟調閱」） ----------
-   只讀：直接用上面 MT.depts 讀到的各部門資料（weeks[]），不另外存任何東西。「擷取最新」＝重新讀一次各部門的資料檔。
-   上面一排部門膠囊（後面是週報份數；這週有新的亮綠點），下面是選到的部門：週次膠囊（新到舊）＋那一份的全文＋「複製文字」；
-   「全部部門最新一份」把每個部門最新那份接在一起，可以一次複製。 */
-const WK={dept:"all",week:null,open:new Set()};   /* open：全部最新裡展開的部門 */
-function wkThisWeek(d){return !!d&&d>=addDays(today(),-((pd(today()).getDay()+6)%7))}   /* 這週（週一起）產出的 */
-function renderWeekRead(){
-  const p=$("#wkPanel");if(!p)return;p.hidden=!CFG.meeting;if(!CFG.meeting)return;
-  const ms=[...MT.depts.values()],ws=m=>m.data?[...m.data.weeks].filter(w=>w.text).sort((a,b)=>b.date.localeCompare(a.date)):[];
-  if(WK.dept!=="all"&&!MT.depts.has(WK.dept))WK.dept="all";
-  $("#wkDepts").innerHTML=[`<button type="button" role="tab" class="wk-d" data-wkd="all" aria-selected="${WK.dept==="all"}">全部最新</button>`,
-    ...ms.filter(m=>ws(m).length||m.id===WK.dept).map(m=>{const n=ws(m).length,fresh=n&&wkThisWeek(ws(m)[0].date);return `<button type="button" role="tab" class="wk-d${n?"":" none"}" data-wkd="${esc(m.id)}" aria-selected="${WK.dept===m.id}">${fresh?'<i class="wk-new" aria-label="這週有新的"></i>':""}${esc(m.name)}<span class="num">${n}</span></button>`})].join("");
-  const body=$("#wkBody");
-  if(MT.loading&&!ms.length){body.innerHTML=`<p class="sub">讀取各部門資料中…</p>`;return}
-  const block=(m,w,head)=>`<article class="wk-doc" data-wkdoc><div class="wk-top">${head}<span class="num">${esc(fmt(w.date))}</span>${wkThisWeek(w.date)?'<span class="wk-fresh">本週</span>':""}<button type="button" class="icon" data-wkcopy>複製文字</button></div><pre class="wk-text">${esc(w.text)}</pre></article>`;
-  if(WK.dept==="all"){
-    /* 全部最新：每個部門一顆膠囊（部門、日期、本週），點了才展開全文（2026-11-06 使用者：秘書處太臃腫，要收起來） */
-    const cap=(m,w)=>`<details class="ev wk-cap" data-wkdoc data-wkcap="${esc(m.id)}"${WK.open.has(m.id)?" open":""}><summary><b>${esc(m.name)}</b><span class="num wk-date">${esc(fmt(w.date))}</span>${wkThisWeek(w.date)?'<span class="wk-fresh">本週</span>':""}<span class="ev-chev" aria-hidden="true">▾</span></summary>
-      <div class="ev-body"><div class="wk-top"><button type="button" class="icon" data-wkcopy>複製文字</button></div><pre class="wk-text">${esc(w.text)}</pre></div></details>`;
-    const docs=ms.map(m=>{const w=ws(m)[0];return w?cap(m,w):""}).filter(Boolean);
-    const miss=ms.filter(m=>!ws(m).length).map(m=>m.name);
-    body.innerHTML=(docs.length?`<div class="wk-all-tools"><button type="button" class="icon" data-wkcopyall>全部複製</button></div><div class="events wk-caps">${docs.join("")}</div>`:`<p class="empty">還沒有任何部門產出週報。</p>`)+(miss.length?`<p class="sub wk-miss">還沒有週報：${miss.map(esc).join("、")}</p>`:"");
-    return;
-  }
-  const m=MT.depts.get(WK.dept),list=ws(m);
-  if(!list.length){body.innerHTML=`<p class="empty">${esc(m.name)}${m.data?"還沒有週報。":esc(m.err||"讀不到資料")}</p>`;return}
-  const w=list.find(x=>x.id===WK.week)||list[0];
-  body.innerHTML=`<div class="wk-weeks" role="tablist" aria-label="週次">${list.slice(0,12).map(x=>`<button type="button" role="tab" class="wk-w" data-wkw="${esc(x.id)}" aria-selected="${x.id===w.id}"><span class="num">${esc(fmt(x.date).slice(5))}</span></button>`).join("")}</div>
-    ${block(m,w,`<span class="tag sm">${esc(m.name)}</span>`)}<a class="wk-open" href="?d=${encodeURIComponent(m.id)}" target="_blank" rel="noopener">開啟${esc(m.name)}頁面 →</a>`;
-}
-document.addEventListener("toggle",e=>{const d=e.target;if(!d.matches||!d.matches("#wkBody .wk-cap"))return;if(d.open)WK.open.add(d.dataset.wkcap);else WK.open.delete(d.dataset.wkcap)},true);
-document.addEventListener("click",e=>{
-  const t=e.target;if(!t.closest||!t.closest("#wkPanel"))return;
-  const d=t.closest("[data-wkd]");if(d){WK.dept=d.dataset.wkd;WK.week=null;renderWeekRead();return}
-  const w=t.closest("[data-wkw]");if(w){WK.week=w.dataset.wkw;renderWeekRead();return}
-  const c=t.closest("[data-wkcopy]");if(c){navigator.clipboard.writeText(c.closest("[data-wkdoc]").querySelector(".wk-text").textContent).then(()=>toast("已複製"),()=>toast("複製失敗"));return}
-  if(t.closest("[data-wkcopyall]")){const txt=[...document.querySelectorAll("#wkBody .wk-text")].map(x=>x.textContent).join("\n\n————————\n\n");navigator.clipboard.writeText(txt).then(()=>toast("已複製全部"),()=>toast("複製失敗"))}
-});
 
 /* ---------- 秘書處：行政會議資料（2026-11-21 第三版：一份文件、就地編輯；2026-11-23 第四版：文件預覽＋左右工具） ----------
    版面跟工作報告的預覽同一個感覺：白紙文件（沿用工作報告白紙的配色變數）、左邊工具（切換會議、加入部門報告）、編輯欄 #agRight（目前選到那一段；2026-12-08 起電腦版編輯在中間、白紙在最右：
@@ -287,6 +86,7 @@ document.addEventListener("click",e=>{
    存的時候也在交易裡跟伺服器上最新的逐欄合併（agMerge3），兩個人改不同部門、不同欄位都留著，只有同一欄兩人都改才是後存的為準。誰也在編輯寫在狀態列（live 欄位，agLive）。
    資料：agendas[]＝{id,date,title,by,at,prev,items:[{dept,deptName,weekDate,text,auto（文字是自動帶入的週報，會跟著更新）,decision,notes{卡片id:結論},extra[{id,title,note}]}]}。畫面插入的文字一律 esc。 */
 const AG={mode:"agenda",card:"",doc:null,draft:null,mod:false,busy:false,deny:false,t:0,rt:0,wait:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false};   /* deny：上一次沒存成是因為沒有權限；rt／wait：沒存成後自己再試的計時器與間隔（秒） */   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
+const wkThisWeek=d=>!!d&&d>=wkStart(today());   /* 這週（週一起）產出的 */
 /* 各部門最新一份週報（有內容的）：fresh＝這週產出的 */
 function agItems(){
   const last=d=>(d&&d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()).sort((a,b)=>b.date.localeCompare(a.date))[0]:null)||null;
@@ -636,7 +436,7 @@ function agBoxSync(it){
 function agSelect(dept,scroll){
   if(!dept)return;const same=dept===AG.sel;AG.sel=dept;if(!same)AG.card="";
   document.querySelectorAll("#agDoc .md-sec[data-md]").forEach(x=>x.classList.toggle("is-sel",x.dataset.md===dept));
-  if(!same){agRenderTools();agLiveBeat();if(dept!==AG_TRK&&MTS.sel!==dept){MTS.sel=dept;renderMeet()}}   /* 下面的「會議報告事項」跟著換部門；告訴別人自己換到哪一段 */
+  if(!same){agRenderTools();agLiveBeat()}   /* 告訴別人自己換到哪一段 */
   if(scroll){const el=$(`#agDoc [data-md="${CSS.escape(dept)}"]`);if(el)el.scrollIntoView({behavior:reduceMotion()?"auto":"smooth",block:"start"})}
 }
 /* 點紙上的某一項：選到那一部門那一張，編輯欄的「卡片編輯」放大；點紙上別處＝回到那個部門的文字備註 */

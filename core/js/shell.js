@@ -68,8 +68,7 @@ const SHELL_HTML=`<div class="pager" id="pager">
           <div class="ag-foot"><p class="sub ag-st" id="agSt"></p><p class="sub ag-st ag-ds" id="agDs" hidden></p></div>
         </div>
       </div>
-      <!-- 2026-12-06（DievE：這裡全刪除，後續慢慢打磨）：「會議報告事項」（#meetEdPanel）與「各部門週報」（#wkPanel）兩塊從畫面拿掉，由會議資料頁的一鍵生成取代；
-           meeting.js 的 renderMeet／renderWeekRead 找不到這兩塊就不畫（讀各部門資料照舊，會議資料要用），資料與規則都沒動 -->
+      <!-- 2026-12-06（DievE：這裡全刪除，後續慢慢打磨）：「會議報告事項」（#meetEdPanel）與「各部門週報」（#wkPanel）兩塊從畫面拿掉，由會議資料頁取代；資料與規則都沒動 -->
       <div class="layout">
         <div class="sgroup" data-sec="live">
           <!-- 會議結論（proposals.js）：秘書處送來、還沒處理的提案；沒有提案或不是該部門編輯者就整張不顯示 -->

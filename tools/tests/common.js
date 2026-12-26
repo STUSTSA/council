@@ -1,5 +1,5 @@
 /* 測試共用：開 Chromium、模擬 Google Fonts 與 GitHub API（GET 回 remote、PUT 更新 sha 並記下 commit 訊息）、登入（共用密碼 0000 → 建立身分「王」）。
-   nt1.js、meet1.js 用；舊的測試各自寫在檔案裡
+   nt1.js 等用；舊的測試各自寫在檔案裡
    exports.site＝網站網址（預設本機 http://127.0.0.1:8300/）；設成 https://帳號.github.io/repo/ 時用 route 轉到本機 8300，模擬正式網域（mv1.js）
    exports.API＝本機（不是 github.io）時資料檔 sync 指到的 Contents API 網址，從 data_test.json 的 sync 組出來；st.api 記下每次打 GitHub API 的「方法 網址」 */
 const {chromium}=require('playwright');const fs=require('fs');

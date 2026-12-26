@@ -12,7 +12,7 @@
    10. 關掉動態（reduced-motion）時換分頁、開關設定、重畫都沒有動畫
    11. 審查 P2-1：外觀的深淺色分段切換重畫兩次後仍有 .glass、換主題時原地更新（外觀在主頁，這裡掛暫時的盒子）
    12. 審查 P2-2：編輯中游標在一行，點 label 包著的核取框、「報告」鈕不會失焦（ui-05：專員、標籤膠囊不在卡片上，改測核取行與報告鈕；桌面、手機觸控 412）
-   13. 審查 P2-3：照順序配對時含焦點的節點只有 data-* 一樣才沿用（[a,b(焦點)]→[z,a,b]）；MORPH_KEYS 有 evfk iffk kplb lblname
+   13. 審查 P2-3：照順序配對時含焦點的節點只有 data-* 一樣才沿用（[a,b(焦點)]→[z,a,b]）；MORPH_KEYS 有 iffk kplb lblname
    14. 審查 P2-4：HTML 寫過、後來不寫的 style 拿掉；程式在執行時設的 style 保留
    ui-05（2026-11-17）：膠囊是 .cp、卡片是 .lc（1300 在右邊）；「+ 一行」換成工具列「文字」、核取行用工具列「核取」加；第 7 項的圖示改用編輯中一行的刪除鈕；
    手機捲動那項：膠囊不會就地展開，改成多放幾顆讓清單夠長
@@ -217,11 +217,11 @@ const HOOK=()=>{window.__an=[];const o=Element.prototype.animate;Element.prototy
       morphTo(d,it('a')+it('b'));const fb=d.children[1];fb.focus();fb.value='B打到一半';
       morphTo(d,it('z')+it('a')+it('b'));
       const a=document.activeElement,out={x:a.dataset&&a.dataset.x,v:a.value,same:a===fb,list:[...d.children].map(c=>c.dataset.x+'='+c.value).join(',')};
-      /* 一般的 MORPH_KEYS：即時回報欄位（evfk）、議題欄位（iffk）、時間標記名稱（kplb）、標籤名稱（lblname）都用 key 配對 */
-      out.keys=['evfk','iffk','kplb','lblname'].every(k=>MORPH_KEYS.includes(k));
+      /* 一般的 MORPH_KEYS：議題欄位（iffk）、時間標記名稱（kplb）、標籤名稱（lblname）都用 key 配對 */
+      out.keys=['iffk','kplb','lblname'].every(k=>MORPH_KEYS.includes(k));
       d.remove();return out});
     ok(r.x==='b'&&r.v==='B打到一半'&&r.same,`[a,b(焦點)]→[z,a,b]：焦點那一欄 data-x=${r.x}、值「${r.v}」、同一個節點 ${r.same}（${r.list}）`);
-    ok(r.keys,'MORPH_KEYS 有 evfk、iffk、kplb、lblname');}
+    ok(r.keys,'MORPH_KEYS 有 iffk、kplb、lblname');}
   /* 14. 審查 P2-4：HTML 寫過、後來不寫的 style 會拿掉；程式在執行時改的 style 保留 */
   {const r=await p.evaluate(()=>{const d=document.createElement('div');document.body.append(d);
       morphTo(d,'<p class="m4" style="color: red">x</p>');const n=d.firstChild;

@@ -295,12 +295,12 @@ button.add-row:hover{color:var(--ink);transform:none;box-shadow:none}
    右邊那一欄（手機是底部那一條）的每週報告在「每週報告」段；
    各小節的手機、列印、減少動態規則寫在該小節最後；深色只靠變數。跟其他元件寫在同一條的規則（.sec-anim 淡入、開頁進場、單卡編輯的 .card-edbar）留在原段 */
 /* --- 狀態色 --- */
-.ev,.kid-ev,.cp,.lc{--st:var(--st-stall);--st-ink:var(--st-stall-ink)}
-.ev[data-st="ok"],.kid-ev[data-st="ok"],.cp[data-st="ok"],.lc[data-st="ok"]{--st:var(--st-ok);--st-ink:var(--st-ok-ink)}
-.ev[data-st="go"],.kid-ev[data-st="go"],.cp[data-st="go"],.lc[data-st="go"]{--st:var(--st-go);--st-ink:var(--st-go-ink)}
-.ev[data-st="done"],.cp[data-st="done"],.lc[data-st="done"]{--st:var(--done);--st-ink:var(--ok-ink)}   /* 完成的（綠底上的字） */
-:is(.ev,.kid-ev,.cp,.lc) .live-dot,:is(.ev,.kid-ev,.cp,.lc) .live-dot::after{background:var(--st)}
-:is(.ev,.kid-ev,.cp,.lc):not([data-st="stall"]) .live-dot::after{animation:none;opacity:0}
+.kid-ev,.cp,.lc{--st:var(--st-stall);--st-ink:var(--st-stall-ink)}
+.kid-ev[data-st="ok"],.cp[data-st="ok"],.lc[data-st="ok"]{--st:var(--st-ok);--st-ink:var(--st-ok-ink)}
+.kid-ev[data-st="go"],.cp[data-st="go"],.lc[data-st="go"]{--st:var(--st-go);--st-ink:var(--st-go-ink)}
+.cp[data-st="done"],.lc[data-st="done"]{--st:var(--done);--st-ink:var(--ok-ink)}   /* 完成的（綠底上的字） */
+:is(.kid-ev,.cp,.lc) .live-dot,:is(.kid-ev,.cp,.lc) .live-dot::after{background:var(--st)}
+:is(.kid-ev,.cp,.lc):not([data-st="stall"]) .live-dot::after{animation:none;opacity:0}
 /* --- 專員篩選列（live.js 的 whoRow；清單上面一排名字，2026-12-25 DievE） ---
    一人一顆（名字＋他負責的筆數），最前面「全部」；選到的反白（同膠囊清單的 .cp.sel），再點一次回到全部。電腦版太多人就換行；手機排成一排左右滑，貼齊畫面左右邊緣。
    打開卡片的窄清單裡（.split）只在有篩選時才留著（.on），不擠掉清單 */
@@ -389,6 +389,7 @@ input.lc-title:focus{outline:none}
 .fav-btn[aria-pressed="true"] .ico path{fill:currentColor}
 .lc-rp{font-size:12.5px;color:var(--late);letter-spacing:.1em}
 .lc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:10px 0 14px;font-size:12.5px;color:var(--muted)}
+.lc-meta .lbl-row{margin:0}
 .lc-meta .ev-st,.lc-tag{height:26px;padding:2px 12px 0;border-radius:999px;line-height:1}
 .lc-tag{display:inline-flex;align-items:center;max-width:100%;background:var(--blk2);color:var(--ink)}
 .lc-tag>span{min-width:0;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* 很長的名字：截斷，不超出卡片 */
@@ -498,7 +499,7 @@ a.lnk{display:inline-flex;align-items:center;max-width:100%;min-height:32px;padd
 .lc-pop button[aria-selected="true"]{background:var(--blk2);font-weight:700}
 /* --- 人、時間、地點頁（卡片內容換成那一頁）：人＝專員勾選膠囊；時間＝每個時間行一組（日期、時：分、結束、可加結束日期；選到的那一段實心）；
    地點＝地點欄＋「地」標籤快速選項。
-   時間膠囊（.te-pl、.sg、.te-cx、虛線 .dsh）也給 dialog.js 的 tsHTML 用：進度期間、完成日期、秘書處會議卡與完成的卡片的時間標記、對話框的日期（2026-12-07 起同一套，.ts-f 一組＝隱藏欄＋膠囊） --- */
+   時間膠囊（.te-pl、.sg、.te-cx、虛線 .dsh）也給 dialog.js 的 tsHTML 用：進度期間、完成日期、對話框的日期（2026-12-07 起同一套，.ts-f 一組＝隱藏欄＋膠囊） --- */
 .pg-ppl{display:grid;align-content:start;gap:12px;min-height:150px}
 .pg-ppl h4{margin:0;font-size:14px;font-weight:700;letter-spacing:.1em}
 .lc .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -541,69 +542,22 @@ html.ev-drag-on,html.ev-drag-on *{-webkit-user-select:none;user-select:none;curs
 .fete{position:fixed;inset:0;z-index:48;overflow:hidden;pointer-events:none}
 .fete i{position:absolute;will-change:transform}
 .fete .fete-wash{width:min(1100px,190vw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--ok) 0,color-mix(in srgb,var(--acc) 70%,transparent) 42%,transparent 70%)}
-/* --- details 膠囊（秘書處的報告事項、週報；meeting.js）：格（手機一欄）、收合是膠囊、點了就地展開（motion.js 的 animateDetails） --- */
-.events{display:grid;gap:10px;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
-.events .empty{grid-column:1/-1}
-@media (max-width:640px){
-  .events{grid-template-columns:minmax(0,1fr)}   /* 不能寫 1fr：最小寬度會跟著不換行的長標題撐開、超出畫面 */
-}
-.ev{position:relative;display:block;padding:0;border:1px solid transparent;border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--blk-sh);transition:background-color .3s,color .3s,transform .22s var(--ease),box-shadow .22s var(--ease),border-color .3s}
-/* 滑過去放大一點（減少動態時不放大，見下面「手機焦點與減少動態」） */
-@media (hover:hover){
-  .ev:hover{transform:scale(1.015);z-index:1;position:relative}
-}
-.ev summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:var(--r-md)}   /* 左右內距收合、展開都一樣（18px）：以前展開 14px、收合 18px，收合動畫結束那一刻燈號會橫向跳 4px */
-.ev summary::-webkit-details-marker{display:none}
-.ev summary b{display:block;font-size:14.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .ev-chev{color:var(--muted);font-size:12px;transition:transform .25s var(--ease)}
-.ev[open] .ev-chev{transform:rotate(180deg)}
-/* 收合：膠囊 */
-.events .ev:not([open]),.events .ev.closing{border-radius:999px;background:var(--blk);color:var(--ink)}
-.events .ev:not([open]) summary{border-radius:999px}
-.events .ev:not([open]) .ev-chev,.events .ev.closing>summary .ev-chev{color:var(--muted)}
-.events .ev.closing>summary .ev-chev{transform:none}
-/* 展開的膠囊：跟收合同一個平面色塊，顏色跟著主題 */
-.ev[open]{background:var(--surface);color:var(--ink)}
-/* 手機焦點：有一張展開時，其他還收著的膠囊變暗（展開那一下的「拿起來」動畫在 motion.js 的 animateDetails） */
-@media (max-width:640px){
-  /* 亮度過渡跟展開收合（0.38–0.56 秒）同步，不要瞬間變暗變亮；被收起的那張在開始收合時就一起變暗，不會收完才再暗一下 */
-  .events .ev{transition:background-color .45s var(--mo-out),color .45s var(--mo-out),transform .22s var(--ease),box-shadow .22s var(--ease),border-color .45s var(--mo-out),opacity .55s cubic-bezier(.4,0,.2,1)}
-  .events:has(>.ev[open]:not(.closing))>.ev:is(:not([open]),.closing){opacity:.45}
-}
-@media (prefers-reduced-motion:reduce){
-  .ev:hover{transform:none}
-}
-/* --- 展開後的內容 --- */
-.ev-body{flex:1;min-width:0;padding:0 18px 12px 37px}   /* 左邊對齊標題文字（標題列內距 18＋燈號＋間距） */
-.ev-body p{margin:0;font-size:13.5px;line-height:1.75;color:var(--ink);white-space:pre-wrap;word-break:break-word;-webkit-user-select:text;user-select:text}
-.ev-body .ev-parent-full{font-size:12px;color:var(--muted);margin:0 0 6px}
 /* 狀態標籤（卡片第三排；--st 跟燈號同色） */
 .ev-st{display:inline-flex;align-items:center;padding:0 9px;border-radius:999px;line-height:20px;background:var(--st);color:var(--st-ink);font-weight:500}
-/* 時間標記清單（秘書處會議卡、完成的卡片；views.js 的 evTimesHTML） */
+/* 時間標記清單（完成的卡片；views.js 的 evTimesHTML） */
 .ev-times{list-style:none;margin:10px 0 0;padding:0 0 0 12px;display:grid;gap:4px;border-left:1.5px solid var(--hair);font-size:13px}
 .ev-times li{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
 .ev-times li::before{content:"";position:absolute;left:-16.5px;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--ink)}
 .ev-t-when{flex:none;font-size:12.5px}
 .ev-t-label{flex:0 1 auto;min-width:0;word-break:break-word}
 .ev-t-place{color:var(--muted)}
-.ev-links{margin-top:10px}
-.ev .staff-row{margin-top:10px}
 /* 完成的卡片最下面那顆「編輯」：登入、沒有卡片在編輯時才出現（跟「單卡編輯」段的 .card-edit-btn 同一條規則） */
 .ev-edrow{display:flex;justify-content:flex-end;margin-top:10px}
 body:not(.authed) .ev-edrow,body.edit .ev-edrow{display:none}
 @media print{
   .ev-edrow{display:none}
 }
-/* --- 展開與收合的內容動畫（motion.js 的 animateDetails 展開時加 .opening） --- */
-.opening .ev-body>*{animation:dropIn .55s var(--ease) both}
-.opening .ev-body>*:nth-child(2){animation-delay:0.14s}
-.opening .ev-body>*:nth-child(3){animation-delay:0.22s}
-.opening .ev-body>*:nth-child(4){animation-delay:0.30s}
-.opening .ev-body>*:nth-child(5){animation-delay:0.38s}
-.opening .ev-body>*:nth-child(6){animation-delay:0.46s}
-.opening .ev-body>*:nth-child(7){animation-delay:0.54s}
-.opening .ev-body>*:nth-child(8){animation-delay:0.62s}
-.ev.opening .ev-body>*:first-child{animation-delay:.06s}
 /* --- 即時回報的分欄（寬螢幕：#liveMD 可用寬 980 以上，live.js 的 lvWide；2026-12-25 DievE：即時回報與每週報告同一個畫面） ---
    .wk＝右邊每週報告（.wk-pane，一直在）；.split＝打開一張卡片；沒有報告的頁（會長室的收藏）只有 .split。欄寬：
      沒打開卡片：清單｜每週報告（--lv-w）　　打開卡片：清單（--lv-l）｜卡片（拿剩下的）｜每週報告（--lv-w）
@@ -636,7 +590,7 @@ body:not(.searching) .wrap:has(.sgroup.cur :is(#liveMD.wk,#liveMD.split)) .dsrow
 .kid-ev{display:inline-flex;align-items:center;gap:7px;background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 12px 2px 10px;font-size:13px}
 .kid-ev .live-dot{width:7px;height:7px}
 
-/* ===== 逐欄編輯（進度、完成的卡片、秘書處會議卡；views.js 的 fldRowHTML／evFieldsHTML／issueFieldsHTML／doneFieldsHTML；即時回報卡是原位編輯，在「即時回報」段） =====
+/* ===== 逐欄編輯（進度、完成的卡片；views.js 的 fldRowHTML／issueFieldsHTML／doneFieldsHTML；即時回報卡是原位編輯，在「即時回報」段） =====
    編輯中每一欄一列「標題｜內容」，內容本身就是按鈕，點了那一欄換成輸入框＋取消／完成（一次只開一欄）。時間標記、超連結是一組，每一筆各自一列 */
 .evfs{display:grid;margin-top:12px}
 .evf{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center;gap:4px 10px;min-height:42px;padding:3px 0;border-bottom:1px solid var(--hair);font-size:14px}
@@ -677,14 +631,11 @@ body:not(.searching) .wrap:has(.sgroup.cur :is(#liveMD.wk,#liveMD.split)) .dsrow
 .evf-group .evf{grid-template-columns:minmax(0,1fr)}
 .evf-group .evf:last-of-type:not(.open){border-bottom:0}
 .evf-group .evd-add{margin:6px 0 10px}
-/* --- 時間標記、超連結的輸入框（views.js 的 evTimeEditor、linkEditorHTML；議題的超連結也用） --- */
+/* --- 時間、超連結的輸入框（dialog.js 的 tsHTML、views.js 的 linkEditorHTML；議題的超連結也用） --- */
 .evf-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 .evf-row>input{flex:1 1 180px;min-width:0}
 .evf-when{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
 .evf-sw{flex:none;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:50%;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 28%,transparent)}   /* 色票外框：字色 --ink 的 28%（淺色＝深框、深色＝淺框），跟底色（--blk）分得開；深色色票在深色模式也看得見 */
-.evf-place{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.evf-place input{flex:1 1 180px}
-.place-quick{display:flex;flex-wrap:wrap;gap:4px}
 /* --- 議題的「階段」欄 --- */
 /* 議題的「階段」欄（進度的逐欄編輯，views.js 的 stageEditorHTML）：一列一個階段＝「目前」鈕＋名稱＋刪除 */
 .stg-list{display:grid;gap:6px}
@@ -741,49 +692,15 @@ a.doc-pill:active{scale:.96}
    即時回報清單裡是普通膠囊（.cp），名稱右邊寫部門，點了跟自己的卡片一樣打開、但唯讀（live.js 的 lcFavHTML）；甘特圖裡是普通的一列，名稱是連到原看板的連結，底下寫「部門 · 期間」，唯讀 */
 .g-fav .g-fav-t{font-weight:500}
 
-/* ===== 會議報告事項（秘書處，meeting.js） =====
-   2026-11-06 使用者：不要直接粗暴地條列。一次一個部門（上面部門膠囊＋右邊「開啟看板 →」），每一筆是跟即時回報同一種膠囊（.events .ev：收合白色膠囊、點了展開），
-   膠囊右邊是狀態小字（按時更新／持續進行…）取代「報告」字樣（這裡全部都是要報告的） */
-.mt-dirty{margin:0 0 8px;font-size:12.5px}
-.mt-st{flex:none;font-size:11.5px;color:var(--muted);letter-spacing:.04em}
-.events .ev.mt-ev:not([open]) .mt-st{color:var(--muted)}
-.mt-ev .evfs{margin-top:4px}
-.mt-open{margin-left:auto}
-.mt-none{margin:4px 0 0;font-size:12.5px}
-
-
-/* ===== 各部門週報（秘書處調閱，meeting.js 的 renderWeekRead） =====
-   上面一排部門膠囊（選到的實心；後面是份數；這週有新的亮綠點），下面週次小膠囊＋全文（等寬換行）＋複製 */
+/* ===== 部門膠囊、分段選擇（會議資料頁；meeting.js） ===== */
 .wk-depts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .wk-d{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3.7px 12px 2.3px;font-size:13px;border-color:var(--hair)}
 .wk-d .num{font-size:12px;color:var(--muted)}
-.wk-d.none{color:var(--muted)}
 .wk-d[aria-selected="true"],.wk-d[aria-checked="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .wk-d[aria-selected="true"] .num,.wk-d[aria-checked="true"] .num{color:inherit;opacity:.7}
-.wk-new{width:7px;height:7px;border-radius:50%;background:var(--ok)}
-.wk-weeks{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none}
-.wk-w{flex:none;min-height:28px;padding:2px 11px;font-size:12.5px;border-color:var(--hair)}
-.wk-w[aria-selected="true"]{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
-.wk-all-tools{display:flex;justify-content:flex-end;margin:-6px 0 6px}
-.wk-doc{padding:12px 0 14px;border-top:1px solid var(--hair)}
-.wk-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
-.wk-top .icon{margin-left:auto}
-.wk-fresh{color:var(--ok);font-weight:500;letter-spacing:.08em}
-.wk-text{margin:10px 0 0;font:inherit;font-size:13.5px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
-/* 全部最新：每個部門一顆膠囊（跟即時回報同一種 .events .ev），點了展開全文（2026-11-06 使用者：秘書處太臃腫） */
-.wk-cap summary{gap:10px}
-.wk-cap summary b{flex:0 1 auto}
-.wk-date{flex:1;font-size:12.5px;color:var(--muted)}
-.events .wk-cap:not([open]) .wk-date{color:var(--muted)}
-.wk-cap .wk-fresh{flex:none;font-size:12px}
-.wk-cap .wk-top{justify-content:flex-end}
-.wk-cap .wk-text{margin-top:6px}
-.wk-open{display:inline-block;margin-top:6px;font-size:12.5px;color:var(--muted);text-decoration:none}
-.wk-open:hover{color:var(--ink)}
-.wk-miss{margin:8px 0 0}
 
-/* ===== 秘書處會議編輯的授權（會長室的開關 #grantPanel、秘書處「會議編輯」的狀態列，meeting.js） =====
-   2026-11-06 使用者：不用這麼大，小小一個開關。會長室分頁裡一張矮卡片：名稱＋小開關（.sw）＋一句狀態；狀態文字（秘書處那邊）：開放中＝綠字、尚未開放＝紅字 */
+/* ===== 秘書處會議編輯的授權：會長室的開關 #grantPanel（meeting.js） =====
+   2026-11-06 使用者：不用這麼大，小小一個開關。會長室分頁裡一張矮卡片：名稱＋小開關（.sw）＋一句狀態 */
 .grant-panel{padding-top:14px;padding-bottom:14px}
 .grant-panel[hidden]{display:none}
 .grant-row{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
@@ -797,8 +714,6 @@ a.doc-pill:active{scale:.96}
 .sw:active i{width:22px}
 .sw.on:active i{transform:translateX(14px)}
 .sw:hover{transform:none;box-shadow:none}
-.grant-st .grant-on{color:var(--ok);font-weight:500}
-.grant-st .grant-off{color:var(--red);font-weight:500}
 
 /* ===== 會長預約（會長室分頁的 #bkPanel，booking.js；06） =====
    一張卡片三段：待審申請、已核准的預約、開放時段。每段小標題＋件數，下面每筆一個圓角色塊（跟追蹤、即時回報同一種；左邊時間與申請人、右邊按鈕），塊與塊之間留空隙、不畫細線。
@@ -1048,12 +963,8 @@ input.card-title.bad{box-shadow:inset 0 0 0 1.5px var(--red)}
 a.link::after{content:"";width:10px;height:10px;flex:none;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 2.5h5.5V8M9.3 2.7 2.8 9.2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 2.5h5.5V8M9.3 2.7 2.8 9.2'/%3E%3C/svg%3E") center/contain no-repeat;opacity:.8}
 a.link:active{transform:scale(.96)}
 @media (hover:hover){a.link:hover{background:color-mix(in srgb,color-mix(in srgb,var(--c) 82%,var(--ink)) 28%,transparent)}}
-.card:focus-within{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .note{margin:2px 0 0;padding:10px 12px;border-radius:var(--r-sm);background:var(--bg);font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word;-webkit-user-select:text;user-select:text}   /* 平面色塊：在卡片（--blk）裡用頁面底色 --bg 區隔，沒有細框 */
 .note-h{display:block;font-size:11.5px;letter-spacing:.12em;color:var(--muted);margin-bottom:2px}
-@media (hover:hover){
-  .card:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
-}
 .tag.past{background:transparent;color:var(--muted)}
 .log li:last-child{border-left-color:transparent}
 .c-track.peeking .marker:not(.quiet) .lbl{opacity:0}
@@ -2933,7 +2844,7 @@ body.ag-open{overflow:hidden}
    以前是 body.intro 底下所有符合的元素都播，雲端資料回來重畫時新長出來的元素又從透明淡入一次 */
 body.intro .tk i[data-intro]{transform-origin:50% 100%;animation:tkIn .8s var(--ease) both}   /* 細刻度從底部長出來 */
 @keyframes tkIn{from{transform:scaleY(0)}}
-body.intro :is(.card,.ev,.g-row)[data-intro]{animation:rise .5s var(--ease) both}
+body.intro :is(.card,.g-row)[data-intro]{animation:rise .5s var(--ease) both}
 
 /* ===== 設定檔：關閉的區塊 ===== */
 body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec="progress"]{display:none}

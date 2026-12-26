@@ -41,7 +41,7 @@ const MIGRATIONS={
   /* v11 → v12（2026-11-06 會長室文件）：docs[]＝{id,name,url}，會長自己新增的文件連結（超連結按鈕）；舊資料補空陣列。
      存在部門自己的資料檔（公開的 repo），網址任何人都看得到 */
   11:s=>{s.docs=s.docs||[];return s},
-  /* v12 → v13（2026-11-06 秘書處會議紀錄）：minutes[]＝寫回各部門時記下的修改（meeting.js 的 mtRecord），只有秘書處會有內容；舊資料補空陣列 */
+  /* v12 → v13（2026-11-06 秘書處會議紀錄）：minutes[]＝寫回各部門時記下的修改（這個功能已拿掉，舊資料還留著），只有秘書處會有內容；舊資料補空陣列 */
   12:s=>{s.minutes=s.minutes||[];return s},
   /* v13 → v14（03 逐行內容）：即時回報加 blocks[]＝{id,text,check:null|false|true,timeId:null|時間標記 id}（store-map.js 的 blocksOf）；
      舊卡片每一行變成一個純文字行，desc 照舊保留（改成由 blocks 衍生，核取攤成「☑ 」「☐ 」開頭的文字）。

@@ -299,7 +299,7 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
 /* ---------- 秘書處會議編輯（2026-11-20；規則 cards 的 meetingEdit、events 的 meetingEditOfReportedCard，permissions.md 第 5.1i 節） ----------
    會長室開放（grants/meetingEdit 到期時間還沒到）時，秘書處在自己的看板改各部門標了報告的卡片。只寫規則允許秘書處改的：
    報告卡片的名稱、逐行內容（version +1＋同一批新建那一版）；它已有的時間標記的名稱、時間、地點、寫進母議題（rev +1）。
-   畫面也只給改這些（views.js 的 evFieldsHTML 第二個參數）；其他差異：更新紀錄（touched、touchedAt）不寫（秘書處改的不算部門的更新）、
+   其他差異：更新紀錄（touched、touchedAt）不寫（秘書處改的不算部門的更新）、
    母議題的處理紀錄（syncLink 改的）不寫（部門下次編輯那張卡片時會同步），其餘任何差異（專員、標籤、超連結、母議題、新增或刪掉卡片與時間標記、
    週報、標籤、部門設定）整次不寫、丟出 meeting-field。base＝{src, orig, state}（讀那個部門時留下的）；next＝改過的畫面資料。 */
 const MEET_CARD = ["title", "blocks"], MEET_SKIP = ["touched", "touchedAt"],

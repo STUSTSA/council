@@ -294,7 +294,7 @@ async function fsFailAsk(f){
   let r=null;if(!f.net)try{r=await storeFsLoad(true)}catch(e){fsReadErr("重新載入",e);return fsFailAsk({m:"沒有連上網路，讀不到最新的內容",net:true,part:f.part})}
   kpSt=null;
   if(!r&&editing&&!f.part){dirty=true;cancelEdit();return true}
-  editing=false;cardEdit="";dirty=false;evFld=null;ifFld=null;kp=null;
+  editing=false;cardEdit="";dirty=false;ifFld=null;kp=null;
   if(r)storeFsUse(r);else if(storeFsBase)state=normalize(JSON.parse(JSON.stringify(storeFsBase.state)));
   render();return true;
 }

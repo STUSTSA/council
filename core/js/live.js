@@ -531,7 +531,7 @@ document.addEventListener("change",e=>{
   if(a.name==="kpStaff"){ev.staff=[...box.querySelectorAll('input[name="kpStaff"]:checked')].map(x=>x.value);render()}
 });
 /* 時間頁：滾輪調整（指標在某一段上就選它） */
-/* 時間頁與時間膠囊（dialog.js 的 tsHTML：進度、完成的卡片、秘書處會議卡、對話框的日期時刻）的滾輪與上下滑：同一份。
+/* 時間頁與時間膠囊（dialog.js 的 tsHTML：進度、完成的卡片、對話框的日期時刻）的滾輪與上下滑：同一份。
    sgAt＝事件落在哪一段：卡片時間頁（.lc-ed，原位編輯中）或時間膠囊（.ts-f）；sgStep＝調一格 */
 const sgAt=t=>{const sg=t&&t.closest&&t.closest(".sg[data-sg]");if(!sg)return null;
   const f=sg.closest(".ts-f");if(f)return {sg,f,k:sg.dataset.sg};
@@ -600,7 +600,7 @@ async function kpSave(){
   if(fsMode())Sfx.result(ok);   /* github 模式的 persist 自己會響 */
   kpSaving=false;
   if(ok){const ev=state.events.find(e=>e.id===id);kpSt={id,st:"ok",before:undoable?draft.before:null,after:ev?JSON.stringify(ev):""};render();
-    if(CFG.meeting)mtPushAll();return true}
+    return true}
   /* 失敗：草稿還在 state（firestore 模式的補寫也把畫面資料留著），回到編輯、把那張卡片打開 */
   if(!state.events.some(e=>e.id===id))state=normalize(JSON.parse(snap));
   editing=true;cardEdit=key;snapshot=snap;dirty=true;kp=draft;
