@@ -311,7 +311,7 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 @media (max-width:899px){.fab,.fab-menu{--fab-r:calc(max(12px,(100vw - 480px) / 2) + 1px);--fab-b:calc(106px + var(--sa-bottom))}}
 /* ===== 提示訊息：膠囊、底 --ink 字 --bg，在工具列與鍵盤上方 ===== */
-.toast{position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--sa-bottom) + var(--kb,0px)) 50%;margin:0;border:0;overflow:visible;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:calc(8px + var(--oc,.115em)) 14px calc(8px - var(--oc,.115em));font-size:13px;opacity:0;pointer-events:none;z-index:98;border-radius:999px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
+.toast{position:fixed;inset:auto auto calc(20px + var(--bar-in) + var(--sa-bottom) + var(--kb,0px)) 50%;margin:0;border:0;overflow:visible;width:max-content;max-width:calc(100vw - 32px);text-align:center;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;background:var(--ink);color:var(--bg);padding:calc(8px + var(--oc,.115em)) 14px calc(8px - var(--oc,.115em));font-size:13px;opacity:0;pointer-events:none;z-index:98;border-radius:999px;transform:translate(-50%,12px);transition:opacity .25s,transform .25s var(--ease)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 /* ===== 處理中（防呆；程式在 council-board-motion-sfx） ===== */
 .busy{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:99;display:none;align-items:center;justify-content:center;background:transparent;color:var(--ink);transition:background .25s}
@@ -1182,8 +1182,8 @@ async function zipOpen(buf){
   const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength),u16=o=>dv.getUint16(o,true),u32=o=>dv.getUint32(o,true),files=new Map();
   let e=buf.length-22;while(e>=0&&u32(e)!==0x06054b50)e--;if(e<0)throw new Error("zip");
   const dec=(b,utf)=>{if(!utf)try{return new TextDecoder("utf-8",{fatal:true}).decode(b)}catch(_){return new TextDecoder("big5").decode(b)}return new TextDecoder().decode(b)};
-  let o=u32(e+16);for(let n=u16(e+10);n--;){const nl=u16(o+28);files.set(dec(buf.subarray(o+46,o+46+nl),u16(o+8)&0x800),{m:u16(o+10),cs:u32(o+20),lo:u32(o+42)});o+=46+nl+u16(o+30)+u16(o+32)}
-  return {names:[...files.keys()],async read(name){const f=files.get(name);if(!f)return null;const st=f.lo+30+u16(f.lo+26)+u16(f.lo+28),raw=buf.subarray(st,st+f.cs);
+  let o=u32(e+16);for(let n=u16(e+10);n--;){const nl=u16(o+28);files.set(dec(buf.subarray(o+46,o+46+nl),u16(o+8)&0x800),{m:u16(o+10),en:u16(o+8)&1,cs:u32(o+20),lo:u32(o+42)});o+=46+nl+u16(o+30)+u16(o+32)}
+  return {names:[...files.keys()],async read(name){const f=files.get(name);if(!f)return null;if(f.en)throw new Error("zip-lock");if(f.m!==0&&f.m!==8)throw new Error("zip");const st=f.lo+30+u16(f.lo+26)+u16(f.lo+28),raw=buf.subarray(st,st+f.cs);
     return f.m===0?raw.slice():new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer())}}}
 /* ================= Excel =================
    檔案裡存的是數字加上顯示格式的代碼：照代碼變回在 Excel 裡看到的樣子（日期、民國年、時數、電話、補零、千分位、加單位、中文數字）。 */
@@ -1261,10 +1261,10 @@ async function xlsxRows(buf,z){
   got||=await sheet(null);return {rows:got.rows,hid:got.hid,sheet:seen.length>1?got.name:""}}
 const MM_SAMPLE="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";
 const getPdfLib=()=>loadLib("pdflib",["https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js","https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"],()=>window.PDFLib);
-/* 明體（委託單的紙本、明體缺字時）：用到才載入，並等需要的字元下載好，畫布才畫得出來 */
-let serifP=null;
-const serifCss=()=>serifP||=new Promise(r=>{const l=document.createElement("link");l.rel="stylesheet";l.href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap";l.onload=()=>r();l.onerror=()=>{serifP=null;l.remove();r()};document.head.append(l)});
-async function serifFont(weight,text){await serifCss();try{await document.fonts.load(`${weight} 24px "Noto Serif TC"`,text||"字")}catch(_){}}
+/* 明體、楷體（委託單的紙本、缺字時）：用到才載入，並等需要的字元下載好，畫布才畫得出來 */
+const GF={serif:"Noto+Serif+TC",kai:"LXGW+WenKai+TC"},gfP={};
+const gfCss=k=>GF[k]&&(gfP[k]||=new Promise(r=>{const l=document.createElement("link");l.rel="stylesheet";l.href=`https://fonts.googleapis.com/css2?family=${GF[k]}:wght@400;700&display=swap`;l.onload=()=>r();l.onerror=()=>{gfP[k]=null;l.remove();r()};document.head.append(l)}));
+async function serifFont(weight,text){await gfCss("serif");try{await document.fonts.load(`${weight} 24px "Noto Serif TC"`,text||"字")}catch(_){}}
 /* 自製下拉 */
 function cselMake(host,onPick){
   host.innerHTML=`<button type="button" class="csel-btn" aria-haspopup="listbox"><span class="grow" style="overflow:hidden;text-overflow:ellipsis"></span>${ICO.chev}</button>`;
@@ -1319,26 +1319,26 @@ $("#setDlg").addEventListener("close",()=>$("#gear").classList.remove("on"));
    檔案只讀三樣：有哪些字（cmap）、叫什麼（name）、粗細（OS/2、fvar）；字形交給瀏覽器畫大（1 字高＝FT_EM 像素）再描出外框，
    預覽和 PDF 用同一份外框，所以形狀、位置兩邊完全一樣，標楷體這種要靠提示指令才排得對的字型也不會散掉。 */
 const FT_EM=512;
+/* 標楷體、細明體、早期華康這幾個名稱，瀏覽器一定會套提示指令，而且超過 256px 就改用 64px 的格子算，筆畫和字寬都會跑掉：這幾套畫 256px，字寬直接讀檔案寫的 */
+const RX_HINT=/標楷|細明|DFKai|MingLiU|MingLi43|MingMedium|cpop|DLC|DF(Girl-W6|Gothic-EB|GyoSho-Lt|Hei|HSGothic-W5|HSMincho-W[37]|Ming)|HuaTian(Kai|Song)Ti|Ming\(for/i;
 const sfTag=(u,o)=>String.fromCharCode(u[o],u[o+1],u[o+2],u[o+3]);
 const inflate=async(u8,fmt)=>new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream(fmt))).arrayBuffer());
-/* 名稱裡的粗細字樣 → 100～900 */
-const WT_WORDS=[[/(demi|semi)\s*light/i,350],[/extra\s*light|ultra\s*light|\bw2\b|特細/i,200],[/semi\s*bold|demi\s*bold|demi|\bw6\b/i,600],[/extra\s*bold|ultra\s*bold|heavy|[-_ ]eb\b|\bw8\b|特粗|超粗/i,800],[/black|\bw9\b/i,900],[/hairline|thin|[-_ ]th\b|\bw1\b|極細/i,100],[/light|[-_ ]lt\b|\bw3\b|細/i,300],[/medium|\bw5\b|中黑|中等/i,500],[/bold|[-_ ]bd\b|\bw7\b|粗/i,700],[/regular|normal|book|roman|[-_ ]rg\b|\bw4\b|標準/i,400]];
-const wtOfName=s=>(WT_WORDS.find(([re])=>re.test(s||""))||[])[1]||0;
+/* 名稱裡的粗細字樣 → 100～900。英文要是單獨的字（Limelight、Nothing 不算），NotoSansTCDemiLight 這種連在一起寫的先拆開 */
+const WT_EN=["(demi|semi)\\s*light",350,"(extra|ultra)\\s*light|w2\\b",200,"(semi|demi)\\s*bold|demi|w6\\b",600,"(extra|ultra)\\s*bold|heavy|w8\\b",800,"(extra|ultra)?\\s*black|w9\\b",900,"hairline|(extra|ultra)?\\s*thin|w1\\b",100,"light|w3\\b",300,"medium|w5\\b",500,"bold|w7\\b",700,"regular|book|roman|w4\\b",400,"normal",370];   /* Normal：思源黑體是比 Regular 細一點的另一種，別家多半就是標準 */
+const WT_ETC={200:/特細/,800:/[-_ ]eb\b|特粗|超粗/i,100:/[-_ ]th\b|極細/i,300:/[-_ ]lt\b|細/i,500:/中[黑圓明楷宋等]/,700:/[-_ ]bd\b|粗/i,400:/[-_ ]rg\b|標準/i};
+const WT_WORDS=[];for(let i=0;i<WT_EN.length;i+=2)WT_WORDS.push([new RegExp(`\\b(${WT_EN[i]})(?![a-z])`,"i"),WT_ETC[WT_EN[i+1]],WT_EN[i+1]]);
+const wtOfName=s=>{const t=(s||"").replace(/([a-z])([A-Z])/g,"$1 $2");return (WT_WORDS.find(([re,etc])=>re.test(t)||etc&&etc.test(t))||[])[2]||0};
 /* 把幾個表包成一個字型檔。h＝表名加檢查碼（8 位元組），u＝內容 */
 function sfPack(sig,T){
   let size=12+T.length*16;T.forEach(t=>{t.at=size;size+=(t.u.length+3)&~3});
   const r=new Uint8Array(size),v=new DataView(r.buffer),n=T.length,k=Math.floor(Math.log2(n)),s=16<<k;r.set(sig);v.setUint16(4,n);v.setUint16(6,s);v.setUint16(8,k);v.setUint16(10,n*16-s);
   T.forEach((t,i)=>{const p=12+i*16;r.set(t.h,p);v.setUint32(p+8,t.at);v.setUint32(p+12,t.u.length);r.set(t.u,t.at)});return r}
-/* 把 .ttc 裡的每一套字型拆成獨立的字型檔（瀏覽器只認得第一套） */
-function sfSplit(u8){
-  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),sig=sfTag(u8,0);
-  if(sig!=="ttcf")return [u8];
-  const out=[];
-  for(let i=0,n=dv.getUint32(8);i<n;i++){const o=dv.getUint32(12+i*4),nt=dv.getUint16(o+4),T=[];
-    for(let k=0;k<nt;k++){const p=o+12+k*16,at=dv.getUint32(p+8);T.push({h:u8.subarray(p,p+8),u:u8.subarray(at,at+dv.getUint32(p+12))})}
-    out.push(sfPack(u8.subarray(o,o+4),T))}
-  return out;
-}
+/* .ttc 裡有好幾套字型（瀏覽器只認得第一套）：sfDirs 列出每一套從哪裡開始，sfCut 把其中一套拆成獨立的字型檔 */
+function sfDirs(u8){if(sfTag(u8,0)!=="ttcf")return [0];const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);return Array.from({length:Math.min(256,dv.getUint32(8))},(_,i)=>dv.getUint32(12+i*4))}
+function sfCut(u8,o){
+  if(!o)return u8.byteLength===u8.buffer.byteLength?u8:u8.slice();
+  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),T=[];for(let k=0,n=dv.getUint16(o+4);k<n;k++){const p=o+12+k*16,at=dv.getUint32(p+8);T.push({h:u8.subarray(p,p+8),u:u8.subarray(at,at+dv.getUint32(p+12))})}
+  return sfPack(u8.subarray(o,o+4),T)}
 /* 瀏覽器不收的老字型（對照表只有 Big5、沒有 OS/2 或 post 表）：字形照舊，其餘的表重做一份標準的 */
 function sfMend(u8){
   const v=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),T={};for(let i=0,n=v.getUint16(4);i<n;i++){const p=12+i*16,o=v.getUint32(p+8);T[sfTag(u8,p)]=u8.subarray(o,o+v.getUint32(p+12))}
@@ -1357,13 +1357,15 @@ function sfStr(pf,en,b){
   if(pf===3&&en>1&&en<6){const k=["shift_jis","gbk","big5","euc-kr"][en-2],s=b.length%2?"":D("utf-16be");
     if(!s||b.every(c=>c>31&&c<127)||!/^[\x20-\x7e\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]+$/.test(s))return D(k,b.filter(c=>c))}
   return D("utf-16be")}
-/* 讀需要的表。回傳 {fam,label,ps,wt,it,vf,has(碼點)}。.woff2 讀不到內容，名稱由檔名決定，有哪些字等載入後用 ftSee 看。斜體自成一套，才不會混進直的 */
-async function sfRead(u8,file){
-  const base=file.replace(/\.\w+$/,""),dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),sig=sfTag(u8,0),T={};
+/* 讀需要的表（at＝.ttc 裡這一套從哪裡開始）。回傳 {fam,label,ps,wt,it,vf,has(碼點),em,adv}。.woff2 讀不到內容，名稱由檔名決定，有哪些字等載入後用 ftSee 看。
+   斜體、窄體、寬體各自成一套，才不會混進一般的 */
+const RX_WID=/\b(semi|extra|ultra)?[\s-]?(condensed|compressed|narrow|expanded|extended|wide)\b/i;
+async function sfRead(u8,file,at=0){
+  const base=file.replace(/\.\w+$/,""),dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),sig=sfTag(u8,at),T={};
   const fin=m=>m.it?{...m,fam:m.fam+" Italic",label:m.label+" 斜體"}:m;
   if(sig==="wOF2")return fin({fam:sfFam(base)||base,label:sfFam(base)||base,ps:base,wt:wtOfName(base)||400,it:/italic|oblique|斜/i.test(base),vf:null,has:null});
   if(sig==="wOFF")for(let i=0,n=dv.getUint16(12);i<n;i++){const p=44+i*20;T[sfTag(u8,p)]={o:dv.getUint32(p+4),c:dv.getUint32(p+8),n:dv.getUint32(p+12)}}
-  else if(sig==="OTTO"||sig==="true"||dv.getUint32(0)===0x10000)for(let i=0,n=dv.getUint16(4);i<n;i++){const p=12+i*16;T[sfTag(u8,p)]={o:dv.getUint32(p+8),n:dv.getUint32(p+12)}}
+  else if(sig==="OTTO"||sig==="true"||dv.getUint32(at)===0x10000)for(let i=0,n=dv.getUint16(at+4);i<n;i++){const p=at+12+i*16;T[sfTag(u8,p)]={o:dv.getUint32(p+8),n:dv.getUint32(p+12)}}
   else throw new Error("font");
   const tab=async k=>{const t=T[k];if(!t)return null;const raw=u8.subarray(t.o,t.o+(t.c??t.n));return t.c!==undefined&&t.c<t.n?await inflate(raw,"deflate"):raw};
   const cm=await tab("cmap");if(!cm)throw new Error("font");
@@ -1378,17 +1380,25 @@ async function sfRead(u8,file){
       if(pf===3&&(lg&0x3ff)===4)zh[id]??=s;else if(pf===3&&lg===0x409)nm[id]=s;else nm[id]??=s}}
   const pick=(...ids)=>{for(const i of ids)if(nm[i])return nm[i];for(const i of ids)if(zh[i])return zh[i];return ""};
   const ps=pick(6)||base,os=await tab("OS/2"),ov=os&&V(os);
-  /* 粗細：先看名稱（子樣式、PostScript 名、家族名最後兩個字），都沒寫才信 OS/2；子樣式只寫 Regular 不算數（很多粗體檔也這樣寫） */
-  const tail=pick(1).split(/\s+/).slice(-2).join(" "),os2=ov?ov.getUint16(4)*(ov.getUint16(4)<10?100:1):400,rg=s=>/^regular$/i.test((s||"").trim())?"":s;
-  const wt=wtOfName(rg(nm[17]))||wtOfName(rg(pick(2)))||wtOfName(rg(ps.includes("-")?ps.split("-").pop():""))||wtOfName(tail)||Math.min(900,Math.max(100,os2||400));
-  const fam=sfFam(pick(16)||pick(1))||base,label=sfFam(zh[16]||zh[1]||"")||fam;
+  /* 粗細：先看名稱（子樣式、PostScript 名、家族名最後兩個字），都沒寫才信 OS/2；子樣式只寫 Regular、標準不算數（很多粗體檔也這樣寫） */
+  const tail=pick(1).split(/\s+/).slice(-2).join(" "),os2=ov?ov.getUint16(4)*(ov.getUint16(4)<10?100:1):400,rg=s=>/^(regular|標準|一般|常規)$/i.test((s||"").trim())?"":s;
+  let wt=wtOfName(rg(nm[17]))||wtOfName(rg(pick(2)))||wtOfName(rg(ps.includes("-")?ps.split("-").pop():""))||wtOfName(tail)||wtOfName(zh[1])||Math.min(900,Math.max(100,os2||400));
+  if(wt===370)wt=os2>=300&&os2<=450?os2:400;
+  const sx=ps.split("-").pop();let fam=sfFam(pick(16)||pick(1),sx)||base,label=sfFam(zh[16]||zh[1]||"",sx)||fam;
+  const wid=RX_WID.test(fam)?null:[pick(17,2),ps.split("-")[1]||""].map(s=>RX_WID.exec(s.replace(/([a-z])([A-Z])/g,"$1 $2"))).find(Boolean);
+  if(wid){fam+=" "+wid[0].trim();label+=` ${!wid[1]?"":/semi/i.test(wid[1])?"半":"特"}${/^[cn]/i.test(wid[2])?"窄":"寬"}`}
   /* 可變字型：粗細軸的範圍 */
   let vf=null;const fv=await tab("fvar");
-  if(fv){const v=V(fv),ao=v.getUint16(4),an=v.getUint16(8),as=v.getUint16(10);for(let i=0;i<an;i++){const p=ao+i*as;if(sfTag(fv,p)==="wght")vf=[Math.max(1,v.getInt32(p+4)/65536),Math.min(1000,v.getInt32(p+12)/65536)]}}
-  return fin({fam,label,ps,wt,it:!!(ov&&ov.getUint16(62)&1)||/italic|oblique/i.test(pick(17,2)),vf,has:sfCmap(cm)});
+  if(fv){const v=V(fv),ao=v.getUint16(4),an=v.getUint16(8),as=v.getUint16(10);for(let i=0;i<an;i++){const p=ao+i*as;if(sfTag(fv,p)==="wght")vf=[Math.max(1,v.getInt32(p+4)/65536),Math.min(1000,v.getInt32(p+12)/65536)];
+    else if(sfTag(fv,p)==="opsz")v.setInt32(p+4,v.getInt32(p+8)),v.setInt32(p+12,v.getInt32(p+8))}}   /* 光學尺寸固定用預設值，不然畫多大就變成給多大的字用的樣子（直接改在檔案裡） */
+  const has=sfCmap(cm),hint=RX_HINT.test([fam,label,ps,pick(1)].join(" "));let adv=null;
+  if(hint&&!vf){const [hh,hm,hd]=await Promise.all(["hhea","hmtx","head"].map(tab));if(hh&&hm&&hd){const n=V(hh).getUint16(34),q=V(hm),em=V(hd).getUint16(18);adv=c=>{const g=has.id(c);return g?q.getUint16(Math.min(g,n-1)*4)/em*1000:null}}}
+  /* 有沒有「同一個字、不同地區寫法不同」的設定（locl） */
+  const gs=await tab("GSUB"),gv=gs&&V(gs),gf=gv?gv.getUint16(6):0,loc=!!gf&&Array.from({length:gv.getUint16(gf)},(_,i)=>sfTag(gs,gf+2+i*6)).includes("locl");
+  return fin({fam,label,ps,wt,it:!!(ov&&ov.getUint16(62)&1)||/italic|oblique/i.test(pick(17,2)),vf,has,em:hint?256:0,adv,loc});
 }
-/* 家族名稱：去掉粗細、斜體、檔案格式的字樣 */
-const sfFam=s=>s.replace(/\b(extra|ultra|semi|demi)?[\s_-]*(thin|light|regular|medium|bold|black|heavy|normal|italic|oblique)\b/ig,"").replace(/[\s_-]+(rg|bd|eb|th|lt|w\d{1,2})\s*$/i,"").replace(/[\s_-]+(TTF|OTF)$|_(TTF|OTF)\b/ig,"").replace(/[\s_-]+$/,"").trim();
+/* 家族名稱：去掉粗細、斜體、檔案格式的字樣（開頭的不拿，Black Ops One 本來就叫這個）。sx＝PostScript 名稱最後一段，有的字型家族名後面只跟一個字母（源泉圓體2 TW B） */
+const sfFam=(s,sx="")=>s.replace(/([^\s_-][\s_-]+|[\u3400-\u9fff])(?:(?:extra|ultra|semi|demi)?[\s_-]*(?:thin|light|regular|medium|bold|black|heavy|normal|italic|oblique)\b[\s_-]*)+/ig,"$1").replace(/[\s_-]+(rg|bd|eb|th|lt|w\d{1,2})\s*$/i,"").replace(/[\s_-]+([a-z]{1,2})$/i,(m,x)=>/^(e?l|n|r|m|[de]?b|u?h|u)$/i.test(x)&&x.toLowerCase()===sx.toLowerCase()?"":m).replace(/[\s_-]+(TTF|OTF)$|_(TTF|OTF)\b/ig,"").replace(/[\s_-]+$/,"").trim();
 /* 這個字型有沒有某個字。老字型只有 Big5 對照表時，把碼點換成 Big5 再查 */
 const sfRev={};
 const sfOld=(k,cp)=>{let m=sfRev[k];if(!m){m=sfRev[k]=new Map();const td=new TextDecoder(k),put=(...b)=>{const s=td.decode(new Uint8Array(b));if(s.length===1&&s!=="\ufffd"&&!m.has(s.charCodeAt(0)))m.set(s.charCodeAt(0),b.reduce((a,x)=>a<<8|x))};
@@ -1396,14 +1406,15 @@ const sfOld=(k,cp)=>{let m=sfRev[k];if(!m){m=sfRev[k]=new Map();const td=new Tex
 function sfCmap(u){
   const v=new DataView(u.buffer,u.byteOffset,u.byteLength),n=v.getUint16(2);let best=null,score=-1;
   for(let i=0;i<n;i++){const pf=v.getUint16(4+i*8),en=v.getUint16(6+i*8),o=v.getUint32(8+i*8),f=v.getUint16(o);
-    const sc=![0,4,6,10,12].includes(f)?-1:pf===3&&en===10?9:pf===0&&f===12?8:pf===3&&en===1?7:pf===0?6:pf===3&&en===0?3:pf===3&&en>1&&en<6?2:pf===1&&en===0?1:-1;
-    if(sc>score){score=sc;best={o,f,old:sc===2?["shift_jis","gbk","big5","euc-kr"][en-2]:sc===1?"macintosh":"",sym:sc===3}}}
+    const mac={0:"macintosh",1:"shift_jis",2:"big5",25:"gbk"}[en],sc=![0,2,4,6,10,12].includes(f)?-1:pf===3&&en===10?9:pf===0&&f===12?8:pf===3&&en===1?7:pf===0?6:pf===3&&en===0?3:pf===3&&en>1&&en<6?2:pf===1&&mac?en?1.5:1:-1;
+    if(sc>score){score=sc;best={o,f,old:sc===2?["shift_jis","gbk","big5","euc-kr"][en-2]:sc<2&&sc>0?mac:"",sym:sc===3}}}
   if(!best)return Object.assign(()=>true,{id:()=>0});
   const {o,f}=best;let look;
   if(f===12){const g=v.getUint32(o+12);look=c=>{let a=0,b=g-1;while(a<=b){const m=(a+b)>>1,p=o+16+m*12;if(c<v.getUint32(p))b=m-1;else if(c>v.getUint32(p+4))a=m+1;else return v.getUint32(p+8)+c-v.getUint32(p)}return 0}}
   else if(f===4){const s=v.getUint16(o+6),E=o+14,S=E+s+2,D=S+s,R=D+s;look=c=>{if(c>0xffff)return 0;let a=0,b=s/2-1;while(a<b){const m=(a+b)>>1;if(v.getUint16(E+m*2)<c)a=m+1;else b=m}
     const st=v.getUint16(S+a*2);if(c<st||c>v.getUint16(E+a*2))return 0;const d=v.getUint16(D+a*2),r=v.getUint16(R+a*2);if(!r)return (c+d)&0xffff;const p=R+a*2+r+(c-st)*2;if(p+1>=u.length)return 0;const g=v.getUint16(p);return g?(g+d)&0xffff:0}}
   else if(f===6||f===10){const w=f===10,s=w?v.getUint32(o+12):v.getUint16(o+6),k=w?v.getUint32(o+16):v.getUint16(o+8);look=c=>c>=s&&c<s+k?v.getUint16(o+(w?20:10)+(c-s)*2):0}
+  else if(f===2)look=c=>{const hi=c>>8,lo=c&255,k=v.getUint16(o+6+(hi||lo)*2);if(!hi===!!k)return 0;const s=o+518+k,a=v.getUint16(s);if(lo<a||lo>=a+v.getUint16(s+2))return 0;const g=v.getUint16(s+6+v.getUint16(s+6)+(lo-a)*2);return g?(g+v.getUint16(s+4))&0xffff:0}   /* 一、兩個位元組混用的老編碼 */
   else look=c=>c<256?u[o+6+c]:0;
   const id=c=>{if(best.old)c=sfOld(best.old,c);return c<0?0:look(c)||(best.sym&&c<256?look(0xf000+c):0)};
   return Object.assign(c=>id(c)>0,{id,old:!!best.old});
@@ -1413,33 +1424,40 @@ function sfCmap(u){
 const FT_CDN=["https://cdn.jsdelivr.net/npm/","https://unpkg.com/"];
 const ftSrc=(pkg,sub,w)=>FT_CDN.map(b=>`${b}@fontsource/${pkg}/files/${pkg.split("@")[0]}-${sub}-${w}-normal.woff`);
 /* 最後兩欄：每個粗細看起來相當於黑體的多粗（一個量墨色濃度、一個量筆畫寬度），原字型沒寫粗細時照這個挑最像的 */
-const FT_BUILT=[["line","LINE Seed","line-seed-tw@5.2.1","LINESeedTW",[250,400,700,800],/^lineseed/,[100,402,738,1028],[115,398,739,1058]],
+const FT_BUILT=[["line","LINE Seed","line-seed-tw@5.2.1","LINESeedTW",[100,400,700,800],/^lineseed/,[100,402,738,1028],[115,398,739,1058]],
   ["sans","黑體","noto-sans-tc@5.3.2","NotoSansTC",[100,200,300,400,500,600,700,800,900],/^(notosans(cjk)?(tc|hk)|sourcehansans(tc|tw|hc|hw)|思源黑體)/,[100,134,205,400,535,619,700,778,853],[108,167,228,400,527,614,701,787,875]],
   ["serif","明體","noto-serif-tc@5.3.2","NotoSerifTC",[200,300,400,500,600,700,800,900],/^(notoserif(cjk)?(tc|hk)|sourcehanserif(tc|tw|hc)|思源宋體)/,[144,182,228,288,348,438,495,551],[162,191,226,273,320,392,438,484]],
   ["kai","楷體","lxgw-wenkai-tc@5.3.0","LXGWWenKaiTC",[300,400,700],/^lxgwwenkai/,[176,264,369],[219,292,385]]];
 const FACES=new Map();   /* 一個粗細一筆：{id,fam,label,ps,wt,it,vf,css,src|buf,has,ready} */
 const FAMS_=[];          /* 家族：{key,label,faces:[id],up:上傳的} */
-let ftSeq=0;
-const psKey=s=>(s||"").replace(/^[A-Z]{6}\+/,"").toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]/g,"").replace(/otf|ttf|regular|(mt|ps)$/g,"");
+let ftSeq=0,ftVer=0;     /* ftVer：清單每變一次加一 */
+const psCut=s=>(s||"").replace(/^[A-Z]{6}\+/,"").replace(/-(Identity|UniCNS|UniJIS|UniGB|UniKS|ETenB5|ETen|B5pc|GBK|90ms)[\w-]*-[HV]$/i,"").replace(/_\d+(wdth|opsz|slnt|ital|GRAD)\b/g,"");   /* 拿掉子集代號、編碼、粗細以外的可變軸 */
+const psKey=s=>psCut(s).toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]/g,"").replace(/otf|ttf|regular|(mt|ps)$/g,"");
 for(const [key,label,pkg,ps,ws,rx,ink,stk] of FT_BUILT){const f={key,label,faces:[],up:false,rx,ink,stk};FAMS_.push(f);
-  for(const w of ws){const id=`${key}-${w}`;FACES.set(id,{id,fam:key,label,ps:`${ps}-${ftWtName(w)}`,wt:w,it:false,vf:null,css:"mkf"+(++ftSeq),src:ftSrc(pkg,"chinese-traditional",w)});f.faces.push(id)}}
-function ftWtName(w){return {100:"Thin",200:"ExtraLight",250:"Thin",300:"Light",400:"Regular",500:"Medium",600:"SemiBold",700:"Bold",800:"ExtraBold",900:"Black"}[w]||"W"+w}
-/* PDF 寫的字型名稱是哪個檔：PostScript 名一樣，或去掉粗細之後跟家族名、中文名一樣（標楷體的檔自稱 DFKaiShu-SB-Estd-BF，PDF 寫的卻是 DFKai-SB） */
-const psFam=s=>psKey(s).replace(/(ultra|extra|semi|demi)?(thin|light|medium|bold|black|heavy)|[極特偏超]?[細粗]$/g,"");
+  for(const w of ws){const id=`${key}-${w}`;FACES.set(id,{id,fam:key,like:key==="line"?"sans":key,label,ps:`${ps}-${ftWtName(w)}`,wt:w,it:false,vf:null,css:"mkf"+(++ftSeq),src:ftSrc(pkg,"chinese-traditional",key==="line"&&w===100?250:w)});f.faces.push(id)}}
+function ftWtName(w){return {100:"Thin",200:"ExtraLight",300:"Light",400:"Regular",500:"Medium",600:"SemiBold",700:"Bold",800:"ExtraBold",900:"Black"}[w]||"W"+w}
+/* PDF 寫的字型名稱是哪個檔：PostScript 名一樣，或去掉粗細之後跟家族名、中文名一樣（標楷體的檔自稱 DFKaiShu-SB-Estd-BF，PDF 寫的卻是 DFKai-SB）。
+   先看上傳的（名稱一樣的檔、同一套裡有那個粗細），再看內建的，最後才用上傳那一套裡最接近的粗細。可變字型不管多粗，名稱都是預設的那一個；macOS 會在「_」後面補上真的粗細 */
+const psFam=s=>psKey(psCut(s).replace(/_\d+wght$/i,"")).replace(/(ultra|extra|semi|demi)?(thin|light|medium|bold|black|heavy)|normal|[極特偏超]?[細粗]$/g,"");
+const psWt=s=>{s=psCut(s);const w=/_(\d+)wght$/i.exec(s);return w?+w[1]:s.includes("_")&&wtOfName("-"+s.split("_").pop())||wtOfName(s)};
 function ftByName(name,n=psKey(name)){
-  const F=[...FAMS_].reverse(),v=f=>f.faces.map(i=>FACES.get(i));
-  for(const f of F){const x=v(f).find(x=>psKey(x.ps)===n);if(x&&!(x.vf&&f.up))return {fam:f.key,wt:x.wt,same:true}}
-  const k=psFam(name),w=wtOfName(name.replace(/([a-z])([A-Z])/g,"$1 $2"));if(!k)return null;
-  for(const f of F){if(!f.up||![f.key.slice(2),f.label,...v(f).map(x=>x.ps)].some(s=>psFam(s)===k))continue;const ws=ftWeights(f.key),wt=ws.reduce((m,x)=>Math.abs(x-(w||400))<Math.abs(m-(w||400))?x:m,ws[0]);return {fam:f.key,wt,same:ws.length<2&&!w||Math.abs(wt-(w||400))<60}}
-  return null}
-/* 沒有上傳那一套的時候，常見的系統字型先用內建裡最像的 */
-const FT_LIKE=[[/明|宋|mingliu|simsun|songti|stsong|lisong|msung|mincho|^(timesnewroman|times$|georgia|cambria|garamond)/,"serif"],[/楷|dfkai|biaukai|kaiti|stkai/,"kai"],[/黑|jhenghei|pingfang|heiti|simhei|yahei|hiragino/,"sans"]];
+  const F=[...FAMS_].reverse(),v=f=>f.faces.map(i=>FACES.get(i)),is=f=>v(f).find(x=>!x.vf&&psKey(x.ps)===n),k=psFam(name),w=psWt(name),up=F.filter(f=>f.up),x=up.map(is).find(Boolean);
+  if(x)return {fam:x.fam,wt:x.wt,same:true};
+  const like=!k?[]:up.filter(f=>[f.key.slice(2),f.label,...v(f).map(x=>x.ps)].some(s=>psFam(s)===k)).map(f=>{const ws=ftWeights(f.key),wt=ws.reduce((m,x)=>Math.abs(x-(w||400))<Math.abs(m-(w||400))?x:m,ws[0]);return {fam:f.key,wt,same:ws.length<2&&!w||Math.abs(wt-(w||400))<60}}),
+    y=like.find(h=>h.same);if(y)return y;
+  const b=F.filter(f=>!f.up).map(is).find(Boolean);return b?{fam:b.fam,wt:b.wt,same:true}:like[0]||null}
+/* 看不出意思的名稱（F1、CIDFont+F2、Canva 的編號）：不拿來認，也不拿給人看 */
+const ftOdd=s=>!s||/^(cidfont|cairofont|type3|untitled|unknown|unnamed|embedded)|^(font|[a-z]{1,3})[-_]?\d[\d_-]*$/i.test(s)||/^[\w-]{11}-\d+$/.test(s)&&!/[a-z]{4}/.test(s);
+/* 沒有上傳那一套的時候，常見的系統字型先用內建裡最像的；上傳的字型缺字時也照這個挑要用哪一種補 */
+const FT_LIKE=[[/明|宋|mingliu|simsun|songti|stsong|lisong|msung|mincho|notoserif|sourcehanserif|^(timesnewroman|times$|georgia|cambria|garamond)/,"serif"],[/楷|dfkai|biaukai|kaiti|stkai|wenkai/,"kai"],[/黑|jhenghei|pingfang|heiti|simhei|yahei|hiragino|notosans|sourcehansans/,"sans"]];
+const ftLike=n=>(FT_LIKE.find(([re])=>re.test(n))||[])[1]||"";
 const WT_LABEL=[[150,"極細"],[275,"細"],[325,"偏細"],[375,"半細"],[450,"標準"],[550,"中"],[650,"半粗"],[750,"粗"],[850,"特粗"],[1001,"超粗"]];
-const ftWtLabel=w=>w===250?"細":WT_LABEL.find(x=>w<x[0])[1];
+const ftWtLabel=w=>WT_LABEL.find(x=>w<x[0])[1];
 const ftFam=k=>FAMS_.find(f=>f.key===k)||FAMS_[0];
 /* 家族有哪些粗細可以選 */
+const ftVfW=([a,b])=>[100,200,300,400,500,600,700,800,900].filter(w=>w>=a-49&&w<=b+49);
 const ftWeights=k=>{const f=ftFam(k),v=f.faces.map(i=>FACES.get(i)).filter(x=>x),vf=v.find(x=>x.vf);
-  return vf?[100,200,300,400,500,600,700,800,900].filter(w=>w>=vf.vf[0]-49&&w<=vf.vf[1]+49):[...new Set(v.map(x=>x.wt))].sort((a,b)=>a-b)};
+  return vf?ftVfW(vf.vf):[...new Set(v.map(x=>x.wt))].sort((a,b)=>a-b)};
 /* 家族＋粗細 → 最接近的那一個檔；一樣近的時候取粗的 */
 function ftFace(k,w){const v=ftFam(k).faces.map(i=>FACES.get(i)),vf=v.find(x=>x.vf);if(vf)return vf;
   return v.reduce((m,x)=>!m||Math.abs(x.wt-w)<Math.abs(m.wt-w)||(Math.abs(x.wt-w)===Math.abs(m.wt-w)&&x.wt>m.wt)?x:m,null)}
@@ -1448,74 +1466,95 @@ function ftReady(face){
   return face.ready||=(async()=>{
     let buf=face.buf;
     if(!buf&&face.src)for(const u of face.src){try{const r=await fetch(u);if(r.ok){buf=new Uint8Array(await r.arrayBuffer());break}}catch(_){}}
-    if(!buf&&face.db)buf=await ftDb("get","data",face.db);
+    if(!buf&&face.db){buf=await ftDb("get","data",face.db).catch(()=>null);if(!buf){for(const id of [...ftFam(face.fam).faces])if(id===face.id||!await ftDb("getKey","data",id).catch(()=>0))ftDrop(id);throw Object.assign(new Error("font-gone"),{say:`「${face.label}」的檔案不見了，請再上傳一次`})}}   /* 瀏覽器空間不夠時會自己清掉 */
     if(!buf)throw new Error("font-net");
-    if(!face.has)face.has=(await sfRead(buf,face.file||face.id)).has;
+    if(!face.has){const m=await sfRead(buf,face.file||face.id);Object.assign(face,{has:m.has,em:m.em,adv:m.adv,loc:m.loc!==false})}
     const ff=new FontFace(face.css,buf,face.vf?{weight:`${face.vf[0]} ${face.vf[1]}`}:{});await ff.load();document.fonts.add(ff);face.ff=ff;face.buf=null;if(!face.has)face.has=await ftSee(face.css);
     return face})().catch(e=>{face.ready=null;throw e});
 }
 
 /* 看不到對照表的字型：後面墊一個「什麼字都有、都是空白、每個字寬 3.333 倍」的字型，量到這個寬度就是缺字 */
 let ftNilP=null;const FT_NIL="data:font/woff;base64,d09GRgABAAAAAAIAAAoAAAAAAiAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAABPUy8yAAABXAAAACkAAABgRQBPaGNtYXAAAAGQAAAAJQAAACgAEwBUZ2x5ZgAAAcAAAAABAAAAAQAAAABoZWFkAAAA9AAAADYAAAA2wpCUDGhoZWEAAAEsAAAAGwAAACQDIgw/aG10eAAAAYgAAAAGAAAABg0FAABsb2NhAAABuAAAAAYAAAAGAAAAAG1heHAAAAFIAAAAEwAAACAAAwACbmFtZQAAAcQAAAAtAAAAPACnawhwb3N0AAAB9AAAAAwAAAAgAAMAAAABAAAAAQAAdKfnil8PPPUAAwPoAAAAAHwlsIAAAAAA51SirAAAAAAAAAAAAAAAAwACAAAAAAAAeJxjYGRgYFb4b8HAwMvKAAGMDKiAEQAqogFwAHicY2BkYGBgYoABBAsKAACXAAYAeJxjYOZlZZzAwMrAwkAYMCJz7IEASCn8/8+sAOIDyRNo6oHiALdNBPkAAAANBQAAAAAAAHicY2BgYGRgZuBiYGDgYeBlAAEZBghgBGIFBqb//0FsABM4AmYAAAAAAAAAAAAAAAAAAAB4nGNgYGBhMGNgZAABRjANYTOBecwMjCycQJoJCCFsEIslqYghiaEIABdtAhoAAAB4nGNgZsALAAB9AAQ=";
-async function ftSee(css){await (ftNilP||=new FontFace("mknil",`url(${FT_NIL})`).load().then(f=>document.fonts.add(f)));const m=new Map();
+const ftNil=()=>ftNilP||=new FontFace("mknil",`url(${FT_NIL})`).load().then(f=>document.fonts.add(f));
+async function ftSee(css){await ftNil();const m=new Map();
   return c=>{let v=m.get(c);if(v===undefined){ftG.font=`100px "${css}","mknil"`;v=Math.abs(ftG.measureText(String.fromCodePoint(c)).width-333.3)>.5;m.set(c,v)}return v}}
 
 /* --- 上傳的字型：存在這台裝置 --- */
 let ftDbP=null;
-function ftOpen(){return ftDbP||=new Promise((r,j)=>{const q=indexedDB.open("mk-fonts",1);q.onupgradeneeded=()=>{q.result.createObjectStore("meta",{keyPath:"id"});q.result.createObjectStore("data")};q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error);q.onblocked=()=>j(new Error("blocked"))}).catch(e=>{ftDbP=null;throw e})}
-async function ftDb(op,store,a,b){const db=await ftOpen();return new Promise((r,j)=>{const t=db.transaction(store,op==="get"||op==="getAll"?"readonly":"readwrite"),q=t.objectStore(store)[op](...[a,b].filter(x=>x!==undefined));
+function ftOpen(){return ftDbP||=new Promise((r,j)=>{setTimeout(()=>j(new Error("slow")),5000);   /* 有些瀏覽器的儲存空間會完全沒有回應 */
+    const q=indexedDB.open("mk-fonts",1);q.onupgradeneeded=()=>{q.result.createObjectStore("meta",{keyPath:"id"});q.result.createObjectStore("data")};q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error);q.onblocked=()=>j(new Error("blocked"))}).catch(e=>{ftDbP=null;throw e})}
+async function ftDb(op,store,a,b){const db=await ftOpen();return new Promise((r,j)=>{const t=db.transaction(store,op.startsWith("get")?"readonly":"readwrite"),q=t.objectStore(store)[op](...[a,b].filter(x=>x!==undefined));
   t.oncomplete=()=>r(q.result);t.onabort=t.onerror=()=>j(t.error||q.error)})}
-/* 登記一個上傳的字型；同家族同粗細＝換成新的那個 */
-function ftAdd(m,buf){
+/* 內容跟清單一起存：有一邊存不下就兩邊都不留，才不會剩下看不到也刪不掉的 */
+async function ftSave(m,buf){const db=await ftOpen();return new Promise((r,j)=>{const t=db.transaction(["meta","data"],"readwrite");t.objectStore("data").put(buf,m.id);t.objectStore("meta").put(m);t.oncomplete=()=>r();t.onabort=t.onerror=()=>j(t.error)})}
+/* 登記一個上傳的字型；同一個檔再傳一次＝換成新的。不同的檔寫的粗細一樣時（W9 和 W12）兩個都留，後來的排在旁邊 */
+function ftAdd(m,buf,css="mkf"+(++ftSeq)){
   const key="u:"+m.fam.toLowerCase();let f=FAMS_.find(x=>x.key===key);if(!f){f={key,label:m.label,faces:[],up:true};FAMS_.push(f)}
-  const old=f.faces.map(i=>FACES.get(i)).find(x=>x.wt===m.wt&&x.it===m.it&&!x.vf===!m.vf);if(old)ftDrop(old.id,true);
-  FACES.set(m.id,{id:m.id,fam:key,label:m.label,ps:m.ps,wt:m.wt,it:m.it,vf:m.vf,file:m.file,size:m.size,css:"mkf"+(++ftSeq),buf,db:m.id,has:null});
-  f.ink=f.stk=f.inkP=null;f.faces.push(m.id);f.faces.sort((a,b)=>FACES.get(a).wt-FACES.get(b).wt);return f;
-}
-function ftDrop(id,keepFam){const x=FACES.get(id);if(!x)return;FACES.delete(id);const f=FAMS_.find(y=>y.key===x.fam);f.faces=f.faces.filter(i=>i!==id);f.ink=f.stk=f.inkP=null;
-  if(x.ff)document.fonts.delete(x.ff);if(!f.faces.length&&!keepFam)FAMS_.splice(FAMS_.indexOf(f),1);
+  const all=()=>f.faces.map(i=>FACES.get(i)),old=all().find(x=>!x.vf===!m.vf&&(m.vf||psKey(x.ps)===psKey(m.ps)&&(x.wt===m.wt||x.wt0===m.wt)));if(old)ftDrop(old.id,true);
+  let wt=m.wt;while(!m.vf&&all().some(x=>!x.vf&&x.wt===wt))wt+=5;
+  ftVer++;FACES.set(m.id,{...m,fam:key,wt,wt0:m.wt,css,buf,db:m.id,has:null,like:ftLike(psKey(m.label+m.fam+m.ps))||"sans"});
+  f.faces.push(m.id);f.faces.sort((a,b)=>FACES.get(a).wt-FACES.get(b).wt);ftTab(f);return f}
+/* 這一套每個粗細看起來多粗（上傳時就量好了，排成一張表） */
+function ftTab(f){const t=k=>ftWeights(f.key).map(w=>(ftHv(ftFace(f.key,w),w)||[w,w])[k]);f.ink=t(0);f.stk=t(1)}
+function ftDrop(id,keepFam){const x=FACES.get(id);if(!x)return;ftVer++;FACES.delete(id);const f=FAMS_.find(y=>y.key===x.fam);f.faces=f.faces.filter(i=>i!==id);
+  if(x.ff)document.fonts.delete(x.ff);if(f.faces.length)ftTab(f);else if(!keepFam)FAMS_.splice(FAMS_.indexOf(f),1);
   for(const k of glyphs.keys())if(k.startsWith(x.css+"|"))glyphs.delete(k);
   return Promise.all([ftDb("delete","meta",id),ftDb("delete","data",id)]).catch(()=>{})}
-/* 收下使用者選的檔案（可以多選，也可以直接給下載來的 .zip）。回傳 {fams:家族代號, n:幾個檔, bad:讀不了的檔名, saved:有沒有存好} */
+/* 上傳的幾套裡先用哪一套：有中文的、直的優先，一樣的話照檔案的順序 */
+const ftBest=ks=>{const s=k=>{const v=ftFam(k).faces.map(i=>FACES.get(i));return [!v.some(x=>x.zh),v.every(x=>x.it),Math.min(...v.map(x=>x.no))]};return [...ks].sort((a,b)=>{const p=s(a),q=s(b);return p[0]-q[0]||p[1]-q[1]||p[2]-q[2]})[0]};
+/* 最近一次上傳的那幾套 */
+const ftLast=()=>{const u=FAMS_.filter(f=>f.up),t=f=>Math.max(...f.faces.map(i=>FACES.get(i).at)),z=Math.max(...u.map(t));return u.filter(f=>t(f)===z).map(f=>f.key)};
+/* 收下使用者選的檔案（可以多選，也可以直接給下載來的 .zip）。回傳 {fams:家族代號, n:幾個檔, bad:讀不了的檔名, why:第一個讀不了的原因, saved:有沒有存好} */
 async function ftUpload(files){
-  const res={fams:[],n:0,bad:[],saved:true},list=[];
-  for(const f of files){const u=new Uint8Array(await f.arrayBuffer());
-    if(u[0]===0x50&&u[1]===0x4b&&u[2]===3){let z;try{z=await zipOpen(u)}catch(_){res.bad.push(f.name);continue}
-      let inn=z.names.filter(n=>/\.(ttf|otf|ttc|woff)$/i.test(n)&&!/(^|\/)(__MACOSX|\.)/.test(n));
-      if(inn.some(n=>/variable|\[.*wght/i.test(n)))inn=inn.filter(n=>!/(^|\/)static\//i.test(n));   /* Google Fonts 的包：有可變字型就不用再收一排固定粗細 */
-      /* 同一套字型常常 TTF、OTF、網頁版都放一份：同檔名只拿一種 */
-      const seen=new Set(),rank=n=>/\.ttf$/i.test(n)?0:/\.otf$/i.test(n)?1:/\.ttc$/i.test(n)?2:3;
-      for(const n of inn.sort((a,b)=>rank(a)-rank(b))){const k=n.split("/").pop().replace(/\.\w+$/,"").toLowerCase().replace(/[_-]?(otf|ttf|woff)[_-]?/g,"-");if(seen.has(k))continue;seen.add(k);list.push([n.split("/").pop(),await z.read(n)])}
-      if(!inn.length)res.bad.push(f.name)}
-    else list.push([f.name,u])}
-  for(const [name,u8] of list){let ok=false;
-    for(const part of (()=>{try{return sfSplit(u8)}catch(_){return []}})()){
-      let m;try{m=await sfRead(part,name)}catch(_){continue}
-      const loads=b=>new FontFace("mkt",b).load().then(()=>true,()=>false);
-      const id="f"+Math.random().toString(36).slice(2,10),meta={id,file:name,size:part.length,fam:m.fam,label:m.label,ps:m.ps,wt:m.wt,it:m.it,vf:m.vf};
-      let buf=part.byteLength===part.buffer.byteLength?part:part.slice();
-      if(m.has&&m.has.old||!await loads(buf)){try{buf=sfMend(part)}catch(_){buf=null}if(!buf||!await loads(buf))continue}
-      const fam=ftAdd(meta,buf);if(!res.fams.includes(fam.key))res.fams.push(fam.key);res.n++;ok=true;
-      try{await ftDb("put","data",buf,id);await ftDb("put","meta",{...meta,added:Date.now()})}catch(_){res.saved=false}}
-    if(!ok)res.bad.push(name)}
+  const res={fams:[],n:0,bad:[],why:"",saved:true},list=[],no=(n,w)=>{res.bad.push(n);res.why||=w},at=Date.now();
+  const take=async(name,get,deep)=>{let u,z;try{u=await get()}catch(e){no(name,e.message==="zip-lock"?"lock":deep?"open":"read");return}
+    const is=(...b)=>b.every((x,i)=>u[i]===x);if(is(0x52,0x61,0x72,0x21)||is(0x37,0x7a,0xbc,0xaf)){no(name,"open");return}   /* .rar、.7z */
+    if(!is(0x50,0x4b,3)){list.push([name,u]);return}
+    try{z=await zipOpen(u)}catch(_){no(name,"open");return}
+    const all=z.names.filter(n=>!/(^|\/)(__MACOSX|\.)/.test(n));let inn=all.filter(n=>/\.(ttf|otf|ttc|otc|woff2?)$/i.test(n));
+    if(inn.some(n=>/variable|\[.*wght/i.test(n)))inn=inn.filter(n=>!/(^|\/)static\//i.test(n));   /* Google Fonts 的包：有可變字型就不用再收一排固定粗細 */
+    if(!inn.length&&deep<2)inn=all.filter(n=>/\.zip$/i.test(n));if(!inn.length){no(name,"none");return}
+    /* 同一套字型常常 TTF、OTF、網頁版都放一份：同檔名只拿一種 */
+    const seen=new Set(),rank=n=>[/\.ttf$/i,/\.otf$/i,/\.[to]tc$/i,/\.woff$/i,/./].findIndex(r=>r.test(n));
+    for(const n of inn.sort((a,b)=>rank(a)-rank(b))){const f=n.split("/").pop(),k=f.replace(/\.\w+$/,"").toLowerCase().replace(/[_-]?(otf|ttf|woff2?)[_-]?/g,"-");if(!seen.has(k)){seen.add(k);await take(f,()=>z.read(n),deep+1)}}};
+  for(const f of files)await take(f.name,async()=>new Uint8Array(await f.arrayBuffer()),0);
+  for(const [name,u8] of list){let ok=false,ms=[];
+    try{for(const o of sfDirs(u8))try{ms.push([o,await sfRead(u8,name,o)])}catch(_){}}catch(_){}
+    const tc=ms.filter(([,m])=>/\bTC\b|繁/.test(m.fam+" "+m.label));if(tc.length)ms=tc;   /* 日、韓、簡、繁包在一起的 .ttc：只收繁體的 */
+    for(const [o,m] of ms){
+      const css="mkf"+(++ftSeq),load=async b=>{const ff=new FontFace(css,b,m.vf?{weight:m.vf.join(" ")}:{});await ff.load();return ff};let buf=sfCut(u8,o),ff=null;
+      if(!m.has||!m.has.old)try{ff=await load(buf)}catch(_){}
+      if(!ff)try{buf=sfMend(buf);ff=await load(buf)}catch(_){continue}
+      document.fonts.add(ff);const has=m.has||await ftSee(css),meta={id:"f"+Math.random().toString(36).slice(2,10),file:name,size:buf.length,fam:m.fam,label:m.label,ps:m.ps,wt:m.wt,it:m.it,vf:m.vf,at,no:res.n,...ftLook({...m,css,has})};document.fonts.delete(ff);
+      const fam=ftAdd(meta,buf,css);if(!res.fams.includes(fam.key))res.fams.push(fam.key);res.n++;ok=true;
+      try{await ftSave(meta,buf)}catch(_){res.saved=false}}
+    if(!ok)no(name,"font")}
   return res;
 }
-const ftBoot=(async()=>{try{for(const m of (await ftDb("getAll","meta")).sort((a,b)=>a.added-b.added))ftAdd(m,null)}catch(_){}})();
+const ftBoot=(async()=>{try{for(const m of (await ftDb("getAll","meta")).sort((a,b)=>a.at-b.at||a.no-b.no))ftAdd(m,null)}catch(_){}})();
 
 /* --- 描字：回傳 {adv,bb,p}，單位＝千分之一字級，y 向上 --- */
 const glyphs=new Map();
-const ftCv=document.createElement("canvas"),ftG=ftCv.getContext("2d",{willReadFrequently:true});
+/* 畫布要標語言：Noto、思源這幾套，數字有高矮兩組，有的連「令、直、骨」都有各地的寫法。標了繁體中文才是平常看到的那一組；原檔的軟體沒標語言時是另一組（ftEn，見 mmLoc） */
+const ftCtx=l=>{const c=document.createElement("canvas");c.lang=l;c.hidden=true;document.body.append(c);return c.getContext("2d",{willReadFrequently:true})},ftG=ftCtx("zh-Hant");let ftGe=null;
+const ftCss=css=>{const g=css.endsWith('"mk-en"')?ftGe||=ftCtx("en"):ftG;g.font=css;g.textBaseline="alphabetic";return g},ftPx=css=>+/(\d+)px/.exec(css)[1];
+const ftEn=face=>face.alt||=Object.assign(Object.create(face),{en:true});
 const ftSeg=typeof Intl!=="undefined"&&Intl.Segmenter?new Intl.Segmenter("zh-Hant",{granularity:"grapheme"}):null;
 const RX_JOIN=/[\u0590-\u08ff\u0900-\u0dff\u0e00-\u109f\u1780-\u17ff\ufb1d-\ufdff\ufe70-\ufeff]/,RX_EMO=/\p{Emoji_Presentation}|\p{Extended_Pictographic}\ufe0f|\p{Regional_Indicator}{2}|[#*0-9]\ufe0f?\u20e3/u;
 /* 一串字拆成一個一個可以單獨擺的單位；要連寫的文字（阿拉伯文、印度系文字等）整段當一個 */
 const units=s=>{s=s.normalize("NFC").replace(/[\ufe00-\ufe0e\u{e0100}-\u{e01ef}\u200b\u2060\ufeff\u00ad]/gu,"").replace(/[\t\r\n\u2028\u2029]+/g," ");if(!s)return [];if(RX_JOIN.test(s))return [s];return ftSeg?[...ftSeg.segment(s)].map(x=>x.segment):[...s]};
-const cssOf=(face,w)=>`${face.vf?Math.round(Math.min(face.vf[1],Math.max(face.vf[0],w))):400} ${FT_EM}px "${face.css}"`;
-/* 缺字時換成網頁本來就有的字型（明體配明體、其他配黑體），粗細照舊 */
-const fbCss=(face,w)=>`${w>=600?700:w>=450?500:400} ${FT_EM}px ${face.fam==="serif"?'"Noto Serif TC",':""}"Noto Sans TC","DM Sans",sans-serif`;
+const cssOf=(face,w)=>`${face.vf?Math.round(Math.min(face.vf[1],Math.max(face.vf[0],w))):400} ${face.em||FT_EM}px "${face.css}"${face.en?',"mk-en"':""}`;
+/* 缺字時換成網頁本來就有的字型：明體配明體、楷體配楷體、其他配黑體，粗細挑最接近的（後面的數字：這個粗細看起來相當於黑體多粗） */
+const FT_FB={sans:['"Noto Sans TC"',[[400,400],[500,535],[700,700]]],serif:['"Noto Serif TC","Noto Sans TC"',[[400,228],[700,438]]],kai:['"LXGW WenKai TC","Noto Sans TC"',[[400,264],[700,369]]]};
+const fbCss=(face,w)=>{const [n,ws]=FT_FB[face.like],h=ftHv(face,w),d=x=>Math.abs(h?x[1]-h[0]:x[0]-w);return `${ws.reduce((m,x)=>d(x)<=d(m)?x:m)[0]} ${FT_EM}px ${n},"DM Sans",sans-serif`};
+/* 這個字型畫不畫得出這個字：對照表裡有，而且不是空白的（沒畫完的字型常把缺的字留成空白） */
+const ftHas=(face,c)=>{const m=face.ok||=new Map();let v=m.get(c);if(v===undefined){v=face.has(c.codePointAt(0));if(v&&/[\p{L}\p{N}\p{P}\p{S}]/u.test(c)){const b=ftCss(cssOf(face,400)).measureText(c);v=b.actualBoundingBoxLeft+b.actualBoundingBoxRight>.01||b.actualBoundingBoxAscent+b.actualBoundingBoxDescent>.01}m.set(c,v)}return v};
+/* 內建的黑體、明體、楷體只抓常用字，標點和少見字在 Google 那一份裡，是同一套字型，不算缺字 */
+const ftOwn=(k,css,ch)=>{ftG.font=`${css.split(" ")[0]} 100px ${FT_FB[k][0].split(",")[0]},"mknil"`;return Math.abs(ftG.measureText(ch).width-333.3)>.5};
 function traceCss(css,ch,key,n=1){
   let G=glyphs.get(key);if(G)return G;
-  ftG.font=css;ftG.textBaseline="alphabetic";const m=ftG.measureText(ch),adv=m.width/FT_EM*1000;
-  const k=Math.min(n,6000/(m.actualBoundingBoxLeft+m.actualBoundingBoxRight+1)),E=FT_EM*k;   /* n＝畫幾倍大；整段連寫的字太長時縮小畫，免得畫布過大 */
+  const ftG=ftCss(css),ftCv=ftG.canvas,em=ftPx(css),m=ftG.measureText(ch),adv=m.width/em*1000;
+  const k=Math.min(n,6000/(m.actualBoundingBoxLeft+m.actualBoundingBoxRight+1)),E=em*k;   /* n＝畫幾倍大；整段連寫的字太長時縮小畫，免得畫布過大 */
   const L=Math.ceil(m.actualBoundingBoxLeft*k)+3,R=Math.ceil(m.actualBoundingBoxRight*k)+3,A=Math.ceil(m.actualBoundingBoxAscent*k)+3,D=Math.ceil(m.actualBoundingBoxDescent*k)+3,W=L+R,H=A+D;
   G={adv,bb:null,p:[],area:0};
   if(W>6&&H>6&&H<4000&&ch.trim()){
@@ -1530,7 +1569,9 @@ function traceCss(css,ch,key,n=1){
   glyphs.set(key,G);return G;
 }
 /* 很大的字（海報、布條）描細一點，弧線印出來才不會一段一段的 */
-function ftBig(u,fs){if(fs<72||u.g.img||!u.tr||!u.g.p.length)return u;const n=fs<200?2:4,b=u.g.big||={};return b[n]||=(()=>{const g=traceCss(...u.tr,`${u.k}|x${n}`,n);return g.p.length?{...u,g:{...g,adv:u.g.adv,fine:true},k:`${u.k}|x${n}`}:u})()}
+function ftBig(u,fs){if(fs<72||u.g.img||!u.tr||!u.g.p.length||ftPx(u.tr[0])<FT_EM)return u;const n=fs<200?2:4,b=u.g.big||={};return b[n]||=(()=>{const g=ftFit(traceCss(...u.tr,`${u.tr.join("|")}|x${n}`,n),u.fit);return g.p.length?{...u,g:{...g,adv:u.g.adv,fine:true},k:`${u.k}|x${n}`}:u})()}
+/* 補的字配合旁邊的字：字面比較小、位置比較高的字型（手寫字型常這樣），補的字跟著縮放、移動、佔一樣寬。f＝[縮放, 往上移, 字寬] */
+function ftFit(g,f){if(!f||g.img)return g;const [z,dy,adv]=f,dx=(adv-g.adv*z)/2,X=(v,i)=>i%2?v*z+dy:v*z+dx;return {...g,adv,p:g.p.map(c=>c.map(X)),bb:g.bb&&g.bb.map(X),area:g.area*z*z}}
 /* 等值線描邊：在相鄰像素之間內插出邊界，再把差不到 eps（千分之一字級）的點省掉 */
 function traceBits(d,W,H,ox,oy,E,eps){
   const N=new Int32Array(W*H*2).fill(-1),a=(x,y)=>d[(y*W+x)*4+3],K=1000/E,T=127.5;
@@ -1565,30 +1606,41 @@ function thin(p,eps){
 const ftBox=(css,g)=>["\u0378","\u{2fffe}"].some(c=>{const b=traceCss(css,c,`no|${css}|${c}`);return b.p.length===g.p.length&&Math.abs(b.adv-g.adv)<2&&(b.bb&&g.bb?b.bb.every((v,i)=>Math.abs(v-g.bb[i])<3)&&Math.abs(b.area-g.area)<.004:!b.bb&&!g.bb)});
 /* 某字型的某個字。fb＝這個字型沒有這個字，先用備用字型；no＝備用的也沒有，印出來是方框 */
 function glyphOf(face,w,ch){
-  const need=[...ch].filter(c=>c.trim()&&!/[\u200c\u200d\ufe0f\u{1f3fb}-\u{1f3ff}\u20e3]/u.test(c)),ok=need.every(c=>face.has(c.codePointAt(0)));
-  if(ok){const css=cssOf(face,w),k=`${face.css}|${css.split(" ")[0]}|${ch}`;return {g:traceCss(css,ch,k),k,fk:`${face.css}|${css.split(" ")[0]}`,face,ch,fb:false,tr:[css,ch]}}
-  const css=fbCss(face,w),k=`fb|${css}|${ch}`,g=traceCss(css,ch,k),emo=RX_EMO.test(ch);return {g,k,fk:`fb|${css}`,face:null,ch,fb:!emo,no:!emo&&(g.no??=ftBox(css,g)),tr:[css,ch],ps:face.fam==="serif"?"NotoSerifTC-Fallback":"NotoSansTC-Fallback"};
-}
+  const need=[...ch].filter(c=>c.trim()&&!/[\u200c\u200d\ufe0f\u{1f3fb}-\u{1f3ff}\u20e3]/u.test(c)),ok=need.every(c=>ftHas(face,c));
+  if(ok){const css=cssOf(face,w),fk=`${face.css}|${css.split(" ")[0]}`,k=`${fk}|${ch}${face.en?"|en":""}`,g=traceCss(css,ch,k);
+    if(face.adv&&!g.hm){g.hm=true;const a=[...ch].length>1?null:face.adv(ch.codePointAt(0));if(a)g.adv=a}
+    return {g,k,fk,face,ch,fb:false,tr:[css,ch]}}
+  const css=fbCss(face,w),k=`fb|${css}|${ch}`,g=traceCss(css,ch,k),emo=RX_EMO.test(ch),own=!emo&&face.fam===face.like&&(g.own??=ftOwn(face.like,css,ch)),no=!emo&&!own&&(g.no??=ftBox(css,g)),
+    fit=!no&&face.fit&&/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uff60\u{20000}-\u{3ffff}]/u.test(ch)?face.fit:null,kf=fit?`${k}|${fit}`:k;let G=fit?glyphs.get(kf):g;if(!G)glyphs.set(kf,G=ftFit(g,fit));
+  return {g:G,k:kf,fk:`fb|${css}`,face:null,ch,fb:!emo&&!own,no,fit,tr:[css,ch],ps:{sans:"NotoSansTC",serif:"NotoSerifTC",kai:"LXGWWenKaiTC"}[face.like]+"-Fallback"}}
 /* 英文數字的字偶間距（A 和 V 要靠近一點），中文不處理 */
 const kernC=new Map();
 function kernOf(a,b){if(!a.face||a.face!==b.face||!/^[\u0020-\u024f]$/.test(a.ch)||!/^[\u0020-\u024f]$/.test(b.ch)||a.ch===" "||b.ch===" ")return 0;
-  const key=a.k+"|"+b.ch;if(kernC.has(key))return kernC.get(key);ftG.font=`${a.k.split("|")[1]} ${FT_EM}px "${a.face.css}"`;
-  let v=(ftG.measureText(a.ch+b.ch).width-ftG.measureText(a.ch).width-ftG.measureText(b.ch).width)/FT_EM*1000;if(Math.abs(v)>200||Math.abs(v)<.5)v=0;kernC.set(key,v);return v}
-/* 一個字型看起來多粗，換算成黑體的粗細。給 sw（千分之一字級）時只換算筆畫寬度，其他回傳 [墨色濃度, 筆畫寬度] */
-const FT_HV="國會長王明活動部";
+  const key=a.k+"|"+b.ch;if(kernC.has(key))return kernC.get(key);const g=ftCss(a.tr[0]),m=s=>g.measureText(s).width;
+  let v=(m(a.ch+b.ch)-m(a.ch)-m(b.ch))/ftPx(a.tr[0])*1000;if(Math.abs(v)>200||Math.abs(v)<.5)v=0;kernC.set(key,v);return v}
+/* 一個字型看起來多粗：拿這幾個字的墨色濃度、筆畫寬度跟黑體的標準（400）、粗體（700）比，換算成黑體的粗細 */
+const FT_HV="國會長王明活動部",FT_HL="HAMnos08";
+/* 黑體這幾個字的 [標準的墨色, 粗體的墨色, 標準的輪廓長, 粗體的輪廓長]，和每種備用字型的中文字平均多高、中心在哪：先量好寫在這裡，上傳字型時不必等網路 */
+const FT_REF={0:[.14332,.21482,4219,4062],8:[.15324,.22293,5063,4701],國:[.38234,.55514,13087,12038],會:[.31452,.44985,11700,10583],長:[.2972,.44156,9761,9175],王:[.2238,.34932,6115,6056],明:[.3298,.48757,9364,8613],活:[.26768,.40672,8960,9016],動:[.37429,.5359,12038,10956],部:[.32309,.48885,10744,10372],
+  H:[.16345,.25429,3827,3856],A:[.14235,.22092,4277,4155],M:[.20889,.3147,6167,5954],n:[.11519,.18252,3093,3166],o:[.12324,.18412,3611,3418],s:[.09375,.14266,3261,3313]},FT_H={sans:[890.5,369.4],serif:[915,378.6],kai:[869,344.5]};
+const ftLen=g=>{let l=0;for(const p of g.p)for(let i=0;i<p.length;i+=2){const j=(i+2)%p.length;l+=Math.abs(p[j]-p[i])+Math.abs(p[j+1]-p[i+1])}return l};
+const ftEq=(v,p,q)=>q>p?Math.max(100,Math.min(1200,400+(v-p)/(q-p)*300)):0;
+/* 上傳的字型：每個粗細量一次，跟檔案一起存。hv＝{粗細:[墨色, 筆畫]}（固定粗細的檔記在 0）、zh＝有沒有中文、fit＝補缺字時要怎麼配合（跟黑體差不多就不用） */
+const ftHv=(face,w)=>face.hv?face.hv[w]||face.hv[0]:null;
+function ftLook(face){
+  const H=FT_H[ftLike(psKey(face.label+face.fam+face.ps))||"sans"],zh=[...FT_HV].filter(c=>ftHas(face,c)),t=zh.length?zh:[...FT_HL].filter(c=>ftHas(face,c)),hv={};let fit=null;if(!t.length)return {hv:null,zh:false,fit};
+  for(const w of face.vf?ftVfW(face.vf):[0]){let a=0,l=0;const r=[0,0,0,0],y=[];
+    for(const c of t){const g=traceCss(cssOf(face,w),c,`${face.css}|m${w}|${c}`);a+=g.area;l+=ftLen(g);FT_REF[c].forEach((v,i)=>r[i]+=v);if(g.bb)y.push([g.bb[3]-g.bb[1],(g.bb[3]+g.bb[1])/2,g.adv])}
+    hv[w]=[Math.round(ftEq(a,r[0],r[1])),Math.round(ftEq(2e6*a/l,2e6*r[0]/r[2],2e6*r[1]/r[3]))];
+    if(zh.length>5&&(!w||w===400)){const m=i=>y.reduce((s,v)=>s+v[i],0)/y.length,z=Math.max(.6,Math.min(1.2,m(0)/H[0])),dy=m(1)-H[1]*z,q=median(y.map(v=>v[2]));if(Math.abs(z-1)>.06||Math.abs(dy)>30||Math.abs(q-1000)>30)fit=[z,dy,q].map(v=>+v.toFixed(3))}}
+  return {hv,zh:zh.length>0,fit}}
+/* 只量得到筆畫多寬時（描外框的字、圖片裡的字） */
+function ftStk(chars,sw){const m=w=>{let a=0,l=0;for(const c of chars)if(c.trim()){const g=traceCss(`${w} ${FT_EM}px "Noto Sans TC"`,c,`w${w/100}|${c}`);a+=g.area;l+=ftLen(g)}return l?2e6*a/l:0};return ftEq(sw,m(400),m(700))}
 const ftRef=t=>Promise.all([400,700].map(w=>document.fonts.load(`${w} 24px "Noto Sans TC"`,FT_HV+t))).catch(()=>{});
-function ftHeavy(chars,glyph,sw){
-  const m=f=>{let a=0,l=0;for(const c of chars){const g=f(c);if(!g)continue;a+=g.area;for(const p of g.p)for(let i=0;i<p.length;i+=2){const j=(i+2)%p.length;l+=Math.abs(p[j]-p[i])+Math.abs(p[j+1]-p[i+1])}}return [a,l?2e6*a/l:0]},
-    ref=w=>m(c=>c.trim()&&(sw||glyph(c))?traceCss(`${w} ${FT_EM}px "Noto Sans TC"`,c,`w${w/100}|${c}`):null),p=ref(400),q=ref(700),eq=(v,k)=>q[k]>p[k]?Math.max(100,Math.min(1200,400+(v-p[k])/(q[k]-p[k])*300)):0;
-  if(sw)return eq(sw,1);const v=m(glyph);return [eq(v[0],0),eq(v[1],1)]}
-/* 上傳的字型：第一次用到時量每個粗細 */
-function ftInk(key){const f=ftFam(key);if(!f.up||f.ink)return;return f.inkP||=(async()=>{await ftRef("HAMnos08");const ink=[],stk=[];
-  for(const w of ftWeights(key)){const x=ftFace(key,w);await ftReady(x);const g=c=>{const u=glyphOf(x,w,c);return u.fb?null:u.g},t=[...FT_HV].some(g)?FT_HV:"HAMnos08",[a,b]=ftHeavy(t,g);ink.push(a||w);stk.push(b||w)}
-  f.ink=ink;f.stk=stk})().catch(()=>{f.inkP=null})}
 /* 備用字型是分段下載的：先請瀏覽器把這些字抓好 */
 async function ftWarm(face,w,text){
-  await ftReady(face);const miss=[...new Set([...text.normalize("NFC")])].filter(c=>c.trim()&&!face.has(c.codePointAt(0))).join("");
-  if(miss){if(face.fam==="serif")await serifCss();try{await document.fonts.load(fbCss(face,w),miss)}catch(_){}}
+  await ftReady(face);const miss=[...new Set(text.normalize("NFC"))].filter(c=>c.trim()&&!ftHas(face,c)).join("");
+  if(miss)try{await Promise.all([ftNil(),gfCss(face.like)]);await document.fonts.load(fbCss(face,w),miss)}catch(_){}
 }
 /* --- 把用到的字包成 PDF 內嵌字型（CFF，CID 編碼）：輸出的字是真的字，選得到、搜尋得到，跟原檔其他字的顯示方式一樣 --- */
 function cffFont(name,list){
@@ -1740,8 +1792,8 @@ function pdfName(f){
   if(f.nm!==undefined)return f.nm;let s=pdfFn(f);
   if(/[\x80-\xff]/.test(s)&&!/[^\x00-\xff]/.test(s)){const u=U8(s);for(const e of ["utf-8","big5","gbk"])try{const t=new TextDecoder(e,{fatal:true}).decode(u);if(/[\u3400-\u9fff]/.test(t)){s=t;break}}catch(_){}}
   return f.nm=s}
-const pdfWt=f=>f?wtOfName(pdfName(f).replace(/([a-z])([A-Z])/g,"$1 $2"))||(f.black?900:f.bold?700:0):0;   /* 名稱或旗標看得出來的粗細，看不出來是 0 */
-const pdfCss=f=>`${f.italic?"italic ":""}${f.black?900:f.bold?700:400} ${FT_EM}px ${f.systemFontInfo?f.systemFontInfo.css:`"${f.loadedName}", ${f.fallbackName||"sans-serif"}`}`;
+const pdfWt=f=>f?psWt(pdfName(f))||(f.black?900:f.bold?700:0):0;   /* 名稱或旗標看得出來的粗細，看不出來是 0 */
+const pdfCss=f=>`${f.italic?"italic ":""}${f.black?900:f.bold?700:400} ${RX_HINT.test(pdfName(f))?256:FT_EM}px ${f.systemFontInfo?f.systemFontInfo.css:`"${f.loadedName}", ${f.fallbackName||"sans-serif"}`}`;
 /* 字形外框的墨跡範圍（一個字級＝1）：直接用 PDF 內嵌的字型量，不必看畫面 */
 function pdfInk(g){
   if(g.ink!==undefined)return g.ink;const f=g.f;g.ink=null;
@@ -1933,7 +1985,7 @@ function pageStr(P,doc,page){const ct=page.node.Contents();if(!ct)return "";cons
 /* ================= 1. 合併列印 ================= */
 /* fields：欄位，順序＝名單第幾欄。spots＝這個欄位要換掉的地方：{p 第幾頁, g 字的編號}（反白選的）或 {p, box}（畫框選的）。
    adj：單獨調整，見 mmAdjKey */
-const MM={name:"",bytes:null,doc:null,raster:false,pages:[],page:0,fields:[],cur:0,rows:[],ids:[],head:null,mode:"pick",rec:0,draw:false,grid:[1,1],font:"auto",soft:false,adj:{},sel:null,ed:null,seq:0};
+const MM={name:"",bytes:null,doc:null,raster:false,pages:[],page:0,fields:[],cur:0,rows:[],ids:[],head:null,mode:"pick",rec:0,draw:false,grid:[1,1],font:"auto",soft:null,adj:{},sel:null,ed:null,seq:0};
 const GRIDS=[[1,1,"1 格"],[2,1,"2 格左右"],[1,2,"2 格上下"],[2,2,"4 格"],[2,3,"6 格"],[2,4,"8 格"],[3,3,"9 格"],[2,5,"10 格"]];
 const newField=()=>({id:"f"+Math.random().toString(36).slice(2,8),spots:[],align:"",font:"",wt:0});
 MM.fields=[newField()];
@@ -2553,8 +2605,7 @@ function geoAlign(pg,geo,room,own,lab){
   if(lab||geo.prev&&!geo.next)return "left";const {c1,c2}=room,t=(c1+c2+I.s2-I.s1)*.17;return c2<t&&c2<c1*.45?"right":c1<t&&c1<c2*.45?"left":"center"}
 
 /* --- 欄位在某一頁的完整計畫（算一次就記著）：每格的位移＋原字的樣子＋可以用的空間 --- */
-async function mmPlan(){const cl=await mmClean(),plan=await (cl.planP||=mmPlanOf(cl).then(p=>cl.plan=p,e=>{cl.planP=null;throw e}));
-  for(const k of new Set(plan.map(p=>mmFace(p.f,p.geo).fam)))await ftInk(k);return plan}
+async function mmPlan(){const cl=await mmClean();return cl.planP||=mmPlanOf(cl).then(p=>cl.plan=p,e=>{cl.planP=null;throw e})}
 async function mmPlanOf(cl){
   const out=[];
   for(const {f,i} of mmValid())for(const [si,sp] of f.spots.entries()){
@@ -2575,7 +2626,11 @@ async function mmPlanOf(cl){
   const p0=Math.min(...out.map(p=>p.p)),ord=new Map();for(const p of out){if(!ord.has(p.p))ord.set(p.p,mmOrd(p0,p.p));p.ord=ord.get(p.p)}
   /* 原字多粗要跟黑體比濃淡，先把比對用的字抓好 */
   await ftRef(out.map(p=>p.geo.src).join(""));
-  out.forEach(p=>mmWtOf(p.geo));await mmMatch(out);return out}
+  out.forEach(p=>mmWtOf(p.geo));mmWtAll(out);await mmMatch(out);return out}
+/* 同一個字型的欄位粗細一定一樣：每個欄位各自量到的取中間的，字少的、只有英文的才不會差一階（掃描檔的文字層是看不見的字，同一個字型不代表一樣粗，不算） */
+const mmFk=g=>[g.f.loadedName,g.tr,g.tr?(g.lw/g.fs).toFixed(3):""].join("|");   /* 同一個 PDF 字型、同樣的描邊＝同一種字 */
+function mmWtAll(plan){const by=new Map();for(const {geo:g} of plan)if(g.mw&&g.f&&!g.ocr){const k=mmFk(g);by.has(k)?by.get(k).push(g):by.set(k,[g])}
+  for(const v of by.values()){const m=median(v.map(g=>g.mw));v.forEach(g=>{g.mw=m;mmWtSet(g)})}}
 
 /* 一頁多格又有背面：雙面列印的範本，背面常常已經左右對調排好。拿每一格的字跟正面比，對得上就照範本的順序放人；看不出來就跟正面一樣（回傳 null） */
 function mmOrd(p0,pi){
@@ -2587,45 +2642,64 @@ function mmOrd(p0,pi){
   return f||v.size===n?Array.from({length:n},(_,j)=>f?f(j):v.get(j)):null}
 
 /* --- 字型挑選 --- */
-/* 目前選的字型：auto＝跟 PDF 一樣。剛上傳的字型（soft）如果認得出是某個欄位原本的字型，就每個欄位各用各的，不然全部換成上傳的那一套 */
-const mmFontKey=()=>MM.soft&&MM.font!=="auto"&&(MMC.res&&MMC.res.plan||[]).some(p=>{const g=mmGuess(p.geo);return g.fam&&ftFam(g.fam).up})?"auto":MM.font;
+/* 目前選的字型：auto＝跟 PDF 一樣。剛上傳的字型（MM.soft＝這次上傳的那幾套）如果認得出是某個欄位原本的字型，就每個欄位各用各的，不然全部換成上傳的那一套 */
+const mmFontKey=()=>MM.soft&&(MMC.res&&MMC.res.plan||[]).some(p=>MM.soft.includes(mmGuess(p.geo).fam))?"auto":MM.font;
 /* 從 PDF 的字型名稱認出是哪一套；認得出來就自動用同一套，不然用預設的 LINE Seed */
-function mmGuess(geo){
+function mmGuess(geo){if(geo.gs&&geo.gv===ftVer&&geo.gh===geo.hit)return geo.gs;geo.gv=ftVer;geo.gh=geo.hit;return geo.gs=mmGuessOf(geo)}
+function mmGuessOf(geo){
   if(geo.hit&&FACES.has(geo.hit.id))return {fam:FACES.get(geo.hit.id).fam,wt:geo.hit.wt,same:true};
-  const n=geo.ocr?"":psKey(geo.font);if(n){const h=ftByName(geo.font,n);if(h)return h;
-    const b=FAMS_.find(f=>f.rx&&f.rx.test(n)),l=!b&&FT_LIKE.find(([re])=>re.test(n));if(b||l)return {fam:b?b.key:l[1],wt:mmWtOf(geo),same:false,like:!b}}   /* like：只是像，不是同一套 */
-  return {fam:"",wt:mmWtOf(geo),same:false}}
-/* 原字多粗：名稱有寫就照名稱；沒寫就拿墨色濃度跟黑體的標準、粗體比（geo.we＝相當於黑體的多粗） */
+  const n=geo.ocr||ftOdd(geo.font)?"":psKey(geo.font),wt=mmWtOf(geo),h=n&&ftByName(geo.font,n);
+  if(h){   /* 可變字型不管多粗，名稱都寫成預設的那一個：量到的跟名稱差很多就信量到的；差一點的（odd）再拿字形比（Type3 沒有字形可以比，直接信量到的） */
+    const t=ftFam(h.fam)[geo.sw?"stk":"ink"],ws=ftWeights(h.fam);if(geo.mw&&geo.mk&&ws.length>1){const d=w=>Math.abs(t[ws.indexOf(w)]-geo.mw),b=ws.reduce((m,w)=>d(w)<d(m)?w:m,h.wt);h.odd=d(h.wt)>.7*Math.abs(t[ws.indexOf(b)]-t[ws.indexOf(h.wt)]);if(h.odd&&geo.sw||d(h.wt)>150)h.wt=b}
+    return h}
+  const b=n&&FAMS_.find(f=>f.rx&&f.rx.test(n)),l=b?"":n&&ftLike(n);
+  return b||l?{fam:b?b.key:l,wt,same:false,like:!b}:{fam:"",wt,same:false}}   /* like：只是像，不是同一套 */
+/* 原字多粗。geo.mw＝量到的，相當於黑體多粗（拿墨色濃度比；沒有字形可以比的拿筆畫寬度比，geo.sw）。
+   名稱有寫就照名稱；沒寫、或跟量到的差太多（可變字型的名稱不準）就用量到的，geo.we＝決定照量到的，挑粗細時跟每一套量好的表比 */
+const wt100=v=>Math.max(100,Math.min(900,Math.round(v/100)*100));
+function mmWtSet(geo){let w=geo.sw&&geo.mw?0:pdfWt(geo.f);const m=geo.mw;geo.we=0;if(m&&(!w||geo.mk&&(m-w>250||w<=400&&w-m>250))){geo.we=m;w=wt100(m)}
+  if(geo.tr===2&&w&&w<600)w=Math.max(w,400);return geo.wt=w||400}
+const RX_BAD=/[\x00-\x1f\ufffd\ue000-\uf8ff\u25a1\ud800-\udfff]/;   /* 不知道是什麼字 */
 function mmWtOf(geo){
-  if(geo.wt)return geo.wt;if(geo.sw){geo.we=ftHeavy([...new Set(geo.src)].join("")||FT_HV,c=>null,geo.sw/(geo.src?geo.em:geo.fs)*1000);if(geo.we)return geo.wt=Math.max(200,Math.min(900,Math.round(geo.we/100)*100))}
-  let w=pdfWt(geo.f);
-  if(!w&&geo.gl.length){let o=0,a=0,b=0;for(const g of geo.main.slice(0,12)){const k=pdfInk(g);if(!k||!g.u.trim())continue;const x=traceCss(`400 ${FT_EM}px "Noto Sans TC"`,g.u,"w4|"+g.u).area,y=traceCss(`700 ${FT_EM}px "Noto Sans TC"`,g.u,"w7|"+g.u).area;if(x&&y>x){o+=k[4];a+=x;b+=y}}
-    if(b>a){geo.we=Math.max(100,Math.min(1100,400+(o-a)/(b-a)*300));w=Math.max(200,Math.min(900,Math.round(geo.we/100)*100))}}
-  if(geo.tr===2&&w&&w<600)w=Math.max(w,400);
-  return geo.wt=w||400}
-/* 字型名稱是亂碼或查不到（Canva 等設計網站匯出的常這樣）：拿字形跟上傳的、預設的字型比，外框、字寬、墨色都一樣就是同一套 */
+  if(geo.wt)return geo.wt;geo.mw=0;geo.mk=true;if(geo.sw)geo.mw=ftStk([...new Set(geo.src)].filter(c=>!RX_BAD.test(c)).join("")||FT_HV,geo.sw/(geo.src?geo.em:geo.fs)*1000);
+  if(!geo.mw&&geo.gl.length){let o=0,a=0,b=0;const R=[];for(const g of geo.main.slice(0,12)){const k=pdfInk(g);if(!k||!g.u.trim()||RX_BAD.test(g.u))continue;const x=traceCss(`400 ${FT_EM}px "Noto Sans TC"`,g.u,"w4|"+g.u).area,y=traceCss(`700 ${FT_EM}px "Noto Sans TC"`,g.u,"w7|"+g.u).area;if(x&&y>x){o+=k[4];a+=x;b+=y;R.push(k[4]/x)}}
+    const r=median(R);geo.mk=R.every(v=>Math.abs(v-r)<r*.45);   /* 每個字量到的差很多＝檔案把字對錯了（對照表是亂的），量到的不準，不拿來推翻名稱 */
+    if(b>a)geo.mw=ftEq(o,a,b)}
+  return mmWtSet(geo)}
+/* 字型名稱是亂碼或查不到（Canva 等設計網站匯出的常這樣）、或名稱寫的粗細跟量到的不合：拿字形跟上傳的、預設的字型比，外框、字寬、墨色都一樣就是同一套 */
 async function mmMatch(plan){
-  for(const {geo} of plan){if(geo.hit&&FACES.has(geo.hit.id))continue;geo.hit=null;const w0=mmGuess(geo);if(geo.ocr||w0.fam&&!w0.like)continue;
-    const gl=[...new Map(geo.main.filter(g=>[...g.u].length===1&&pdfInk(g)).map(g=>[g.u,g])).values()].slice(0,8);if(!gl.length)continue;const w=geo.we||geo.wt||400;
-    const cand=[...FAMS_.filter(f=>f.up).reverse().flatMap(f=>{const v=f.faces.map(i=>FACES.get(i));return v.flatMap(x=>x.vf?ftWeights(f.key).map(z=>[x,z]):[[x,x.wt]]).sort((p,q)=>Math.abs(p[1]-w)-Math.abs(q[1]-w)).slice(0,v.some(x=>x.vf)?9:3)}),[ftFace("line",mmWtPick("line",geo)),mmWtPick("line",geo)]];
-    for(const [face,wt] of cand){try{await ftReady(face)}catch(_){continue}
-      let ok=0;for(const g of gl){const k=pdfInk(g),u=glyphOf(face,wt,g.u);if(!u.fb&&u.g.bb&&Math.abs(u.g.adv/1000-g.w)<.012&&[0,1,2,3].every(i=>Math.abs(u.g.bb[i]/1000-k[i])<.012)&&Math.abs(u.g.area/k[4]-1)<.05)ok++}
-      if(ok>=gl.length*.8){geo.hit={id:face.id,wt};break}}}}
+  for(const pl of plan){const {geo}=pl,old=geo.hit&&geo.hit.id;let hit=null;geo.hit=null;const g=mmGuess(geo);if(geo.ocr||g.same&&!g.odd)continue;
+    const gl=[...new Map(geo.main.filter(g=>[...g.u].length===1&&pdfInk(g)).map(g=>[g.u,g])).values()].slice(0,8),w=geo.mw||geo.wt||400;if(!gl.length)continue;
+    const near=(k,n)=>{const ws=ftWeights(k),t=ftFam(k).ink;return ws.map((z,i)=>[Math.abs(t[i]-w),z]).sort((p,q)=>p[0]-q[0]).slice(0,n).map(p=>[ftFace(k,p[1]),p[1]])},
+      fit=(u,k,g,e)=>u.bb&&Math.abs(u.adv/1000-g.w)<.012&&[0,1,2,3].every(i=>Math.abs(u.bb[i]/1000-k[i])<e),most=f=>{let no=0;return gl.every(g=>f(g,pdfInk(g))||++no<=gl.length*.2)};
+    /* 名稱是亂碼時，內建的也比：黑體先用量粗細時畫好的標準體粗略看過，像才去下載；明體只在有中文時比 */
+    const cand=g.odd?[[ftFace(g.fam,g.wt),g.wt],...near(g.fam,4)]:[...FAMS_.filter(f=>f.up).reverse().flatMap(f=>near(f.key,3)),...g.fam?[]:near("line",1),...!g.fam&&ftOdd(geo.font)?[...most((g,k)=>{const u=glyphs.get("w4|"+g.u);return u&&fit(u,k,g,.05)})?near("sans",1):[],...gl.some(g=>RX_CJK.test(g.u))?near("serif",1):[]]:[]];
+    for(const [face,wt] of cand){try{await ftReady(face)}catch(e){if(e.message==="font-gone")toast(mmErr(e));continue}
+      if(most((g,k)=>[face,...face.loc?[ftEn(face)]:[]].some(x=>{const u=glyphOf(x,wt,g.u);return !u.fb&&fit(u.g,k,g,.012)&&Math.abs(u.g.area/k[4]-1)<.05}))){hit={id:face.id,wt};break}}
+    geo.hit=hit;if((hit&&hit.id)!==old)pl.fit=null}
+  /* 同一種字的欄位要一致：有一欄比得出來就都算，差的常常只是地區寫法不同的那一兩個字（有中文的欄位才能替有中文的作證） */
+  const by=new Map(),zh=g=>RX_CJK.test(g.src);for(const {geo:g} of plan)if(g.hit&&g.f&&(zh(g)||!by.has(mmFk(g))))by.set(mmFk(g),g);
+  for(const pl of plan){const g=pl.geo,h=!g.hit&&g.f&&!g.ocr&&by.get(mmFk(g));if(h&&(zh(h)||!zh(g))){g.hit=h.hit;pl.fit=null}}}
+/* 用哪一組字形（見 ftCtx）：同一套字型時，拿頁面上原本的字跟兩組比，數字先比 */
+function mmLoc(pl,face,wt){
+  if(!face.loc)return false;let n=0;const f=pl.geo.f,G=[...new Map(pl.pg.G.filter(g=>[...g.u].length===1&&!g.ws&&(g.f===f||pdfFn(g.f)===pdfFn(f))).map(g=>[g.u,g])).values()];
+  for(const g of G.sort((a,b)=>/[0-9]/.test(b.u)-/[0-9]/.test(a.u)).slice(0,24)){const k=pdfInk(g);if(!k)continue;const d=x=>{const u=glyphOf(x,wt,g.u).g;return u.bb?[0,1,2,3].reduce((s,i)=>s+Math.abs(u.bb[i]/1000-k[i]),Math.abs(u.adv/1000-g.w)+Math.abs(u.area-k[4])):1},a=d(face),b=d(ftEn(face));if(Math.abs(a-b)>.012)n+=a<b?-1:1}
+  return n>0}
 /* 沒有特別指定時用哪一套：最近上傳的，沒有上傳過就用 LINE Seed */
-const mmDef=()=>{const u=FAMS_.filter(f=>f.up);return u.length?u[u.length-1].key:"line"};
+const mmDef=()=>{const u=ftLast();return u.length?ftBest(u):"line"};
 /* 家族裡最像原字粗細的那一個 */
 function mmWtPick(fam,geo,g){const ws=ftWeights(fam),k=geo.we&&ftFam(fam)[geo.sw?"stk":"ink"],want=k?geo.we:g?g.wt:mmWtOf(geo),far=(w,i)=>Math.abs((k?k[i]:w)-want);return ws.reduce((m,w,i)=>far(w,i)<m[0]||far(w,i)===m[0]?[far(w,i),w]:m,[1e9,ws[0]])[1]}
 /* 這個欄位最後用哪個字型檔、多粗 */
 function mmFace(f,geo){
   const g=mmGuess(geo),k=mmFontKey(),fam=f.font||(k==="auto"?g.fam||mmDef():k),ws=ftWeights(fam),wt=f.wt?ws.reduce((m,w)=>Math.abs(w-f.wt)<=Math.abs(m-f.wt)?w:m,ws[0]):g.same&&g.fam===fam?g.wt:mmWtPick(fam,geo,g);
-  return {face:ftFace(fam,wt),wt,fam,guess:g}}
+  const x=ftFace(fam,wt);return {face:geo.en&&g.same&&g.fam===fam?ftEn(x):x,wt,fam,guess:g}}
 
 /* --- 排一筆 --- */
 const SAMPLE_CJK=["國","永","東","書"],SAMPLE_CAP=["H","0"];
 const unionY=(us)=>{let a=1e9,b=-1e9;for(const u of us)if(u.g.bb){a=Math.min(a,u.g.bb[1]);b=Math.max(b,u.g.bb[3])}return b>a?[a,b]:null};
 /* 換成這個字型時的比例與基準線：同一套字型就原樣；不同字型就讓「原本那幾個字」看起來一樣高、一樣中間 */
 function mmFit(pl,face,wt){
-  const key=face.css+"|"+wt,{geo,room}=pl;pl.fit||={};if(pl.fit[key])return pl.fit[key];
+  const key=face.css+"|"+wt+!!face.en,{geo,room}=pl;pl.fit||={};if(pl.fit[key])return pl.fit[key];
   const gs=mmGuess(geo),same=gs.same&&gs.fam===face.fam&&gs.wt===wt,us=units(geo.src).map(c=>glyphOf(face,wt,c)),I=geo.ink;let q=1;
   if(geo.gl.length&&!same){const rt=[];if(!geo.ocr)geo.main.forEach(g=>{const b=pdfInk(g);if(!b||[...g.u].length!==1||b[3]-b[1]<.3)return;const u=glyphOf(face,wt,g.u);if(u.fb||!u.g.bb)return;rt.push((b[3]-b[1])*g.fs/geo.fs/((u.g.bb[3]-u.g.bb[1])/1000))});
     if(rt.length)q=Math.max(.8,Math.min(1.25,median(rt)));
@@ -2641,7 +2715,8 @@ function mmFit(pl,face,wt){
   if(geo.V){tc=geo.base??oc;if(room.cy!==null&&Math.abs(room.cy-tc)<=geo.fs*.12&&!inl)tc=room.cy;t0=tc}
   else if(snapY){tc=room.cy;t0=tc-nc*geo.hh*q}
   else if(geo.base===null||geo.multi){tc=oc;t0=tc-nc*geo.hh*q}
-  else{const y=unionY(us.filter(u=>!u.fb));t0=geo.base+(same||!y||!RX_CJK.test(geo.src)?0:oc-geo.base-(y[0]+y[1])/2000*geo.hh*q);if(!same&&Math.abs(t0-geo.base)>geo.fs*.12)t0=geo.base;tc=t0+nc*geo.hh*q}
+  else{const y=unionY(us.filter(u=>!u.fb));let d=same||!y?0:oc-geo.base-(y[0]+y[1])/2000*geo.hh*q;if(!RX_CJK.test(geo.src)&&Math.abs(d)<geo.fs*.06)d=0;   /* 英文、數字照基準線；字型本身畫得特別高或低才移 */
+    t0=geo.base+Math.max(-geo.fs*.3,Math.min(geo.fs*.3,d));tc=t0+nc*geo.hh*q}
   /* 原檔的英文有沒有做字偶調整：同一套字型才看得出來，量頁面上的英文字距投票；看不出來就照一般設計軟體的習慣（有做） */
   let yes=0,no=0;if(same)for(const L of pl.pg.lines){const v=[];for(let i=1;i<L.length;i++){const a=L[i-1],b=L[i];if(a.V||a.ws||b.ws||a.f!==b.f||!a.f||a.f.name!==geo.f.name||Math.abs(a.fs-b.fs)>.01)continue;v.push([kernOf(glyphOf(face,wt,a.u),glyphOf(face,wt,b.u))/1000,b.gap*b.fs/Math.hypot(...b.X)-a.sp])}
     /* 用 TJ 加寬的字距另外看：不該有字偶調整的那幾對空多少，就是多加的 */
@@ -2755,7 +2830,8 @@ function mmJobs(plan,k,pi){const out=[];
   return out}
 /* 會用到的字型先備好 */
 async function mmFonts(plan,vals){const m=new Map();for(const pl of plan){const {face,wt}=mmFace(pl.f,pl.geo);const k=face.css+wt,t=m.get(k)||{face,wt,t:SAMPLE_CJK.join("")+"H0"+pl.geo.src};t.t+=vals(pl);m.set(k,t)}
-  for(const x of m.values())await ftWarm(x.face,x.wt,x.t)}
+  for(const x of m.values())await ftWarm(x.face,x.wt,x.t);
+  for(const pl of plan)if(pl.geo.en===undefined){const {face,wt,fam,guess:g}=mmFace(pl.f,pl.geo);if(g.same&&g.fam===fam)pl.geo.en=mmLoc(pl,face,wt)}}
 const mmTexts=pl=>MM.rows.map((_,r)=>mmVal(r,pl.i)).join("")+Object.values(MM.adj).map(a=>a.tx||"").join("");
 
 /* 畫在畫布上：跟輸出用同一份外框 */
@@ -3124,10 +3200,13 @@ let soonT;function mmSoon(){clearTimeout(soonT);soonT=setTimeout(async()=>{if(!M
 
 /* --- 預覽與單獨調整 --- */
 let mmJ=[];
+/* 出錯時怎麼說。存在這台裝置的字型檔不見了：換回跟 PDF 一樣，其他照常 */
+function mmErr(e,s){if(e.message==="font-gone"){const no=k=>k&&k!=="auto"&&!FAMS_.some(f=>f.key===k);if(no(MM.font))MM.font="auto";MM.fields.forEach(f=>{if(no(f.font)){f.font="";f.wt=0}});mmFontUI();mmFieldsUI()}
+  return e.say||(e.message==="lib"?`需要網路才能${s}`:e.message==="font-net"?"需要網路才能下載字型，也可以改用上傳的字型檔":s+"失敗")}
 async function mmPreview(tok){
   let plan;const slow=setTimeout(()=>{if(tok===mmViewT)$(".mm-stage")?.classList.add("wait")},250);
   try{plan=await mmPlan();await mmFonts(plan,pl=>pl.cells.map((_,j)=>{const a=mmAdj(pl,MM.rec,j);return a.tx??mmVal(mmWho(pl,MM.rec,j),pl.i)}).join(""))}
-  catch(e){clearTimeout(slow);if(tok!==mmViewT)return;console.error(e);toast(e.message==="font-net"?"需要網路才能下載字型，也可以改用上傳的字型檔":e.message==="lib"?"需要網路才能預覽":"預覽失敗");$(".mm-stage")?.classList.remove("wait");return}
+  catch(e){clearTimeout(slow);if(tok!==mmViewT)return;console.error(e);toast(mmErr(e,"預覽"));$(".mm-stage")?.classList.remove("wait");if(e.message==="font-gone")mmView();return}
   if(tok!==mmViewT){clearTimeout(slow);return}
   mmJ=mmJobs(plan,MM.rec,MM.page);await mmPaint(tok,true,mmJ);clearTimeout(slow);if(tok!==mmViewT)return;$(".mm-stage").classList.remove("wait");
   mmHotOv();mmEdUI();mmCheck(plan)}
@@ -3281,23 +3360,28 @@ $("#mmFields").addEventListener("click",async e=>{
 function mmFontUI(){
   const pl=MMC.res&&MMC.res.plan||[],now=mmFontKey(),up=FAMS_.filter(f=>f.up);
   /* PDF 原本用的字型，找得到同一套就直接用 */
-  const gs=pl.map(p=>[mmGuess(p.geo),p.geo.font||""]),uq=v=>[...new Set(v.filter(Boolean))],lab=v=>uq(v.map(([g])=>ftFam(g.fam||mmDef()).label)).join("、"),got=gs.filter(([g])=>g.fam&&!g.like),miss=gs.filter(([g])=>!g.fam||g.like),nm=uq(miss.map(x=>x[1])).slice(0,3).join("、");
+  const gs=pl.map(p=>[mmGuess(p.geo),p.geo.font||""]),uq=v=>[...new Set(v.filter(Boolean))],lab=v=>uq(v.map(([g])=>ftFam(g.fam||mmDef()).label)).join("、"),got=gs.filter(([g])=>g.fam&&!g.like),miss=gs.filter(([g])=>!g.fam||g.like),nm=uq(miss.map(x=>x[1]).filter(n=>!ftOdd(n))).slice(0,3).join("、");
   const note=now!=="auto"||!pl.length?"":[got.length?`認出原本的字型是${lab(got)}，已經用同一套。`:"",!miss.length?"":nm?`${got.length?"另外":"原本的字型"}是 ${nm}，這裡沒有這一套，先用${miss.every(([g])=>g.like)?"最像的":""}${lab(miss)}；上傳字型檔就會自動換成同一套。`:`${got.length?"其他":""}看不出原本是什麼字型，先用${lab(miss)}。`].join("");
   $("#mmFonts").innerHTML=`<div class="chips"><label class="chip"><input type="radio" name="mmfont" value="auto" ${now==="auto"?"checked":""}><span>跟 PDF 一樣</span></label>${FAMS_.map(f=>`<label class="chip"><input type="radio" name="mmfont" value="${esc(f.key)}" ${f.key===now?"checked":""}><span>${esc(f.label)}</span></label>`).join("")}</div>
     ${note?`<p class="sub">${esc(note)}</p>`:""}
     <button id="mmFontUp" data-sfx="open">上傳字型檔</button>
     ${up.length?`<div class="mm-fups">${up.map(f=>`<div class="mm-fup"><b>${esc(f.label)}</b><span class="sub">${f.faces.length>1?f.faces.length+" 種粗細":ftWtLabel(FACES.get(f.faces[0]).wt)}</span><button class="icon danger" data-fdel="${esc(f.key)}" data-sfx="">移除</button></div>`).join("")}</div>`:""}
     <p class="sub">上傳一次就好，每個欄位、每一份都會套用。檔案只存在這台裝置的瀏覽器，不會傳出去，別人也看不到。</p>`}
-function mmFontSet(k,soft){MM.font=k;MM.soft=!!soft;MM.fields.forEach(f=>{f.font="";f.wt=0});mmFontUI();mmFieldsUI();if(MM.mode==="preview")mmView()}
+function mmFontSet(k){MM.font=k;MM.soft=null;MM.fields.forEach(f=>{f.font="";f.wt=0});mmFontUI();mmFieldsUI();if(MM.mode==="preview")mmView()}
 $("#mmFonts").addEventListener("change",e=>{if(e.target.name==="mmfont")mmFontSet(e.target.value)});
 $("#mmFonts").addEventListener("click",async e=>{
   if(e.target.closest("#mmFontUp")){const fs=await pickFile(".ttf,.otf,.ttc,.otc,.woff,.woff2,.zip,font/ttf,font/otf,font/collection,font/woff,font/woff2,application/zip,application/x-font-ttf,application/x-font-otf,application/octet-stream",true);mmFontFiles(fs);return}
   const d=e.target.closest("[data-fdel]");if(!d)return;const f=FAMS_.find(x=>x.key===d.dataset.fdel);if(!f||!await confirmDlg(`移除「${f.label}」？要再用就得重新上傳`,{ok:"移除",danger:true}))return;
-  for(const id of [...f.faces])await ftDrop(id);if(MM.font===f.key)MM.font="auto";MM.fields.forEach(x=>{if(x.font===f.key){x.font="";x.wt=0}});const pl=MMC.res&&MMC.res.plan;if(pl){pl.forEach(p=>p.fit=null);await mmMatch(pl)}Sfx.play("no");mmFontUI();mmFieldsUI();if(MM.mode==="preview")mmView()});
+  for(const id of [...f.faces])await ftDrop(id);if(MM.font===f.key)MM.font="auto";if(MM.soft)MM.soft=MM.soft.filter(k=>k!==f.key);MM.fields.forEach(x=>{if(x.font===f.key){x.font="";x.wt=0}});const pl=MMC.res&&MMC.res.plan;if(pl){pl.forEach(p=>p.fit=null);await mmMatch(pl)}Sfx.play("no");mmFontUI();mmFieldsUI();if(MM.mode==="preview")mmView()});
 async function mmFontFiles(fs){if(!fs.length)return;
-  const r=await busyRun(()=>ftUpload(fs),"讀取字型…");Sfx.result(!!r.n);
-  if(!r.n){toast("這個檔案不是可以用的字型檔，請給 .ttf、.otf 或 .ttc");return}
-  if(MMC.res&&MMC.res.plan)await mmMatch(MMC.res.plan);mmFontSet(r.fams[0],true);toast(!r.saved?`已套用「${ftFam(r.fams[0]).label}」，但這台裝置存不下，下次要再上傳一次`:r.bad.length?`已套用「${ftFam(r.fams[0]).label}」，有 ${r.bad.length} 個檔案讀不了`:`已套用「${ftFam(r.fams[0]).label}」，全部欄位都換好了`)}
+  const r=await busyRun(async()=>{const r=await ftUpload(fs);if(r.n&&MMC.res&&MMC.res.plan)await mmMatch(MMC.res.plan);return r},"讀取字型…");Sfx.result(!!r.n);
+  if(!r.n){toast({lock:"這個壓縮檔有密碼，請先解開，再選裡面的字型檔",open:"這個壓縮檔打不開，請先解壓縮，再選裡面的字型檔",none:"這個壓縮檔裡沒有字型檔",read:"讀不到這個檔案，請先存到這台裝置再選"}[r.why]||"這個檔案不是可以用的字型檔，請給 .ttf、.otf 或 .ttc");return}
+  MM.font=ftBest(r.fams);MM.soft=r.fams;mmFontUI();mmFieldsUI();if(MM.mode==="preview")mmView();
+  /* 說清楚哪些欄位換了：另外選過字型的欄位、認得出原本是別套的欄位不會動 */
+  const f=ftFam(MM.font),zh=f.faces.some(i=>FACES.get(i).zh),pl=MMC.res&&MMC.res.plan||[],on=new Set(),all=new Set();for(const p of pl){all.add(p.i+1);if(r.fams.includes(mmFace(p.f,p.geo).fam))on.add(p.i+1)}
+  const rest=[...all].filter(i=>!on.has(i));
+  toast([!zh?`已套用「${f.label}」，這套沒有中文字，中文會用黑體代替`:!rest.length?`已套用「${f.label}」${all.size?"，全部欄位都換好了":""}`:!on.size?`「${f.label}」收好了，欄位都照你另外選的字型`:`第 ${[...on].join("、")} 欄換成上傳的字型了，其他欄位照${rest.every(i=>MM.fields[i-1].font)?"你另外選":"原本"}的字型`,
+    r.bad.length?`有 ${r.bad.length} 個檔案讀不了`:"",r.saved?"":"但這台裝置存不下，下次要再上傳一次"].filter(Boolean).join("，"))}
 ftBoot.then(()=>{if(FAMS_.some(f=>f.up)){mmFontUI();mmFieldsUI();if(MM.mode==="preview")mmView()}});
 
 /* --- 名單 --- */
@@ -3332,7 +3416,7 @@ $("#mmGo").addEventListener("click",async()=>{if(listT)mmList();if($("#mmGo").di
   try{const blob=await busyRun(async()=>{const label=Busy.el&&Busy.el.querySelector(".busy-t"),rows=MM.rows.length;
     return new Blob([await mmExport((k,K)=>{if(label)label.textContent=`產生中 ${Math.min(rows,k*mmPer())} / ${rows}`})],{type:"application/pdf"})},"產生中…");
   Sfx.play("fete");await deliverFile(blob,`merge-${stamp()}.pdf`)}
-  catch(e){console.error(e);Sfx.result(false);toast(e.message==="lib"?"需要網路才能產生 PDF":e.message==="font-net"?"需要網路才能下載字型，也可以改用上傳的字型檔":"產生失敗")}});
+  catch(e){console.error(e);Sfx.result(false);toast(mmErr(e,"產生"))}});
 let mmRz;const mmResize=()=>{clearTimeout(mmRz);mmRz=setTimeout(()=>{if(curTab==="mm"&&MM.bytes)mmView().then(()=>mmEdPos())},120)};
 addEventListener("resize",mmResize);$("#page").addEventListener("scroll",()=>{if(innerWidth>=900)mmEdPos()},{passive:true});
 mmAll();
