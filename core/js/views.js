@@ -445,9 +445,9 @@ function doneCardHTML(id,full){
 /* ---------- 週（每週報告那一欄，week.js） ----------
    一週＝週一到週日，用那一週的週一代表。分週只看完成日（doneAt，日期字串）：同一張卡分段完成、結案在不同週，各自出現在完成那一週。資料不變，只在前端分組。 */
 const wkStart=d=>addDays(d,-((pd(d).getDay()+6)%7));
-/* 週的名字：從開學日那一週算起「第 N 週」（開學日用秘書處統一設定的 termCfg().termStart，沒設就用 dept/config.js 的 term.start）；開學前或沒有開學日就寫那週週一的日期；日期範圍是 wkRange */
+/* 週的名字：從開學日那一週算起「第 N 週」（開學日用秘書處統一設定的 termCfg().termStart，沒設就用 dept/config.js 的 term.start；新資料庫照那一週所在的學期算，term.js 的 week）；開學前或沒有開學日就寫那週週一的日期；日期範圍是 wkRange */
 const wkRange=s=>`${fmt(s).slice(5)} – ${fmt(addDays(s,6)).slice(5)}`;
-function wkNo(s){const t=termCfg().termStart||CFG.term.start;if(!t)return 0;const n=Math.round((pd(s)-pd(wkStart(t)))/6048e5)+1;return n>=1&&n<=40?n:0}
+function wkNo(s){if(fsMode())return Term.week(s);const t=termCfg().termStart||CFG.term.start;if(!t)return 0;const n=Math.round((pd(s)-pd(wkStart(t)))/6048e5)+1;return n>=1&&n<=40?n:0}
 const wkLabel=s=>wkNo(s)?`第 ${wkNo(s)} 週`:`${fmt(s).slice(5)} 當週`;
 /* 有哪幾週可以看：[[週一, 那一週完成的], …]，新的在前。從開學那一週（第 1 週，開學日沒設或還沒到就不補）一路到這一週都有（沒有完成的也在）；加上有完成、有每週報告的週（開學前的也留著）；
    週五起再加下一週（repWeek：這一週做的事是下一週開會用的）。全在前端用既有資料算，不多讀 */

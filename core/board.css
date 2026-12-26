@@ -75,11 +75,12 @@ body.log-open{overflow:hidden}
 /* 被指到放大、按下縮回。自己有指到／按壓樣子的按鈕在這裡用 :not(:where()) 排除（權重不變，不用在各元件再蓋回去）：
    今日／明日卡片（notify.js 的 ndPress 做按壓、指到只換底色）、海報月曆的日期（指到＝淡圓、按下 .pc-d:active）、月份選單的月份（指到只換底色）、
    每週報告的一行與卡片裡的那一條（.wr-l、.lc-wkb：整列寬的文字，指到只換底色）、
-   會議資料左欄的部門列與標籤小框的選項（.ag-dp：整列寬的清單，指到只換底色；放大會超出會捲動的欄、被邊緣切出直線） */
+   會議資料左欄的部門列與標籤小框的選項（.ag-dp：整列寬的清單，指到只換底色；放大會超出會捲動的欄、被邊緣切出直線）、
+   學期資料的一項（.trm-b：指到只換底色） */
 @media (hover:hover){
-  button:not(:where(.nd-card,.pc-d,.wr-l,.lc-wkb,.cal-pop button,.ag-dp)):hover{transform:scale(1.05)}
+  button:not(:where(.nd-card,.pc-d,.wr-l,.lc-wkb,.cal-pop button,.ag-dp,.trm-b)):hover{transform:scale(1.05)}
 }
-button:not(:where(.nd-card,.wr-l,.lc-wkb)):active{transform:scale(.96)}
+button:not(:where(.nd-card,.wr-l,.lc-wkb,.trm-b)):active{transform:scale(.96)}
 button.ghost{border-color:var(--muted)}
 @media (max-width:640px){
   h1{font-size:24px;letter-spacing:.04em}
@@ -223,7 +224,7 @@ body.set-open .dhead{position:relative;z-index:40}
 .dsearch{display:flex;align-items:center;gap:10px;height:50px;margin:0 0 18px;padding:0 8px 0 18px;border-radius:999px;background:var(--blk);box-shadow:var(--blk-sh);color:var(--muted);cursor:text;-webkit-user-select:none;user-select:none;outline:1.5px solid transparent;outline-offset:-1.5px;transition:outline-color var(--mo-base) var(--mo-out),color var(--mo-base) var(--mo-out),transform var(--mo-base) var(--mo-spring)}
 .dsearch[hidden]{display:none}
 /* 聚焦過渡（手機、桌面一樣）：外框從透明漸現成 ink、整條略放大 1.015（回彈）、放大鏡轉 90° 並變 ink 色、提示字淡開；失焦反向。時間、曲線用 --mo-*；減少動態由檔案開頭的全域規則關掉 */
-.dsearch:focus-within{outline-color:var(--ink);color:var(--ink);transform:scale(1.015)}
+.dsearch:focus-within{outline-color:var(--ink);color:var(--ink);transform:scale(var(--ds-k,1.015))}   /* --ds-k：放在會左右捲的面板裡、寬度貼齊兩邊的（學期資料 .trm-q）設 1，放大才不會多出橫向捲軸 */
 .ds-ico{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;transition:transform var(--mo-base) var(--mo-spring)}
 .dsearch:focus-within .ds-ico{transform:rotate(90deg) scale(1.08)}
 .dsearch input{flex:1;min-width:0;height:100%;padding:0;border:0;border-radius:0;background:transparent;color:var(--ink);font-size:15px;outline:none;-webkit-appearance:none;appearance:none}
@@ -248,7 +249,7 @@ body.searching .layout{display:none}
 .dr-item.on{outline:2px solid var(--ink);outline-offset:-2px}   /* 上下鍵選到的那一筆 */
 .dr-item.done.on{opacity:1}
 @media (hover:hover){.dr-item:hover{transform:scale(1.025)}}
-.dr-item mark{background:var(--acc);color:var(--acc-ink);border-radius:3px;padding:0 1px}
+:is(.dr-item,.trm-t) mark{background:var(--acc);color:var(--acc-ink);border-radius:3px;padding:0 1px}
 .dr-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--st-ok)}
 .dr-dot[data-st="go"]{background:var(--st-go)}
 .dr-dot[data-st="stall"]{background:var(--st-stall)}
@@ -1175,6 +1176,7 @@ button.wr-l:focus-visible{outline-offset:-2px}
 .wr-none{margin:0;padding:4px 10px;color:var(--muted);font-size:14px}
 /* 報告下面：那一週其他完成的、勾選項目（膠囊同即時回報，放在色塊裡所以換成內層的底、矮一點） */
 .wr-more{margin:26px 10px 0}
+.wr-b>.ghost{margin:16px 10px 0}   /* 最舊那一週下面的「看 115 上學期」（termdata.js 的 termLinkHTML） */
 .wr .cps{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
 .wr .cp{height:46px;min-height:46px;padding-inline:16px;box-shadow:none;font-size:14px}
 .wr .cp:not(.sel){background:var(--blk2)}
@@ -1226,7 +1228,7 @@ body.fab-room .wk-bar{right:calc(var(--bm) + 71px)}
 .lc-wk+.lc-tools{border-top-color:transparent}
 .lc-wk.on+.lc-tools{border-top-color:var(--hair)}
 @media print{
-  .wk-bar,.ws,.lc-wk,.wr-ar,.wr-sel svg,[data-wrcopy],.wr-tools{display:none}   /* 第幾週照印，換週的箭頭不印 */
+  .wk-bar,.ws,.lc-wk,.wr-ar,.wr-sel svg,[data-wrcopy],.wr-tools,.wr-b>.ghost{display:none}   /* 第幾週照印，換週的箭頭不印 */
   .wk-pane{position:static;display:block;height:auto;margin-top:16px;padding:16px 20px;box-shadow:none}
   .wr-b{overflow:visible;-webkit-mask-image:none;mask-image:none}
   .wr-l{break-inside:avoid}
@@ -2646,6 +2648,42 @@ input.lbl-add{width:9em;font-size:13.5px;text-align:center}   /* 新增中：虛
 @media (max-width:640px){
   .lg-item{grid-template-columns:1fr;gap:6px;padding:12px 14px}
 }
+
+/* ===== 學期資料（設定的一頁，termdata.js）=====
+   過去的學期一週一塊，只能檢視；開學前在同一頁勾要保留的。外框、概況卡、膠囊、搜尋欄、核取、學期切換沿用 .set-hub、.acct-me、.acct-chip、.dsearch、.fld-check、.te-chip；
+   這裡是那一頁自己的排版：由新的一週往下排，一週裡一項一塊色塊、電腦版一排兩三塊，不足一排的放寬填滿右側面板，手機一欄；點開在原地往下展開（高度 0fr→1fr）。
+   搜尋列黏在最上面、只有下面的清單在捲（跟部門頁的 .dsrow 同一種：底色蓋住滑過去的內容、下緣一段淡出）；-14px＝蓋到捲動容器的上內距（.set-pane 14px、.set-sub-body 10px）；
+   左右蓋到捲動容器的邊（--q-x：內距 2px＋柔光的陰影內距 --set-sx），色塊的陰影不會從兩側露出來 */
+.trm{max-width:none;grid-template-columns:minmax(0,1fr)}
+.trm-q{--ds-k:1;--q-x:calc(2px + var(--set-sx));position:sticky;top:-14px;z-index:2;margin:-10px calc(-1*var(--q-x)) 0;padding:10px var(--q-x) 0;background:var(--bg)}
+.trm-q::after{content:"";position:absolute;left:0;right:0;top:100%;z-index:-1;height:12px;background:linear-gradient(var(--bg) 20%,color-mix(in srgb,var(--bg) 0%,transparent));pointer-events:none}
+.trm-q .dsearch{margin:0}
+.trm-top{display:contents}   /* 上面一塊只是為了跟下面的清單分開更新（termdata.js 的 tdPaint），不佔一層：搜尋列才會黏在整頁最上面 */
+.trm-ws{display:grid;gap:26px;margin-top:10px}
+.trm-ws:empty{display:none}
+.trm-wk{display:grid;gap:10px;min-width:0}
+.trm-wk h3{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin:0;padding:0 4px;font-size:17px;font-weight:700;letter-spacing:.06em}
+.trm-wk h3 .num{font-size:13px;font-weight:400;letter-spacing:.04em;color:var(--muted)}
+.trm-l{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-start}
+.trm-i{flex:1 1 min(100%,340px);display:flex;flex-wrap:wrap;min-width:0;border-radius:var(--r-md);background:var(--blk);box-shadow:var(--blk-sh);transition:background-color .2s}
+.trm-ck{flex:none;justify-content:center;width:50px;padding-left:4px}   /* 核取的可按範圍：整列高、50px 寬 */
+.trm-b{flex:1;display:flex;align-items:center;justify-content:flex-start;gap:12px;min-width:0;min-height:52px;padding:10px 18px;border:0;border-radius:inherit;text-align:left;white-space:normal}
+.trm-ck+.trm-b{padding-left:0}
+.trm-b .acct-chip{flex:none}
+.trm-b .sr-chev{transition:transform var(--mo-base) var(--mo-out)}
+.trm-i.on .sr-chev{transform:rotate(90deg)}
+.trm-t{flex:1;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.trm-t b{font-size:15px;font-weight:500;letter-spacing:.04em;line-height:1.5}
+.trm-t small{font-size:12.5px;color:var(--muted)}
+.trm-d{flex:0 0 100%;min-width:0;display:grid;grid-template-rows:0fr;grid-template-columns:minmax(0,1fr);transition:grid-template-rows var(--mo-base) var(--mo-out)}
+.trm-i.on .trm-d{grid-template-rows:1fr}
+.trm-d>div{min-height:0;overflow:hidden}
+.trm-in{display:grid;gap:10px;padding:2px 18px 16px;font-size:14.5px;line-height:1.75;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.trm-in>*{margin:0}
+.trm-w{white-space:pre-wrap}
+.trm-mk{display:grid;gap:4px;padding:0;list-style:none}
+.trm-ops{display:flex;flex-wrap:wrap;gap:8px}
+@media (hover:hover){.trm-i:not(.on):has(>.trm-b:hover){background:color-mix(in srgb,var(--ink) 6%,var(--blk))}}
 
 /* ===== 工作報告 ===== */
 .rpt-ov,.ag-ov{position:fixed;inset:0;z-index:90;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:10px;padding:calc(14px + var(--sa-top)) max(clamp(14px,3vw,40px),var(--sa-right)) 0 max(clamp(14px,3vw,40px),var(--sa-left))}

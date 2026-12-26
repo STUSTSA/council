@@ -7,7 +7,7 @@
 const PANEL_EN={"工作報告":"REPORT","生成每週報告":"WEEKLY REPORT","匯出工作報告":"REPORT","編輯紀錄":"HISTORY",
   "身分與專員":"MEMBERS","人員":"MEMBERS","標籤":"TAGS","學年與開學日":"TERM","學年":"ACADEMIC YEAR","開學日":"TERM START","備份":"BACKUP",
   "這台裝置":"DEVICE","外觀":"APPEARANCE","網站管理":"SITE ADMIN","雲端同步設定（GitHub）":"CLOUD SYNC",
-  "帳號":"ACCOUNT","部門成員":"DEPT MEMBERS","系統管理":"SYSTEM ADMIN","名稱":"NAME","申請編輯權限":"REQUEST ACCESS","匯入":"IMPORT","QR 邀請":"QR INVITE","申請":"REQUESTS",
+  "學期資料":"TERM RECORDS","帳號":"ACCOUNT","部門成員":"DEPT MEMBERS","系統管理":"SYSTEM ADMIN","名稱":"NAME","申請編輯權限":"REQUEST ACCESS","匯入":"IMPORT","QR 邀請":"QR INVITE","申請":"REQUESTS",
   "使用說明":"GUIDE","紀錄":"AUDIT LOG","權限歷史":"ROLE HISTORY"};
 const panelEn=t=>PANEL_EN[t]||PANEL_EN[String(t).split("・")[0]]||"";
 /* 面板與對話視窗的標題：<b class="sec-h" data-en="英文">中文</b>（標題文字一律在這裡跳脫）；fb＝表上沒有時用的英文小標（跳出的對話視窗用，見 ask） */
@@ -56,14 +56,14 @@ function dlgPaneCancel(){
    note＝標題下面的使用提示（一般文字，可以多行）；
    欄位的 hint(值)＝標題右邊跟著值變的短字（見 fieldHTML）；
    validate(值)＝按「確定」時先檢查，回傳錯誤文字就在視窗裡用紅字顯示、視窗不關（可以是 async）；回傳空值才關掉並回傳結果 */
-function ask(title,fields,{danger,wide,alt,note,validate}={}){
+function ask(title,fields,{danger,wide,alt,note,validate,ok:okT="確定",cancel:noT="取消"}={}){   /* ok、cancel＝那兩顆鈕的字（只有訊息、直接帶去某一頁的視窗用，例如 termdata.js 的開學提示） */
   return new Promise(res=>{
     const d=$("#dlg"),f=$("#dlgForm"),modal=!fields.length||fields.every(x=>x.type==="password"||x.type==="check");
     d.classList.toggle("wide",!!wide);
     f.innerHTML=panelHead(title,dlgHost(modal)||fields.length?"":danger?"CONFIRM":"NOTICE")   /* 標題＝區塊標題（英文小標＋標題）；跳出、沒有欄位的：確認刪除＝CONFIRM、只有訊息＝NOTICE */+(note?`<p class="dlg-note">${esc(note).replace(/\n/g,"<br>")}</p>`:"")+`<p class="dlg-err" role="alert" hidden></p>`+fields.map(fieldHTML).join("")
       +(!fields.length&&danger
         ?`<div class="dlg-actions"><button type="button" data-act="delete" class="danger-solid">${esc(danger)}</button><button type="button" data-act="cancel">取消</button></div>`
-        :`<div class="dlg-actions"><button type="button" data-act="ok" class="primary">確定</button><button type="button" data-act="cancel">取消</button>${danger?`<button type="button" data-act="delete" class="danger-btn">${esc(danger)}</button>`:""}${alt?`<button type="button" data-act="alt" class="ghost alt-btn">${esc(alt)}</button>`:""}</div>`);
+        :`<div class="dlg-actions"><button type="button" data-act="ok" class="primary">${esc(okT)}</button><button type="button" data-act="cancel">${esc(noT)}</button>${danger?`<button type="button" data-act="delete" class="danger-btn">${esc(danger)}</button>`:""}${alt?`<button type="button" data-act="alt" class="ghost alt-btn">${esc(alt)}</button>`:""}</div>`);
     /* 數字上下按鈕：按一下加減 1，數字往按的方向滾一下 */
     f.querySelectorAll(".stepper").forEach(st=>st.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{
       const inp=st.querySelector("input"),n=st.querySelector(".stepper-n"),d=+b.dataset.step,v=Math.min(+st.dataset.max,Math.max(+st.dataset.min,(+inp.value||0)+d));

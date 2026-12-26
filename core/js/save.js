@@ -55,7 +55,8 @@ async function fsSave(){
 }
 /* 匯出備份：JSON（只有資料，用「匯入備份」還原） */
 async function exportBackup(){
-  const s=JSON.parse(JSON.stringify(state));s.locked=false;if(!s.savedAt)s.savedAt=nowStr();
+  let all;try{all=await storeAll()}catch(e){fsReadErr("匯出備份",e);toast("讀取失敗，沒有匯出");return}   /* 備份要有全部的學期：現行畫面只有這學期的，另外讀一次 */
+  const s=JSON.parse(JSON.stringify(all||state));s.locked=false;if(!s.savedAt)s.savedAt=nowStr();
   s.schemaVersion=13;   /* 03：v14 只多了即時回報的 blocks（desc 照樣有、核取攤成文字），標 13 讓舊網站（main）的匯入備份照常讀；新網站讀到 13 會再對齊 blocks（state.js 的 v13 → v14） */
   if(fsMode()){delete s.minutes;delete s.agendas}   /* 02D：新資料庫的部門沒有讀會議紀錄（只在 GitHub 模式）：不放進備份，寫回 GitHub 時才不會清掉原本的（events.js 的匯入備份） */
   /* 備份 = JSON（只有資料，用「匯入備份」還原） */
