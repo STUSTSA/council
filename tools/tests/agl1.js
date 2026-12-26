@@ -85,11 +85,17 @@ const ALL=['rights','president','secretariat','marketing','finance','events','af
   a=await ag();
   ok(its(a,'finance')==='A 改過的財務部'&&a.place==='第一會議室'&&its(a,'marketing')==='B 寫的行銷部','同時改不同欄位（部門文字＋封面地點）：兩個都留著');
   ok(await until(()=>pa.evaluate(()=>AG.doc.place==='第一會議室')),'A 畫面上的地點也跟著變');
+  /* 3b. 游標停在同一個部門的框裡、還沒打字（2026-12-27）：對方改了，框裡的字跟著換、游標留在原位；接著打字接在新的後面。清空時不會自己填回來 */
+  await pb.evaluate(()=>agSelect('works',false));await typ(pa,'works','第一行');await until(async()=>await txt(pb,'works')==='第一行');await pb.click('#agTx');await pb.keyboard.press('Control+End');
+  await pa.fill('#agTx','前面加的。第一行');const bx=()=>pb.evaluate(()=>{const t=$('#agTx');return [t.value,t.selectionStart,document.activeElement===t].join('｜')});
+  ok(await until(async()=>await bx()==='前面加的。第一行｜8｜true'),'B 的游標在框裡時 A 改了同一段：框裡跟著換，游標還在最後（'+await bx()+'）');
+  await pb.keyboard.type('，B 補的');ok(await until(async()=>its(await ag(),'works')==='前面加的。第一行，B 補的')&&await until(async()=>await txt(pa,'works')==='前面加的。第一行，B 補的'),'B 接著打字：接在 A 改過的後面，沒有蓋掉');
+  await pb.fill('#agTx','');await sleep(1800);ok(await bx()==='｜0｜true','B 清空再停一下：框裡還是空的，不會自己填回來');await pb.keyboard.type('重寫');await until(async()=>its(await ag(),'works')==='重寫');ok(its(await ag(),'works')==='重寫','……接著打的就是全部');
   /* 4. 誰也在編輯 */
   ok(await until(()=>pa.evaluate(()=>/secb 同學（[^）]+）\s*也在編輯/.test($('#agSt').textContent))),'A 的狀態列寫「secb 同學（部門）也在編輯」');
   ok(await until(()=>pb.evaluate(()=>/seca 同學.*也在編輯/.test($('#agSt').textContent))),'B 的狀態列寫 A 也在編輯');
   await pb.evaluate(()=>closeAgenda(true));
-  ok(await until(()=>pa.evaluate(()=>!/secb/.test($('#agSt').textContent))),'B 關掉會議資料：A 的狀態列不再寫 B');
+  ok(await until(()=>pa.evaluate(()=>!/secb 同學（[^）]+）\s*也在編輯/.test($('#agSt').textContent))),'B 關掉會議資料：A 的狀態列不再寫 B');
   const lv=(await read(`meetingMinutes/${today}`)).live||{};
   ok(!lv[await uidOf(pb)]&&!!lv[await uidOf(pa)],'live 欄位：B 那格拿掉、A 那格還在');
   /* 5. 別部門的編輯者：讀不到、不能寫 live */

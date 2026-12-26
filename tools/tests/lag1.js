@@ -20,18 +20,20 @@ const FBA=fs.readFileSync(path.join(__dirname,'../../core/js/fb-app.js'),'utf8')
   const fresh=t=>/^\d+／\d+ 個部門交了報告$/.test(t);
   const J={
   甲:async()=>{
-    const p=await open({dept:'secretariat',role:'editor',sub:'lag-a'}),week=text=>s.admin(d=>d.doc('weeks/rights__lagw').set({deptId:'rights',date:today,text,updatedAt:TS.now(),updatedBy:'su'}));
-    await week('昨天的報告');await p.go();await p.tab('agenda');await p.read();ok(fresh(await p.peek()),'連得上：'+await p.peek());
+    const p=await open({dept:'secretariat',role:'editor',sub:'lag-a'}),week=(text,k='rights')=>s.admin(d=>d.doc(`weeks/${k}__lagw`).set({deptId:k,date:today,text,updatedAt:TS.now(),updatedBy:'su'}));
+    await week('昨天的報告');await week('財務昨天的','finance');await p.go();await p.tab('agenda');await p.read();ok(fresh(await p.peek()),'連得上：'+await p.peek());
     /* 之後：權益部多三張、報告換了，秘書處在別台存過今天的會議資料（裡面是新的報告） */
-    await more('lagA',3);await week('今天的新報告');const n=await real();
+    await more('lagA',3);await week('今天的新報告');await week('財務今天的新報告','finance');const n=await real();
     await s.admin(d=>d.doc('meetingMinutes/'+today).set({date:today,deptId:'secretariat',agenda:{id:'lag',date:today,title:'行政會議',by:'別台',at:today+' 09:00',items:[{dept:'rights',deptName:'權益部',weekDate:today,text:'今天的新報告',auto:true,decision:'',notes:{},extra:[]}]}}));
     await p.later();await p.go();await p.cut();await sleep(300);await p.tab('agenda');await sleep(400);ok(/讀取/.test(await p.peek()),'訊號弱時剛進去：'+await p.peek());
     await p.read();const old=await p.cards('rights');ok(old===n-3&&await p.peek()==='沒有連上網路，還讀不到最新的報告',`拿到的是裝置上剩的（權益部 ${old} 張，實際 ${n}）：入口說「${await p.peek()}」`);
     await p.evaluate(()=>openAgenda('agenda'));await sleep(900);const st=await p.evaluate(()=>({st:document.querySelector('#agSt').textContent,rights:AG.doc.items.find(i=>i.dept==='rights').text,dev:agWeekOf('rights',AG.doc.date).text,miss:agMiss().length,msg:agMissMsg(agMiss().slice(0,1),'存的話 PDF 會')}));
     ok(/沒有連上網路，各部門的報告可能不是最新的/.test(st.st),'打開文件：狀態列也說');ok(st.dev==='昨天的報告'&&st.rights==='今天的新報告',`存過的「${st.rights}」沒有被裝置上的「${st.dev}」換掉`);ok(st.miss>5&&/最新的資料，現在存的話 PDF 會是舊的內容。$/.test(st.msg),'存 PDF 之前會問：'+st.msg);
     ok(!await p.evaluate(()=>new Promise(r=>{const o=indexedDB.open('board-fs-cache',1);o.onsuccess=()=>{const q=o.result.transaction('c').objectStore('c').getAllKeys();q.onsuccess=()=>r(q.result.filter(k=>/\|dept\|rights/.test(k)).length)}})),'裝置上剩的沒有當成剛讀到的存起來');
+    await p.evaluate(()=>agSelect('finance',false));await p.click('#agTx');await p.keyboard.press('Control+End');const box=()=>p.evaluate(()=>[$('#agTx').value,AG.doc.items.find(i=>i.dept==='finance').text,document.activeElement===$('#agTx')].join('｜')),b0=await box();   /* 游標停在還是舊的框裡，還沒打字 */
     await p.mend();ok(await until(async()=>await p.cards('rights')===n&&await p.evaluate(()=>!MT.loading&&!MT.lag),70000),`連上後不用按、不用換頁，自己換成新的（${await p.cards('rights')} 張）`);
     ok(fresh(await p.peek())&&!/沒有連上/.test(await p.evaluate(()=>document.querySelector('#agSt').textContent)),'……提示也收掉：'+await p.peek());
+    ok(b0==='財務昨天的｜財務昨天的｜true'&&await box()==='財務今天的新報告｜財務今天的新報告｜true',`游標停著的那一框也換成新的（${b0} → ${await box()}）`);await p.keyboard.type('，補充');ok(await until(async()=>await box()==='財務今天的新報告，補充｜財務今天的新報告，補充｜true',3000),'接著打字：接在新的後面');
     ok(!p.errs.length,'沒有例外 '+p.errs.slice(0,2));await p.evaluate(()=>{AG.mod=false;AG.draft=null});await p.goto(s.BASE+'/index.html?d=rights');await p.ready();await sleep(1500);ok(await p.evaluate(()=>state.events.filter(e=>!e.doneAt).length)===n,'接著開權益部：也是新的');await p.ctx.close()},
   乙:async()=>{
     const p=await open({dept:'secretariat',role:'editor',sub:'lag-b'});await p.go();await p.cut();await sleep(300);await p.tab('agenda');await p.read();
@@ -65,6 +67,7 @@ const FBA=fs.readFileSync(path.join(__dirname,'../../core/js/fb-app.js'),'utf8')
     /* 裝置上什麼都沒有 */
     const q=await open({dept:'rights',role:'editor',sub:'lag-f',w:412,h:915,touch:true});await q.later();await q.cut();await q.goto(s.BASE+'/index.html?d=rights');await until(()=>q.evaluate(()=>storeLag),30000);await sleep(2500);a=await look(q);
     ok(a.lag==='none'&&a.pill&&a.txt==='沒有連上網路，還讀不到內容。'&&!/沒有這個部門的編輯權限|資料庫/.test(a.toast),'什麼都沒讀到：寫「'+a.txt+'」，不寫成沒有即時回報、沒有權限');ok(!await q.evaluate(()=>{const b=document.querySelector('#wkBar');return b&&!b.hidden&&b.offsetParent}),'……也不列一份空的每週報告');
+    ok(!await q.evaluate(()=>new Promise(r=>{const o=indexedDB.open('board-fs-cache',1);o.onsuccess=()=>{const g=o.result.transaction('c').objectStore('c').getAllKeys();g.onsuccess=()=>r(g.result.filter(k=>/\|profiles$/.test(k)).length)}})),'空的名單沒有當成剛讀到的存起來（存了，連上後卡片上的人會一陣子沒有名字）');
     await sleep(15000);await q.mend();ok(await until(async()=>(await look(q)).n===n,9000),'斷了一陣子再連上：不用重新整理，自己讀回來（'+(await look(q)).n+'／'+n+'）');a=await look(q);ok(!a.lag&&!a.pill&&await q.evaluate(()=>fsWriter()),'……可以編輯，「離線中」收掉');
     ok(!q.errs.length,'沒有例外 '+q.errs.slice(0,2));await q.ctx.close()}};
   for(const k of ONLY){console.log('—',k);await J[k]().catch(e=>ok(false,`${k} 中斷：${e.message.split('\n')[0]}`))}

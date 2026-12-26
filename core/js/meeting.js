@@ -610,9 +610,20 @@ function agRenderTools(){
   const l=$("#agLeft");if(l&&!l.querySelector(".is-drag"))l.innerHTML=agLeftHTML();
   $("#agNoteD").textContent=trk?"專案追蹤":it?it.deptName:"";$("#agCardD").textContent=it?it.deptName:"";
   const typing=b=>document.activeElement&&document.activeElement.closest&&document.activeElement.closest(b);   /* 正在打字就不重畫（游標才不會跳） */
-  if(!typing("#agNoteBody"))$("#agNoteBody").innerHTML=trk?agTrkHTML():agNoteHTML(it);
+  if(!typing("#agNoteBody")){$("#agNoteBody").innerHTML=trk?agTrkHTML():agNoteHTML(it);const t=$("#agTx,#agTrk");AG.box=t?t.value:null}
+  else agBoxSync(it);
   if(!typing("#agCardBody"))$("#agCardBody").innerHTML=agCardBodyHTML(it);
 }
+/* 游標在框裡時文件換了新的（連上後重讀、別人改的）：框裡的字跟著換，游標留在原位；不換的話，接著打一個字就把舊的整段蓋回去。
+   AG.box＝框裡的字上一次跟文件一樣時的樣子：框裡有還沒收進文件的字、剛清空、正在選字（注音）時都不換 */
+function agBoxSync(it){
+  const t=document.activeElement,a=t.value,trk=t.id==="agTrk";if(!(trk||t.id==="agTx"&&it&&t.dataset.agd===it.dept)||AG.ime||a!==AG.box)return;
+  const b=String(trk?AG.doc.track!=null?AG.doc.track:agTrkAuto():it.text||"").replace(/\r\n?/g,"\n");if(a===b)return;
+  let p=0,q=0;const n=Math.min(a.length,b.length);while(p<n&&a[p]===b[p])p++;while(q<n-p&&a[a.length-1-q]===b[b.length-1-q])q++;   /* 前後沒變的字數：游標在前段就不動，在後段就跟著往後移 */
+  const at=c=>c<=p&&c<a.length?c:a.length-c<=q?b.length-(a.length-c):Math.min(c,b.length),s=at(t.selectionStart),e=at(t.selectionEnd);
+  t.value=AG.box=b;t.setSelectionRange(s,e);
+}
+["compositionstart","compositionend"].forEach(k=>document.addEventListener(k,()=>{AG.ime=k==="compositionstart"}));
 function agSelect(dept,scroll){
   if(!dept)return;const same=dept===AG.sel;AG.sel=dept;if(!same)AG.card="";
   document.querySelectorAll("#agDoc .md-sec[data-md]").forEach(x=>x.classList.toggle("is-sel",x.dataset.md===dept));
@@ -1017,11 +1028,11 @@ document.addEventListener("pointerdown",e=>{
 let agRedraw=0;
 document.addEventListener("input",async e=>{
   const ta=e.target;if(!ta.matches||!ta.matches("#agTx,#agRec,#agCc,#agTrk,[data-agk],[data-agx]"))return;
-  if(ta.id==="agTrk"){if(!(await agLogin()))return;const v=agCut(ta.value,2000);if(v.trim())AG.doc.track=v;else delete AG.doc.track;agChanged();clearTimeout(agRedraw);agRedraw=setTimeout(renderAgenda,300);return}
+  if(ta.id==="agTrk"){if(!(await agLogin()))return;const v=agCut(ta.value,2000);if(v.trim())AG.doc.track=v;else delete AG.doc.track;AG.box=v.trim()?ta.value:null;agChanged();clearTimeout(agRedraw);agRedraw=setTimeout(renderAgenda,300);return}
   const it=agItemOf(ta.dataset.agd);if(!it)return;
   if(!(await agLogin()))return;
   const id=ta.dataset.ev;
-  if(ta.id==="agTx"){it.text=agCut(ta.value,6000);delete it.auto}   /* 自己打過字：之後不再跟著週報自動換（agFill） */
+  if(ta.id==="agTx"){it.text=agCut(ta.value,6000);AG.box=it.text.trim()?ta.value:null;delete it.auto}   /* 自己打過字：之後不再跟著週報自動換（agFill） */
   else if(ta.id==="agRec")it.rec=agCut(ta.value,2000);
   else if(ta.id==="agCc")it.notes={...(it.notes||{}),[id]:agCut(ta.value,1000)};
   else if(ta.dataset.agx){const y=(it.extra||[])[+ta.dataset.j];if(!y)return;y[ta.dataset.agx]=agCut(ta.value,ta.dataset.agx==="title"?100:1000)}

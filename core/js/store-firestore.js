@@ -136,8 +136,8 @@ const dropDept = (cfg, dept) => drop(`${uidOf(cfg)}|dept|${dept}`);
 const verRow = s => { const v = s.data(); return { kind: "ver", t: v.at ? v.at.toMillis() : 0, by: v.by || "", version: v.version, title: v.title || "", deptId: v.deptId, imported: v.imported === true }; };
 async function versionsSince(cfg, dept, since) {
   await authReady(cfg);
-  return cached(`${uidOf(cfg)}|ver|${dept}|${since}`, TTL_HIST, async () => {
-    const qs = await getDocs(query(collectionGroup(fb(cfg).db, "versions"), where("deptId", "==", dept), where("at", ">=", Timestamp.fromMillis(since)), orderBy("at")));
+  return cached(`${uidOf(cfg)}|ver|${dept}|${since}`, TTL_HIST, async c => {
+    const qs = seen(await getDocs(query(collectionGroup(fb(cfg).db, "versions"), where("deptId", "==", dept), where("at", ">=", Timestamp.fromMillis(since)), orderBy("at"))), c);
     stats.docs += Math.max(1, qs.docs.length);
     return qs.docs.map(verRow);
   });
@@ -173,8 +173,8 @@ async function versionsPage(cfg, dept, cursor, n) {
 }
 async function auditSince(cfg, since) {
   await authReady(cfg);
-  return cached(`${uidOf(cfg)}|audit|${since}`, TTL_HIST, async () => {
-  const qs = await getDocs(query(collection(fb(cfg).db, "auditLogs"), where("at", ">=", Timestamp.fromMillis(since)), orderBy("at")));
+  return cached(`${uidOf(cfg)}|audit|${since}`, TTL_HIST, async c => {
+  const qs = seen(await getDocs(query(collection(fb(cfg).db, "auditLogs"), where("at", ">=", Timestamp.fromMillis(since)), orderBy("at"))), c);
   stats.docs += Math.max(1, qs.docs.length);
   return qs.docs.map(s => { const a = s.data(); return { kind: "audit", id: s.id, t: a.at ? a.at.toMillis() : 0, by: a.actor || "", col: a.col, docId: a.docId, action: a.action, before: a.before || {}, after: a.after || {} }; });
   });
@@ -189,7 +189,7 @@ async function eventsByScope(cfg, scope, from, to, o = {}) {
   const { db, auth } = fb(cfg);
   if (!auth.currentUser) throw Object.assign(new Error("login required"), { code: "permission-denied" });
   const range = [where("start", ">=", Timestamp.fromMillis(from)), where("start", "<", Timestamp.fromMillis(to)), orderBy("start")];
-  return cached(`${auth.currentUser.uid}|scope|${scope}|${from}|${to}`, TTL_EVENTS, () => many(query(collection(db, "events"), where("scope", "==", scope), ...range)), T);
+  return cached(`${auth.currentUser.uid}|scope|${scope}|${from}|${to}`, TTL_EVENTS, c => many(query(collection(db, "events"), where("scope", "==", scope), ...range), null, c), T);
 }
 /* 行事曆「活動」的活動專案（2026-11-24）：活動部的專案＝issues 裡 deptId 是 events 的那幾筆（名稱、起訖）。只讀這一個集合，不讀整個部門。
    跟行事曆其他內容一樣要登入才讀；期限短（2 分鐘），剛建立的專案回主頁很快就看得到 */
@@ -197,7 +197,7 @@ async function issuesOf(cfg, dept, o = {}) {   /* o.open＝主頁的專案卡片
   await authReady(cfg);
   const { db, auth } = fb(cfg);
   if (!auth.currentUser && !o.open) throw Object.assign(new Error("login required"), { code: "permission-denied" });
-  return cached(`${uidOf(cfg)}|issues|${dept}`, TTL_PRES, () => many(query(collection(db, "issues"), where("deptId", "==", dept))), T);
+  return cached(`${uidOf(cfg)}|issues|${dept}`, TTL_PRES, c => many(query(collection(db, "issues"), where("deptId", "==", dept)), null, c), T);
 }
 /* 登出、換帳號：這台裝置上存的讀取結果全部清掉（不留給下一個人） */
 const clearCache = async () => { await drop(""); return wipePersistence(); };   /* 回傳 true＝連 Firestore 的離線快取也清了（連線已終止，呼叫端要重新載入頁面） */
