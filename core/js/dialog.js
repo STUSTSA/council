@@ -239,7 +239,7 @@ document.addEventListener("keydown",e=>{
     const r=this.getBoundingClientRect(),g=this.cloneNode(true);
     g.removeAttribute("id");g.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));
     this.querySelectorAll("input,textarea,select").forEach((x,i)=>{const y=g.querySelectorAll("input,textarea,select")[i];if(y&&x.type!=="password")y.value=x.value});
-    g.classList.add("dlg-ghost");g.setAttribute("aria-hidden","true");g.setAttribute("open","");
+    g.classList.add("dlg-ghost");g.setAttribute("aria-hidden","true");g.removeAttribute("open");   /* 分身不算開著的視窗：返回鍵、Esc、存檔後要不要重畫都是看有沒有 dialog[open] */
     Object.assign(g.style,{position:"fixed",left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px",margin:"0",zIndex:"2147483000"});
     const bd=document.createElement("div");bd.className="dlg-ghost-bd";
     (document.fullscreenElement||document.body).append(bd,g);

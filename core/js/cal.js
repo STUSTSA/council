@@ -42,19 +42,22 @@ const Cal=(()=>{
 
   /* ---------- 讀取：看到哪裡讀到哪裡（一個月一包，讀過的留著） ---------- */
   const span=(a,b)=>{const o=[];for(let m=a;m<=b;m=ymAdd(m,1))o.push(m);return o};
-  const evYms=()=>[...new Set([...span(ymAdd(ymOf(C.d0),-1),ymOf(end())),C.mon,...(C.q?span(ymAdd(ymOf(today()),-1),ymAdd(ymOf(today()),4)):[])])];   /* 前一個月也讀：跨月還沒結束的事才看得到 */
+  const evYms=()=>[...new Set([...span(ymAdd(ymOf(C.d0),-1),ymOf(end())),...span(ymAdd(C.mon,-1),C.mon),...(C.q?span(ymAdd(ymOf(today()),-1),ymAdd(ymOf(today()),4)):[])])];   /* 前一個月也讀：跨月還沒結束的事才看得到（更早就開始的另外讀，見 load 的 longs） */
   const mtYms=()=>[...new Set([...span(ymOf(today()),ymAdd(ymOf(today()),3)),ymOf(C.d0),ymOf(end())])];
   /* 還在讀：看得到的七天、我的時間、選到的人有沒有空還沒回來。七天與格子慢慢呼吸（board.css 的 .cy.wait），格子先不能點（不然每一格都像有空） */
   const waiting=()=>!DB.err&&(!U.u||U.r===undefined||span(ymAdd(ymOf(C.d0),-1),ymOf(end())).some(m=>!DB.ev.has(m))||C.seg!=="all"&&(DB.on===undefined||DB.on&&!DB.myYm)||C.seg==="meet"&&C.pk.some(p=>p[0]==="u"&&!DB.free.has(p.slice(2))));
+  /* 讀到的部門時間，一筆只算一次：很長的時間會同時在它開始的那個月和 longs 那一包，留改過比較多次的 */
+  const evs=()=>{const o=new Map();DB.ev.forEach(a=>a.forEach(r=>{const x=o.get(r.id);if(!x||x.rev<r.rev)o.set(r.id,r)}));return [...o.values()]};
   let loading=0;
   async function run(ps){loading++;try{const r=await Promise.allSettled(ps);const bad=r.find(x=>x.status==="rejected");DB.err=bad?bad.reason&&bad.reason.code==="permission-denied"?"":"net":"";if(bad)console.warn("日曆讀取失敗",bad.reason)}finally{loading--}}
   async function load(force,again=force,fresh=force){   /* again＝讀過的月份也再問一次（cal-fs.js 有效期限內用這台裝置存的）；force＝一定連線重讀；fresh＝這個月、下個月的邀約連線重讀 */
     if(!F||!U.u)return;
-    const mt=member()&&DB.on?mtYms():[];
+    const mt=member()&&DB.on?mtYms():[],m0=ymAdd(ymOf(C.d0),-1);
     const jobs=[...evYms().filter(m=>again||!DB.ev.has(m)).map(m=>F.events(cfg,m,force).then(x=>DB.ev.set(m,x))),...mt.filter(m=>again||!DB.meets.has(m)).map(m=>F.meets(cfg,m,force||fresh&&m<=ymAdd(ymOf(today()),1)).then(x=>DB.meets.set(m,x)))];
+    if(again||!DB.ev.has(m0+"<"))jobs.push(F.longs(cfg,m0,force).then(x=>DB.ev.set(m0+"<",x),()=>{}));   /* 比 m0 更早開始、那時還沒結束的；讀不到就照沒有，下次再讀 */
     if(!DB.proj)jobs.push(storeDeptIssues("events").then(x=>{DB.proj=x},()=>{DB.proj=[]}));
     if(DB.on&&DB.myYm>ymAdd(ymOf(C.d0),-1))jobs.push(loadMy(false));
-    if(jobs.length){await run(jobs);paint()}
+    if(jobs.length){await run(jobs);if(again&&!DB.err){DB.ev.delete("+");DB.meets.delete("+")}paint()}   /* 剛讀的已經有自己加的那幾筆 */
     await extras();
   }
   const loadMy=async force=>{const from=ymAdd([ymOf(C.d0),ymOf(today())].sort()[0],-1);DB.my=await F.mine(cfg,from,force);DB.myYm=from};
@@ -93,7 +96,7 @@ const Cal=(()=>{
   function items(all=C.seg==="all"){
     const out=[],own=mine(),shown=new Set([...window.BOARD_DEPTS.map(d=>d.id),...own]),mt=all?[]:meetItems();
     const twin=new Set(mt.filter(i=>i.k==="sent").flatMap(i=>ownOf(i).map(p=>`${p.slice(2)}__c${i.xs[0].mid.slice(1)}@${i.xs[0].start}`)));   /* 約的時候直接加進自己部門的那一筆：「我的」只留我約的那一筆 */
-    DB.ev.forEach(a=>a.forEach(r=>{if(all?shown.has(r.dept):own.includes(r.dept)&&!twin.has(`${r.id}@${r.start}`))out.push(deptItem(r))}));
+    evs().forEach(r=>{if(all?shown.has(r.dept):own.includes(r.dept)&&!twin.has(`${r.id}@${r.start}`))out.push(deptItem(r))});
     if(all){(DB.proj||[]).forEach(i=>{const s=String(i.start||"").slice(0,10),e=String(i.end||"").slice(0,10);if(!i.doneAt&&/^\d{4}-\d\d-\d\d$/.test(s))out.push(mk("proj","p:"+i.id,{title:String(i.title||""),start:s,end:e>s?e:"",x:{pid:String(i.id).replace(/^events__/,"")}}))});return out}
     DB.my.forEach(r=>out.push(mk("my","m:"+r.id,{...r,x:{r}})));
     return out.concat(mt);
@@ -123,7 +126,7 @@ const Cal=(()=>{
   const plusH=s=>{const h=+s.slice(11,13)+1;return h>23?s.slice(0,10)+" 24:00":s.slice(0,11)+pad(h)+s.slice(13)};
   const busyOf=i=>!i.t0?(i.k==="my"||i.e>i.s?[i.s+" 00:00",i.e+" 24:00"]:null):[i.s+" "+i.t0,i.t1?i.e+" "+i.t1:i.e>i.s?i.e+" 24:00":plusH(i.s+" "+i.t0)];
   const packB=([a,b])=>a.replace(/\D/g,"")+"-"+b.replace(/\D/g,""),unB=s=>s.split("-").map(x=>`${x.slice(0,4)}-${x.slice(4,6)}-${x.slice(6,8)} ${x.slice(8,10)}:${x.slice(10,12)}`);
-  const deptBusy=d=>[...DB.ev.values()].flat().filter(r=>r.dept===d).map(r=>busyOf(deptItem(r))).filter(Boolean);
+  const deptBusy=d=>evs().filter(r=>r.dept===d).map(r=>busyOf(deptItem(r))).filter(Boolean);
   const myBusy=(to="9999-12")=>[...DB.my.map(r=>busyOf(mk("my","",r))),...meetItems().filter(i=>ymOf(i.s)<=to&&(i.k==="got"||i.xs.some(x=>x.st==="pending"||x.st==="accepted"))).map(busyOf)].filter(Boolean);
   /* 對象（"u:uid"、"d:部門"）→ {week:Set, busy:[[起,迄]], none（還沒填過）} */
   function calOf(p){
@@ -284,7 +287,7 @@ const Cal=(()=>{
     /* 按下去、寫成功了視窗才關：沒連上網路時視窗留著，寫的字不會不見；別人剛改過＝關掉換成最新的 */
     let stale=null;const put=async(x,w)=>{
       if(isMy||w==="me"){const id=await F.myPut(cfg,isMy?i.r.id:"",x);DB.my=DB.my.filter(r=>r.id!==id).concat({id,...x,end:x.end||(x.start.length>10?plusH(x.start):x.start),allDay:x.start.length===10});C.hot="m:"+id;return}
-      const dd=isD?i.dept:w,id=await F.deptPut(cfg,dd,isD?i.r.id:"",{...x,rev:isD?i.r.rev:0}),m=ymOf(x.start);evDrop(id);
+      const dd=isD?i.dept:w,id=await F.deptPut(cfg,dd,isD?i.r.id:"",{...x,rev:isD?i.r.rev:0}),ym=ymOf(x.start),m=DB.ev.has(ym)?ym:"+";evDrop(id);   /* 那個月還沒讀過＝先放在 "+"（約時間也是）：不能算成那個月讀過了，不然那個月別的事會不見 */
       DB.ev.set(m,(DB.ev.get(m)||[]).concat({id,dept:dd,cardId:isD?i.r.cardId:"",title:x.title,place:x.place,start:x.start,end:x.end,allDay:x.start.length===10,toIssue:false,pub:false,rev:isD?i.r.rev+1:1}));C.hot="d:"+id};
     /* 跟哪些事撞到：自己的＝我的日曆上全部＋課表，部門的＝那個部門的 */
     const hits=f=>{const o=Object.fromEntries(new FormData(f)),w=i?isMy?"me":i.dept:o.who||who[0][0];if(!o.sd||o.all!=="on"&&!o.st)return "";
@@ -301,7 +304,7 @@ const Cal=(()=>{
     if(v==="delete")return del(i);
     if(stale){toast(errOf(stale));return load(true)}
     const x=read(v),w=i?"":v.who||who[0][0];if(!i)C.lastWho=w;
-    Sfx.play("ok");toast(i?"已改好":"已加上");if(x.start.slice(0,10)<C.d0||x.start.slice(0,10)>end())shift(x.start.slice(0,10));else paint();
+    Sfx.play("ok");toast(i?"已改好":"已加上");const sd=x.start.slice(0,10);if((x.end||sd).slice(0,10)<C.d0||sd>end())shift(sd);else paint();   /* 還看得到就留在原位（好幾天的事常常從更早開始） */
     if(C.seg==="all"&&(isMy||w==="me"))setSeg("my");
     syncFree();load();
   }
@@ -375,8 +378,8 @@ const Cal=(()=>{
     if(!v)return;
     Sfx.play("ok");C.pk=[];C.who="";C.step="who";await popSub();
     if(re&&!left){DB.meets.forEach((a,k)=>DB.meets.set(k,a.filter(x=>x.mid!==re.mid)));DB.inb=DB.inb.filter(x=>x.mid!==re.mid);badgePaint()}
-    const m=ymOf(v.sd);DB.meets.set(m,(DB.meets.get(m)||[]).concat(xs));if(own.length)DB.ev.clear();
-    C.hot=xs.length?"s:"+xs[0].mid:"";if(v.sd<C.d0||v.sd>end()){C.d0=v.sd;C.mon=m}
+    const ym=ymOf(v.sd),m=DB.meets.has(ym)?ym:"+";DB.meets.set(m,(DB.meets.get(m)||[]).concat(xs));if(own.length)DB.ev.clear();
+    C.hot=xs.length?"s:"+xs[0].mid:"";if(v.sd<C.d0||v.sd>end()){C.d0=v.sd;C.mon=ym}
     setSeg("my");syncFree();
     if(xs.length){const i=meetItems().find(y=>y.key==="s:"+xs[0].mid);if(i)openSent(i,true)}else toast("已放進日曆");
     if(left)toast("原本那一次沒有取消到，點開它再取消");

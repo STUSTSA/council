@@ -8,7 +8,7 @@
    時間在這裡進出都是台灣時間的字串："YYYY-MM-DD"（整天）或 "YYYY-MM-DD HH:MM"。錯誤一律丟出帶 code 的 Error */
 import { fb, authReady } from "./fb-app.js";
 import { cached, drop, stats } from "./fs-cache.js";
-import { doc, collection, query, where, documentId, getDoc, getDocs, onSnapshot, setDoc, deleteDoc, writeBatch, runTransaction, serverTimestamp, Timestamp }
+import { doc, collection, query, where, orderBy, limit, startAfter, documentId, getDoc, getDocs, getCountFromServer, onSnapshot, setDoc, deleteDoc, writeBatch, runTransaction, serverTimestamp, Timestamp }
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const SM = window.StoreMap, T = Timestamp, MIN = 60e3, DAY = 864e5;
@@ -39,6 +39,23 @@ async function events(cfg, ym, force) {
   return cached(`${me}|calev|${ym}`, b.toMillis() < Date.now() ? 6 * 60 * MIN : 10 * MIN, async () =>
     (await rows(query(collection(db, "events"), where("start", ">=", at(ym + "-01")), where("start", "<", b)))).map(evRow).filter(Boolean), T, force);
 }
+/* ym 以前就開始、到 ym 還沒結束的部門時間（很少，例如三個月的徵選期）。先數有幾筆：「結束在 ym 以後」減「開始在 ym 以後」，兩次計數各算 1 次讀取；
+   有才從 ym 往前找，找齊就停（最多往前 200 筆） */
+async function longs(cfg, ym, force) {
+  const { db, me } = await ctx(cfg), a = at(ym + "-01"), ev = collection(db, "events");
+  return cached(`${me}|calev|${ym}<`, 6 * 60 * MIN, async () => {
+    const num = async f => { stats.docs += 1; return (await getCountFromServer(query(ev, where(f, ">=", a)))).data().count; };
+    const [ends, starts] = await Promise.all([num("end"), num("start")]), out = [];
+    let q = query(ev, where("start", "<", a), orderBy("start", "desc"), limit(50));
+    for (let i = 0, left = ends - starts; left > 0 && i < 4; i++) {
+      const d = await rows(q), hit = d.filter(s => ms(s.data().end) >= a.toMillis());
+      out.push(...hit); left -= hit.length;
+      if (d.length < 50) break;
+      q = query(q, startAfter(d[49]));
+    }
+    return out.map(evRow).filter(Boolean);
+  }, T, force);
+}
 /* 時間所屬卡片的名稱（一張卡 1 次讀取，存 6 小時）；卡片刪掉了、讀不到＝空字串 */
 async function card(cfg, id) {
   const { db, me } = await ctx(cfg);
@@ -64,7 +81,7 @@ async function deptPut(cfg, dept, id, it, key) {
 }
 async function deptDel(cfg, dept, id) { const { db, me } = await online(cfg); await deleteDoc(doc(db, "events", id)); await stale(me, dept); }
 
-/* ---------- 個人時間（只有本人）：從 fromYm 那個月起全部 ---------- */
+/* ---------- 個人時間（只有本人）：fromYm 那個月起還沒結束的全部（更早就開始的也算） ---------- */
 const myRow = s => {
   const d = s.data(), all = !!d.allDay;
   return SM.SAFE_ID.test(s.id) && ms(d.start) ? { id: s.id, title: String(d.title || ""), place: String(d.place || ""), start: str(d.start, all), end: all ? SM.fmtTaipei(ms(d.end) - DAY, true) : str(d.end), allDay: all } : null;
@@ -72,7 +89,7 @@ const myRow = s => {
 async function mine(cfg, fromYm, force) {
   const { db, me } = await ctx(cfg);
   return cached(`${me}|calmy|${fromYm}`, MIN, async () =>   /* 只存一分鐘：手機剛加的，打開電腦就要看得到 */
-    (await rows(query(collection(db, "personalTimes", me, "items"), where("start", ">=", at(fromYm + "-01"))))).map(myRow).filter(Boolean), T, force);
+    (await rows(query(collection(db, "personalTimes", me, "items"), where("end", ">=", at(fromYm + "-01"))))).map(myRow).filter(Boolean), T, force);
 }
 /* 規則要求結束晚於開始：整天＝到隔天 00:00；沒填結束＝一小時 */
 async function myPut(cfg, id, it) {
@@ -180,5 +197,5 @@ async function cancel(cfg, mid, own) {
   await Promise.all((own || (all.length ? all[0].with.filter(p => p.startsWith("d:") && !all.some(x => "d:" + x.toDept === p)).map(p => p.slice(2)) : [])).map(d => deptDel(cfg, d, `${d}__c${mid.slice(1)}`).catch(() => {})));
 }
 
-window.BoardCal = { events, card, deptPut, deptDel, mine, myPut, myDel, free, setFree, people, nameOf, inbox, hush, meets, watch, invite, send, answer, cancel, stats };
+window.BoardCal = { events, longs, card, deptPut, deptDel, mine, myPut, myDel, free, setFree, people, nameOf, inbox, hush, meets, watch, invite, send, answer, cancel, stats };
 dispatchEvent(new Event("board-cal-ready"));

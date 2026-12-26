@@ -1,5 +1,5 @@
 /* cal1：主頁右上角的日曆與約時間、部門頁的「未來一週」（2026-12-25；cal.js、cal-fs.js、notify.js；設計見 docs/architecture/calendar.md）。
-   Auth 模擬器＋Firestore 模擬器、正式規則；部門資料用遷移程式匯入，人與時間是虛構的。跟正式網站一樣，讀過的存在這台裝置（模擬器預設不存）。
+   Auth 模擬器＋Firestore 模擬器、正式規則；部門資料用遷移程式匯入，人與時間是虛構的。跟正式網站一樣：讀過的存在這台裝置（模擬器預設不存）、動畫照播。
    A. 沒登入：日曆只有登入鈕、看不到任何時間；登入但還沒有部門：看得到全會的時間，個人時間與約時間要先加入部門
    B. 我的：加、改、刪個人時間；別人只看得到有沒有空（freeBusy 沒有名稱、地點）；加部門時間（不屬於卡片）；名稱帶 HTML 照字面顯示
    C. 約時間：從主頁到送出，手機最多 6 下、電腦最多 5 下；沒空的格子不寫時間、點了會寫誰沒空；一次約人和部門
@@ -9,6 +9,7 @@
       主頁開著（日曆沒打開）有人約，日曆鈕的數字自己出現；進到約時間時，別人有沒有空是最新的
    G. 部門頁與日曆互相改，兩邊都馬上看得到（含返回時瀏覽器直接拿出留著的那一頁）
       同一個人兩台裝置輪流改：手上是舊的那一台加一筆，不會把另一台剛填的課表、沒空蓋掉
+   H. 手機送出後按一次返回就關掉日曆（正在淡出的視窗不算開著）；三個多月前開始、還沒結束的部門時間與個人時間看得到；加在還沒讀過的月份，那個月別的事也在
    E. 規則還沒發布（拿掉 2026-12-25 新增的規則）：部門時間照常看、照常加；個人時間、邀約不出現，沒有錯誤
    執行（會自己開模擬器與網站）：cd backend && npm run test:web */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
@@ -57,7 +58,7 @@ const OLD=[['match /personalTimes/','match /x1/'],['match /freeBusy/','match /x2
   const more=async(ctx,url)=>{const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));pages.push(p);
     await p.goto(`${BASE}/${url}`,{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>typeof CFG!=='undefined');return p};
   const open=async(url,phone,sub)=>{
-    const ctx=await b.newContext({viewport:phone?{width:412,height:860}:{width:1366,height:768},isMobile:!!phone,hasTouch:!!phone,serviceWorkers:'block',timezoneId:'Asia/Taipei',reducedMotion:'reduce'});
+    const ctx=await b.newContext({viewport:phone?{width:412,height:860}:{width:1366,height:768},isMobile:!!phone,hasTouch:!!phone,serviceWorkers:'block',timezoneId:'Asia/Taipei',reducedMotion:'no-preference'});
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));await ctx.route('https://apis.google.com/**',r=>r.abort());
     await ctx.route('https://www.gstatic.com/firebasejs/**',r=>{const f=path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop());r.fulfill({contentType:'text/javascript',body:fs.readFileSync(f,'utf8')})});
     await ctx.route(`${BASE}/dept/config.js*`,r=>r.fulfill({contentType:'text/javascript',body:cfgSrc}));
@@ -206,6 +207,21 @@ const OLD=[['match /personalTimes/','match /x1/'],['match /freeBusy/','match /x2
   await Q.click('.cy-seg [data-k=my]');await put(Q,D1,'電腦加的');await Q.click('.cy-wkb');await dlg(Q);await Q.click('#dlg [data-w="3-09"]');await okBtn(Q);await shut(Q);await until(async()=>(await read('freeBusy/'+U.amy)).week.length===1);
   await put(R,D2,'手機加的');const two=await until(async()=>{const f=await read('freeBusy/'+U.amy);return f.busy.some(x=>x.startsWith(k2))&&f});
   ok(two&&two.week.join()==='3-09'&&two.busy.some(x=>x.startsWith(k1)),`同一個人兩台裝置：手機加一筆，電腦剛填的課表與沒空都還在（${two&&two.week}｜${two&&two.busy}）`);await R.context().close();await P.context().close();
+
+  /* H. 林可欣（社務部） */
+  const fay=await idp('fay'),far=(d,t)=>TS.fromDate(new Date(`${d}T${t||'00:00'}:00+08:00`)),prE=(l,a,b,all)=>({deptId:'affairs',cardId:null,blockId:null,label:l,place:'',start:far(...a),end:far(...b),startRaw:a.join('T'),endRaw:b.join('T'),allDay:all,toIssue:false,scope:'dept',visibility:'internal',rev:1,updatedAt:TS.now(),updatedBy:fay});
+  await admin(async d=>{await d.doc('roles/'+fay).set({super:false,depts:{affairs:'editor'},rev:1,lastVia:'manual',lastRef:'bootstrap',updatedAt:TS.now(),updatedBy:'su'});await d.doc('profiles/'+fay).set({displayName:'林可欣',updatedAt:TS.now()});await d.doc('deptMembers/affairs__'+fay).set({deptId:'affairs',uid:fay,role:'editor',at:TS.now()})});
+  const M=await open('home.html',true,'fay');await M.click('#hmCalBtn');await ready(M);await M.click('.cy-seg [data-k=meet]');await M.click(`[data-cypk="u:${U.eve}"]`);await M.click('.cy-go');await M.click(`[data-cyc="${D3} 18:00"]`);await dlg(M);await okBtn(M);
+  await M.waitForFunction(()=>/送出了/.test(document.querySelector('#dlgForm').textContent),null,{timeout:9000});await M.click('#dlg [data-act=cancel]');await shut(M);await M.goBack();
+  ok(await until(()=>M.evaluate(()=>!document.getElementById('hmCal')),3000),'手機送出後按一次返回：關掉日曆');await M.context().close();
+  await admin(async d=>{await d.doc('events/affairs__clong').set(prE('長期徵選',[day(-100)],[day(30)],true));await d.doc('events/affairs__cfar').set(prE('下學期的',[day(133),'10:00'],[day(133),'11:00'],false));
+    await d.doc(`personalTimes/${fay}/items/plong`).set({title:'實習',place:'',start:far(day(-95)),end:far(day(20)),allDay:true,updatedAt:TS.now()})});
+  const L=await open('home.html?cal=1',false,'fay');await ready(L);const bars=d=>L.evaluate(d=>document.querySelector(`.cy-d[data-cyday="${d}"]`)?[...document.querySelectorAll('.cy-bar b')].map(x=>x.textContent).join():'',d);   /* 好幾天的事是一條，畫在七天上面 */
+  ok(await until(async()=>/長期徵選/.test(await bars(day(0)))&&/實習/.test(await bars(day(0))))&&await until(async()=>((await read('freeBusy/'+fay))||{busy:[]}).busy.some(x=>x.startsWith(day(-95).replace(/-/g,'')))),'三個多月前開始、還沒結束：部門時間、個人時間都看得到，別人看得到我沒空');
+  await L.click('.cy-bar:has-text("長期徵選")');await dlg(L);await L.fill('#dlgForm [name=title]','長期徵選延長');await okBtn(L);await shut(L);ok(await until(async()=>/長期徵選延長/.test(await bars(day(0)))),'改它的名稱：畫面留在今天，不跳到開始那天');
+  await L.fill('[data-cyq]','長期徵選');await L.click('.cy-res .cy-it');await until(()=>bars(day(-100)));await sleep(900);ok((await bars(day(-100))).split(',').filter(x=>x==='長期徵選延長').length===1,'搜尋它、回到開始那天：只有一張');
+  await L.click('.cy-add');await dlg(L);await L.click('#dlgForm .chip:has([name=who][value=affairs])');await L.fill('#dlgForm [name=title]','很遠的新的');await L.evaluate(d=>tsSet(document.querySelector('#dlgForm [name=sd]').closest('.ts-f'),d),day(132));await okBtn(L);await shut(L);
+  ok(await has(L,day(132),'很遠的新的')&&await has(L,day(133),'下學期的'),'加在四個月後（還沒讀過的月份）：那個月原本的事也在');await L.context().close();
 
   /* E. 規則還沒發布 */
   const t2=await env(OLD);
