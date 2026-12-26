@@ -2,7 +2,7 @@
 /* ---------- events ---------- */
 document.addEventListener("click",async e=>{
   const t=e.target;
-  {const pg=t.closest("[data-projgo]");if(pg){if(!(await lvEndEdit()))return;location.href=`index.html?d=events&proj=${encodeURIComponent(pg.dataset.projgo)}`;return}}   /* 活動部「專案」詳情的「進入專案頁」：這個專案自己的一整頁（config.js 的 PROJ_ID） */
+  {const pg=t.closest("[data-projgo]");if(pg){leaveGo(`index.html?d=events&proj=${encodeURIComponent(pg.dataset.projgo)}`);return}}   /* 活動部「專案」詳情的「進入專案頁」：這個專案自己的一整頁（config.js 的 PROJ_ID） */
   const jump=t.closest("[data-jump]");
   /* 進度卡片：點甘特圖的議題列換成該議題詳情，按返回回到甘特圖 */
   if(jump&&!t.closest("[data-marker]")){e.preventDefault();if(!(await lvEndEdit()))return;if(curSec!=="progress")setSection("progress",{instant:true});progShow(jump.dataset.jump);return}
@@ -254,13 +254,16 @@ $("#importFile").addEventListener("change",async e=>{
   }catch(err){toast("這個檔案讀不到備份資料")}
 });
 /* 關分頁、重新整理前：編輯中有改動就提醒（原位編輯的判斷 kpDirty 在 live.js） */
-window.addEventListener("beforeunload",e=>{if((editing&&(dirty||kpDirty()||fldTyped()))||agAsks()||(fsMode()&&fsIdle())){e.preventDefault();e.returnValue=""}});   /* 編輯到一半、會議資料的草稿還沒存過、或背景儲存還沒寫完（store.js） */
-/* 離開這一頁之前（pagefx.js 的 leave；回主頁、換部門、站內連結）：沒有要存的＝null；有就回 Promise：編輯中的先存好、會議資料沒存過的草稿（或沒存成的）先問、背景儲存等它寫完。true＝可以走 */
+window.addEventListener("beforeunload",e=>{if((editing&&(dirty||kpDirty()||fldTyped()))||agAsks()||(fsMode()&&fsIdle())){e.preventDefault();e.returnValue="";setTimeout(()=>PageFx.settle(document.body),400)}});   /* 編輯到一半、會議資料的草稿還沒存過、或背景儲存還沒寫完（store.js）。選「留下來」時離開的動畫可能已經把整頁淡掉：還原（視窗開著時計時器不會走） */
+/* 離開這一頁之前（pagefx.js 的 leave；回主頁、換部門、站內連結）：沒有要存的＝null；有就回 Promise：編輯中的先存好、會議資料沒存過的草稿（或沒存成的）先問、背景儲存等它寫完。true＝可以走；沒存成＝false，留在這一頁（卡片回到編輯）；跳了「儲存失敗」就等回答，選放棄就走 */
 function leaveWait(){
   if(!lvMust()&&!agAsks()&&!(fsMode()&&fsIdle()))return null;
   return (async()=>{
     if(!(await lvEndEdit())||!(await agLeave("離開這一頁")))return false;
-    await busyRun(()=>fsIdle()||0,"儲存中…").catch(()=>{});return true;   /* 只等一次：不管成不成功就走 */
+    const ok=await busyRun(()=>fsIdle()||0,"儲存中…").catch(()=>0);await new Promise(r=>setTimeout(r));   /* 讓一輪：沒存成的卡片這時才回到編輯（live.js 的 kpSave、save.js 的 fsSave） */
+    return ok!==false&&!editing||fsGaveUp();
   })();
 }
+/* 不播離開動畫、直接換網址的（進入專案頁、會長室收藏的卡片）：一樣先等 leaveWait */
+async function leaveGo(url){const w=leaveWait();if(w&&!(await w))return;location.href=url}
 

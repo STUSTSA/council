@@ -288,16 +288,16 @@ async function lcBack(){const cur=lcCur();if(!cur){lcGone();return}
 /* 編輯中先存檔並離開編輯：回傳 true＝已經不在編輯（存檔可能還在進行，結果顯示在卡片上）；名稱空白等不合格＝false、留在編輯。
    連按兩下（上一頁、分頁）共用同一次：第二下不會在還沒存好時就先走 */
 let lvEnding=null;const lvMust=()=>editing||!!lvEnding;   /* lvMust：要先等 lvEndEdit（沒在編輯時不用等，換頁照舊馬上） */
-const lvEndEdit=()=>lvEnding||(lvEnding=lvEndRun().finally(()=>{lvEnding=null}));
+const lvEndEdit=()=>{if(lvEnding)busyBack();return lvEnding||(lvEnding=lvEndRun().finally(()=>{lvEnding=null}))};
 async function lvEndRun(){
   if(!editing)return true;
   if(!kp){   /* 完成的卡片、議題、固定的整區（逐欄編輯，沒有 kp）：沒改就直接離開；改過就先存，等它寫完（沒存成時 save.js 的 fsSave 會回到編輯，不能先關掉） */
-    if(inm){await inmCommit("out");while(inmBusy)await new Promise(r=>setTimeout(r,30));if(!editing)await busyRun(()=>fsIdle()||0,"儲存中…");await new Promise(r=>setTimeout(r));return !editing}   /* 只在改議題名稱 */
+    if(inm){await inmCommit("out");while(inmBusy)await new Promise(r=>setTimeout(r,30));if(!editing)await busyRun(()=>fsIdle()||0,"儲存中…");await new Promise(r=>setTimeout(r));return !editing||fsGaveUp()}   /* 只在改議題名稱 */
     if(!fldCommitOpen())return false;
     if(!dirty){cancelEdit();return true}
     await saveFlow();if(editing)return false;
     await busyRun(()=>fsIdle()||0,"儲存中…");await new Promise(r=>setTimeout(r));
-    return !editing;
+    return !editing||fsGaveUp();
   }
   const p=kpCommit();
   for(;;){if(!editing)return true;const r=await Promise.race([p.then(v=>({v})),new Promise(res=>setTimeout(res,30))]);if(r&&"v" in r)return !editing}
@@ -604,9 +604,21 @@ async function kpSave(){
   /* 失敗：草稿還在 state（firestore 模式的補寫也把畫面資料留著），回到編輯、把那張卡片打開 */
   if(!state.events.some(e=>e.id===id))state=normalize(JSON.parse(snap));
   editing=true;cardEdit=key;snapshot=snap;dirty=true;kp=draft;
+  {const why=fsMode()?fsLastErr:persistErr;kpSt={id,st:"fail",msg:why?`${KP_MSG.fail}：${why}`:KP_MSG.fail}}   /* 兩種模式都接原因（firestore：store.js 的 fsLastErr；GitHub：save.js 的 persistErr） */
+  /* 再存也不會成的（沒有權限、被別人改過或刪掉）、沒有網路第二次：問要不要放棄，不然走不出去；選了放棄＝true，照原本要去的地方走 */
+  const f=fsMode()?fsFail||{m:"儲存失敗"}:null,asks=f&&(!f.net||draft.lost);if(f&&f.net)draft.lost=true;
+  if(asks){render();if(await fsFailSoon(f))return true}
   if(lvOpen!==id){const was=lcCur();lcSet("live",id);if(!lvWide()&&!was)Back.opened("card",lcBack)}
-  {const why=fsMode()?fsLastErr:persistErr;kpSt={id,st:"fail",msg:why?`${KP_MSG.fail}：${why}`:KP_MSG.fail}}render();   /* 兩種模式都接原因（firestore：store.js 的 fsLastErr；GitHub：save.js 的 persistErr） */
+  render();kpReturn();
   return false;
+}
+/* 沒存成時人已經換到別的分頁或通知頁（點分頁時不等，存檔在背景跑）：說一聲，回到那張卡片；不然它在背後還算編輯中，別張都不能改。
+   正在別的地方打字、開著設定或對話框時只說一聲，不搶畫面 */
+function kpReturn(){
+  if(secShown()==="live"&&!setOpen)return;
+  const a=document.activeElement;toast(kpSt.msg);
+  if(setOpen||fsDlgOpen()||a&&a.matches("input,textarea,[contenteditable]"))return;
+  if(notiOpen)closeNoti(false,"live");else setSection("live");
 }
 /* 復原：卡片換回修改前的內容，當成一次編輯儲存（是新的一版、不再提供復原）；這張在那之後被改過（重新讀到別人的修改）就不復原 */
 async function kpUndo(){

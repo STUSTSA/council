@@ -128,7 +128,7 @@ function weekBase(){
       const snap={};(storeFsBase?storeFsBase.state:state).events.forEach(e=>{snap[e.id]=wkCk(e)});   /* 讀之前先記（資料庫裡的樣子，不含正在打的）；讀到有版本的那幾張改用版本的 */
       const b=await storeCheckedBefore(pd(addDays(day,-6)).getTime());for(const k of Object.keys(b))if(b[k])delete snap[k];else delete b[k];
       return {base:b,snap}})
-      .then(r=>{WKB.base=r.base;WKB.snap=r.snap;WKB.day=day}).catch(e=>{console.error(e);WKB.base=null;WKB.bad=Date.now()}).finally(()=>{WKB.busy=false;if(!WKB.base)return;renderWeek();if(WKB.miss&&!editing&&!dirty&&canEdit())fsPersist("",{quiet:true})});
+      .then(r=>{WKB.base=r.base;WKB.snap=r.snap;WKB.day=day}).catch(e=>{console.error(e);WKB.base=null;WKB.bad=Date.now()}).finally(()=>{WKB.busy=false;if(!WKB.base)return;renderWeek();if(WKB.miss&&!editing&&!dirty&&canEdit()&&!PageFx.leaving())fsPersist("",{quiet:true})});
   }
   if(!WKB.base)return;
   const b={...WKB.base},now=Date.now();

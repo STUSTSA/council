@@ -78,7 +78,7 @@ function favDoneHTML(){
   return xs.length?`<div class="cps-h" data-key="fd-h">已完成 <span class="num">${xs.length}</span></div>`+xs.map(x=>`<button type="button" class="cp done fav-cp" data-key="fd${esc(x.dept+"|"+x.kind+"|"+x.id)}" data-favgo="${esc(x.dept)}" data-favtab="${x.kind==="issue"?"progress":"live"}" data-st="done"><span class="live-dot" aria-hidden="true"></span><b>${esc(x.name)}</b><span class="cp-d">${esc(deptName(x.dept))} · ${esc(fmt(String(x.at).slice(0,10)).slice(5))}</span></button>`).join(""):"";
 }
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-favgo]");if(!b)return;
-  location.href=`index.html?d=${encodeURIComponent(b.dataset.favgo)}${b.dataset.favtab?"&tab="+b.dataset.favtab:""}`});
+  leaveGo(`index.html?d=${encodeURIComponent(b.dataset.favgo)}${b.dataset.favtab?"&tab="+b.dataset.favtab:""}`)});
 if(CFG.follow){
   /* 重新讀、讀到再換，不先清空（不會閃）。自己部門的（學期資料留下的舊項目，termdata.js）不用讀。每次都是整個部門重讀，所以分頁在背景時不讀、切回來距上次不到 1 分鐘也不讀（省每日讀取額度） */
   let last=Date.now();
