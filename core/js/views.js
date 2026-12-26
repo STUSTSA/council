@@ -31,7 +31,7 @@ function renderHeader(){
 function homeUp(){
   if(typeof setOpen!=="undefined"&&setOpen&&Back.top()==="settings"){if(paneKey)paneClose();else closeSettings();return}   /* 桌面設定的右側面板：先收面板，再關設定（跟 Esc 一樣） */
   if(Back.up())return;
-  if(progOpen&&curSec==="progress")progShow(null);
+  if(progOpen&&curSec==="progress")lvEndEdit().then(ok=>{if(ok)progShow(null)});   /* 議題編輯到一半：先存好再回甘特圖，存不成就留著 */
 }
 /* 圓鈕展開的選項（nav.js 的 fabOpen）雖然佔一筆返回紀錄，但不算「更深一頁」：左上鍵不換成上一頁（換了會在淡暗背景後面閃一下） */
 const homeDeep=()=>Back.depth()-(Back.has("fab")?1:0)>0||(!!progOpen&&curSec==="progress");

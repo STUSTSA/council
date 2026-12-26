@@ -118,14 +118,14 @@ function weeklyText(d,title,base,rep){
    勾選項目：七天前已經勾著的行要從版本歷史讀（storeCheckedBefore），一天讀一次記在 WKB；那時七天內沒有存過版本的卡片＝現在勾著的就是七天前的樣子（snap），之後才新增的卡片＝七天前沒有勾。
    讀不到（沒登入、沒權限、離線、舊的 GitHub 模式）＝只列完成的卡片，跟以前一樣。 */
 const wkLive=w=>!!w&&w.auto===true&&String(w.id).startsWith("wauto");
-const WKB={day:"",base:null,snap:{},busy:false,bad:0};   /* bad：上次讀失敗的時間，隔一分鐘才再試 */
+const WKB={day:"",base:null,snap:{},busy:false,bad:0,miss:false};   /* bad：上次讀失敗的時間，隔一分鐘才再試；miss：讀到之前存過一次，報告還沒跟上 */
 function weekBase(){
   if(!fsMode()||!fsWriter())return;
   if(WKB.day!==today()&&!WKB.busy&&Date.now()-WKB.bad>6e4){
     WKB.busy=true;const day=today();
     storeCheckedBefore(pd(addDays(day,-6)).getTime()).then(b=>{
       WKB.snap={};state.events.forEach(e=>{if(!e.doneAt&&!b[e.id])WKB.snap[e.id]=(e.blocks||[]).filter(x=>x.check).map(x=>({id:x.id,text:String(x.text||"")}))});
-      WKB.base=b;WKB.day=day}).catch(e=>{console.error(e);WKB.base=null;WKB.bad=Date.now()}).finally(()=>{WKB.busy=false;if(WKB.base)renderWeek()});
+      WKB.base=b;WKB.day=day}).catch(e=>{console.error(e);WKB.base=null;WKB.bad=Date.now()}).finally(()=>{WKB.busy=false;if(!WKB.base)return;renderWeek();if(WKB.miss&&!editing&&!dirty&&canEdit())fsPersist("",{quiet:true})});
   }
   if(!WKB.base)return;
   const b={...WKB.base},now=Date.now();
@@ -138,7 +138,7 @@ function weekAutoSync(){
   const mon=repWeek(),rs=state.weeks.filter(x=>x.date&&wkStart(x.date)===mon),live=rs.filter(wkLive);
   if(rs.length>live.length)return;
   const r=weekLive();
-  if(live.length&&fsMode()&&!WKB.base)return;   /* 七天前勾著哪些還沒讀到：先不改寫已經存著的那一份，不然這週勾起來的項目會不見；讀到之後下一次儲存就補上 */
+  WKB.miss=!!live.length&&fsMode()&&!WKB.base;if(WKB.miss)return;   /* 七天前勾著哪些還沒讀到：先不改寫已經存著的那一份，不然這週勾起來的項目會不見；讀到就補存一次（weekBase） */
   if(!live.length){if(r.n)state.weeks.push({id:uid("wauto"),date:mon,text:r.text,auto:true});return}
   live.forEach(w=>{w.text=r.text});
 }

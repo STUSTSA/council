@@ -757,12 +757,13 @@ function agChanged(){clearTimeout(AG.t);AG.t=0;AG.mod=true;if(agSaved())AG.t=set
 /* 還有沒寫完的會議資料：離開這一頁前等它（store.js 的 fsIdle）；都寫完＝null */
 const agIdle=()=>fsMode()&&AG.doc&&(AG.busy||AG.mod&&agSaved())?agSaveNow():null;
 addEventListener("online",()=>{if(AG.mod&&!AG.t&&!AG.busy&&agSaved())agSaveDoc(true)});   /* 斷線時沒存成的：連回來自己再存 */
-/* 換到另一場之前：等自動存寫完；還沒存過、改過的草稿（或沒存成的）先問。回傳 true＝可以換 */
-async function agLeave(){
+/* 換到另一場、離開這一頁（act）之前：等自動存寫完；還沒存過、改過的草稿（或沒存成的）先問。回傳 true＝可以走。agAsks＝有沒有這種要處理的 */
+const agAsks=()=>!!AG.doc&&(agSaved()?AG.mod||AG.busy:AG.draft===AG.doc);
+async function agLeave(act="換到另一場"){
+  if(!agAsks())return true;
   const saved=agSaved();
-  if(!(saved?!(AG.mod||AG.busy)||await busyRun(agSaveNow,"儲存中…"):AG.draft!==AG.doc)
-    &&!await ask(saved?"剛才改的還沒存成":"這份還沒存過",[],{note:"換到另一場，剛才打的內容會不見。要留著先按「取消」，再按「儲存」。"}))return false;
-  AG.mod=false;return true;
+  if(!(saved&&await busyRun(agSaveNow,"儲存中…"))&&!await ask(saved?"剛才改的還沒存成":"這份還沒存過",[],{note:act+"，剛才打的內容會不見。要留著先按「取消」，再按「儲存」。"}))return false;
+  AG.mod=false;AG.draft=null;return true;
 }
 async function agSaveDoc(quiet){
   if(AG.busy){AG.again=true;return false}

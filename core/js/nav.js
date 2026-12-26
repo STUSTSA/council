@@ -241,14 +241,14 @@ function extSegSync(){
   items.forEach(([k],own)=>{
     if(extSegs[k])return;const g=document.querySelector(`.layout>.sgroup[data-sec="${k}"]`);if(!g)return;
     g.insertAdjacentHTML("afterbegin",`<div class="sx-seg"><div class="lseg" role="tablist" aria-label="${esc(items[0][1])}與部門自己的頁"><span class="lseg-lens" aria-hidden="true"></span>${items.map(([x,t])=>`<button type="button" role="tab" data-k="${esc(x)}" aria-selected="${x===k}">${esc(t)}</button>`).join("")}</div></div>`);
-    const s=new LiquidSeg(g.firstElementChild.firstElementChild,{onPick:x=>{if(x!==curSec)setSection(x)}});s.own=own;extSegs[k]=s;
+    const s=new LiquidSeg(g.firstElementChild.firstElementChild,{onPick:async x=>{if(x===curSec)return;if(lvMust()&&!(await lvEndEdit()))return s.set(s.own);setSection(x)}});s.own=own;extSegs[k]=s;
   });
   /* 換進其中一頁：鏡片先放在上一頁那一格，等這一頁畫出來（兩格畫面，大小監聽先量完）再滑到自己 */
   const prev=extSegAt,s=extSegs[curSec];extSegAt=curSec;if(!s||prev===curSec)return;
   const from=items.findIndex(([x])=>x===prev);s.set(from<0?s.own:from,true);
   if(from>=0&&from!==s.own)requestAnimationFrame(()=>requestAnimationFrame(()=>{if(curSec===items[s.own][0])s.set(s.own)}));
 }
-function tabGo(k){Sfx.play("tab");if(setOpen)closeSettings();if(notiOpen){closeNoti(false,k);return}setSection(k)}   /* 通知那一頁：按任一分頁＝離開這一頁、到那個分頁（notify.js） */
+async function tabGo(k){Sfx.play("tab");if(setOpen)closeSettings();if(notiOpen){closeNoti(false,k);return}if(lvMust()&&!(await lvEndEdit()))return;setSection(k)}   /* 編輯到一半先存好，存不成就留在原地。 通知那一頁：按任一分頁＝離開這一頁、到那個分頁（notify.js） */
 function setupTabbar(tb){
   const main=tb.querySelector(".tb-main"),gear=tb.querySelector(".tb-gear"),lensEl=tb.querySelector(".tb-lens");
   /* 毛玻璃：分頁列、設定鍵各一塊（桌面也一樣，分頁列直立） */
