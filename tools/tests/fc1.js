@@ -19,6 +19,7 @@ const assert = require('assert');
   for (const k of ['u|dept|pr', 'u|dept|pr|2027-02-15', 'u|dept|president']) await hit(k);
   await drop('u|dept|pr');
   assert.deepStrictEqual([await hit('u|dept|president'), await hit('u|dept|pr'), await hit('u|dept|pr|2027-02-15')], [true, false, false], '一個部門存著的每一份都作廢，代號開頭一樣的部門不受影響');
+  await drop('u|dept|pr|'); assert.deepStrictEqual([await hit('u|dept|president'), await hit('u|dept|pr|2027-02-15')], [true, false], '最後多寫一個 | 也一樣');
   await drop(''); assert.strictEqual(await hit('u|dept|president'), false, '空的＝全部作廢'); reads = 5;
   await cached('u|bad', 1000, async () => { reads++; return { f: new Map() }; }, TS); await cached('u|bad', 1000, async () => { reads++; return { f: new Map() }; }, TS);
   assert.strictEqual(reads, 7, '不能存的內容不快取也不報錯');

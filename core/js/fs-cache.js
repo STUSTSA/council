@@ -50,9 +50,9 @@ export async function cached(key, ttl, fn, T, force) {
   try { await put(k, { at: Date.now(), v: enc(v) }); } catch (_) { /* 存不進去就算了 */ }
   return v;
 }
-/* 一把鑰匙和它底下的（key、key|…）作廢（寫入之後讓其他讀取也重讀）；空的＝全部（登出）。每次存檔都會跑到，所以照範圍直接刪，不把內容讀出來 */
+/* 一把鑰匙和它底下的（key、key|…）作廢（寫入之後讓其他讀取也重讀）；最後寫不寫 | 都一樣，空的＝全部（登出）。每次存檔都會跑到，所以照範圍直接刪，不把內容讀出來 */
 export async function drop(key) {
-  const k = VER + "|" + key, sub = key ? k + "|" : k;
+  const k = VER + "|" + key, sub = k.endsWith("|") ? k : k + "|";
   for (const x of [...mem.keys()]) if (x === k || x.startsWith(sub)) mem.delete(x);
   try {
     if (await open()) await run("readwrite", s => { s.delete(k); return s.delete(IDBKeyRange.bound(sub, sub + "\uffff")); });
