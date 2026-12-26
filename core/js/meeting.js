@@ -40,7 +40,9 @@ const mtWho=()=>(fsMode()&&typeof acct!=="undefined"&&acct.user&&acct.user.name)
    2026-11-06 使用者：秘書處看起來依然很臃腫，不要直接粗暴地條列——每一筆收成跟即時回報同一種膠囊（<details class="ev">，motion.js 的展開收合動畫），
    收合只看燈號、名稱、狀態，點了才展開說明、時間、連結；哪幾筆開著記在 MTS.open，重畫後照舊 */
 const MTS={sel:"",open:new Set()};
-const mtEvs=m=>m&&m.data?m.data.events.filter(e=>!e.doneAt&&reportOn(e)):[];
+/* 要報告的卡片＝部門每週報告「這週還在推動的事」那幾張（weekly.js 的 wkProg：這一輪有更新的、按了「報告」的，扣掉部門關掉的；2026-12-14 以前只看「報告」標記）。
+   哪一輪＝這一週的週一（週一 10:00 截止、這週開會用的那一份），不是正在收的下一份 */
+const mtEvs=m=>m&&m.data?wkProg(m.data,agRound(today())).filter(x=>x.on).map(x=>x.e):[];
 /* 一張報告事項卡（要在 withState(那個部門的資料) 裡呼叫）：ed＝逐欄編輯；tail＝卡片展開後最後面多放的 HTML（會議紀錄的結論欄）；open＝一開始是否展開 */
 function mtEvHTML(e,ed,open,tail){
   const st=evStatus(e),par=parentOf(e);
@@ -291,19 +293,52 @@ function agItems(){
 /* 一鍵生成（2026-12-06，DievE：秘書處一鍵生成會議資料）：把每個部門「這場會議那一輪」的週報一次放進文件。
    哪一輪：跟每週報告的紅點同一個算法（weekly.js 的 weekDue）——會議日期往前最近的週五起算七天，日期落在裡面的最新一份（週五到週日提前生成、歸在下週一的，與週一到會議前補交的都算）。
    沒交的部門不放舊週報：紙上那一段寫紅字、左邊膠囊照舊亮紅。秘書手動打的文字不會被蓋掉；文字跟最新週報不一樣（改過，或部門重新生成）先問要不要換。只動文件上的文字，不改部門資料。 */
-const agCycle=date=>addDays(date,-((pd(date).getDay()-WEEK_DUE_DAY+7)%7));
+/* 2026-12-14（DievE：每週一 10:00 到下週一 10:00 是下次會議回報的範圍）起：會議那一週的週一就是那一輪（weekly.js 的 rpKey／wkKey 同一個名字），
+   收的是上週一 10:00 到那個週一 10:00 的進度 */
+const agRound=date=>wkKey(date);   /* 會議日屬於哪一輪：週一到週四＝當週一，週五到週日＝下週一（跟部門存的報告同一個算法，weekly.js 的 wkKey） */
 /* 正在看的會議資料比現行畫面讀的還早（上學期的日期，term.js）：按「刷新」、補讀沒讀到的部門（agReady）時不管學期全部讀，才找得到那一輪的週報（mtLoadAll） */
-const agOld=()=>fsMode()&&!!AG.doc&&agCycle(AG.doc.date)<Term.cut();
+const agOld=()=>fsMode()&&!!AG.doc&&addDays(agRound(AG.doc.date),-7)<Term.cut();   /* 那一輪從上週一 10:00 起收，起點比現行畫面讀的早就算上學期 */
 /* 這一輪部門還沒有週報（部門編輯者這週還沒存過東西，自動週報沒建起來）、但有要報告的卡片或完成事項：用部門自己的資料當場排一份同格式的週報
    （weekly.js 的 weeklyText，跟部門的「每週報告」同一個產生器），所以每個部門在紙上都是「（一）完成事項，（二）週例行政工作回報、說明、編號」，
    不會有的部門變成卡片清單加狀態小字（2026-12-07，DievE：秘書處的格式跟權益部不同）。只用在這一輪或之後的會議；過去的會議不補。 */
 function agWeekOf(dept,date){
-  const d=mnData(dept),from=agCycle(date),to=addDays(from,7);if(!d)return null;
-  const w=d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()&&w.date>=from&&w.date<to).sort((a,b)=>b.date.localeCompare(a.date))[0]:null;
-  if(w)return {...w,text:agWkOrder(String(w.text))};
-  if(typeof weeklyText!=="function"||(from!==agCycle(today())&&date<today()))return null;
-  const name=((window.BOARD_DEPTS||[]).find(x=>x.id===dept)||{}).name||"",r=weeklyText(d,name);
-  return r.n?{date:today(),text:r.text,auto:true}:null;
+  const d=mnData(dept),k=agRound(date);if(!d)return null;
+  const w=d.weeks?wkSent(d.weeks.filter(w=>w.date&&wkKey(w)===k)):null;   /* 一輪裡交哪一份跟部門畫面同一個挑法（weekly.js 的 wkSent：部門自己改的優先，再來日期新的） */
+  if(w)return {...w,text:agWkOrder(String(w.text)),raw:String(w.text)};   /* raw：部門存的原文（按「已閱」時記它的摘要，部門畫面拿同一份比對） */
+  if(typeof weeklyText!=="function"||(k<repWeek()&&date<today()))return null;
+  const name=((window.BOARD_DEPTS||[]).find(x=>x.id===dept)||{}).name||"",r=weeklyText(d,name,null,null,null,k);
+  return r.n?{date:today(),text:r.text,auto:true,raw:r.text}:null;
+}
+/* 週報的秘書處批閱（2026-12-13，DievE：每週報告要顯示秘書處批閱狀態；秘書處在會議資料各部門那一段按「已閱」）。
+   那一輪＝會議日屬於的那個週一（agRound：週一到週四＝當週一，週五到週日＝下週一），跟部門「每週報告」的 repWeek 同一個名字（weekReviews/{部門}_{週一}）。
+   一輪所有部門的一次讀（store-firestore.js 的 reviewsOf，2 分鐘內不重讀；換會議日期就換一輪）；讀到了重畫。只有 firestore 模式 */
+const AGR={week:"",map:null,at:0,busy:false};
+function agRevs(){
+  if(!fsMode()||typeof storeReviewsOf!=="function"||!AG.doc)return null;
+  const wk=agRound(AG.doc.date);if(AGR.week!==wk){AGR.week=wk;AGR.map=null;AGR.at=0}
+  if(!AGR.busy&&Date.now()-AGR.at>12e4){AGR.busy=true;storeReviewsOf(wk).then(m=>{if(AGR.week===wk)AGR.map=m||{}},e=>{if(!/permission/.test(e&&e.code||""))console.error(e)}).finally(()=>{AGR.busy=false;AGR.at=Date.now();if(AGR.week===wk)renderAgenda()})}
+  return AGR.map;
+}
+/* 讀不到（不是秘書處、規則還沒發布）＝不顯示已閱，不報錯 */
+const agSeenOf=dept=>{const m=agRevs();return !!(m&&m[dept]&&m[dept].seen)};
+/* 「已閱」開關（編輯欄那個部門那一段的最上面）：開＝記下現在看到的那份週報的摘要（wkSig）與按的人；關＝取消（不刪，規則不給刪）。先在畫面上換，存不進去再換回來 */
+function agRevHTML(it){
+  if(!fsMode()||deptSourceOf(it.dept)!=="firestore")return "";
+  const m=agRevs(),r=m&&m[it.dept],on=!!(r&&r.seen),can=canEdit();
+  const sub=on?[r.at?fmt(ymd(new Date(r.at))).slice(5):"",r.name].filter(Boolean).join(" "):m?"還沒看":"讀取中…";
+  return `<div class="ag-rv"><span class="ag-rv-t" id="agRvT">秘書處已閱</span><span class="ag-rv-s">${esc(sub)}</span><button type="button" class="sw${on?" on":""}" role="switch" aria-checked="${on}" aria-labelledby="agRvT" data-ag-seen="${esc(it.dept)}"${can?"":" disabled"}><i></i></button></div>`;
+}
+async function agSeen(dept,sw){
+  if(!(await agLogin()))return;
+  const it=agItemOf(dept);if(!it)return;
+  const wk=agRound(AG.doc.date);if(AGR.week!==wk){AGR.week=wk;AGR.map=null;AGR.at=0}
+  const m=AGR.map||(AGR.map={}),was=m[dept],on=!(was&&was.seen),w=agWeekOf(dept,AG.doc.date);
+  const r={seen:on,sig:on?(w?wkSig(w.raw):""):(was&&was.sig)||"",name:agCut(mtWho()||"",40)};
+  m[dept]={...r,at:Date.now()};
+  if(sw){sw.classList.toggle("on",on);sw.setAttribute("aria-checked",on)}
+  setTimeout(renderAgenda,reduceMotion()?0:260);   /* 開關先滑過去，再重畫左欄的「已閱」與小字 */
+  try{await busyRun(()=>storeSetReview(dept,wk,r),"儲存中…");toast(`${it.deptName}：${on?"已閱":"取消已閱"}`)}
+  catch(e){console.error(e);if(was)m[dept]=was;else delete m[dept];renderAgenda();toast("沒有存到"+({"permission-denied":"（需要秘書處的編輯權限）",unavailable:"（沒有連上網路）"}[e&&e.code]||""))}
 }
 /* 舊格式的週報（（一）週例行政工作回報在前、（二）完成事項在後）放進會議資料時把兩段對調、重新編（一）（二），每個部門都是完成事項在前（2026-12-07，DievE）。
    只認這兩段標題；部門自己加的其他段（（三）提醒各部門事項…）照原本順序接在後面 */
@@ -398,7 +433,7 @@ const agDraftOf=date=>{const a=(state.agendas||[]).find(x=>x.date===date);return
 const agSaved=()=>!!AG.doc&&(state.agendas||[]).some(a=>a.date===AG.doc.date);
 const agItemOf=dept=>AG.doc.items.find(i=>i.dept===dept);
 /* 這個部門現在要報告的卡片（會議要報告、還沒完成） */
-function agEvs(dept){const d=mnData(dept);return d?d.events.filter(e=>!e.doneAt&&reportOn(e)):[]}
+function agEvs(dept){const d=mnData(dept);return d?wkProg(d,agRound(AG.doc?AG.doc.date:today())).filter(x=>x.on).map(x=>x.e):[]}
 const agEmpty=it=>!String(it.text||"").trim()&&!String(it.rec||"").trim()&&!agEvs(it.dept).length;   /* 沒交報告：什麼都沒有 */
 const agWritten=i=>String(i.text||"").trim()||String(i.rec||"").trim()||String(i.decision||"").trim()||Object.values(i.notes||{}).some(v=>String(v).trim())||Object.keys(i.cards||{}).length||(i.extra||[]).some(x=>x.title||x.note);   /* 秘書在文件上寫過東西 */
 const agKeep=i=>agEvs(i.dept).length||agWritten(i);
@@ -559,7 +594,7 @@ function agLeftHTML(){
   const grip=`<svg class="ag-grip" viewBox="0 0 8 14" aria-hidden="true"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg>`;
   return agTg(`會議與報告順序<span class="ag-tgn">${miss?`${miss} 個部門沒交`:"都交了"}</span>`)+`<div class="ag-tb"><div class="ag-tbi">
     <span class="md-lab">會議</span><div class="ag-past" id="agPast" role="tablist" aria-label="會議"><button type="button" class="ag-pd" role="tab" data-md-pick="" aria-selected="${cur===td}">今天</button>${past.map(a=>`<button type="button" class="ag-pd" role="tab" data-md-pick="${esc(a.date)}" aria-selected="${a.date===cur}">${esc(fmt(a.date).slice(5))}</button>`).join("")}</div>
-    <span class="md-lab ag-ol">報告順序<span>拖曳調整</span></span><div class="ag-chips">${list.map((it,i)=>`<button type="button" class="ag-dp${agEmpty(it)?" is-alert":""}" data-md-sel="${esc(it.dept)}" aria-pressed="${it.dept===AG.sel}"><span class="ag-no num">${i+1}</span><span class="ag-dn">${esc(it.deptName)}</span>${agEmpty(it)?'<span class="ag-miss">未交</span>':""}${grip}</button>`).join("")}</div>
+    <span class="md-lab ag-ol">報告順序<span>拖曳調整</span></span><div class="ag-chips">${list.map((it,i)=>`<button type="button" class="ag-dp${agEmpty(it)?" is-alert":""}" data-md-sel="${esc(it.dept)}" aria-pressed="${it.dept===AG.sel}"><span class="ag-no num">${i+1}</span><span class="ag-dn">${esc(it.deptName)}</span>${agSeenOf(it.dept)?'<span class="ag-seen">已閱</span>':""}${agEmpty(it)?'<span class="ag-miss">未交</span>':""}${grip}</button>`).join("")}</div>
     ${AG.mode!=="minutes"?`<button type="button" class="ag-dp ag-trk" data-ag-trk aria-pressed="${AG.sel===AG_TRK}"><span class="ag-dn">專案追蹤</span><span class="ag-tr">${AG.doc.track!=null?"已手動改":"自動"}</span></button>`:""}
     <div class="ag-pres${pres?" on":""}"><span class="ag-pres-t" id="agPresT">會長室報告</span><button type="button" class="sw${pres?" on":""}" role="switch" aria-checked="${pres}" aria-labelledby="agPresT" data-ag-pres><i></i></button></div>
   </div></div>`;
@@ -571,7 +606,7 @@ function agNoteHTML(it){
   if(!it)return `<p class="sub">點左邊的部門，或點中間文件裡的一段，這裡就能編輯那個部門的內容。</p>`;
   const fsOk=fsMode()&&deptSourceOf(it.dept)==="firestore",extra=it.extra||[],d=esc(it.dept);
   if(AG.mode!=="minutes")   /* 會議資料（合併議程）：編輯欄只有一塊編輯區＝這個部門印在紙上的文字（2026-12-07 DievE：右邊只要刷新鈕跟編輯區——當時編輯欄在右邊，2026-12-08 起在中間；換成最新週報＝標題列的「刷新」） */
-    return `<textarea class="ag-rec ag-tx" id="agTx" data-agd="${d}" maxlength="6000" aria-label="${esc(it.deptName)}的報告文字" placeholder="${esc(it.deptName)}還沒有報告文字，可以在這裡直接輸入或貼上">${esc(it.text||"")}</textarea>`;
+    return `${agRevHTML(it)}<textarea class="ag-rec ag-tx" id="agTx" data-agd="${d}" maxlength="6000" aria-label="${esc(it.deptName)}的報告文字" placeholder="${esc(it.deptName)}還沒有報告文字，可以在這裡直接輸入或貼上">${esc(it.text||"")}</textarea>`;
   return `<label class="ag-fl">${esc(it.deptName)}的記錄</label><textarea class="ag-rec" id="agRec" data-agd="${d}" maxlength="2000" rows="4" placeholder="會議中的純文字記錄（複製文字時帶出）">${esc(it.rec||"")}</textarea>
     <label class="ag-fl">臨時項目</label>
     ${extra.map((y,j)=>`<div class="ag-xi"><input class="ag-rec ag-one" data-agx="title" data-j="${j}" data-agd="${d}" maxlength="100" value="${esc(y.title||"")}" placeholder="臨時項目名稱"><button type="button" class="wk-d" data-md-xdel="${d}" data-j="${j}" aria-label="刪除臨時項目">刪除</button><textarea class="ag-rec" data-agx="note" data-j="${j}" data-agd="${d}" maxlength="1000" rows="2" placeholder="內容">${esc(y.note||"")}</textarea></div>`).join("")}
@@ -873,6 +908,7 @@ document.addEventListener("click",async e=>{
   const sg=t.closest("[data-agst]");if(sg){if(!(await agLogin()))return;const it=agItemOf(AG.sel);if(!it||!AG.card)return;it.cards={...(it.cards||{})};it.cards[AG.card]={...(it.cards[AG.card]||{}),stk:sg.dataset.agst};agChanged();renderAgenda();return}
   if(t.closest("[data-agreset]")&&!t.closest("[data-agreset]").disabled){if(!(await agLogin()))return;const it=agItemOf(AG.sel);if(!it||!AG.card)return;it.cards={...(it.cards||{})};delete it.cards[AG.card];agChanged();renderAgenda();return}
   const rb=t.closest("#agRight [data-rb]");if(rb)agFocus(rb.dataset.rb);
+  const sn=t.closest("[data-ag-seen]");if(sn){if(!sn.disabled)await agSeen(sn.dataset.agSeen,sn);return}   /* 秘書處已閱（agRevHTML） */
   const ps=t.closest("[data-md-sel]");if(ps){agSelect(ps.dataset.mdSel,true);return}   /* 部門膠囊：選到那一段、捲過去 */
   if(t.closest("#agLeft [data-ag-trk]")){agSelect(AG_TRK,true);return}   /* 專案追蹤：同上 */
   const sd=t.closest("[data-md-send]");if(sd&&!sd.disabled){if(!(await agLogin()))return;const it=agItemOf(sd.dataset.mdSend);if(!it)return;

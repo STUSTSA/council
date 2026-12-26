@@ -171,10 +171,27 @@ async function issuesOf(cfg, dept, o = {}) {   /* o.open＝主頁的專案卡片
   if (!auth.currentUser && !o.open) throw Object.assign(new Error("login required"), { code: "permission-denied" });
   return cached(`${uidOf(cfg)}|issues|${dept}`, TTL_PRES, () => many(query(collection(db, "issues"), where("deptId", "==", dept))), T);
 }
+/* 週報的秘書處批閱（2026-12-13，規則 weekReviews：登入的人都讀得到，只有秘書處與總管理員能寫）。不暫存：秘書處剛按的已閱要馬上看得到；每次只讀一份或一輪。
+   reviewOf：一個部門一輪那一份（{seen, sig, name, at（毫秒）} 或 null）；reviewsOf：某一輪所有部門的（{部門: 同上}，秘書處的會議資料用） */
+const revRow = r => ({ seen: r.seen === true, sig: String(r.sig || ""), name: String(r.name || ""), at: r.at && typeof r.at.toMillis === "function" ? r.at.toMillis() : 0 });
+async function reviewOf(cfg, dept, week) {
+  await authReady(cfg);
+  const { db, auth } = fb(cfg);
+  if (!auth.currentUser) return null;
+  const s = await getDoc(doc(db, "weekReviews", `${dept}_${week}`)); stats.docs += 1;
+  return s.exists() ? revRow(s.data()) : null;
+}
+async function reviewsOf(cfg, week) {
+  await authReady(cfg);
+  const { db, auth } = fb(cfg);
+  if (!auth.currentUser) return {};
+  const qs = await getDocs(query(collection(db, "weekReviews"), where("week", "==", week))); stats.docs += Math.max(1, qs.docs.length);
+  return Object.fromEntries(qs.docs.map(s => [s.data().deptId, revRow(s.data())]));
+}
 /* 登出、換帳號：這台裝置上存的讀取結果全部清掉（不留給下一個人） */
 const clearCache = async () => { await drop(""); return wipePersistence(); };   /* 回傳 true＝連 Firestore 的離線快取也清了（連線已終止，呼叫端要重新載入頁面） */
 /* 設定的「強制刷新」：這個登入身分在這台裝置上存的讀取結果全部作廢（別的部門、行事曆、名單下次用到時才重讀；目前的部門由呼叫端立刻強制重讀） */
 const dropCache = () => drop("");
 
-window.BoardFirestore = { loadDept, loadTerm, loadTimes, dropDept, versionsSince, versionsPage, checkedBefore, auditSince, eventsByScope, issuesOf, clearCache, dropCache, stats };
+window.BoardFirestore = { loadDept, loadTerm, loadTimes, dropDept, versionsSince, versionsPage, checkedBefore, auditSince, eventsByScope, issuesOf, reviewOf, reviewsOf, clearCache, dropCache, stats };
 dispatchEvent(new Event("board-firestore-ready"));

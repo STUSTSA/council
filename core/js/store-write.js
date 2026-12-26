@@ -6,7 +6,7 @@
    - 時間標記（events）一定列在卡片的 timeIds；換到別張卡片的時間標記（完成這一段）用新的 ID 重建。
    - 永久刪除：開始（purging＋刪除紀錄，亂數 nonce）→ 時間標記每批 3 個 → 版本由新往舊每批 3 個 → 最後一批刪卡片。
    - 議題、週報、標籤的刪除：部門管理員或總管理員，同一批寫刪除紀錄 auditLogs/{集合}_{ID}_delete_{被刪那一版 updatedAt 的毫秒}（02D D-d）。
-   - 部門設定：rev +1＋同一批稽核紀錄 auditLogs/deptSettings_{部門}_{rev}；只有部門管理員與總管理員寫（週報基準 reportBase 只留著讀舊資料，2026-12-19 起畫面不再寫）。
+   - 部門設定：rev +1＋同一批稽核紀錄 auditLogs/deptSettings_{部門}_{rev}；只有部門管理員與總管理員寫（週報基準 reportBase 是舊欄位，2026-12-14 起畫面不再寫）。
    - 上次中斷的永久刪除（卡片停在 purging）：先查哪些時間標記與版本還在，用自己的一輪寫入接著清（失敗不擋這次的儲存）。
    - 前面的批已寫入、後面失敗：e.committed＞0，並帶 e.draft（換過 ID 的畫面資料）與 e.intended（這次要寫的文件）。store.js 重新讀一次後，
      用 opt.only＝e.intended、opt.prev＝上次讀到的原始文件再呼叫一次，只補寫還沒寫進去的；期間被別人改過的文件不寫（e.blocked）。
@@ -420,6 +420,19 @@ async function setAgendaLive(cfg, date, info) {
   } catch (e) { throw e && e.code ? e : fail("error"); }
 }
 
+/* 週報的秘書處批閱（2026-12-13，規則 weekReviews：秘書處的編輯者、管理員與總管理員）：weekReviews/{部門}_{那一輪的週一}，整份覆寫。
+   seen＝已閱（取消＝false，規則不給刪）；sig＝看到的那份週報文字的摘要（weekly.js 的 wkSig）；name＝按的人的名字 */
+async function setWeekReview(cfg, dept, week, r) {
+  await authReady(cfg);
+  const f = fb(cfg);
+  db = f.db; me = f.auth.currentUser && f.auth.currentUser.uid;
+  if (!me) throw fail("permission-denied");
+  try {
+    await runTransaction(db, async tx => { tx.set(doc(db, "weekReviews", `${dept}_${week}`), { deptId: dept, week, seen: !!r.seen,
+      sig: String(r.sig || "").slice(0, 32), name: String(r.name || "").slice(0, 40), at: serverTimestamp(), by: me }); });
+  } catch (e) { throw e && e.code ? e : fail("error"); }
+}
+
 /* 依序裝進每一批（規則讀取 ≤ 20、同一份文件一批只寫一次），每一批一個交易 */
 async function run(units) {
   const batches = [];
@@ -451,5 +464,5 @@ async function run(units) {
   return { batches: committed };
 }
 
-window.BoardStoreWrite = { saveDept, saveMeeting, setMeetGrant, setFavorite, setKeep, setTermDays, saveMinutes, saveAgenda, watchAgenda, setAgendaLive };
+window.BoardStoreWrite = { saveDept, saveMeeting, setMeetGrant, setFavorite, setKeep, setTermDays, saveMinutes, saveAgenda, setWeekReview, watchAgenda, setAgendaLive };
 dispatchEvent(new Event("board-store-write-ready"));

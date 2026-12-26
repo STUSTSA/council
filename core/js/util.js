@@ -3,11 +3,19 @@ let BODY_SRC="";   /* 在 boot.js 擷取（扣除執行期產生的骨架）*/
 const HOSTED=!!(window.claude&&window.claude.use);
 let artifactNS=null,canWrite=!HOSTED;
 const readOnly=()=>boardLocked()||(HOSTED&&!canWrite)||(isOffline()&&!editing);
-/* 「報告」標記每週三（台灣時間 00:00）自動失效：標記當下記 ev.reportAt（"YYYY-MM-DD HH:mm"，台灣時間）；畫面只認本週三 00:00 之後的標記。
+/* 「報告」標記跟著每週回報的收錄範圍失效（2026-12-14 起；原本是每週三 00:00）：標記當下記 ev.reportAt（"YYYY-MM-DD HH:mm"，台灣時間）；畫面只認這一輪（rpWin().from，週一 10:00）之後的標記。
    舊標記沒有 reportAt 一律當作有效（上線當天不會全部消失）。過期的標記在有權限的人下次儲存時寫回 false（store-map.js desired），沒有權限的人只是看不到 */
 const taipeiStr=ms=>{const t=new Date(ms+8*3600000),p=n=>String(n).padStart(2,"0");return `${t.getUTCFullYear()}-${p(t.getUTCMonth()+1)}-${p(t.getUTCDate())} ${p(t.getUTCHours())}:${p(t.getUTCMinutes())}`};
 const nowTaipei=()=>taipeiStr(Date.now());
-const reportWeekStart=(ms=Date.now())=>{const back=(new Date(ms+8*3600000).getUTCDay()+4)%7;return taipeiStr(ms-back*86400000).slice(0,10)+" 00:00"};
+/* 每週回報的收錄範圍（2026-12-14，DievE：每週一十點後到下週一十點是下次會議回報的內容）：週一 10:00 到下週一 10:00，台灣時間。
+   一輪用「結束那個週一」當名字（rpKey）：那週開會用的報告；weeks[].date（系統版本）、weekReviews/{部門}_{週一}、秘書處會議資料都用它。
+   rpWin(週一)＝{from:"上週一 10:00", to:"這個週一 10:00"}；rpIn(時間, 週一)＝落在裡面（只有日期的當中午 12:00 算）。rpTxt＝畫面上的寫法「12/14（一）10:00」 */
+const RP_AT="10:00";
+const rpKey=(s=nowTaipei())=>{const d=String(s).slice(0,10),h=String(s).slice(11,16)||"00:00",mon=addDays(d,-((pd(d).getDay()+6)%7));return mon===d&&h<RP_AT?mon:addDays(mon,7)};
+const rpWin=(k=rpKey())=>({from:addDays(k,-7)+" "+RP_AT,to:k+" "+RP_AT});
+const rpIn=(s,k)=>{if(!s)return false;let t=String(s).replace("T"," ").slice(0,16);if(t.length<16)t=t.slice(0,10)+" 12:00";const w=rpWin(k);return t>=w.from&&t<w.to};
+const rpTxt=s=>`${fmt(s).slice(5)}（${"日一二三四五六"[pd(s).getDay()]}）${String(s).slice(11,16)}`.trim();
+const reportWeekStart=()=>rpWin().from;
 const reportOn=ev=>!!(ev&&ev.report)&&(!ev.reportAt||ev.reportAt>=reportWeekStart());
 const COLORS=["#6a4fd8","#3d7fe0","#a24fc0","#d84f92","#2f8f84","#c26a12","#6b6b75","#111114"];
 const MARK_COLORS=["#8a6cf2","#6ea2f2","#b993f2","#f39ac8","#7fd0c8","#111114"];

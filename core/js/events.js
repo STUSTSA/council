@@ -6,17 +6,26 @@ document.addEventListener("click",async e=>{
   const jump=t.closest("[data-jump]");
   /* 進度卡片：點甘特圖的議題列換成該議題詳情，按返回回到甘特圖 */
   const wkf=t.closest("[data-wk]");if(wkf){e.preventDefault();Sfx.play("enter");wkPick(wkf.dataset.wk);return}   /* 完成紀錄：點週資料夾進去那一週（views.js） */
+  if(t.closest("[data-wrgo]")){e.preventDefault();Sfx.play("enter");const w=addDays(repWeek(),-7),k=secOf("done");if(curSec!==k)setSection(k);doneWeekShow(w);return}   /* 即時回報最上面的「這週的每週報告」：到完成紀錄那一週（weekly.js 的 wrLiveHTML；報告放在做事的那一週，repWeek 往前 7 天） */
   if(jump&&!t.closest("[data-marker]")){e.preventDefault();if(curSec!=="progress")setSection("progress",{instant:true});progShow(jump.dataset.jump);return}
   /* 單卡編輯（render.js 的 startEdit／cancelEdit）：卡片上的「編輯」、編輯中那張的「取消｜儲存」 */
   const edb=t.closest("[data-edit]");if(edb){e.preventDefault();e.stopPropagation();await startEdit(edb.dataset.edit);return}
   if(t.closest("[data-edcancel]")){cancelEdit();return}
   if(t.closest("[data-edsave]")){if(!fldCommitOpen())return;await saveFlow();return}   /* 還開著的那一欄先存回（填錯就停在原欄） */
-  if(t.closest("[data-copyweek]")){const bt=t.closest("[data-copyweek]"),wkEl=t.closest("[data-week]");const w=wkEl.hasAttribute("data-weekauto")&&canEdit()?weekLive():state.weeks.find(x=>x.id===wkEl.dataset.week);copyText(w.text);bt.classList.add("copied");bt.innerHTML="已複製"+ico("check","sm");clearTimeout(bt._t);bt._t=setTimeout(()=>{bt.classList.remove("copied");bt.textContent="複製文字"},1500);return}
-  /* 每週報告（完成紀錄的週頁，views.js 的 repHTML）：只走自動產生（weekly.js 的 weekAutoSync），2026-12-19 起沒有手動編輯、新增（DievE）。
-     以前手動調整過的這一週報告：「改回自動更新」＝變回自動；刪除只有部門管理員與總管理員（規則要求同批寫刪除紀錄，02D D-d） */
-  if(t.closest("[data-delweek],[data-autoweek]")&&!canEdit())return;
-  if(t.closest("[data-autoweek]")){const mon=repWeek();await settingSave(()=>{state.weeks.forEach(x=>{if(x.date&&wkStart(x.date)===mon&&String(x.id).startsWith("wauto"))x.auto=true})},"已改回自動更新");return}
-  if(t.closest("[data-delweek],[data-deldone],[data-delissue]")&&!fsDelOk())return;
+  /* 複製文字：一律是公文格式（秘書處行政會議的寫法）；系統整理好的那一張（data-week="sys"）複製當下整理的 */
+  if(t.closest("[data-copyweek]")){const bt=t.closest("[data-copyweek]"),wkEl=t.closest("[data-week]");const w=wkEl.dataset.week==="sys"?weekLive():state.weeks.find(x=>x.id===wkEl.dataset.week);if(!w)return;copyText(w.text);bt.classList.add("copied");bt.innerHTML="已複製"+ico("check","sm");clearTimeout(bt._t);bt._t=setTimeout(()=>{bt.classList.remove("copied");bt.textContent="複製文字"},1500);return}
+  /* 每週報告上點一項＝打開那張卡（2026-12-14，DievE：要改字就改卡片）：還在進行的到即時回報、完成的到完成紀錄、議題到進度（search.js 的 hsGo，跟搜尋結果同一條路） */
+  {const g=t.closest("[data-wrcard]");if(g){e.preventDefault();const [k,id]=g.dataset.wrcard.split(/:(.*)/s);hsGo({k:k==="issue"?"issue":k==="live"?"live":"done",id});return}}
+  /* 每週報告（完成紀錄的週頁，views.js 的 repHTML）：2026-12-14 起不能手打，只有開關、換回自動整理、刪除以前存的版本 */
+  if(t.closest("[data-delweek],[data-wksys],[data-wkskip],[data-wkprog]")&&!canEdit())return;
+  /* 「這週完成的事」的開關＝放不放進報告（weekly.js 的 wkToggleDone，記在這一輪系統版本的 skip）；
+     「這週還在推動的事」的開關＝weekly.js 的 wkToggleProg（這一輪有更新的卡記 skip；沒更新的卡＝卡片的「報告」標記，不算更新、不改燈號） */
+  {const sk=t.closest("[data-wkskip]");if(sk){const k=sk.dataset.wkskip,on=sk.getAttribute("aria-checked")==="true";await settingSave(()=>wkToggleDone(k),on?"已從報告拿掉":"已放進報告");return}}
+  {const pg=t.closest("[data-wkprog]");if(pg){const on=pg.getAttribute("aria-checked")==="true";await settingSave(()=>wkToggleProg(pg.dataset.wkprog),on?"已從報告拿掉":"已放進報告");return}}
+  if(t.closest("[data-wksys]")){const w=wkSys();if(!w)return;const v=await ask("換回自動整理？",[],{note:"之前手打的內容會拿掉，交給秘書處的會換成從卡片自動整理的版本。"});
+    if(v&&v!=="alt")await settingSave(()=>{w.auto=true;w.text=weekLive().text},"已換回自動整理");return}
+  if(t.closest("[data-delweek],[data-deldone],[data-delissue]")&&!fsDelOk())return;   /* firestore 模式：議題、週報只有部門管理員與總管理員能刪（規則要求同批寫刪除紀錄，02D D-d） */
+
   const wk=t.closest("[data-week]");
   if(wk&&t.closest("[data-delweek]")){e.preventDefault();const w=state.weeks.find(x=>x.id===wk.dataset.week);const v=await ask(`刪除 ${fmt(w.date)} 的每週報告？`,[],{danger:"刪除"});if(v==="delete")await settingSave(()=>{state.weeks=state.weeks.filter(x=>x!==w)},"已刪除每週報告");return}
 
