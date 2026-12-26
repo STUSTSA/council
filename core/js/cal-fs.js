@@ -23,7 +23,7 @@ const ctx = async cfg => { await authReady(cfg); const { db, auth } = fb(cfg); i
 /* 寫入用：裝置沒連網就馬上說。Firestore 的寫入沒連上時會一直等，畫面會停在「儲存中…」 */
 const online = cfg => navigator.onLine ? ctx(cfg) : Promise.reject(fail("unavailable"));
 const rows = async q => { const s = await getDocs(q); stats.docs += Math.max(1, s.docs.length); return s.docs; };
-const gone = e => { if (e && e.code === "permission-denied") return null; throw e; };   /* 名稱讀不到：沒有權限＝當作沒有；沒連上網路就丟出去，不把「沒有」存起來，下次再讀 */
+const gone = e => { if (e && e.code === "permission-denied") return null; throw e; };   /* 沒有權限＝當作沒有；沒連上網路就丟出去（讀名稱時不把「沒有」存起來，下次再讀） */
 const one = async r => { const s = await getDoc(r); stats.docs += 1; return s.exists() ? s.data() : null; };
 const chunk = (a, n) => a.length ? [a.slice(0, n), ...chunk(a.slice(n), n)] : [];
 const nextYm = ym => { const [y, m] = ym.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; };
@@ -69,18 +69,30 @@ const evTime = it => {
 };
 const soloDoc = (dept, it, me) => ({ deptId: dept, cardId: null, blockId: null, ...evTime(it), toIssue: false, scope: "dept", visibility: "internal", rev: 1, updatedAt: NOW(), updatedBy: me });
 const stale = (me, dept) => Promise.all([drop(`${me}|calev|`), drop(`${me}|dept|${dept}`)]);   /* 部門頁存在這台裝置的那一份也作廢：進部門時看得到剛改的 */
-async function deptPut(cfg, dept, id, it, key) {
-  const { db, me } = await online(cfg);
-  if (!id) { id = `${dept}__c${key || rand(8)}`; await setDoc(doc(db, "events", id), soloDoc(dept, it, me)); }
-  else await runTransaction(db, async tx => {
-    const r = doc(db, "events", id), s = await tx.get(r);
-    if (!s.exists() || (s.data().rev | 0) !== it.rev) throw fail("conflict");   /* 別人剛改過或刪掉：不蓋掉 */
-    tx.update(r, { ...evTime(it), rev: it.rev + 1, updatedAt: NOW(), updatedBy: me });
+/* 新增（id 空的）或修改一筆，回傳 {id, rev}。寫進去了、回覆卻在路上掉了（手機換網路那一下），這筆交易會再跑一次，使用者也可能再按一次：
+   所以同一張表單沿用同一份 tr（id＝新增時取的，sent＝送出過的內容），資料庫裡現在的就是自己送出過的那一份＝已經存好，不會多一筆、也不會說成別人改過 */
+const sameTime = (a, b) => ["label", "place", "startRaw", "endRaw", "allDay"].every(k => a[k] === b[k]) && ms(a.start) === ms(b.start) && ms(a.end) === ms(b.end);
+async function deptPut(cfg, dept, id, it, tr = {}) {
+  const { db, me } = await online(cfg), x = evTime(it), sent = tr.sent = tr.sent || [];
+  id = id || (tr.id = tr.id || `${dept}__c${rand(8)}`);
+  const r = doc(db, "events", id), rev = await runTransaction(db, async tx => {
+    const s = await tx.get(r), d = s.exists() ? s.data() : null, now = d ? d.rev | 0 : 0;
+    const mine = !!d && d.updatedBy === me && sent.some(y => y.rev === now && sameTime(y, d));
+    if (mine && sameTime(x, d)) return now;
+    if (!mine && now !== it.rev) throw fail("conflict");   /* 別人剛改過或刪掉：不蓋掉 */
+    sent.push({ ...x, rev: now + 1 });
+    if (d) tx.update(r, { ...x, rev: now + 1, updatedAt: NOW(), updatedBy: me }); else tx.set(r, soloDoc(dept, it, me));
+    return now + 1;
   });
   await stale(me, dept);
-  return id;
+  return { id, rev };
 }
-async function deptDel(cfg, dept, id) { const { db, me } = await online(cfg); await deleteDoc(doc(db, "events", id)); await stale(me, dept); }
+/* 已經不在＝刪好了（回覆掉了再刪一次，規則會說沒有權限） */
+async function deptDel(cfg, dept, id) {
+  const { db, me } = await online(cfg), r = doc(db, "events", id);
+  await runTransaction(db, async tx => { if ((await tx.get(r)).exists()) tx.delete(r); });
+  await stale(me, dept);
+}
 
 /* ---------- 個人時間（只有本人）：fromYm 那個月起還沒結束的全部（更早就開始的也算） ---------- */
 const myRow = s => {
@@ -137,6 +149,7 @@ const INV_ID = /^m[0-9a-f]{16}_\d{1,2}$/;
 const inRow = (id, d) => INV_ID.test(id) ? { id, mid: d.meetId, from: d.from, fromDept: d.fromDept || "", toUid: d.toUid || "", toDept: d.toDept || "", title: String(d.title || ""), place: String(d.place || ""),
   start: str(d.start), end: str(d.end), with: Array.isArray(d.with) ? d.with.map(String) : [], st: String(d.status), rev: d.rev | 0 } : null;
 const inv = async (db, ...w) => (await rows(query(collection(db, "meetInvites"), ...w))).map(s => inRow(s.id, s.data())).filter(Boolean);
+const oneMeet = (db, me, mid) => inv(db, where("from", "==", me), where("meetId", "==", mid));   /* 我約的某一次，每個對象一份 */
 /* 要我處理的（還沒過的）：等我或我的部門回覆的；我約的、有人說沒空的（一次約合成一筆，no＝誰沒空）。按過「知道了」的不再出現（hush，記在這台裝置；又多一個人沒空才再出現） */
 const HUSH = "cal-hush", hushed = () => { try { return JSON.parse(localStorage.getItem(HUSH)) || []; } catch (_) { return []; } }, hushKey = x => `${x.mid}:${x.no.length}`;
 const hush = x => { try { localStorage.setItem(HUSH, JSON.stringify([hushKey(x), ...hushed()].slice(0, 50))); } catch (_) {} };
@@ -164,15 +177,21 @@ async function watch(cfg, depts, cb) {
 async function invite(cfg, id) { const { db } = await ctx(cfg); const d = await one(doc(db, "meetInvites", id)); return d && inRow(id, d); }
 const staleMeet = me => Promise.all([drop(`${me}|calmt|`), drop(`${me}|calinb|`)]);
 /* 送出：m＝{title, place, start, end, fromDept, uids, depts}；自己有編輯權限的部門（own）不用問，直接加成部門時間。
-   規則每筆要讀角色與對象（每批最多 20 次讀取）：一批 3 份。有一批沒成功＝整次收回（再按一次不會有人收到兩份） */
-async function send(cfg, m) {
-  const { db, me } = await online(cfg), mid = "m" + rand(8), own = m.own || [], to = [...m.uids.map(u => ["toUid", u]), ...m.depts.filter(d => !own.includes(d)).map(d => ["toDept", d])];
+   規則每筆要讀角色與對象（每批最多 20 次讀取）：一批 3 份。有一批沒成功＝整次收回；那時連收回都沒成功的記在同一張表單的 tr.mid，
+   再按一次先收回那一次（不會有人收到兩份） */
+async function send(cfg, m, tr = {}) {
+  const { db, me } = await online(cfg), own = m.own || [];
+  if (tr.mid) await cancel(cfg, tr.mid, own);
+  const mid = tr.mid = "m" + rand(8), to = [...m.uids.map(u => ["toUid", u]), ...m.depts.filter(d => !own.includes(d)).map(d => ["toDept", d])];
   const all = [...m.uids.map(u => "u:" + u), ...m.depts.map(d => "d:" + d)], base = { meetId: mid, from: me, fromDept: m.fromDept || "", title: m.title, place: m.place || "", start: at(m.start), end: at(m.end),
     ym: m.start.slice(0, 7), with: all, status: "pending", rev: 1, updatedBy: me };
   const list = to.map(([k, v], i) => ({ id: `${mid}_${i}`, d: { ...base, toUid: null, toDept: null, [k]: v } }));
-  const bad = (await Promise.allSettled([...chunk(list, 3).map(c => { const b = writeBatch(db); c.forEach(x => b.set(doc(db, "meetInvites", x.id), { ...x.d, createdAt: NOW(), updatedAt: NOW() })); return b.commit(); }),
-    ...own.map(d => deptPut(cfg, d, "", { title: m.title, place: m.place, start: m.start, end: m.end }, mid.slice(1)))])).find(x => x.status === "rejected");
-  if (bad) { await cancel(cfg, mid, own).catch(() => {}); throw bad.reason; }
+  /* 寫進去了、回覆在路上掉了：重送會被規則當成修改（沒有權限）。這一批的都在（ID 是這次才取的，一定是自己剛寫的）＝送出了 */
+  const put = c => { const b = writeBatch(db); c.forEach(x => b.set(doc(db, "meetInvites", x.id), { ...x.d, createdAt: NOW(), updatedAt: NOW() }));
+    return b.commit().catch(async e => { const had = e.code === "permission-denied" ? (await oneMeet(db, me, mid)).map(x => x.id) : []; if (!c.every(x => had.includes(x.id))) throw e; }); };
+  const bad = (await Promise.allSettled([...chunk(list, 3).map(put),
+    ...own.map(d => deptPut(cfg, d, "", { title: m.title, place: m.place, start: m.start, end: m.end, rev: 0 }, { id: `${d}__c${mid.slice(1)}` }))])).find(x => x.status === "rejected");
+  if (bad) { await cancel(cfg, mid, own).then(() => { tr.mid = ""; }, () => {}); throw bad.reason; }
   await staleMeet(me);
   return list.map(x => inRow(x.id, x.d));
 }
@@ -181,7 +200,7 @@ async function setStatus(cfg, id, st) {
   const { db, me } = await online(cfg), r = doc(db, "meetInvites", id);
   const dept = await runTransaction(db, async tx => {
     const s = await tx.get(r);
-    if (!s.exists() || s.data().status === "cancelled") throw fail("cancelled");
+    if (!s.exists() || s.data().status === "cancelled" && st !== "cancelled") throw fail("cancelled");   /* 自己剛取消、回覆掉了再跑一次：已經是取消＝好了 */
     const d = s.data(), v = d.toDept ? doc(db, "events", `${d.toDept}__meet_${id}`) : null, had = v && (await tx.get(v)).exists();
     if (d.status !== st) tx.update(r, { status: st, rev: (d.rev | 0) + 1, updatedAt: NOW(), updatedBy: me });
     if (v && st === "accepted" && !had) tx.set(v, soloDoc(d.toDept, { title: d.title, place: d.place, start: str(d.start), end: str(d.end) }, me));
@@ -191,11 +210,11 @@ async function setStatus(cfg, id, st) {
   await staleMeet(me); if (dept) await stale(me, dept);
 }
 const answer = (cfg, id, ok) => setStatus(cfg, id, ok ? "accepted" : "declined");
-/* 取消整次約時間：每個對象一筆交易（已經取消的略過）；約的時候直接加進自己部門的那幾筆也拿掉（已經刪掉的略過） */
+/* 取消整次約時間：每個對象一筆交易（已經取消的略過）；約的時候直接加進自己部門的那幾筆也拿掉（已經刪掉的、已經不是那個部門的編輯者的略過） */
 async function cancel(cfg, mid, own) {
-  const { db, me } = await online(cfg), all = await inv(db, where("from", "==", me), where("meetId", "==", mid));
+  const { db, me } = await online(cfg), all = await oneMeet(db, me, mid);
   await Promise.all(all.filter(x => x.st !== "cancelled").map(x => setStatus(cfg, x.id, "cancelled")));
-  await Promise.all((own || (all.length ? all[0].with.filter(p => p.startsWith("d:") && !all.some(x => "d:" + x.toDept === p)).map(p => p.slice(2)) : [])).map(d => deptDel(cfg, d, `${d}__c${mid.slice(1)}`).catch(() => {})));
+  await Promise.all((own || (all.length ? all[0].with.filter(p => p.startsWith("d:") && !all.some(x => "d:" + x.toDept === p)).map(p => p.slice(2)) : [])).map(d => deptDel(cfg, d, `${d}__c${mid.slice(1)}`).catch(gone)));
 }
 
 window.BoardCal = { events, longs, card, deptPut, deptDel, mine, myPut, myDel, free, setFree, people, nameOf, inbox, hush, meets, watch, invite, send, answer, cancel, stats };

@@ -10,6 +10,7 @@
    G. 部門頁與日曆互相改，兩邊都馬上看得到（含返回時瀏覽器直接拿出留著的那一頁）
       同一個人兩台裝置輪流改：手上是舊的那一台加一筆，不會把另一台剛填的課表、沒空蓋掉
    H. 手機送出後按一次返回就關掉日曆（正在淡出的視窗不算開著）；三個多月前開始、還沒結束的部門時間與個人時間看得到；加在還沒讀過的月份，那個月別的事也在；用注音輸入法搜尋名字、行程，組到一半畫面重畫也不會散掉；開著過夜會換到新的今天；正在關的時候點不到裡面的東西
+   I. 手機換網路那一下：寫進去了、回覆卻在路上掉了。加、改、刪部門時間、送出與取消邀約都說成功，再按一次也不會多一份；別人剛改過、真的沒有權限照樣說出來
    E. 規則還沒發布（拿掉 2026-12-25 新增的規則）：部門時間照常看、照常加；個人時間、邀約不出現，沒有錯誤
    執行（會自己開模擬器與網站）：cd backend && npm run test:web */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
@@ -231,6 +232,27 @@ const OLD=[['match /personalTimes/','match /x1/'],['match /freeBusy/','match /x2
   const first=()=>L.evaluate(()=>(document.querySelector('.cy-d')||{dataset:{}}).dataset.cyday),wake=async n=>{await L.clock.setFixedTime(new Date(Date.now()+n*864e5));await L.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));await sleep(600)};
   await L.click('[data-cy=today]');await until(async()=>await first()===day(0));await wake(1);const d1=await first();await L.click('[data-cy=next]');await until(async()=>await first()===day(8));await wake(2);
   ok(d1===day(1)&&await first()===day(8),`開著過夜：停在今天的換成新的今天，在看別週的不動（${d1}｜${await first()}）`);await L.context().close();
+
+  /* I. 回覆掉了。net.lose＝下一筆寫入照樣送到、回覆丟掉；net.dead＝丟掉之後都連不上；net.off＝現在連不上。交易走 commit，整批的走長連線（斷線、代它送到、再連回來） */
+  const S=await open('home.html?cal=1',true,'fay'),sc=S.context(),net={},aff=async s=>(await all('events')).filter(e=>e.deptId==='affairs'&&e.label.startsWith(s)),toastS=t=>until(()=>S.evaluate(t=>document.getElementById('toast').textContent===t,t),12000);await ready(S);
+  await sc.route(/documents:(commit|batchGet)/,async r=>{if(net.off)return r.abort('connectionreset');if(!net.lose||!/commit/.test(r.request().url()))return r.continue();net.lose=0;net.off=net.dead;await r.fetch();await r.abort('connectionreset')});
+  await sc.route(/Write\/channel/,async r=>{const q=r.request(),body=q.postData()||'';if(!net.lose||!/writes/.test(decodeURIComponent(body.replace(/\+/g,' '))))return r.continue();net.lose=0;const {'content-type':ct,authorization:au}=await q.allHeaders();
+    await sc.setOffline(true);await fetch(q.url(),{method:'POST',headers:{'content-type':ct,...(au?{authorization:au}:{})},body});await r.abort('connectionreset').catch(()=>{});setTimeout(()=>sc.setOffline(false),1500)});
+  const add=async t=>{await S.click(`[data-cynew="${D2}"]`);await dlg(S);await S.click('#dlgForm .chip:has([name=who][value=affairs])');await S.fill('#dlgForm [name=title]',t);await okBtn(S)},openIt=async t=>{await S.click(`.cy-it:has-text("${t}")`);await dlg(S)};
+  net.lose=1;await add('場勘');await shut(S);const l1=await aff('場勘');ok(await toastS('已加上')&&l1.length===1&&l1[0].rev===1&&await has(S,D2,'場勘'),`加部門時間、回覆掉了：說已加上，只有一筆（${l1.length}）`);
+  net.lose=net.dead=1;await add('彩排');await S.waitForSelector('.dlg-err:not([hidden])',{timeout:25000});const e2=await S.textContent('.dlg-err');net.off=net.dead=0;await S.fill('#dlgForm [name=title]','彩排改大禮堂');await okBtn(S);await shut(S);
+  const l2=await aff('彩排');ok(e2==='沒有連上網路，稍後再試'&&l2.length===1&&l2[0].label==='彩排改大禮堂'&&l2[0].rev===2,`加了、之後都連不上：改了名稱再按一次，還是同一筆（${l2.map(x=>x.label+x.rev)}）`);
+  await openIt('場勘');await S.fill('#dlgForm [name=title]','場勘改期');net.lose=1;await okBtn(S);await shut(S);const l3=await aff('場勘');ok(await toastS('已改好')&&l3.length===1&&l3[0].label==='場勘改期'&&l3[0].rev===2,`改部門時間、回覆掉了：說已改好，不說別人改過（${l3.map(x=>x.label+x.rev)}）`);
+  await openIt('場勘改期');await admin(d=>d.doc('events/'+l3[0].id).update({label:'場勘（別人改的）',rev:3,updatedBy:U.ben}));await S.fill('#dlgForm [name=title]','場勘我改的');await okBtn(S);await shut(S);ok(await toastS('剛剛有人改過，已換成最新的')&&(await read('events/'+l3[0].id)).label==='場勘（別人改的）'&&await has(S,D2,'場勘（別人改的）'),'真的有人剛改過：不蓋掉，換成最新的');
+  await openIt('場勘（別人改的）');await S.click('#dlg [data-act=delete]');await S.waitForFunction(()=>/刪除「/.test(document.querySelector('#dlgForm').textContent));net.lose=1;await S.click('#dlg [data-act=delete]');await shut(S);ok(await toastS('已刪除')&&!(await aff('場勘')).length,'刪部門時間、回覆掉了：說已刪除');
+  const meetS=async(t,h,...who)=>{await S.click('.cy-seg [data-k=meet]');for(const w of who)await S.click(`[data-cypk="${w}"]`);await S.click('.cy-go');await S.click(`[data-cyc="${D3} ${h}"]`);await dlg(S);await S.fill('#dlgForm [name=title]',t)},sentS=()=>S.waitForFunction(()=>/送出了/.test(document.querySelector('#dlgForm').textContent),null,{timeout:20000}),setS=async t=>(await all('meetInvites')).filter(x=>x.title===t);
+  await meetS('換網路時約的','15:00','u:'+U.ben,'u:'+U.eve);net.lose=1;await okBtn(S);await sentS();const m1=await setS('換網路時約的');ok(m1.length===2&&m1.every(x=>x.status==='pending'),`送出邀約、回覆掉了：說送出了，對方只收到一份（${m1.map(x=>x.status)}）`);await S.click('#dlg [data-act=cancel]');await shut(S);
+  /* 一半送到、自己部門那筆沒加成，收回時又正好斷線：再按一次先把上一次收回 */
+  await meetS('沒送完的','17:00','u:'+U.ben,'d:affairs');await S.evaluate(()=>Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>!window.__off}));net.off=1;await okBtn(S);await until(async()=>(await setS('沒送完的')).length);await S.evaluate(()=>{__off=true});await S.waitForSelector('.dlg-err:not([hidden])',{timeout:25000});
+  const e3=await S.textContent('.dlg-err'),m2=await setS('沒送完的');net.off=0;await S.evaluate(()=>{__off=false});await okBtn(S);await sentS();const m3=(await setS('沒送完的')).map(x=>x.status).sort();ok(e3==='沒有連上網路，稍後再試'&&m2.length===1&&m3.join()==='cancelled,pending'&&(await aff('沒送完的')).length===1,`沒送完又收不回來：再按一次，先前那份取消、只留一份（${m3}）`);await S.click('#dlg [data-act=cancel]');await shut(S);
+  await openIt('沒送完的');await S.click('#dlg [data-act=alt]');await S.waitForSelector('#dlg [data-act=delete]');net.lose=1;await S.click('#dlg [data-act=delete]');ok(await toastS('已取消')&&(await setS('沒送完的')).every(x=>x.status==='cancelled')&&!(await aff('沒送完的')).length,'取消這次約、回覆掉了：說已取消，自己部門那筆也拿掉');await shut(S);
+  await S.click(`[data-cynew="${D2}"]`);await dlg(S);await S.click('#dlgForm .chip:has([name=who][value=affairs])');await S.fill('#dlgForm [name=title]','沒有權限的');await admin(d=>d.doc('roles/'+fay).update({depts:{},rev:2}));await okBtn(S);await S.waitForSelector('.dlg-err:not([hidden])',{timeout:12000});
+  ok(await S.textContent('.dlg-err')==='沒有權限'&&!(await aff('沒有權限的')).length,'真的沒有權限（剛被拿掉編輯者）：照樣說沒有權限，視窗留著');await S.context().close();
 
   /* E. 規則還沒發布 */
   const t2=await env(OLD);

@@ -290,10 +290,10 @@ const Cal=(()=>{
     /* 表單 → 起訖字串：整天只有日期；沒選結束時刻＝沒有結束（好幾天的算到那天最後） */
     const read=o=>{const all=o.all==="on",ed=o.multi==="on"?o.ed:o.sd,far=ed>o.sd;return {title:o.title,place:o.place||"",start:all?o.sd:`${o.sd} ${o.st}`,end:all?(far?ed:""):o.et?`${ed} ${o.et}`:far?ed+" 23:55":""}};
     /* 按下去、寫成功了視窗才關：沒連上網路時視窗留著，寫的字不會不見；別人剛改過＝關掉換成最新的 */
-    let stale=null;const put=async(x,w)=>{
+    let stale=null;const tr={},put=async(x,w)=>{
       if(isMy||w==="me"){const id=await F.myPut(cfg,isMy?i.r.id:"",x);DB.my=DB.my.filter(r=>r.id!==id).concat({id,...x,end:x.end||(x.start.length>10?plusH(x.start):x.start),allDay:x.start.length===10});C.hot="m:"+id;return}
-      const dd=isD?i.dept:w,id=await F.deptPut(cfg,dd,isD?i.r.id:"",{...x,rev:isD?i.r.rev:0}),ym=ymOf(x.start),m=DB.ev.has(ym)?ym:"+";evDrop(id);   /* 那個月還沒讀過＝先放在 "+"（約時間也是）：不能算成那個月讀過了，不然那個月別的事會不見 */
-      DB.ev.set(m,(DB.ev.get(m)||[]).concat({id,dept:dd,cardId:isD?i.r.cardId:"",title:x.title,place:x.place,start:x.start,end:x.end,allDay:x.start.length===10,toIssue:false,pub:false,rev:isD?i.r.rev+1:1}));C.hot="d:"+id};
+      const dd=isD?i.dept:w,{id,rev}=await F.deptPut(cfg,dd,isD?i.r.id:"",{...x,rev:isD?i.r.rev:0},tr[dd]=tr[dd]||{}),ym=ymOf(x.start),m=DB.ev.has(ym)?ym:"+";evDrop(id);   /* 那個月還沒讀過＝先放在 "+"（約時間也是）：不能算成那個月讀過了，不然那個月別的事會不見 */
+      DB.ev.set(m,(DB.ev.get(m)||[]).concat({id,dept:dd,cardId:isD?i.r.cardId:"",title:x.title,place:x.place,start:x.start,end:x.end,allDay:x.start.length===10,toIssue:false,pub:false,rev}));C.hot="d:"+id};
     /* 跟哪些事撞到：自己的＝我的日曆上全部＋課表，部門的＝那個部門的 */
     const hits=f=>{const o=Object.fromEntries(new FormData(f)),w=i?isMy?"me":i.dept:o.who||who[0][0];if(!o.sd||o.all!=="on"&&!o.st)return "";
       const x=read(o),b=busyOf(mk(w==="me"?"my":"dept","",x));if(!b||b[1]<=b[0])return "";
@@ -374,8 +374,8 @@ const Cal=(()=>{
     if(!DB.on)return toast("邀約還沒開通");if(!C.pk.length)return toast("先選要約的人或部門");
     const d=a.slice(0,10),t=a.slice(11),[,et]=segEnd(d,t),cs=target(),who=C.pk.map(tokName),own=C.pk.filter(p=>p[0]==="d"&&mine().includes(p.slice(2))).map(p=>p.slice(2)),only=own.length===C.pk.length;
     const at=f=>{const g=n=>f.querySelector(`[name="${n}"]`).value;return g("sd")&&g("st")&&g("et")?[`${g("sd")} ${g("st")}`,`${g("sd")} ${g("et")}`]:null};
-    const re=C.re;let xs=null,left=false;   /* 送成功視窗才關；換時間的＝新的送出後才取消舊的（left＝舊的沒取消到） */
-    const send=async v=>{xs=await F.send(cfg,{title:v.title,place:v.place,start:`${v.sd} ${v.st}`,end:`${v.sd} ${v.et}`,fromDept:mine()[0]||"",uids:C.pk.filter(p=>p[0]==="u").map(p=>p.slice(2)),depts:C.pk.filter(p=>p[0]==="d").map(p=>p.slice(2)),own});if(re)await F.cancel(cfg,re.mid).catch(()=>{left=true})};
+    const re=C.re,tr={};let xs=null,left=false;   /* 送成功視窗才關；換時間的＝新的送出後才取消舊的（left＝舊的沒取消到） */
+    const send=async v=>{xs=await F.send(cfg,{title:v.title,place:v.place,start:`${v.sd} ${v.st}`,end:`${v.sd} ${v.et}`,fromDept:mine()[0]||"",uids:C.pk.filter(p=>p[0]==="u").map(p=>p.slice(2)),depts:C.pk.filter(p=>p[0]==="d").map(p=>p.slice(2)),own},tr);if(re)await F.cancel(cfg,re.mid).catch(()=>{left=true})};
     const v=await ask(`約${listT(who)}`,[{name:"title",label:"名稱",value:re?re.title:"開會"},{type:"when",label:"時間",parts:[{kind:"date",name:"sd",value:d,label:"日期"},{kind:"time",name:"st",value:t,label:"開始"},"–",{kind:"time",name:"et",value:et,label:"結束"}]},{name:"place",label:"地點",value:re?re.place:""}],
       {en:"INVITE",ok:only?"放進日曆":"送出邀約",note:re?`送出後會取消原本 ${re.t} 那一次`:"",focus:false,validate:async o=>{if(!o.title)return "請寫名稱";if(o.title.length>100)return "名稱最多 100 個字";if((o.place||"").length>200)return "地點最多 200 個字";const s=`${o.sd} ${o.st}`,e=`${o.sd} ${o.et}`;if(e<=s)return "結束要晚於開始";if(s<=nowS())return "這個時間已經過了";
           try{await busyRun(()=>send(o),"送出中…")}catch(e){return errOf(e)}return ""},
