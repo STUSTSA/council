@@ -292,12 +292,12 @@ const lvEndEdit=()=>{if(lvEnding)busyBack();return lvEnding||(lvEnding=lvEndRun(
 async function lvEndRun(){
   if(!editing)return true;
   if(!kp){   /* 完成的卡片、議題、固定的整區（逐欄編輯，沒有 kp）：沒改就直接離開；改過就先存，等它寫完（沒存成時 save.js 的 fsSave 會回到編輯，不能先關掉） */
-    if(inm){await inmCommit("out");while(inmBusy)await new Promise(r=>setTimeout(r,30));if(!editing)await busyRun(()=>fsIdle()||0,"儲存中…");await new Promise(r=>setTimeout(r));return !editing}   /* 只在改議題名稱 */
+    if(inm){await inmCommit("out");while(inmBusy)await new Promise(r=>setTimeout(r,30));if(!editing)await busyRun(()=>fsIdle()||0,"儲存中…");await new Promise(r=>setTimeout(r));return !editing||fsGaveUp()}   /* 只在改議題名稱 */
     if(!fldCommitOpen())return false;
     if(!dirty){cancelEdit();return true}
     await saveFlow();if(editing)return false;
     await busyRun(()=>fsIdle()||0,"儲存中…");await new Promise(r=>setTimeout(r));
-    return !editing;
+    return !editing||fsGaveUp();
   }
   const p=kpCommit();
   for(;;){if(!editing)return true;const r=await Promise.race([p.then(v=>({v})),new Promise(res=>setTimeout(res,30))]);if(r&&"v" in r)return !editing}
@@ -604,9 +604,12 @@ async function kpSave(){
   /* 失敗：草稿還在 state（firestore 模式的補寫也把畫面資料留著），回到編輯、把那張卡片打開 */
   if(!state.events.some(e=>e.id===id))state=normalize(JSON.parse(snap));
   editing=true;cardEdit=key;snapshot=snap;dirty=true;kp=draft;
+  {const why=fsMode()?fsLastErr:persistErr;kpSt={id,st:"fail",msg:why?`${KP_MSG.fail}：${why}`:KP_MSG.fail}}   /* 兩種模式都接原因（firestore：store.js 的 fsLastErr；GitHub：save.js 的 persistErr） */
+  /* 再存也不會成的（沒有權限、被別人改過或刪掉）、沒有網路第二次：問要不要放棄，不然走不出去；選了放棄＝true，照原本要去的地方走 */
+  const f=fsMode()?fsFail||{m:"儲存失敗"}:null,asks=f&&(!f.net||draft.lost);if(f&&f.net)draft.lost=true;
+  if(asks){render();if(await fsFailSoon(f))return true}
   if(lvOpen!==id){const was=lcCur();lcSet("live",id);if(!lvWide()&&!was)Back.opened("card",lcBack)}
-  {const why=fsMode()?fsLastErr:persistErr;kpSt={id,st:"fail",msg:why?`${KP_MSG.fail}：${why}`:KP_MSG.fail}}render();   /* 兩種模式都接原因（firestore：store.js 的 fsLastErr；GitHub：save.js 的 persistErr） */
-  kpReturn();
+  render();kpReturn();
   return false;
 }
 /* 沒存成時人已經換到別的分頁或通知頁（點分頁時不等，存檔在背景跑）：說一聲，回到那張卡片；不然它在背後還算編輯中，別張都不能改。

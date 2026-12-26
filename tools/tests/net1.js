@@ -4,7 +4,7 @@
    乙 回覆掉了（伺服器收下了、回覆在路上不見）：每一種寫入都算存好，而且只寫一次——新卡片、改內容、時間標記、結案、排序、議題、週報、標籤、部門設定、刪除
    丙 斷線更久：回覆掉了又接著斷線、一直沒送到、存到一半才斷：連回來再存一次就好，不多寫、不重複
    丁 別人真的改過：照樣擋下——接在自己剛寫的後面改、剛好寫到同一個版本號（下次存檔時、同一次的重送途中）、同一個帳號在另一台裝置改、沒有版本號的標籤與週報、部門設定
-   戊 存好了、重新讀時才斷線：畫面不跳回舊的、還能繼續改；「重新載入」連不上時修改留著；離線開頁照舊看得到上次的內容
+   戊 存好了、重新讀時才斷線：畫面不跳回舊的、還能繼續改；沒存成時按「取消」修改留著、連上後「重新載入」換成最新的；離線開頁照舊看得到上次的內容
    己 秘書處的會議編輯（saveMeeting）：回覆掉了、又接著斷線
    執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/net1.js"（要單跑幾組：NET1=甲丁） */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
@@ -203,12 +203,12 @@ const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x
     ok(r2==='沒有連上網路'&&r3==='ok'&&c1.title==='戊一改'&&c1.version===3,`戊：接著改的，連回來再存就好（${r2}、${r3}，第 ${c1.version} 版）`);
     p.net.plan=['ok+off'];const r4=await save(p,rename,['ne2','戊二']);await otherCard(C('ne2'),'別人改戊二');await p.off(false);const r5=await save(p,rename,['ne2','戊二改']);
     ok(r4==='ok'&&r5==='資料剛被別人改過'&&(await read(C('ne2'))).title==='別人改戊二',`戊：這段時間別人改過同一張，照樣擋下（${r4}、${r5}）`);
-    /* 失敗的對話框按「重新載入」：還在斷線＝修改留著；連上後再按＝換成最新的 */
+    /* 失敗的對話框：還在斷線＝「放棄修改」（重新載入讀不到），按「取消」修改留著；連上後＝「重新載入」，換成最新的 */
     await p.off(true);await p.evaluate(()=>{settingSave(()=>{const ev=state.events.find(e=>e.id==='ne1');ev.name='戊一又改';evTouch(ev)},'已儲存')});
     const dlg=()=>p.waitForSelector('#dlg[open] [data-act="delete"]',{timeout:15000});
-    await dlg();await p.click('#dlg [data-act="delete"]');const t1=await until(()=>p.toasts.find(x=>x.includes('修改還在畫面上')),12000),s2=await at('ne1');
-    ok(!!t1&&s2.name==='戊一又改'&&!s2.locked,`戊：還在斷線就按「重新載入」，修改留著、沒有變成唯讀（${t1}）`);
-    await p.off(false);await p.evaluate(()=>{settingSave(()=>{},'已儲存')});await dlg();await p.click('#dlg [data-act="delete"]');
+    await dlg();const t1=await p.textContent('#dlg [data-act="delete"]');await p.click('#dlg [data-act="cancel"]');await p.waitForFunction(()=>!fsAsk);const s2=await at('ne1');
+    ok(t1==='放棄修改'&&s2.name==='戊一又改'&&!s2.locked,`戊：還在斷線時問的是「放棄修改」，按「取消」修改留著、沒有變成唯讀（${t1}）`);
+    await p.off(false);await p.evaluate(()=>{settingSave(()=>{},'已儲存')});await dlg();ok(await p.textContent('#dlg [data-act="delete"]')==='重新載入','戊：連上後問的是「重新載入」');await p.click('#dlg [data-act="delete"]');
     ok(await until(async()=>(await at('ne2')).name==='別人改戊二'),'戊：連上後再「重新載入」，換成最新的內容');
     /* 離線開頁：照舊看得到這台裝置上次的內容；「強制刷新」連不上就說失敗、內容留著 */
     const seen=()=>p.evaluate(()=>[state.events.length,state.events.flatMap(e=>e.times).length,state.issues.length,state.weeks.length].join('／')),n0=await seen();
