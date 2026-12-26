@@ -182,7 +182,7 @@ async function termDays(){
     {note:`到了 ${tdName(nx)}開學那天，各部門完成的資料會收進「學期資料」，只能檢視。日期往後改，已經收起來的會回到原本的畫面。`,validate:o=>bad(n,o.now)||(o.next||nx.from?bad(nx,o.next):"")});
   if(!v||v.now===n.from&&v.next===nx.from)return;
   const days=[...new Set([...Term.days().filter(d=>d!==n.from&&d!==nx.from),v.now,v.next].filter(Boolean))].sort();
-  if(await acctTry(async()=>{await (await storeWriteGet()).setTermDays(CFG.firebase,days);Term.learn(days);TD.data.clear();await acctReload()},"已更新開學日"))renderSettings();
+  if(await acctTry(async()=>{await (await storeWriteGet()).setTermDays(CFG.firebase,days);Term.learn(days);TD.data.clear();await acctFresh()},"已更新開學日"))renderSettings();
 }
 
 /* ---------- 開學前後的提示：每台裝置每個學期各一次 ----------
