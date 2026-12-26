@@ -9,7 +9,7 @@
 const PUSH_VAPID="BONULBjPZkPwNKIGkO76btWTTdTRL9K-N-SINdpfOjNEzZfpBkW4h8li86DXHnfoskylowMVW2szOS8SktXyEzk";
 const PUSH_KEY="push-doc";
 let pushModP=null,pushBusy=false,pushErr="";
-const pushMod=()=>pushModP||(pushModP=storeModLoad("fb-push.js","board-push-ready","BoardPush").then(P=>P.init(CFG.firebase)));
+const pushMod=()=>pushModP||(pushModP=storeModLoad("fb-push.js","board-push-ready","BoardPush").then(P=>P.init(CFG.firebase)).catch(e=>{pushModP=null;throw e}));
 const pushDoc=()=>{try{return localStorage.getItem(PUSH_KEY)||""}catch(_){return ""}};
 const pushDocSet=v=>{try{v?localStorage.setItem(PUSH_KEY,v):localStorage.removeItem(PUSH_KEY)}catch(_){}};
 const pushApp=()=>!!(window.CouncilApp&&CouncilApp.pushEnable);

@@ -9,14 +9,15 @@ const fwDept=id=>(window.BOARD_DEPTS||[]).find(d=>d.id===id);
 async function fwLoad(id,force){
   const c=fwCache.get(id);if(c&&!force&&Date.now()-c.at<3e5)return c;
   const d=fwDept(id);if(!d){const v={at:Date.now(),data:null,err:"沒有這個部門"};fwCache.set(id,v);return v}   /* 也要記下來：收藏裡有清單上沒有的部門（例：測試用的水果部）時，favItems 才不會一直重讀、整頁卡住 */
-  let data=null,err="";
-  if(deptSourceOf(id)==="firestore"){try{data=await storeDeptData(id)}catch(e){fsReadErr("讀部門 "+id,e);err=STORE_XERR(e)}}
+  let data=null,err="",no=false;   /* no＝沒有權限讀（不是一時連不上） */
+  if(deptSourceOf(id)==="firestore"){try{data=await storeDeptData(id)}catch(e){fsReadErr("讀部門 "+id,e);err=STORE_XERR(e);no=!!e&&e.code==="permission-denied"}}
   else try{
     const cc=cloudCfg(),tok=ghToken();
     if(cc.owner&&cc.repo&&tok){const r=await fetch(apiURL({...cc,path:d.path})+`?ref=${encodeURIComponent(cc.branch)}`,{headers:{Accept:"application/vnd.github.raw+json",Authorization:"Bearer "+tok},cache:"no-store"});if(r.ok)data=await r.json();else if(r.status===404)err="這個部門還沒有資料"}
     if(!data&&!err&&location.protocol!=="file:"){const r=await fetch(d.path,{cache:"no-cache"});if(r.ok)data=await r.json();else err="這個部門還沒有資料"}
   }catch(_){err="讀不到這個部門的資料"}
   if(data)data=normalize(data);
+  else if(c&&c.data&&!no){c.at=Date.now()-3e5+3e4;return c}   /* 重讀時剛好連不上：畫面留著上一次讀到的，30 秒後再試 */
   const v={at:data?Date.now():Date.now()-3e5+3e4,data,err:data?"":(err||"讀不到這個部門的資料")};fwCache.set(id,v);return v;   /* 讀不到的 30 秒後再試（不是 5 分鐘） */
 }
 /* 會長收藏的項目（state.follows 裡的 live／issue）→ 讀到的別的部門資料裡還在進行中的那幾筆；自動出現在會長室自己的甘特圖（views.js 的 renderGantt）

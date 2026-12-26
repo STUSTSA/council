@@ -1,0 +1,166 @@
+/* steady1：網路不穩、兩台一起用、讀取比人慢的時候，內容不會不見、畫面不會卡住（2026-12-27 整體優化）。Firestore＋Auth 模擬器（emu.js），裝置快取與動畫都開著。
+   甲 點名：讀不到不能畫成「全部還沒點」、可以再試、兩台同一天只有一筆、「其餘都出席」不蓋掉別人點的
+   乙 會議資料：打完字馬上換一場也存進去、沒存過的草稿先問、存過的那場重新進來還在
+   丙 看板：強制刷新讀到一半開始打字、每週報告在勾選紀錄還沒讀到時不會被改短、完成的卡片編輯中按返回
+   丁 帳號與設定：帳號頁先畫、成員頁連續審核、紀錄連點、離線登出、程式第一次沒載到會自己再試、會長室收藏重讀失敗
+   戊 半夜快 12 點新增時間
+   執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/steady1.js"（單跑幾組：STEADY1=甲乙） */
+const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=process.env.STEADY1||'甲乙丙丁戊';
+const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
+(async()=>{
+  const s=await E.start(),TS=s.TS,at=x=>TS.fromMillis(Date.parse(x+'T00:00:00+08:00'));
+  const press=(p,re)=>p.evaluate(re=>[...document.querySelectorAll('#dlg button')].find(b=>new RegExp(re).test(b.textContent)).click(),re);
+  const dlgOn=p=>p.evaluate(()=>document.querySelector('#dlg').open);
+  const J={
+  甲:async()=>{
+    const old=day(-9);
+    await s.admin(async d=>{const w={updatedAt:TS.now(),updatedBy:'su'};
+      for(let i=0;i<9;i++)await d.doc('attendanceMembers/mm'+i).set({name:'同學'+i,dept:['會長室','秘書處','權益部'][i%3],role:i<3?'部長':'部員',active:true,...w});
+      await d.doc('attendanceSessions/sold').set({title:'點名',date:old,at:at(old),createdAt:TS.now(),createdBy:'su',...w});
+      for(let i=0;i<9;i++)await d.doc('attendanceRecords/sold_mm'+i).set({sessionId:'sold',memberId:'mm'+i,status:i<5?'present':i<7?'leave':'absent',sessionAt:at(old),...w})});
+    const recs=async sid=>{const o={};await s.admin(async d=>(await d.collection('attendanceRecords').where('sessionId','==',sid).get()).docs.forEach(x=>{const k=x.data().status;o[k]=(o[k]||0)+1}));return o};
+    const p=await s.open({dept:'secretariat',role:'editor',w:412,h:915,touch:true});await p.evaluate(()=>setSection('attend',{instant:true}));await p.waitForFunction(()=>AT.members&&!AT.loading);
+    const body=()=>p.evaluate(()=>document.querySelector('#attBody').innerText.replace(/\s+/g,' ')),tap=k=>p.evaluate(k=>document.querySelector(`#attPanel ${k}`).click(),k);
+    await p.evaluate(()=>{AT.page='past';renderAttendance(true)});
+    await p.ctx.setOffline(true);await tap('[data-at=pick][data-id=sold]');
+    ok(/讀取中/.test(await body()),'換看之前的點名：先寫「讀取中…」，不是「全部還沒點」');
+    await until(async()=>/讀取失敗/.test(await body()),20000);
+    ok(/讀取失敗/.test(await body())&&!await p.$('#attPanel [data-at=rest]'),`沒有網路：寫「讀取失敗」，沒有「其餘都出席」可以按（${(await body()).slice(0,40)}）`);
+    await p.ctx.setOffline(false);await sleep(1500);await tap('[data-at=retry]');await until(()=>p.evaluate(()=>!AT.loading));
+    if(/讀取失敗/.test(await body())){await sleep(3000);await tap('[data-at=retry]');await until(()=>p.evaluate(()=>!AT.loading))}
+    ok(await p.evaluate(()=>{const c=atCount(AT.members);return c.present===5&&c.leave===2&&c.absent===2}),'連回來按「再試一次」：出席 5、請假 2、缺席 2 都在');
+    ok(JSON.stringify(await recs('sold'))===JSON.stringify({present:5,leave:2,absent:2}),'資料庫那一次沒有被動到');
+    /* 讀 A 的時候改看今天：不能把 A 的結果當成今天的 */
+    await p.evaluate(()=>{const o=BoardAttendance.records;BoardAttendance.records=async(...a)=>{const r=await o(...a);await new Promise(x=>setTimeout(x,900));return r};AT.page='past';renderAttendance(true)});
+    await p.evaluate(()=>atOpen('sold'));await p.evaluate(()=>{atOpen('sold');setTimeout(()=>atOpen(''),1200)});await sleep(1500);await until(()=>p.evaluate(()=>!AT.loading));
+    ok(await p.evaluate(()=>AT.sel===''&&!Object.keys(AT.recs).length&&!AT.wait),'讀到一半改看今天：畫面是今天的，不是上一次的結果');
+    /* 兩台同一天一起點 */
+    await p.reload();await p.mine();await p.evaluate(()=>setSection('attend',{instant:true}));await p.waitForFunction(()=>AT.members&&!AT.loading);
+    const q=await s.open({dept:'president',role:'editor',w:412,h:915,touch:true});await q.evaluate(()=>{if(typeof setSection==='function')setSection('attend',{instant:true})});await q.waitForFunction(()=>AT.members&&!AT.loading);
+    await p.evaluate(()=>atSet('mm0','leave'));await until(async()=>(await p.evaluate(()=>AT.sel))!=='');await sleep(400);await q.evaluate(()=>atSet('mm1','leave'));await sleep(1200);
+    let ss=[];await s.admin(async d=>{ss=(await d.collection('attendanceSessions').where('date','==',day(0)).get()).docs.map(x=>x.id)});
+    ok(ss.length===1&&await q.evaluate(()=>AT.recs.mm0==='leave'&&AT.recs.mm1==='leave'),`兩台同一天一起點：只有一筆，後點的那台看得到先點的（${ss.length} 筆）`);
+    await q.evaluate(()=>atSet('mm4','leave'));await sleep(800);await tap('[data-at=rest]');await until(()=>dlgOn(p));await press(p,'確定|完成');await until(async()=>(await recs(ss[0])).present===6);
+    const r=await recs(ss[0]);ok(r.leave===3&&r.present===6,`「其餘都出席」沒有蓋掉另一台剛點的請假（${JSON.stringify(r)}）`);
+    /* 名冊讀不到 */
+    await p.evaluate(()=>{const o=BoardAttendance.members;let n=0;BoardAttendance.members=async c=>{if(n++<1)throw Object.assign(new Error('x'),{code:'unavailable'});return o(c)};AT.key='';AT.members=undefined;renderAttendance()});
+    await until(async()=>/讀取失敗/.test(await body()));await tap('[data-at=retry]');await until(()=>p.evaluate(()=>!!AT.members&&!AT.err&&!AT.loading));
+    ok(/其餘|出席/.test(await body())&&!/讀取失敗/.test(await body()),'名冊第一次讀失敗：按「再試一次」就好，不用整頁重新整理');
+    ok(!p.errs.length&&!q.errs.length,'點名：沒有例外'+(p.errs[0]||q.errs[0]||''));await p.ctx.close();await q.ctx.close()},
+  乙:async()=>{
+    const p=await s.open({dept:'secretariat',sub:'ag-sec',role:'editor'});const T=day(0),D1=day(2),D2=day(-4);
+    const start=async()=>{await p.evaluate(()=>setSection('agenda',{instant:true}));await p.waitForFunction(()=>MT.depts.size&&!MT.loading);await sleep(400);await p.evaluate(()=>openAgenda('agenda'));await sleep(900)};
+    const has=async(d,t)=>JSON.stringify(await s.read('meetingMinutes/'+d)||{}).includes(t),type=async t=>{await p.evaluate(()=>agSelect('rights',true));await p.click('#agTx');await p.keyboard.press('Control+End');await p.keyboard.type(t,{delay:5})};
+    const pick=d=>p.evaluate(d=>document.querySelector(`#agPast [data-md-pick="${d}"]`).click(),d);
+    await start();
+    await p.evaluate(async d=>{AG.doc.date=d;await agSaveDoc(false)},D2);await sleep(500);await p.evaluate(()=>{AG.doc=agDraftOf(today());renderAgenda()});
+    await type('草稿先打的內容');await pick(D2);await until(()=>dlgOn(p));
+    ok(await dlgOn(p)&&await p.evaluate(()=>AG.doc.date===today()),'還沒存過的草稿，換到另一場先問');
+    await press(p,'取消');await sleep(500);ok(await p.evaluate(()=>agItemOf('rights').text.includes('草稿先打的內容')),'按「取消」：草稿還在');
+    await p.evaluate(async()=>{await agSaveDoc(false)});await sleep(500);
+    await type('馬上換場前打的');await sleep(150);await pick(D2);await until(()=>p.evaluate(d=>AG.doc.date===d,D2));
+    ok(await has(T,'馬上換場前打的'),'打完字馬上換到另一場：剛才打的有存進去');
+    await pick('');await sleep(500);ok(await p.evaluate(()=>agItemOf('rights').text.includes('馬上換場前打的')),'換回來：剛才打的在');
+    /* 日期改成已經有會議資料的那一天 */
+    await type('改日期前打的');await p.click('#agDoc [data-ed="date"]');await p.fill('#agDoc [data-ed="date"] input',D2);await p.keyboard.press('Enter');await until(()=>p.evaluate(d=>AG.doc.date===d,D2));
+    ok(await has(T,'改日期前打的'),'日期改成已經有資料的那一天：原本那場剛打的有存進去');
+    /* 存好的那一場，重新進來還在（這台裝置存的讀取結果要作廢） */
+    await pick('');await p.click('#agDoc [data-ed="date"]');await p.fill('#agDoc [data-ed="date"] input',D1);await p.keyboard.press('Enter');await sleep(400);await p.evaluate(()=>document.querySelector('#agGo').click());
+    await until(()=>has(D1,'馬上換場前打的'));await sleep(600);
+    await p.goto(s.BASE+'/home.html');await sleep(500);await p.goto(s.BASE+'/index.html?d=secretariat');await p.mine();await start();
+    ok(await p.evaluate(d=>!!document.querySelector(`#agPast [data-md-pick="${d}"]`),D1),'提前做好的那一場，回主頁再進來還在');
+    /* 打完字馬上離開這一頁：等它寫完 */
+    await type('離開前最後一句');ok(await p.evaluate(()=>!!fsIdle()),'自動存還沒送出：離開這一頁會等它');await until(()=>has(T,'離開前最後一句'));
+    ok(await has(T,'離開前最後一句'),'離開前最後一句有存進去');
+    ok(!p.errs.length,'會議資料：沒有例外'+(p.errs[0]||''));await p.ctx.close()},
+  丙:async()=>{
+    const slow=p=>p.evaluate(()=>{const o=BoardFirestore.loadDept;BoardFirestore.loadDept=async(...a)=>{const r=await o(...a);if(window.__slow)await new Promise(x=>setTimeout(x,window.__slow));return r}});
+    const p=await s.open({dept:'rights',sub:'ed-1',role:'editor',w:412,h:915,touch:true});await slow(p);await sleep(500);
+    await p.evaluate(()=>openSettings());await sleep(700);await p.evaluate(()=>{window.__slow=3000});await p.locator('#setOv [data-fb-refresh]').tap();await sleep(200);await p.goBack();await sleep(800);
+    const id=await p.evaluate(()=>document.querySelector('#events .cp[data-cp]').dataset.cp);await p.locator(`#events .cp[data-cp="${id}"]`).first().tap();await sleep(700);
+    await p.evaluate(id=>kpStart(id,{}),id);await sleep(400);await p.keyboard.type('剛剛打的這一句');
+    await until(async()=>(await p.toasts()).some(t=>/正在編輯，先不換上/.test(t)),9000);
+    ok((await p.toasts()).some(t=>/正在編輯，先不換上/.test(t)),'強制刷新讀到一半開始打字：不換上，說清楚');
+    await p.evaluate(()=>{window.__slow=0});await p.goBack();await until(async()=>JSON.stringify(await s.read('cards/rights__'+id)).includes('剛剛打的這一句'));
+    ok(JSON.stringify(await s.read('cards/rights__'+id)).includes('剛剛打的這一句'),'收起卡片後，剛打的字有存進資料庫');
+    await p.ctx.close();
+    /* 每週報告 */
+    const wk=async()=>{let v=[];await s.admin(async d=>{v=(await d.collection('weeks').where('deptId','==','events').where('auto','==',true).get()).docs.map(x=>x.data().text)});return v.join('\n')};
+    const idle=p=>p.waitForFunction(()=>!fsIdle()&&!kpBusy()&&!editing).then(()=>sleep(500));
+    const edit=(p,id,src)=>p.evaluate(async([id,src])=>{await kpStart(id,{focus:null});const ev=kpEv();(new Function('ev',src))(ev);kpSync(ev);await kpCommit()},[id,src]);
+    const a=await s.open({dept:'events',sub:'ed-2',role:'editor'});await a.waitForFunction(()=>WKB.base);
+    const [x,y]=await a.evaluate(()=>state.events.filter(e=>!e.doneAt&&!e.report).slice(0,2).map(e=>e.id));
+    await edit(a,x,"ev.blocks.push({id:uid('b'),text:'買十把椅子',check:false,timeId:null})");await idle(a);await edit(a,x,"ev.blocks.find(b=>b.text==='買十把椅子').check=true");await idle(a);
+    ok((await wk()).includes('買十把椅子'),'勾起來的項目有寫進這週的報告');
+    for(const m of ['慢','壞']){
+      const q=await a.ctx.newPage();q.setDefaultTimeout(20000);await q.addInitScript(m=>addEventListener('board-firestore-ready',()=>{const o=BoardFirestore.checkedBefore;BoardFirestore.checkedBefore=async(...a)=>{if(m==='壞')throw Object.assign(new Error('x'),{code:'unavailable'});await new Promise(r=>setTimeout(r,6000));return o(...a)}}),m);
+      await q.goto(s.BASE+'/index.html?d=events');await q.waitForFunction(()=>typeof storeFsBase!=='undefined'&&storeFsBase&&acct.user&&fsWriter());await sleep(500);
+      await edit(q,y,`ev.blocks.push({id:uid('b'),text:'備註${m}',check:null,timeId:null})`);await idle(q);
+      ok((await wk()).includes('買十把椅子'),`勾選紀錄${m==='慢'?'還沒讀到':'讀不到'}時存別張卡：報告沒有少掉勾起來的項目`);await q.close()}
+    await a.ctx.close();
+    /* 完成的卡片 */
+    const c=await s.open({dept:'rights',sub:'ed-3',role:'editor',w:412,h:915,touch:true}),dn=await c.evaluate(()=>doneItems().filter(x=>x.k==='e')[0].id);
+    const openEd=async()=>{await c.evaluate(id=>{lcSet('done',id);render();lcOpened()},dn);await sleep(600);await c.evaluate(()=>[...document.querySelectorAll('.lc button')].find(b=>b.textContent.trim()==='編輯').click());await sleep(500)};
+    await openEd();ok(await c.evaluate(()=>editing&&!kp),'完成的卡片：進到編輯');await c.goBack();await sleep(900);
+    ok(await c.evaluate(()=>!editing&&!lcCur())&&/index\.html/.test(c.url()),'沒改就按返回：直接收起卡片，不多存一次');
+    ok((await s.read('cards/rights__'+dn)).version===1,'沒改的那張，資料庫的版本沒有變');
+    await openEd();await c.evaluate(()=>{state.events.find(e=>e.id===lcCur()[1]).name='改過的名稱';dirty=true});await c.locator('.lc [data-lcback]').first().tap();await until(()=>c.evaluate(()=>!lcCur()));
+    ok(await c.evaluate(()=>!lcCur()&&!editing)&&(await s.read('cards/rights__'+dn)).title==='改過的名稱','改過再按左上的返回：存好才收起');
+    await openEd();await c.evaluate(()=>{state.events.find(e=>e.id===lcCur()[1]).name='存不進去的';dirty=true;const o=BoardStoreWrite.saveDept;BoardStoreWrite.saveDept=async()=>{BoardStoreWrite.saveDept=o;throw Object.assign(new Error('x'),{code:'unavailable'})}});
+    await c.locator('.lc [data-lcback]').first().tap();await sleep(1500);if(await dlgOn(c))await press(c,'取消|關閉|知道');await sleep(300);
+    ok(await c.evaluate(()=>editing&&!!lcCur()&&state.events.find(e=>e.id===lcCur()[1]).name==='存不進去的'),'存不進去：卡片留著、還在編輯，改的內容還在');
+    ok(!c.errs.length,'完成的卡片：沒有例外'+(c.errs[0]||''));await c.ctx.close()},
+  丁:async()=>{
+    await s.admin(async d=>{const b=d.batch();for(let i=0;i<130;i++)b.set(d.doc('auditLogs/zz'+i),{col:'cards',docId:'rights__x'+i,rev:i+1,action:'purge',actor:'su',at:TS.fromMillis(Date.now()-864e5-i*6e4),before:{title:'第'+i+'筆',deptId:'rights'},after:{}});
+      for(let i=0;i<3;i++){b.set(d.doc('profiles/new'+i),{name:'新同學'+i,updatedAt:TS.now()});b.set(d.doc('users/new'+i),{email:`new${i}@example.test`,createdAt:TS.now()});
+        b.set(d.doc('roleRequests/rq'+i),{uid:'new'+i,deptId:'rights',role:'editor',note:'',status:'pending',rev:1,createdAt:TS.fromMillis(Date.now()-i*1000),updatedAt:TS.now(),updatedBy:'new'+i})}
+      await b.commit()});
+    /* 帳號頁：申請還沒讀到也先畫 */
+    const h=await s.open({dept:'rights',sub:'nobody',w:412,h:915,touch:true});await until(()=>h.evaluate(()=>acct.ready&&!!acct.user));
+    await h.evaluate(async()=>{const A=await acctLoad(),o=A.requestsMine;A.requestsMine=async()=>{await new Promise(r=>setTimeout(r,2500));return o()}});
+    await h.evaluate(()=>openSettings());await sleep(800);await h.locator('#setOv [data-set="apply"]').tap();await sleep(700);
+    ok(/@example\.test/.test(await h.evaluate(()=>document.querySelector('#setSub').innerText)),'帳號頁：申請還在讀，名稱與信箱先出來');
+    await until(async()=>/還沒有編輯權限/.test(await h.evaluate(()=>document.querySelector('#setSub').innerText)));
+    ok(/還沒有編輯權限/.test(await h.evaluate(()=>document.querySelector('#setSub').innerText)),'讀到之後補上目前的狀態');
+    await h.goBack();await sleep(900);ok(await h.evaluate(()=>setOpen&&!subOpen),'按一次返回就回到設定清單');await h.ctx.close();
+    /* 成員頁：連續審核 */
+    const p=await s.open({dept:'rights',sub:'boss',role:'super',w:412,h:915,touch:true});
+    await p.evaluate(async()=>{const A=await acctLoad();for(const k of ['rosterFull','requestsDept']){const o=A[k];A[k]=async(...a)=>{if(window.__late)await new Promise(r=>setTimeout(r,2500));return o(...a)}}});
+    await p.evaluate(()=>openSettings());await sleep(700);await p.locator('#setOv [data-set="members"]').tap();await p.waitForSelector('#setSub [data-rok]');
+    await p.evaluate(()=>{window.__late=1});const n0=await p.locator('#setSub [data-rok]').count();
+    await p.locator('#setSub [data-rok]').first().tap();await until(()=>dlgOn(p));await press(p,'核准');await until(async()=>(await p.toasts()).includes('已核准'));await sleep(250);
+    ok(await p.locator('#setSub [data-rok]').count()===n0-1,'核准一筆：那一筆馬上從名單拿掉');
+    await p.locator('#setSub [data-rno]').first().tap();ok(await until(()=>dlgOn(p),1200),'名單還在重讀，下一筆按了就有反應');await press(p,'拒絕');await until(async()=>(await p.toasts()).includes('已拒絕'));
+    await sleep(6000);ok(await p.locator('#setSub [data-rok]').count()===n0-2,'重讀完：處理過的沒有跑回來');await p.evaluate(()=>{window.__late=0});
+    /* 紀錄：連點 */
+    await p.goBack();await sleep(700);await p.locator('#setOv [data-set="council"]').tap();await sleep(900);await p.evaluate(()=>[...document.querySelectorAll('#setSub button')].find(b=>b.textContent.trim()==='紀錄').click());await p.waitForSelector('#setSub [data-more]');
+    const cnt=()=>p.evaluate(()=>{const a=[...document.querySelectorAll('.acct-log li')].map(x=>x.textContent);return [a.length,new Set(a).size]});
+    await p.evaluate(()=>{const b=document.querySelector('#setSub [data-more]');b.click();b.click()});await until(async()=>(await cnt())[0]>=100);await sleep(600);
+    {const [a,b]=await cnt();ok(a===100&&a-b<3,`「更早的紀錄」連點兩下：同一頁不會列兩次（${a} 列）`)}
+    await p.evaluate(()=>acctLoad().then(A=>{A.auditList=async()=>{throw Object.assign(new Error('x'),{code:'unavailable'})}}));await p.evaluate(()=>document.querySelector('#setSub [data-more]').click());
+    ok(await until(async()=>(await p.toasts()).some(t=>/沒有連上網路/.test(t))),'讀不到更早的紀錄：有提示');
+    ok(!p.errs.length,'成員與紀錄：沒有例外'+(p.errs[0]||''));
+    /* 通知、QR 的程式第一次沒載到 */
+    const twice=async(url,fn)=>{await p.ctx.route(url,r=>r.abort());const a=await p.evaluate(f=>(0,eval)(f)().then(()=>true,()=>false),fn);await p.ctx.unroute(url);return [a,await p.evaluate(f=>(0,eval)(f)().then(()=>true,()=>false),fn)]};
+    ok(String(await twice('**/core/js/fb-push.js*','()=>pushMod()'))==='false,true','通知的程式第一次沒載到：再按就好');
+    ok(String(await twice('**/qrcode-generator/**','()=>qrLoad()'))==='false,true','QR 的程式第一次沒載到：再按就好');
+    /* 離線登出 */
+    await p.evaluate(()=>{localStorage.setItem('push-doc','a'.repeat(64));return pushMod()});await p.ctx.setOffline(true);await sleep(300);
+    ok(await p.evaluate(()=>Promise.race([acctSignOut().then(()=>true,()=>true),new Promise(r=>setTimeout(()=>r(false),8000))]))&&!await p.evaluate(()=>acct.user),'開過通知的裝置沒有網路：照樣登得出去');await p.ctx.close();
+    /* 帳號的程式沒載到：自己再試 */
+    const q=await s.open({dept:'rights',sub:'ed-9',role:'editor'});await q.ctx.route('**/core/js/fb-account.js*',r=>r.abort());await q.reload();await q.ready();await sleep(1500);
+    const was=await q.evaluate(()=>acct.ready);await q.ctx.unroute('**/core/js/fb-account.js*');ok(!was&&await until(()=>q.evaluate(()=>acct.ready&&!!acct.user),14000),'帳號的程式開頁時沒載到：幾秒後自己補上，不用重新整理');await q.ctx.close();
+    /* 會長室收藏 */
+    await s.admin(async d=>{const ids=(await d.collection('cards').where('deptId','==','rights').where('state','==','open').limit(3).get()).docs.map(x=>x.id);await d.doc('deptSettings/president').set({follows:ids.map((r,i)=>({id:'f'+i,dept:'rights',kind:'live',ref:r}))},{merge:true})});
+    const w=await s.open({dept:'president',sub:'boss',role:'super'});await until(()=>w.evaluate(()=>favItems().live.length===3));
+    await w.evaluate(()=>{const o=BoardFirestore.loadDept;BoardFirestore.loadDept=async(...a)=>{if(a[1]==='rights'&&window.__f)throw Object.assign(new Error('x'),{code:window.__f});return o(...a)}});
+    ok(await w.evaluate(async()=>{window.__f='unavailable';await fwLoad('rights',true);return favItems().live.length})===3,'會長室收藏：重讀時斷線一下，收藏還在');
+    ok(await w.evaluate(async()=>{window.__f='permission-denied';await fwLoad('rights',true);return favItems().live.length})===0,'沒有權限讀了：不留著舊的');await w.ctx.close()},
+  戊:async()=>{
+    const p=await s.open({dept:'rights',sub:'ed-n',role:'editor'});
+    const v=await p.evaluate(()=>{const D=Date,out=[];for(const t of ['23:58','23:59','23:52','09:03','12:58']){const at=new D(`2026-12-31T${t}:00`).getTime();window.Date=class extends D{constructor(...a){a.length?super(...a):super(at)}static now(){return at}};out.push(nowHM())}window.Date=D;return out});
+    ok(String(v)==='23:55,23:55,23:50,09:05,13:00',`現在的時刻：取最近的 5 分鐘，最晚 23:55，不會變成今天 00:00（${v}）`);await p.ctx.close()}};
+  const run=[...ONLY].filter(k=>J[k]);
+  await Promise.all(run.map(k=>J[k]().catch(e=>ok(false,`${k} 組中斷：${e.message.split('\n')[0]}`))));
+  await s.close();done();
+})().catch(e=>{console.error(e);process.exit(1)});
