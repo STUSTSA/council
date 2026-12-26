@@ -15,9 +15,12 @@ const rand = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toSt
 const ctx = async cfg => { await authReady(cfg); const { db, auth } = fb(cfg); if (!auth.currentUser) throw Object.assign(new Error("permission-denied"), { code: "permission-denied" }); return { db, me: auth.currentUser.uid }; };
 const dayStart = date => Timestamp.fromMillis(Date.parse(`${date}T00:00:00+08:00`));
 
+/* 沒有網路時 getDocs 不會失敗，會回這次開頁讀過的（可能是空的）：當成讀不到，不然會畫成「還沒有名冊」「全部還沒點」 */
+const online = async q => { const s = await getDocs(q); if (s.metadata.fromCache) throw Object.assign(new Error("offline"), { code: "unavailable" }); return s; };
+
 async function members(cfg) {
   const { db } = await ctx(cfg);
-  return (await getDocs(collection(db, "attendanceMembers"))).docs.map(s => { const m = s.data(); return { id: s.id, name: m.name || "", dept: m.dept || "", role: m.role || "", active: m.active !== false }; });
+  return (await online(collection(db, "attendanceMembers"))).docs.map(s => { const m = s.data(); return { id: s.id, name: m.name || "", dept: m.dept || "", role: m.role || "", active: m.active !== false }; });
 }
 /* 匯入名冊（rows＝[{name,dept,role}]，去重在畫面端做）：一次最多 400 筆一批 */
 async function addMembers(cfg, rows) {
@@ -37,7 +40,7 @@ async function updateMember(cfg, id, f) {
 async function sessions(cfg) {
   const { db } = await ctx(cfg);
   const ms = t => t && t.toMillis ? t.toMillis() : 0;   /* 同一天的幾筆：比較晚建的排前面 */
-  return (await getDocs(query(collection(db, "attendanceSessions"), orderBy("at", "desc"), limit(40)))).docs
+  return (await online(query(collection(db, "attendanceSessions"), orderBy("at", "desc"), limit(40)))).docs
     .map(s => ({ id: s.id, title: s.data().title || "", date: s.data().date || "", c: ms(s.data().createdAt) }))
     .sort((a, b) => b.date.localeCompare(a.date) || b.c - a.c).map(({ c, ...x }) => x);
 }
@@ -51,7 +54,7 @@ async function recordsFor(cfg, sids) {
   const { db } = await ctx(cfg), out = {};
   sids.forEach(id => { out[id] = {}; });
   for (let i = 0; i < sids.length; i += 30)
-    (await getDocs(query(collection(db, "attendanceRecords"), where("sessionId", "in", sids.slice(i, i + 30))))).docs.forEach(s => { const r = s.data(); if (STATUS.includes(r.status) && out[r.sessionId]) out[r.sessionId][r.memberId] = r.status; });
+    (await online(query(collection(db, "attendanceRecords"), where("sessionId", "in", sids.slice(i, i + 30))))).docs.forEach(s => { const r = s.data(); if (STATUS.includes(r.status) && out[r.sessionId]) out[r.sessionId][r.memberId] = r.status; });
   return out;
 }
 /* 某場次的點名結果（Q28）→ { 成員ID: 狀態 } */
