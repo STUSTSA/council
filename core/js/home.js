@@ -287,7 +287,7 @@
     LK.list=nx;return true;
   }
   const LK={list:lkRead(),ed:false},DKN=new Map(),dk=$id("hmDk"),dkIn=$id("hmDkIn"),dkBg=[dk.querySelector(".hm-dk-l>span"),dk.querySelector(".hm-dk-r>span")];
-  DKN.set("pub",$id("hmPub"));DKN.set("bk",$id("hmBk"));
+  DKN.set("pub",$id("hmPub"));DKN.set("doc",$id("hmDoc"));DKN.set("bk",$id("hmBk"));
   /* 網站圖示：依序試 網站自己的 /favicon.ico → Google 圖示服務（只送 hostname，encodeURIComponent；要 64px）→ 都沒有就留著首字母圓鈕。
      Google 拿不到圖示時回一張 16×16 的預設地球（狀態可能是 404，瀏覽器照樣 load）：要 64 卻回兩邊都不超過 16 的圖＝當成沒有。
      （網站真的只有 16px 圖示、又不放在 /favicon.ico 時也會被當成沒有，顯示首字母；見交接說明一百零五。）
@@ -353,7 +353,7 @@
       else{n.className="hm-lkf";n.innerHTML=`<input class="hm-lku" id="hmLkU" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="https://" aria-label="網址"><input class="hm-lkn" id="hmLkN" type="text" autocomplete="off" maxlength="${LK_NAME}" enterkeyhint="done" placeholder="名稱" aria-label="名稱"><button type="button" class="primary hm-lkok">加入</button>`}}
     DKN.set(k,n);return n;
   }
-  const dkKeys=()=>{const full=LK.list.length>=LK_MAX;return ["pub",...(D.some(d=>d.id==="president")?["bk"]:[]),"dv",...LK.list.map(x=>x.k),...(LK.ed?["back",...(full?[]:["form"])]:full?[]:["add"])]};
+  const dkKeys=()=>{const full=LK.list.length>=LK_MAX;return ["pub","doc",...(D.some(d=>d.id==="president")?["bk"]:[]),"dv",...LK.list.map(x=>x.k),...(LK.ed?["back",...(full?[]:["form"])]:full?[]:["add"])]};
   /* 畫下排：沿用節點（照代號），只增減有變的；anim＝寬度與位置用動畫滑過去，show＝這一個要捲進可見範圍（手機、編輯中放不下時） */
   function dkPaint(anim,show){
     const keys=dkKeys(),R=anim&&!reduceMotion(),r0=new Map();let w0=0;
@@ -507,6 +507,7 @@
   addEventListener("popstate",()=>{if(LY)layerClose(true)});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&LY){e.preventDefault();layerClose()}});   /* 行事曆的月份選單開著時，它自己在捕獲階段先關選單（notify.js） */
   $id("hmPub").innerHTML=ico("calendar","solo");
+  $id("hmDoc").innerHTML=ico("doc","solo");
   $id("hmBk").innerHTML=ico("clock","solo")+"<span>預約會長</span>";
   $id("hmBk").addEventListener("click",()=>{if(H.busy)return;H.busy=true;lkEdit(false);tipHide();Sfx.play("enter");hmWarm();   /* 直接進你的部門看板、打開行事曆的會長室模式：下排先退場再換頁，不做色塊放大（焦點不一定在會長室） */
     let mine="";try{mine=localStorage.getItem("stustsa-mydept")||""}catch(_){}
@@ -515,6 +516,8 @@
     const go=()=>{location.href=`index.html?d=${to}&tab=cal&cal=pres`};
     if(reduceMotion()){go();return}dockMove(false);setTimeout(go,MO.base)});
   $id("hmPub").addEventListener("click",e=>layerOpen("cal",e.currentTarget));
+  /* 文件庫（files/，2026-12）：獨立一頁，下排先退場再換頁 */
+  $id("hmDoc").addEventListener("click",()=>{if(H.busy)return;H.busy=true;lkEdit(false);tipHide();Sfx.play("enter");const go=()=>{location.href="files/"};if(reduceMotion()){go();return}dockMove(false);setTimeout(go,MO.base)});
   $id("hmSet").addEventListener("click",e=>layerOpen("set",e.currentTarget));
   /* 設定層的三列：進你的部門看板、直接打開那一頁（換頁照一般進部門，不做色塊放大） */
   document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest("[data-hmset]");if(!r||H.busy)return;H.busy=true;Sfx.play("enter");hmWarm();
