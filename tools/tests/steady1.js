@@ -220,7 +220,7 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
     await fail(p,'saveDept');await p.locator('.dhead .dh-home').click();await sleep(1800);v=await seen();ok(/index/.test(p.url())&&v.ed&&v.o==='1'&&!native,`沒存成時按首頁：留在那張卡片、頁面沒有變空白、瀏覽器沒有問（${JSON.stringify(v)}）`);
     /* 按過「先關掉」、還在存：再按一次看得到還在等 */
     await slow(p,2500);await p.locator('.dhead .dh-home').click();await sleep(300);await p.evaluate(()=>document.querySelector('#busy .busy-x').click());const off=await p.evaluate(()=>document.querySelector('#busy').classList.contains('on'));await p.locator('.dhead .dh-home').click();
-    ok(!off&&await p.evaluate(()=>document.querySelector('#busy').classList.contains('on')),'很慢時按「先關掉」再按首頁：「儲存中…」再出現');await until(()=>/home/.test(p.url()));ok(/home/.test(p.url())&&!native&&await db('換分頁時沒存成'),'……存好就離開');
+    ok(!off&&await p.evaluate(()=>document.querySelector('#busy').classList.contains('on')),'很慢時按「先關掉」再按首頁：「儲存中…」再出現');await until(()=>/home/.test(p.url()),30000);ok(/home/.test(p.url())&&!native&&await db('換分頁時沒存成'),'……存好就離開');
     /* 瀏覽器問要不要離開、選留下來：頁面還原 */
     await p.goto(`${s.BASE}/index.html?d=rights`);await p.mine();await sleep(2600);await slow(p,2500);await type('留下來');await p.evaluate(()=>{kpCommit();PageFx.leave('home.html',true,true)});await until(()=>native>0);await sleep(900);v=await seen();ok(native===1&&v.o==='1','瀏覽器問要不要離開、選留下來：頁面還看得到');await until(()=>db('留下來'));ok(!p.errs.length,'部門頁：沒有例外'+(p.errs[0]||''));await p.ctx.close();
     /* 活動部：改專案名稱到一半按「進入專案頁」 */
@@ -230,10 +230,20 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
     ok(/proj=/.test(e.url())&&!native&&await db('改名庚','events'),'改專案名稱到一半按「進入專案頁」：存好再進去，瀏覽器沒有問');await e.ctx.close();
     /* 會議資料 */
     const g=await s.open({dept:'secretariat',sub:'kg-3',role:'editor',w:1440,h:900});await sleep(2600);await g.evaluate(()=>setSection('agenda',{instant:true}));await g.waitForFunction(()=>MT.depts.size&&!MT.loading);await sleep(300);await g.evaluate(()=>openAgenda('agenda'));await sleep(900);
-    const T=await g.evaluate(()=>AG.doc.date),has=async t=>JSON.stringify(await s.read('meetingMinutes/'+T)||{}).includes(t),ag=async t=>{await g.click('#agTx');await g.keyboard.press('Control+End');await g.keyboard.type(t,{delay:4})};
+    const T=day(20),has=async(t,d=T)=>JSON.stringify(await s.read('meetingMinutes/'+d)||{}).includes(t),draft=(p,d)=>p.evaluate(d=>{AG.doc=agDraftOf(d);AG.sel='rights';renderAgenda();agSelect('rights',true)},d);   /* 日期跟「乙」錯開，才能同時跑 */
+    await draft(g,T);const ag=async t=>{await g.click('#agTx');await g.keyboard.press('Control+End');await g.keyboard.type(t,{delay:4})};
     await ag('庚先存');await g.locator('#agGo').click();await until(()=>has('庚先存'));await until(()=>g.evaluate(()=>!AG.busy));await sleep(500);await ag('馬上按');await g.locator('#agGo').click();await until(()=>has('馬上按'));await until(()=>g.evaluate(()=>!AG.busy));
     ok(!await g.evaluate(()=>agAsks()),'會議資料打完馬上按「儲存」：存好就不再問');
     await fail(g,'saveAgenda',100);await ag('訊號差');await sleep(1500);ok(!await has('訊號差')&&/還沒存成/.test(await g.textContent('#agSt')),'沒有斷線、但沒存成：狀態列照實寫');ok(await until(()=>has('訊號差'),9000)&&await until(()=>g.evaluate(()=>!AG.mod)),'……過幾秒自己再存');
+    /* 草稿打了字、關掉那一頁，別人先存了同一天：重新打開，兩邊打的都在 */
+    const g2=await s.open({dept:'secretariat',sub:'kg-4',role:'editor'});await g2.evaluate(()=>setSection('agenda',{instant:true}));await g2.waitForFunction(()=>MT.depts.size&&!MT.loading);await sleep(300);await g2.evaluate(()=>openAgenda('agenda'));await sleep(700);
+    for(const [d,told] of [[day(21),false],[day(22),true]]){
+      await draft(g,d);await ag('草稿裡先打的');await g.evaluate(()=>closeAgenda(true));await sleep(400);
+      await g2.evaluate(async d=>{AG.doc=agDraftOf(d);renderAgenda();agItemOf('marketing').text='別人先存的';agItemOf('marketing').auto=false;await agSaveDoc(false)},d);await until(()=>has('別人先存的',d));
+      if(told)await g.evaluate(a=>agPut(a),(await s.read('meetingMinutes/'+d)).agenda);   /* 這一頁已經知道別人存了 */
+      await g.evaluate(()=>openAgenda('agenda'));const both=()=>g.evaluate(()=>agItemOf('rights').text.includes('草稿裡先打的')&&agItemOf('marketing').text==='別人先存的');
+      ok(await until(both,8000),`草稿關掉、別人先存了同一天${told?'（這一頁已經讀到）':''}：重新打開，兩邊打的都在`);ok(await until(async()=>await has('草稿裡先打的',d)&&await has('別人先存的',d),8000),'……也都存進去')}
+    await g2.ctx.close();
     ok(!g.errs.length,'會議資料：沒有例外'+(g.errs[0]||''));await g.ctx.close()}};
   const run=[...ONLY].filter(k=>J[k]);
   await Promise.all(run.map(k=>J[k]().catch(e=>ok(false,`${k} 組中斷：${e.message.split('\n')[0]}`))));

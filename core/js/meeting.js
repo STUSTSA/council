@@ -405,7 +405,8 @@ const mnData=id=>id===CFG.deptId?agOld()&&MT.own||state:(MT.depts.get(id)&&MT.de
 const agCut=(v,n)=>String(v||"").slice(0,n);
 /* 封面的學年度學期預設值：設定頁的學年（例「114學年」）加學期（上學期＝第一學期），沒設就留白 */
 function agTermDefault(){const t=termCfg(),m=String(t.yearLabel||"").match(/\d+/);return m?`${m[0]} 學年度${t.semester==="up"?"第一學期":t.semester==="down"?"第二學期":""}`:""}
-const agDraftOf=date=>{const a=(state.agendas||[]).find(x=>x.date===date);return a?JSON.parse(JSON.stringify(a)):{date,title:"行政會議",term:agTermDefault(),items:[]}};
+const agBlank=date=>({date,title:"行政會議",term:agTermDefault(),items:[]});
+const agDraftOf=date=>{const a=(state.agendas||[]).find(x=>x.date===date);return a?JSON.parse(JSON.stringify(a)):agBlank(date)};
 const agSaved=()=>!!AG.doc&&(state.agendas||[]).some(a=>a.date===AG.doc.date);
 const agItemOf=dept=>AG.doc.items.find(i=>i.dept===dept);
 /* 這個部門現在要報告的卡片（會議要報告、還沒完成） */
@@ -669,14 +670,15 @@ function agStatus(){
    每個部門的報告文字跟著這一輪的週報自動更新（2026-12-15，DievE：秘書處存過會議資料後，部門之後才交的報告沒出現，跟其他帳號看到的不一樣）：
    還沒存過的草稿、今天或之後的會議，文字是空的或是自動帶入的（it.auto）就換成部門最新那份；秘書處自己打過字的（打字時拿掉 auto）不動，要換按「刷新」。
    只改畫面上這一份，下次儲存（或任何一處修改自動存）才寫回。已經開過的會議（存過、日期在今天以前）照舊不自動改。 */
-function agFill(){
-  const have=new Set(AG.doc.items.map(i=>i.dept)),live=!agSaved()||AG.doc.date>=today();
-  AG.doc.items.forEach(it=>{
+function agFill(d=AG.doc){
+  const have=new Set(d.items.map(i=>i.dept)),live=!agSaved()||d.date>=today();
+  d.items.forEach(it=>{
     if(!live||!(it.auto||!String(it.text||"").trim()))return;
-    const w=agWeekOf(it.dept,AG.doc.date);if(!w||mtLag(it.dept)&&String(it.text||"").trim())return;   /* 沒有連上、手上是舊的：不拿來換掉已經有的字 */
+    const w=agWeekOf(it.dept,d.date);if(!w||mtLag(it.dept)&&String(it.text||"").trim())return;   /* 沒有連上、手上是舊的：不拿來換掉已經有的字 */
     const tx=agCut(String(w.text),6000);if(it.text!==tx){it.text=tx;it.weekDate=w.date}it.auto=true;
   });
-  agItems().forEach(x=>{if(have.has(x.dept))return;const w=live?agWeekOf(x.dept,AG.doc.date):null;AG.doc.items.push({dept:x.dept,deptName:x.name,weekDate:w?w.date:"",text:w?agCut(String(w.text),6000):"",...(w?{auto:true}:{})})});
+  agItems().forEach(x=>{if(have.has(x.dept))return;const w=live?agWeekOf(x.dept,d.date):null;d.items.push({dept:x.dept,deptName:x.name,weekDate:w?w.date:"",text:w?agCut(String(w.text),6000):"",...(w?{auto:true}:{})})});
+  return d;
 }
 /* 每種欄位：目前的值、寫回、輸入元件（title／date／xt／dec 是單行，其餘多行） */
 const AGF={
@@ -856,7 +858,7 @@ function agWatchSync(){
   if(AG.off){AG.off();AG.off=null;agLiveSet(AG.wDate,null)}
   clearInterval(AG.beat);clearTimeout(AG.liveT);AG.wDate=want;AG.live={};AG.liveSec="";AG.liveNo=false;
   if(!want)return;
-  const had=(state.agendas||[]).find(a=>a.date===want);AG.base=agCopy(had||AG.doc);
+  const had=(state.agendas||[]).find(a=>a.date===want);AG.base=AG.draft===AG.doc?agFill(agBlank(want)):agCopy(had||AG.doc);   /* 改過、還沒存過的草稿（關掉再打開、換了日期）：上一版是剛打開時的樣子，不是這台打了字的那份，也不是別人後來存的 */
   storeWriteGet().then(W=>{if(AG.wDate!==want||AG.off)return;
     AG.off=W.watchAgenda(CFG.firebase,want,r=>{if(AG.wDate===want)agRemote(r)});
     agLiveBeat(true);AG.beat=setInterval(()=>agLiveBeat(true),60000);
@@ -869,6 +871,7 @@ function agRemote(r){
   const a=r.agenda,J=v=>JSON.stringify(sortKeys(v));
   if(a&&AG.doc&&AG.doc.date===a.date&&J(a)!==J(AG.base)){
     AG.doc=agMerge3(agBase(AG.base,AG.doc),AG.doc,a);AG.base=agCopy(a);agPut(a);
+    if(AG.mod&&!AG.t&&!AG.busy&&!AG.deny)agChanged();   /* 這台還有沒存的（別人先存了同一場）：這一場存過了，跟著自動存 */
     renderAgenda();return}
   agStatus();
 }
