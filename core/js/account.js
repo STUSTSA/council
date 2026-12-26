@@ -35,7 +35,7 @@ const inAppBrowser=()=>!window.CouncilApp&&/\bLine\/|FBAN|FBAV|FB_IAB|Instagram|
 const acct={ready:false,user:null,roles:null,proj:false,err:"",names:{}};
 let acctMod=null,acctRolesOff=null,acctUid=undefined;
 function acctLoad(){
-  if(!acctMod)acctMod=storeModLoad("fb-account.js","board-account-ready","BoardAccount").then(A=>A.init(CFG.firebase));   /* 載入方式同 store.js */
+  if(!acctMod)acctMod=storeModLoad("fb-account.js","board-account-ready","BoardAccount").then(A=>A.init(CFG.firebase)).catch(e=>{acctMod=null;throw e});   /* 載入方式同 store.js */
   return acctMod;
 }
 /* 記下這台裝置上「你有部門角色」的部門代號（只存代號、不是機密）：主頁設定層的「帳號」「使用說明」靠它進你的部門（home.js）。總管理員與沒有角色的不記 */
@@ -54,9 +54,9 @@ function acctChanged(){
 let acctKnownOk;const acctKnown=new Promise(r=>acctKnownOk=r);
 /* firestore 模式畫面上的名字（工作報告封面、儲存者）：profiles 的名稱，沒有就用 Google 名稱 */
 const acctName=()=>acct.user?(acct.names[acct.user.uid]||acct.user.name||acct.user.email||""):"";
-async function acctStart(){
+async function acctStart(n=0){   /* 帳號的程式沒載到（開頁時網路剛好斷一下）：隔幾秒再試，最多三次，不用整頁重新整理 */
   if(!FB_ON||!(acctOn()||joinToken())){acctKnownOk();return}
-  let A;try{A=await acctLoad()}catch(_){acctKnownOk();return}
+  let A;try{A=await acctLoad()}catch(_){acctKnownOk();if(n<3)setTimeout(()=>acctStart(n+1),4000*(n+1));return}
   A.onUser(u=>{
     const first=acctUid===undefined,uid=u?u.uid:null;
     if(!u)acctKnownOk();
@@ -81,7 +81,7 @@ let acctReloadSeq=0;
 function acctReload(){
   const my=++acctReloadSeq;
   storeFsLoad().then(r=>{if(my!==acctReloadSeq)return;storeFsErr=null;storeFsUse(r);render()})
-    .catch(e=>{if(my!==acctReloadSeq)return;storeFsErr=e;storeFsBase=null;state=normalize({});render();if(e&&e.code==="permission-denied")toast("這個部門要登入才能看")});
+    .catch(e=>{if(my!==acctReloadSeq)return;storeFsErr=e;storeFsBase=null;state=normalize({});render();toast(e&&e.code==="permission-denied"?"這個部門要登入才能看":"讀取失敗，請到設定按「強制刷新」")});
 }
 /* 收掉帳號與系統管理的面板（登出、換帳號、失去總管理員時） */
 function acctCloseAdmin(){if(typeof setOpen!=="undefined"&&setOpen&&(acctPanels.length||paneKey==="council"||paneKey==="acct"||subOpen))paneClose().catch(()=>{})}
@@ -127,10 +127,11 @@ function acctSettingsInner(){
 }
 /* 強制刷新（2026-11-23）：平常用這台裝置存的讀取結果（fs-cache.js）省讀取量；趕資料（催交、開會前）按一下就作廢本裝置的快取、立刻重讀目前這個部門。
    只立刻讀目前的部門（一次讀取量＝這個部門的文件數）；別的部門、名單下次用到時才重讀。有未儲存的修改時不動，免得蓋掉。 */
-async function acctFresh(){   /* 強制刷新、改了開學日之後（termdata.js）共用；連不上伺服器就丟錯誤，由呼叫端提示。登入、登出後的重讀是上面的 acctReload */
+async function acctFresh(){   /* 強制刷新、改了開學日之後（termdata.js）共用；連不上伺服器就丟錯誤，由呼叫端提示。讀的時候開始編輯了＝不換上，回傳 false（換掉會把正在打的字丟掉）。登入、登出後的重讀是上面的 acctReload */
   const fs=await storeFsGet();await fs.dropCache();
   if(typeof fwCache!=="undefined")fwCache.clear();if(typeof MT!=="undefined")MT.at=0;
-  const r=await storeFsLoad(true);storeFsErr=null;storeFsUse(r);render();
+  const r=await storeFsLoad(true);if(editing||dirty)return false;
+  storeFsErr=null;storeFsUse(r);render();return true;
 }
 const refreshSec=()=>setSec(`<button type="button" class="set-row" data-fb-refresh><span class="sr-ico">${ico("refresh","solo sr-spin")}</span><b class="sr-t">強制刷新</b></button>`);
 let acctRefreshing=false;
@@ -139,7 +140,7 @@ async function acctRefresh(btn){
   if(editing||dirty){toast("有還沒儲存的修改，先儲存或取消再刷新");return}
   acctRefreshing=true;btn.setAttribute("aria-busy","true");const t=btn.querySelector(".sr-t");t.textContent="更新中…";
   try{
-    await acctFresh();toast("已更新為最新內容");
+    toast(await acctFresh()?"已更新為最新內容":"正在編輯，先不換上；存好再刷新一次");
   }catch(e){fsReadErr("強制刷新",e);toast("更新失敗，請稍後再試")}
   finally{acctRefreshing=false;btn.removeAttribute("aria-busy");t.textContent="強制刷新"}
 }
@@ -203,22 +204,23 @@ async function acctTry(fn,ok){try{await busyRun(fn);if(ok)toast(ok);return true}
 /* ---------- 帳號（自己）：最上面一張個人卡（名稱可就地改、信箱、角色）；申請編輯權限、我的申請、登出（2026-12-13 起從主頁設定層的「帳號」進來：nav.js 的 setShared） ---------- */
 async function acctHub(){
   const A=await acctLoad();
-  let mine=[];try{mine=await A.requestsMine()}catch(_){}
+  let mine=[],pm=null,ready=false;
+  /* 名稱、角色已經在手上，先畫出來；自己的申請在背後讀，讀到再補上（等它讀完才畫的話，網路慢時整頁空白、返回也沒反應） */
+  Promise.all([A.requestsMine().then(r=>{mine=r}),A.projectMine().then(r=>{pm=r})].map(x=>x.catch(()=>{}))).then(()=>{ready=true;if(hubNow&&!hubNow.inFlow&&!acctNameEd)hubNow.draw()});
   const pend=()=>mine.filter(q=>q.status==="pending");
   /* 專案權限（跟部門申請分開）：自己的申請；沒有活動部的角色、還沒有專案權限才顯示申請 */
-  let pm=null;try{pm=await A.projectMine()}catch(_){}
   const pmPend=()=>pm&&pm.status==="pending";
-  const projAsk=!acctSuper()&&!acctDepts().events&&!acct.proj;
+  const projAsk=()=>ready&&!acctSuper()&&!acctDepts().events&&!acct.proj;
   const head=()=>{const u=acct.user;if(!u)return "";
     return `<div class="acct-me"><div class="acct-person"><b class="md-e acct-name" role="button" tabindex="0" data-acct-name aria-label="名稱，點一下修改">${esc(acct.names[u.uid]||u.name||u.email||"")}${ico("edit","solo")}</b><small>${esc(u.email||"")}</small></div><span class="acct-chips">${roleChips(acct.roles||{})}</span></div>${waitNote()}`};
   /* 06 等待頁：還沒有任何編輯權限的人，帳號頁最上面說明目前的狀態（有待審的申請＝等部長或總管理員審核；沒有＝請申請） */
-  const waitNote=()=>{if(acctSuper()||Object.keys(acctDepts()).length)return "";const q=pend()[0];
+  const waitNote=()=>{if(!ready||acctSuper()||Object.keys(acctDepts()).length)return "";const q=pend()[0];
     return `<p class="set-p acct-empty">${q?`申請已送出，等待${esc(deptNameOf(q.deptId))}${q.role==="admin"?"總管理員":"部長"}審核。審核完成後重新整理就能編輯。`:"還沒有編輯權限。選擇部門與位階送出申請，部長審核後就能編輯。"}</p>`};
   return hubRun("帳號",()=>[
     {k:"req",ic:"doc",t:"申請加入部門",flow:async()=>{if(await acctRequest(pend()))mine=await A.requestsMine().catch(()=>mine)}},
     /* 自己送出、還沒審的申請：名稱寫「部門・角色（待審）」，點了確認後撤回 */
-    ...(projAsk&&!pmPend()?[{k:"preq",ic:"flag",t:"申請專案權限",flow:async()=>{if(await projectRequest())pm=await A.projectMine().catch(()=>pm)}}]:[]),
-    ...(projAsk&&pmPend()?[{k:"prq",ic:"history",t:"專案權限（等待活動部審核）",
+    ...(projAsk()&&!pmPend()?[{k:"preq",ic:"flag",t:"申請專案權限",flow:async()=>{if(await projectRequest())pm=await A.projectMine().catch(()=>pm)}}]:[]),
+    ...(projAsk()&&pmPend()?[{k:"prq",ic:"history",t:"專案權限（等待活動部審核）",
       act:async()=>{const v=await ask("撤回專案權限的申請",[],{danger:"撤回"});if(v!=="delete")return;
         if(await acctTry(()=>A.projectDecide(pm.id,"cancelled",pm.rev),"已撤回"))pm=await A.projectMine().catch(()=>pm)}}]:[]),
     ...(acctSuper()||acctDepts().events==="admin"?[{k:"pjudge",ic:"people",t:"專案權限審核",flow:()=>projectPanel()}]:[]),
@@ -374,15 +376,18 @@ function membersPanel(){
   const dept=CFG.deptId;
   return acctPanel(`部門成員・${deptNameOf(dept)}`,async p=>{
     const A=await acctLoad(),me=acct.user.uid,manage=acctSuper()||acctDepts()[dept]==="admin";
-    let list=[],reqs=[],cur=null,busy=false,curOff=null;
+    let list=[],reqs=[],cur=null,busy=false,curOff=null,seq=0;
     const left=()=>cur?cur.expiresAt-A.serverNow():0;
     const live=()=>!!cur&&cur.status==="active"&&left()>0;
     /* 部長只能審「部員、次長」（編輯者）申請；部長申請與帶舊身分的申請只有總管理員能核准（規則 canDecide） */
     const canJudge=q=>q.uid!==me&&(acctSuper()||(q.role==="editor"&&!q.legacyRef));
     const rank=r=>r==="admin"?0:r==="editor"?1:2;
-    const load=async()=>{list=await A.rosterFull(dept);if(manage)reqs=await A.requestsDept(dept).catch(()=>[]);acct.names=await A.profiles().catch(()=>acct.names);
+    const load=async()=>{const my=++seq,l=await A.rosterFull(dept),q=manage?await A.requestsDept(dept).catch(()=>[]):[],m=await A.profiles().catch(()=>acct.names);
+      if(my!==seq)return;   /* 又處理了下一筆：用後來那次讀到的 */
+      list=l;reqs=q;acct.names=m;
       list.sort((a,b)=>rank(a.role)-rank(b.role)||nameOf(a.uid).localeCompare(nameOf(b.uid),"zh-Hant"))};
     /* 這張 QR 被用掉或撤銷：跟著變；用掉之後過一下再重讀名單（對方登入後才會補上名單那一份） */
+    const done=q=>{reqs=reqs.filter(x=>x.id!==q.id)};
     const watch=()=>{if(curOff){curOff();curOff=null}if(!cur||!p.alive)return;const h=cur.h;
       curOff=A.inviteWatch(h,v=>{if(!cur||cur.h!==h||!v||v.status===cur.status)return;Object.assign(cur,{status:v.status,usedBy:v.usedBy});
         draw();if(v.status==="used")setTimeout(()=>{if(p.alive)load().then(draw)},2500)})};
@@ -413,8 +418,8 @@ function membersPanel(){
         else if(b.dataset.rok||b.dataset.rno){
           const q=reqs.find(x=>x.id===(b.dataset.rok||b.dataset.rno));if(!q)return;
           if(b.dataset.rok){const v=await ask(`核准 ${nameOf(q.uid)} 加入${deptNameOf(dept)}`,[],{danger:"核准",note:`位階：${rankT(q)}\n權限：編輯者`});if(v!=="delete")return;
-            if(await acctTry(()=>A.requestApprove(q.id,q.rev),"已核准"))A.rosterSync(q.uid).catch(()=>{})}
-          else{const v=await ask("拒絕這筆申請",[],{danger:"拒絕"});if(v!=="delete")return;await acctTry(()=>A.requestDecide(q.id,"rejected",q.rev),"已拒絕")}
+            if(await acctTry(()=>A.requestApprove(q.id,q.rev),"已核准")){done(q);A.rosterSync(q.uid).catch(()=>{})}}
+          else{const v=await ask("拒絕這筆申請",[],{danger:"拒絕"});if(v!=="delete")return;if(await acctTry(()=>A.requestDecide(q.id,"rejected",q.rev),"已拒絕"))done(q)}
         }
         else if(b.dataset.rm){const u=b.dataset.rm,v=await ask(`撤銷 ${nameOf(u)} 的${deptNameOf(dept)}編輯權限`,[],{danger:"撤銷",note:"撤銷後仍可閱讀內容"});if(v!=="delete")return;
           const ok=await acctTry(async()=>{
@@ -422,9 +427,9 @@ function membersPanel(){
             else await A.deptRemove(u,dept)},"已撤銷");
           if(!ok&&!p.alive)return;
         }else return;
-        if(!p.alive)return;
-        await load();await draw();
       }finally{busy=false}
+      if(!p.alive)return;
+      await draw();await load();await draw();   /* 處理好的先拿掉，名單在背後重讀；重讀時就能接著按下一筆 */
     });
     await load();await draw();
   });
@@ -535,7 +540,7 @@ async function exportAllData(){
 
 /* QR 邀請：產生（10 分鐘、一次性）、重新產生（舊的同時撤銷）、撤銷；下面是最近的邀請。權杖只在這個面板的記憶體裡 */
 let qrLib=null;
-function qrLoad(){if(!qrLib)qrLib=new Promise((ok,no)=>{if(window.qrcode)return ok(window.qrcode);const s=document.createElement("script");s.src="core/vendor/qrcode-generator/qrcode.js";s.onload=()=>ok(window.qrcode);s.onerror=()=>no(new Error("qr"));document.head.append(s)});return qrLib}
+function qrLoad(){if(!qrLib)qrLib=new Promise((ok,no)=>{if(window.qrcode)return ok(window.qrcode);const s=document.createElement("script");s.src="core/vendor/qrcode-generator/qrcode.js";s.onload=()=>ok(window.qrcode);s.onerror=()=>no(new Error("qr"));document.head.append(s)}).catch(e=>{qrLib=null;throw e});return qrLib}
 const joinUrl=(token,dept)=>`${location.origin}${location.pathname}?d=${encodeURIComponent(dept)}#join=${token}`;
 async function qrSvg(text){const q=(await qrLoad())(0,"M");q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})}
 function invitePanel(){
@@ -587,9 +592,9 @@ function invitePanel(){
           const h=b.dataset.revoke,v=await ask("撤銷這張 QR",[],{danger:"撤銷"});if(v!=="delete")return;
           if(await acctTry(()=>A.inviteRevoke(h),"已撤銷")&&cur&&cur.h===h){cur=null;watch()}
         }else return;
-        if(!p.alive)return;   /* 已經離開面板：不重讀 */
-        await load();await draw();
       }finally{busy=false}
+      if(!p.alive)return;   /* 已經離開面板：不重讀 */
+      await draw();await load();await draw();
     });
     await load();await draw();
   });
@@ -648,7 +653,7 @@ function auditWhat(l){
 function auditPanel(by={}){
   return acctPanel(by.roles?`權限歷史・${nameOf(by.roles)}`:by.actor?`紀錄・${nameOf(by.actor)}`:"紀錄",async p=>{
     const A=await acctLoad();
-    let items=[],more=false,chain=null,people=[];
+    let items=[],more=false,paging=false,chain=null,people=[];
     const draw=()=>{if(!p.alive)return;
       const pick=!by.roles&&!by.actor&&people.length?fieldHTML({name:"who",label:"",type:"select",value:"",options:[["","全部"],...people.map(u=>[u,nameOf(u)])]}):"";
       p.html=p.head(pick?`<div class="acct-filter">${pick}</div>`:"")
@@ -661,7 +666,7 @@ function auditPanel(by={}){
     const page=async(reset)=>{const r=await A.auditList(by,reset?null:items[items.length-1]);items=reset?r.items:items.concat(r.items);more=r.more};
     p.box.addEventListener("click",async e=>{
       const b=e.target.closest("button");if(!b)return;
-      if(b.hasAttribute("data-more")){await page(false);draw()}
+      if(b.hasAttribute("data-more")){if(paging)return;paging=true;try{await page(false)}catch(err){toast(acctErr(err))}paging=false;draw()}   /* 連點只讀一次 */
       else if(b.hasAttribute("data-chain")){chain=await A.auditChain("roles",by.roles).catch(()=>null);draw()}
     });
     p.box.addEventListener("change",async e=>{if(e.target.name!=="who"||!e.target.value)return;const u=e.target.value;await auditPanel({actor:u});if(p.alive){e.target.value="";draw()}});

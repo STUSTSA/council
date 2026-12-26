@@ -17,7 +17,7 @@
    - 給會議資料用的介面：atSummary(日期) → 那一天的點名結果（人數、名單、一行摘要），沒有就是 null。
    - 只有這個看板（秘書處、會長室）的編輯者以上與總管理員看得到整張卡（個人出缺席資料不公開；規則同樣擋，這裡只管顯示）。
    資料讀寫在 attendance-fs.js（ES module，用到才載入）。畫面插入的文字一律 esc。 */
-const AT={key:"",members:undefined,sessions:[],sel:"",recs:{},loading:false,err:"",html:null,busy:false,page:"",all:null,mk:null};   /* sel：正在點的那一筆（空＝今天還沒開始點）；page：""＝點名｜menu｜roster｜stats｜past；all：統計用的各次結果 {場次ID:{成員ID:狀態}}（沒讀過＝null）；mk：正在背後建今天那一筆 */
+const AT={key:"",members:undefined,sessions:[],sel:"",recs:{},wait:true,loading:false,again:false,err:"",html:null,busy:false,page:"",all:null,mk:null};   /* sel：正在點的那一筆（空＝今天還沒開始點）；page：""＝點名｜menu｜roster｜stats｜past；wait：AT.recs 還不是 sel 那一筆的（還沒讀到，畫「讀取中…」，不能畫成「全部還沒點」）；again：讀的時候又要讀一次；all：統計用的各次結果 {場次ID:{成員ID:狀態}}（沒讀過＝null）；mk：正在背後建今天那一筆 */
 const AT_ST=["present","leave","absent"],AT_LB={present:"出席",leave:"請假",absent:"缺席"},AT_CL={present:"on",leave:"lv",absent:"ab"};
 const AT_ERR={"permission-denied":"沒有權限，沒有變更",unavailable:"沒有連上網路，沒有變更"};
 const atMod=()=>storeModLoad("attendance-fs.js","board-attendance-ready","BoardAttendance");
@@ -38,26 +38,35 @@ function atSorted(all){
   return AT.members.filter(m=>all||m.active).sort((a,b)=>di(a.dept)-di(b.dept)||atRank(a.role)-atRank(b.role)||a.name.localeCompare(b.name,"zh-Hant"));
 }
 async function atLoad(){
-  if(AT.loading)return;AT.loading=true;AT.err="";
-  try{
-    const B=await atMod();[AT.members,AT.sessions]=await Promise.all([B.members(CFG.firebase),B.sessions(CFG.firebase)]);
-    if(!AT.sessions.some(s=>s.id===AT.sel))AT.sel=(AT.sessions.find(s=>s.date===today())||{id:""}).id;   /* 預設＝今天的那一筆（同一天有幾筆取最新的）；今天還沒點過＝空 */
-    AT.recs=AT.sel?await B.records(CFG.firebase,AT.sel):{};AT.all=null;
-    if(AT.page==="stats")AT.all=await B.recordsFor(CFG.firebase,AT.sessions.map(s=>s.id));
-  }catch(e){console.error("點名讀取失敗",e);AT.err=e&&e.code==="permission-denied"?"沒有權限讀取點名資料":"讀取失敗，請稍後再試"}
+  if(AT.loading){AT.again=true;return}
+  AT.loading=true;
+  do{
+    AT.again=false;AT.err="";
+    try{
+      const B=await atMod();[AT.members,AT.sessions]=await Promise.all([B.members(CFG.firebase),B.sessions(CFG.firebase)]);
+      if(!AT.sessions.some(s=>s.id===AT.sel))AT.sel=(AT.sessions.find(s=>s.date===today())||{id:""}).id;   /* 預設＝今天的那一筆（同一天有幾筆取最新的）；今天還沒點過＝空 */
+      const id=AT.sel,r=id?await B.records(CFG.firebase,id):{};
+      if(AT.sel===id){AT.recs=r;AT.wait=false}else AT.again=true;   /* 讀的時候換看另一次：這份不能用，再讀 */
+      AT.all=null;
+      if(AT.page==="stats"&&!AT.again)AT.all=await B.recordsFor(CFG.firebase,AT.sessions.map(s=>s.id));
+    }catch(e){console.error("點名讀取失敗",e);AT.err=e&&e.code==="permission-denied"?"沒有權限讀取點名資料":"讀取失敗，請稍後再試"}
+  }while(AT.again);
   AT.loading=false;renderAttendance(true);
 }
+/* 換看另一次（id 空＝今天）：先畫「讀取中…」再讀 */
+function atOpen(id){AT.sel=id;AT.recs={};AT.wait=true;renderAttendance(true);return atLoad()}
 const atCount=ms=>{const c={present:0,leave:0,absent:0};ms.forEach(m=>{const s=AT.recs[m.id];if(c[s]!==undefined)c[s]++});c.none=ms.length-c.present-c.leave-c.absent;return c};
 const atGroups=ms=>{const gs=[];ms.forEach(m=>{const g=gs[gs.length-1];if(g&&g.dept===m.dept)g.ms.push(m);else gs.push({dept:m.dept,ms:[m]})});return gs};
 const atAddBtns=`<button type="button" class="icon" data-at="upload">上傳試算表</button><button type="button" class="icon" data-at="import">貼上名單</button><button type="button" class="icon" data-at="add">+ 成員</button>`;
 const atHead=(g,n)=>`<h3 class="at-h">${esc(g.dept||"（沒有部門）")}<span class="num">${n}</span></h3>`;
 function atHTML(){
-  if(AT.err)return `<p class="sub at-st">${esc(AT.err)}</p>`;
+  if(AT.err)return `<p class="sub at-st">${esc(AT.err)}</p><div class="at-bar"><button type="button" class="icon" data-at="retry">再試一次</button></div>`;
   if(AT.members===undefined)return `<p class="sub at-st">讀取中…</p>`;
   if(AT.page==="menu")return atMenuHTML();
   if(AT.page==="roster")return atRosterHTML();
   if(AT.page==="stats")return atStatsHTML();
   if(AT.page==="past")return atPastHTML();
+  if(AT.wait)return `<p class="sub at-st">讀取中…</p>`;
   const act=atSorted();
   if(!act.length)return atRosterOk()?`<p class="sub at-st">還沒有名冊。上傳試算表（三欄：部門、職稱、姓名），或貼上名單、一筆一筆新增。</p><div class="at-bar">${atAddBtns}</div>`
     :`<p class="sub at-st">還沒有名冊。名冊由秘書處上傳，上傳後這裡就能點名。</p>`;
@@ -143,7 +152,7 @@ const atKey=()=>`${atMe()}|${atSee()}`;
 function renderAttendance(force){
   const p=$("#attPanel");if(!p)return;
   if(!atOn()||!atMe()){p.hidden=true;return}
-  if(AT.key!==atKey()&&!AT.loading){AT.key=atKey();if(atSee()){AT.members=undefined;atLoad()}else{p.hidden=true}return}
+  if(AT.key!==atKey()&&!AT.loading){AT.key=atKey();if(atSee()){AT.members=undefined;AT.wait=true;atLoad()}else{p.hidden=true}return}
   p.hidden=!atSee();if(p.hidden)return;
   const h=atHTML();if(h!==AT.html||force){AT.html=h;$("#attBody").innerHTML=h}
   const nb=p.querySelector("[data-at=nav]");nb.disabled=!AT.members;nb.textContent=AT.page===""?"管理":AT.page==="menu"?"‹ 回點名":"‹ 管理";
@@ -215,13 +224,17 @@ async function atSummary(date){
   if(!atSee())return null;
   const B=await atMod();if(AT.members===undefined)[AT.members,AT.sessions]=await Promise.all([B.members(CFG.firebase),B.sessions(CFG.firebase)]);
   const s=AT.sessions.find(x=>x.date===date);if(!s)return null;
-  const r=atResult(s.id===AT.sel?AT.recs:await B.records(CFG.firebase,s.id)),pick=a=>a.map(m=>({name:m.name,dept:m.dept,role:m.role}));
+  const r=atResult(s.id===AT.sel&&!AT.wait?AT.recs:await B.records(CFG.firebase,s.id)),pick=a=>a.map(m=>({name:m.name,dept:m.dept,role:m.role}));
   return {title:s.title,date:s.date,total:r.total,present:pick(r.present),leave:pick(r.leave),absent:pick(r.absent),none:pick(r.none),line:r.line};
 }
 /* 今天那一筆：有就用，沒有就在背後建（名稱固定「點名」）。同時點很多下只建一筆 */
 function atEnsure(){
   const s=atSess();if(s)return Promise.resolve(s);
-  if(!AT.mk)AT.mk=(async()=>{const d=today(),id=await (await atMod()).addSession(CFG.firebase,"點名",d),x={id,title:"點名",date:d};AT.sessions.unshift(x);AT.sel=id;AT.all=null;return x})().finally(()=>{AT.mk=null});
+  if(!AT.mk)AT.mk=(async()=>{
+    const B=await atMod(),d=today(),had=(await B.sessions(CFG.firebase)).find(x=>x.date===d);   /* 別人剛開始點今天的：接著點同一筆，不要各建一筆 */
+    if(had){const r=await B.records(CFG.firebase,had.id);AT.recs={...r,...AT.recs}}
+    const x=had||{id:await B.addSession(CFG.firebase,"點名",d),title:"點名",date:d};
+    AT.sessions.unshift(x);AT.sel=x.id;AT.all=null;if(had)renderAttendance(true);return x})().finally(()=>{AT.mk=null});
   return AT.mk;
 }
 /* 同一天要點第二次：再開一筆新的（先確認） */
@@ -242,7 +255,8 @@ function atPdf(){
 async function atMarkRest(){
   const ids=atRest().map(m=>m.id);if(!ids.length)return;
   if(!await ask(`其餘 ${ids.length} 人都記成出席？`,[],{note:`還沒點的 ${ids.length} 人會一次記成出席。請假、缺席的人請先點好；記錯的之後可以再一個一個改。`}))return;
-  await atRun(async()=>(await atMod()).markMany(CFG.firebase,await atEnsure(),ids,"present"),`已把 ${ids.length} 人記成出席`);
+  /* 寫之前再讀一次：別人剛點了請假、缺席的不蓋掉 */
+  await atRun(async()=>{const s=await atEnsure(),B=await atMod(),now=await B.records(CFG.firebase,s.id);await B.markMany(CFG.firebase,s,ids.filter(id=>!now[id]),"present")},"其餘的人已記成出席");
 }
 async function atGo(page){
   AT.page=page;renderAttendance(true);
@@ -333,7 +347,7 @@ document.addEventListener("click",async ev=>{
   if(k==="nav")return atGo(AT.page===""?"menu":AT.page==="menu"?"":"menu");
   if(k==="roster"||k==="stats")return atGo(k);
   if(k==="past")return atGo(k);
-  if(k==="today"){AT.sel="";return atLoad()}
+  if(k==="today")return atOpen("");
   if(k==="newsess")return atNewSession();
   if(k==="pdf")return atPdf();
   if((k==="import"||k==="upload"||k==="add"||k==="edit1")&&!atRosterOk())return;   /* 會長室不改名冊（畫面上也沒有這幾顆） */
@@ -345,9 +359,8 @@ document.addEventListener("click",async ev=>{
   if(k==="edit1")return atMember(AT.members.find(x=>x.id===t.dataset.id));
   if(k==="copy")return navigator.clipboard.writeText(atText()).then(()=>toast("已複製點名結果"),()=>toast("複製失敗"));
   if(k==="mark"){if(performance.now()-AT_PK.done<500)return;return atTap(t.dataset.id,t)}   /* 滑鼠、手指的點按在 pointerup 處理過了；這裡只接鍵盤（Enter、空白鍵） */
-  if(k==="pick"){AT.page="";if(t.dataset.id===AT.sel)return renderAttendance(true);
-    AT.sel=t.dataset.id;AT.recs={};renderAttendance(true);
-    try{const id=AT.sel,r=await (await atMod()).records(CFG.firebase,id);if(AT.sel===id){AT.recs=r;renderAttendance(true)}}catch(e){console.error(e);toast("讀取點名結果失敗，請稍後再試")}}
+  if(k==="pick"){AT.page="";return t.dataset.id===AT.sel?renderAttendance(true):atOpen(t.dataset.id)}
+  if(k==="retry")return atLoad();
 });
 
 /* ===== 上傳試算表（2026-12-06）：.xlsx 或 .csv，在瀏覽器裡讀，不經過伺服器 =====

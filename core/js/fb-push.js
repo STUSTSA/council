@@ -39,7 +39,7 @@ async function remove(id) {
   if (!id || !/^[a-f0-9]{64}$/.test(id)) return;
   await authReady(cfg);
   if (!fb(cfg).auth.currentUser) return;
-  try { await deleteDoc(doc(fb(cfg).db, "pushTokens", id)); } catch (_) { /* 已經被別的帳號接手、或本來就沒有 */ }
+  try { await Promise.race([deleteDoc(doc(fb(cfg).db, "pushTokens", id)), new Promise(r => setTimeout(r, 4000))]); }   /* 沒有網路時刪除不會回來：最多等 4 秒，登出、關閉通知不能卡在這裡（這台的訂閱另外由 webDrop 取消） */ catch (_) { /* 已經被別的帳號接手、或本來就沒有 */ }
 }
 function init(c) { cfg = c; return api; }
 const api = { init, webSupported, webToken, webDrop, save, remove };
