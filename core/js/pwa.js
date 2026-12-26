@@ -4,10 +4,10 @@ const isOffline=()=>!navigator.onLine||netFail;
 function offlinePill(){
   let op=document.getElementById("offlinePill");
   if(!op){const si=document.getElementById("saveInfo");if(!si)return;op=document.createElement("span");op.id="offlinePill";op.className="offline-pill";op.setAttribute("role","status");op.innerHTML='<span class="live-dot" aria-hidden="true"></span>離線中';si.before(op)}
-  op.hidden=!isOffline();
+  op.hidden=!isOffline()&&!(typeof storeLag!=="undefined"&&storeLag);   /* 拿到的是裝置上剩的（store.js 的 storeLag）也寫，但照樣可以改 */
 }
 window.addEventListener("offline",()=>{if(!editing)render();else offlinePill()});
-window.addEventListener("online",async()=>{netFail=!!storeLag;if(storeLag)storeAgain();if(cloudOn()){const r=await cloudPull({force:true});if(r==="updated")toast("已重新連線，內容已更新")}if(!editing)render();else offlinePill()});
+window.addEventListener("online",async()=>{if(storeLag)storeAgain();else netFail=false;if(cloudOn()){const r=await cloudPull({force:true});if(r==="updated")toast("已重新連線，內容已更新")}if(!editing)render();else offlinePill()});
 
 /* ---------- 安裝成 App（03 F4；2026-12-13 起入口在主頁設定層的「安裝成 App」，打開的是看板設定的「安裝」頁，nav.js 的 setShared）----------
    瀏覽器支援安裝（Android Chrome、電腦的 Chrome／Edge：beforeinstallprompt）時記下事件，「這台裝置」頁顯示一顆「安裝」；

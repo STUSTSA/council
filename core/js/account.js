@@ -54,9 +54,9 @@ function acctChanged(){
 let acctKnownOk,acctSeen=false;const acctKnown=new Promise(r=>acctKnownOk=r);acctKnown.then(()=>{acctSeen=true});
 /* 開頁時的名稱用這台裝置上存的（半天內；人數 × 1 次讀取，是一次進部門的大半）。要顯示的人有名字不在裡面（剛加入的人）就重讀一次，十分鐘內不再重讀：
    卡片上的專員（名稱讀到時、storeFsUse）、專員名單與編輯紀錄（team.js，帶 ids） */
-const NAMES_MS=12*3600e3;let namesAt=0;   /* namesAt：上次重讀的時間 */
+const NAMES_MS=12*3600e3;let namesAt=0,namesSeen=false;   /* namesAt：上次重讀的時間；namesSeen：這個帳號開頁時那一次讀完了（讀到的可能是空的） */
 async function acctNamesFill(ids){
-  if(Date.now()-namesAt<6e5||!acctMod||!Object.keys(acct.names).length)return;
+  if(Date.now()-namesAt<6e5||!acctMod||!namesSeen||storeLag)return;   /* 還沒連上：讀到的也是裝置上剩的，等連上（storeAgain 會再叫） */
   if(!(ids||(state.events||[]).flatMap(e=>e.staff||[])).some(id=>id&&!String(id).startsWith("legacy:")&&!acct.names[id]&&!state.members.some(x=>x.id===id)))return;
   namesAt=Date.now();const uid=acctUid;
   try{const m=await (await acctMod).profiles();if(acctUid===uid){acct.names=m;acctChanged()}}catch(_){}
@@ -71,7 +71,7 @@ async function acctStart(n=0){   /* 帳號的程式沒載到（開頁時網路�
     if(!u)acctKnownOk();
     if(uid===acctUid){acct.user=u;return}
     const prevUid=acctUid;
-    acctUid=uid;acct.user=u;acct.roles=null;acct.proj=false;acct.ready=true;
+    acctUid=uid;acct.user=u;namesSeen=false;acct.roles=null;acct.proj=false;acct.ready=true;
     if(prevUid&&typeof storeFsGet==="function")storeFsGet().then(fs=>fs.clearCache()).then(w=>{if(w)location.reload()}).catch(()=>{});   /* 登出、換帳號：這台裝置上存的讀取結果（fs-cache.js）清掉，不留給下一個人 */
     if(acctRolesOff){acctRolesOff();acctRolesOff=null}
     if(!first)acctCloseAdmin();   /* 登出、換帳號：已讀到的人員、紀錄這些資料不能留在畫面上 */
@@ -79,7 +79,7 @@ async function acctStart(n=0){   /* 帳號的程式沒載到（開頁時網路�
     /* 先等 users／profiles 補建完（這時 Firestore 已經換成這個帳號的憑證）再監聽角色、讀名稱 */
     if(u)A.ensured().then(()=>{if(acctUid!==uid)return;const offR=A.onRoles(r=>{if(acctUid!==uid)return;const was=acctSuper();acct.roles=r;acctMyDept(r);A.rosterSelf(r).catch(()=>{});if(was&&!acctSuper())acctCloseAdmin();acctChanged();acctKnownOk()}),
       offP=A.onProjectGrant(g=>{if(acctUid!==uid)return;acct.proj=g;acctChanged()});   /* 專案權限：撤銷時畫面立刻變回唯讀 */
-      acctRolesOff=()=>{offR();offP()};return A.profiles(NAMES_MS).then(m=>{if(acctUid!==uid)return;acct.names=m;acctChanged();acctNamesFill()})}).catch(()=>{});
+      acctRolesOff=()=>{offR();offP()};return A.profiles(NAMES_MS).then(m=>{if(acctUid!==uid)return;acct.names=m;namesSeen=true;acctChanged();acctNamesFill()})}).catch(()=>{});
     acctChanged();
     if(!first&&fsMode())acctReload();   /* 登入、登出、換帳號：重新讀這個部門（boot.js 第一次讀之前已經等過登入狀態；凍結中的部門照舊讀資料檔） */
     if(joinToken())joinFlow();   /* 沒登入時 joinFlow 先要求登入 */

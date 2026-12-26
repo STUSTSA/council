@@ -91,6 +91,7 @@ const ALL=['rights','president','secretariat','marketing','finance','events','af
   ok(await until(async()=>await bx()==='前面加的。第一行｜8｜true'),'B 的游標在框裡時 A 改了同一段：框裡跟著換，游標還在最後（'+await bx()+'）');
   await pb.keyboard.type('，B 補的');ok(await until(async()=>its(await ag(),'works')==='前面加的。第一行，B 補的')&&await until(async()=>await txt(pa,'works')==='前面加的。第一行，B 補的'),'B 接著打字：接在 A 改過的後面，沒有蓋掉');
   await pb.fill('#agTx','');await sleep(1800);ok(await bx()==='｜0｜true','B 清空再停一下：框裡還是空的，不會自己填回來');await pb.keyboard.type('重寫');await until(async()=>its(await ag(),'works')==='重寫');ok(its(await ag(),'works')==='重寫','……接著打的就是全部');
+  await pb.fill('#agTx','');await until(async()=>its(await ag(),'works')==='');await pa.click('#agTx');await pa.keyboard.press('Control+A');await pa.keyboard.type('A 接著寫');ok(await until(async()=>/^A 接著寫｜/.test(await bx())),'B 清空、游標還在框裡，A 接著寫了這一段：B 的框裡看得到（'+await bx()+'）');
   /* 4. 誰也在編輯 */
   ok(await until(()=>pa.evaluate(()=>/secb 同學（[^）]+）\s*也在編輯/.test($('#agSt').textContent))),'A 的狀態列寫「secb 同學（部門）也在編輯」');
   ok(await until(()=>pb.evaluate(()=>/seca 同學.*也在編輯/.test($('#agSt').textContent))),'B 的狀態列寫 A 也在編輯');

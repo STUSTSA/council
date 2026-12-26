@@ -29,7 +29,8 @@ let waits = null;
 function back(cfg, cb) {
   if (waits) { waits.push(cb); return; }
   const mine = waits = [cb], ref = doc(fb(cfg).db, "org", "config"), end = () => { if (waits === mine) waits = null; };
-  const off = onSnapshot(ref, { includeMetadataChanges: true }, s => { if (s.metadata.fromCache || waits !== mine) return; end(); off(); mine.forEach(f => f()); }, end);
+  const off = onSnapshot(ref, { includeMetadataChanges: true }, s => { if (s.metadata.fromCache || waits !== mine) return; end(); off(); mine.forEach(f => f()); },
+    () => { end(); setTimeout(() => mine.forEach(f => f()), 6e4); });   /* 監聽被拒絕（不是連線的問題）：一分鐘後讓等的人自己去讀讀看 */
   (async () => {
     for (let gap = 6e3; ;) {
       await new Promise(r => setTimeout(r, gap));
