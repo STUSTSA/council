@@ -132,7 +132,9 @@ async function agPull(){
   const cur=r=>String(r.it.text||"").trim(),diff=rows.filter(r=>r.w&&cur(r)&&r.it.text!==r.tx);   /* 已經有字、跟最新週報不一樣的 */
   let over=false;
   if(diff.length){const v=await ask("換成最新週報？",[],{note:`${diff.map(r=>r.it.deptName).join("、")}文件上的文字跟部門最新的週報不一樣（可能是你改過，或部門重新生成）。\n確定＝換成最新週報；取消＝這幾個部門保留現在的文字。`});over=!!v&&v!=="alt"}
-  let n=0;rows.forEach(r=>{if(!r.w||r.it.text===r.tx||(cur(r)&&!over))return;r.it.text=r.tx;r.it.weekDate=r.w.date;r.it.auto=true;n++});
+  const had=agSaved()&&AG.base?new Map(AG.base.items.map(i=>[i.dept,i.text])):null;
+  let n=had?rows.filter(r=>r.it.auto&&had.has(r.it.dept)&&had.get(r.it.dept)!==r.it.text).length:0;   /* 存過的會議：畫面上已經自動換成最新的（agFill）、還沒寫回去的，按了「刷新」就一起存 */
+  rows.forEach(r=>{if(!r.w||r.it.text===r.tx||(cur(r)&&!over))return;r.it.text=r.tx;r.it.weekDate=r.w.date;r.it.auto=true;n++});
   const miss=rows.filter(r=>agLate(r.it)).map(r=>r.it.deptName);
   if(!AG.doc.attend&&typeof atSummary==="function")try{const a=await atSummary(date);if(a&&a.line){AG.doc.attend=agCut(a.line,200);n=n||0;agChanged()}}catch(_){}   /* 封面「出席人員」還空著：帶入當天點名的統計（attendance.js；沒有點名就不動） */
   if(n)agChanged();renderAgenda();
@@ -224,10 +226,10 @@ const agWritten=i=>String(i.text||"").trim()||String(i.rec||"").trim()||String(i
 const agKeep=i=>agEvs(i.dept).length||agWritten(i);
 /* 會長室要不要報告（2026-12-01，DievE：會長室預設不需要報告）：每份議程一個開關 a.pres（選填布林），預設關。
    關＝會長室不在文件、目錄、部門膠囊、複製文字、入口縮圖裡，也不算「沒交報告」；那一段已寫的內容留在議程裡不刪，打開就回來。
-   沒有 pres 欄位的：會長室那段寫過東西就當作開（已存的內容不會憑空消失），否則關；新的（還沒存過）與 AG_PRES_FROM 起的會議，自動帶入的週報（agFill）不算寫過。
+   沒有 pres 欄位的：會長室那段寫過東西就當作開（已存的內容不會憑空消失），否則關；還沒存過的，自動帶入的週報（agFill）不算寫過（以前存過的照舊，打開時是什麼樣子就是什麼樣子）。
    存的時候把這個結果記進 pres（agPin；fresh＝這是第一次存），開始改會長室那一段時先記成開（agPresKeep）：不會因為把字清掉就整段不見。 */
-const AG_PRES="president",AG_PRES_FROM="2026-12-27";
-const agPresOn=(a,fresh=!a.id)=>a.pres!=null?!!a.pres:a.items.some(i=>i.dept===AG_PRES&&agWritten(i.auto&&(fresh||a.date>=AG_PRES_FROM)?{...i,text:""}:i));
+const AG_PRES="president";
+const agPresOn=(a,fresh=!a.id)=>a.pres!=null?!!a.pres:a.items.some(i=>i.dept===AG_PRES&&agWritten(i.auto&&fresh?{...i,text:""}:i));
 const agPin=(a,fresh)=>a.pres==null?{...a,pres:agPresOn(a,fresh)}:a;
 const agPresKeep=d=>{if(d===AG_PRES&&AG.doc.pres==null)AG.doc.pres=true};
 const agList=a=>agPresOn(a)?a.items:a.items.filter(i=>i.dept!==AG_PRES);
@@ -611,7 +613,7 @@ async function agSaveDoc(quiet,retry){   /* quiet＝自動存（不跳「已儲�
   const had=(state.agendas||[]).find(a=>a.date===d.date);
   const a={...d,id:d.id||(had&&had.id)||uid("ag"),title:d.title||"行政會議",by:mtWho()||"",at:nowStr(),items:items.map(i=>({...i}))},pv=agPrev(a.date);
   if(pv)a.prev=pv;else delete a.prev;
-  const pin=x=>agPin(x,!d.id),base=AG.base,fin=await agSave(pin(a),quiet?"":"已儲存",retry?"":"儲存失敗，請稍後再試","沒有權限，沒有儲存",cur=>pin(agMerge3(agBase(base,a),a,cur)));   /* 先併別人的、再記 pres：別人剛打開的不會被這台的預設蓋掉 */
+  const pin=x=>agPin(x,!d.id),base=AG.base,fin=await agSave(pin(a),quiet?"":"已儲存",retry?"":"儲存失敗，請稍後再試","沒有權限，沒有儲存",cur=>pin(agMerge3(agBase(base,a,cur),a,cur)));   /* 先併別人的、再記 pres：別人剛打開的不會被這台的預設蓋掉 */
   if(fin&&AG.doc.date===a.date){   /* 存的時候已併進別人的改動（fin）；等待期間這台又改的（AG.doc 跟送出的 a 不同的地方）留著 */
     const now={...AG.doc,id:a.id,title:a.title,by:a.by,at:a.at};if(a.prev)now.prev=a.prev;else delete now.prev;
     AG.doc=agMerge3(a,now,fin);AG.base=agCopy(fin)}
@@ -644,12 +646,12 @@ const agPut=a=>{state.agendas=(state.agendas||[]).filter(x=>x.date!==a.date).con
 /* ---- 多人同時編輯（2026-12-16） ---- */
 /* 三方合併：b＝兩邊共同的上一版、m＝這台的、t＝伺服器上（別人存的）。只有一邊改過的欄位用改過的那邊；兩邊都改：物件（各部門的 notes、cards…）再往下一層比，
    文字等其他值用這台的（後存的為準）。有 dept 或 id 的陣列（items 各部門、extra 臨時項目）逐個比；這台沒換順序就照伺服器的順序（別人拖過報告順序）。
-   一邊刪掉、另一邊沒動＝刪掉；一邊刪掉、另一邊改過＝留著改過的 */
+   一邊刪掉、另一邊沒動＝刪掉；一邊刪掉、另一邊改過＝留著改過的。「自動帶入」（auto）跟著文字走：留下誰的文字就用誰的，不然自己打的字會被當成自動文字換掉 */
 function agMerge3(b,m,t){
   const J=v=>JSON.stringify(sortKeys(v)),obj=v=>v&&typeof v==="object"&&!Array.isArray(v);
   if(J(m)===J(b))return agCopy(t);
   if(J(t)===J(b)||J(t)===J(m))return agCopy(m);
-  if(obj(m)&&obj(t)){const B=obj(b)?b:{},o={};new Set([...Object.keys(m),...Object.keys(t)]).forEach(k=>{const v=agMerge3(B[k],m[k],t[k]);if(v!==undefined)o[k]=v});return o}
+  if(obj(m)&&obj(t)){const B=obj(b)?b:{},o={};new Set([...Object.keys(m),...Object.keys(t)]).forEach(k=>{const v=agMerge3(B[k],m[k],t[k]);if(v!==undefined)o[k]=v});if(o.text!==undefined){if((o.text===t.text?t:m).auto)o.auto=true;else delete o.auto}return o}
   const key=x=>obj(x)?(x.dept!=null?"d:"+x.dept:x.id!=null?"i:"+x.id:null):null;
   if(Array.isArray(m)&&Array.isArray(t)&&[...m,...t].every(key)){
     const bb=Array.isArray(b)?b:[],B=new Map(bb.map(x=>[key(x),x])),M=new Map(m.map(x=>[key(x),x])),T=new Map(t.map(x=>[key(x),x]));
@@ -659,14 +661,17 @@ function agMerge3(b,m,t){
   }
   return agCopy(m);
 }
-/* 合併用的基準再補上「不是人改的」：畫面自己放進來的部門（空的、或自動帶入週報的 agFill）與自動換成最新週報的文字，當成兩邊本來就一樣，
-   別人在那一段打的字才不會被這台的空白或自動文字蓋掉。補進來的部門照畫面上的位置排（這台沒換過順序時），不影響「誰換了順序」的判斷 */
-function agBase(b,doc){
+/* 合併用的基準再補上「不是人改的」：畫面自己放進來的部門（空的、或自動帶入週報的 agFill）與自動換成最新週報的文字，伺服器上那一段（cur）別人改過的，當成兩邊本來就一樣，
+   別人打的字才不會被這台的空白或自動文字蓋掉。別人沒動的那一段照這台的存回去：部門後來才交、後來又更新的週報才留得下來（會議過了那天就不再自動帶入，見 agFill）；
+   已經有自動文字的，這台讀部門資料要不早於上一次有人存才換，開著很久的那一台不會把新的換回舊的。
+   補進來的部門照畫面上的位置排（這台沒換過順序時），不影響「誰換了順序」的判斷 */
+function agBase(b,doc,cur){
   if(!b||!doc||!Array.isArray(b.items))return b;
-  const o=agCopy(b),have=new Map(o.items.map(i=>[i.dept,i])),add=[];
-  doc.items.forEach(i=>{const x=have.get(i.dept);
-    if(!x){if(i.auto||!agKeep(i))add.push(i.dept)}
-    else if(i.auto){x.text=i.text;x.weekDate=i.weekDate;x.auto=true}});
+  const o=agCopy(b),have=new Map(o.items.map(i=>[i.dept,i])),add=[],J=v=>JSON.stringify(sortKeys(v)),now=new Map((cur.items||[]).map(i=>[i.dept,i])),late=nowStr(new Date(MT.at))>=String(cur.at||"");
+  doc.items.forEach(i=>{const x=have.get(i.dept),t=now.get(i.dept),empty=!!x&&!String(x.text||"").trim();
+    if(!x){if(t&&(i.auto||!agKeep(i)))add.push(i.dept)}
+    else if(t&&J(t)===J(x)&&(empty||late))return;
+    else if(i.auto&&(x.auto||empty)){x.text=i.text;x.weekDate=i.weekDate;x.auto=true}});   /* 上一版是人打的字、現在是自動文字＝按「刷新」換掉的，算這台改的：不補，不然存的時候又換回打的那段 */
   if(!add.length)return o;
   const same=JSON.stringify(doc.items.map(i=>i.dept).filter(d=>have.has(d)))===JSON.stringify(o.items.map(i=>i.dept));
   if(same)o.items=doc.items.filter(i=>have.has(i.dept)||add.includes(i.dept)).map(i=>have.get(i.dept)||agCopy(i));
@@ -692,7 +697,7 @@ function agRemote(r){
   AG.me=r.me||"";AG.live=r.live||{};
   const a=r.agenda,J=v=>JSON.stringify(sortKeys(v));
   if(a&&AG.doc&&AG.doc.date===a.date&&J(a)!==J(AG.base)){
-    AG.doc=agMerge3(agBase(AG.base,AG.doc),AG.doc,a);AG.base=agCopy(a);agPut(a);
+    AG.doc=agMerge3(agBase(AG.base,AG.doc,a),AG.doc,a);AG.base=agCopy(a);agPut(a);
     if(AG.mod&&!AG.t&&!AG.busy&&!AG.deny)agChanged();   /* 這台還有沒存的（別人先存了同一場）：這一場存過了，跟著自動存 */
     renderAgenda();return}
   agStatus();

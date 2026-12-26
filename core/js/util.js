@@ -27,7 +27,7 @@ const ym=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
 const pd=s=>{const [y,m,d]=String(s).slice(0,10).split("-").map(Number);return new Date(y,(m||1)-1,d||1)};
 const today=()=>ymd(new Date());
 const addDays=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
-const nowStr=()=>{const d=new Date();return `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const nowStr=(d=new Date())=>`${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 /* 現在的時刻（HH:MM，分鐘取最近的 5 的倍數）：新增時間的預設值。最晚 23:55：進位到 24:00 會變成同一天的 00:00，等於早了一整天 */
 const nowHM=()=>{const d=new Date(),n=Math.min(1435,Math.round((d.getHours()*60+d.getMinutes())/5)*5);return pad(Math.floor(n/60))+":"+pad(n%60)};
 const fmt=s=>s?String(s).slice(0,10).replaceAll("-","/"):"";

@@ -92,6 +92,21 @@ const ALL=['rights','president','secretariat','marketing','finance','events','af
   await pb.keyboard.type('，B 補的');ok(await until(async()=>its(await ag(),'works')==='前面加的。第一行，B 補的')&&await until(async()=>await txt(pa,'works')==='前面加的。第一行，B 補的'),'B 接著打字：接在 A 改過的後面，沒有蓋掉');
   await pb.fill('#agTx','');await sleep(1800);ok(await bx()==='｜0｜true','B 清空再停一下：框裡還是空的，不會自己填回來');await pb.keyboard.type('重寫');await until(async()=>its(await ag(),'works')==='重寫');ok(its(await ag(),'works')==='重寫','……接著打的就是全部');
   await pb.fill('#agTx','');await until(async()=>its(await ag(),'works')==='');await pa.click('#agTx');await pa.keyboard.press('Control+A');await pa.keyboard.type('A 接著寫');ok(await until(async()=>/^A 接著寫｜/.test(await bx())),'B 清空、游標還在框裡，A 接著寫了這一段：B 的框裡看得到（'+await bx()+'）');
+  /* 3c. 按「刷新」換成最新週報（2026-12-27）：手打過、存過的那一段換掉以後，存完不會又變回手打的；對方也看到新的 */
+  for(const p of [pa,pb])await p.evaluate(()=>document.activeElement.blur());
+  await typ(pa,'pr','手打的公關部');await until(async()=>its(await ag(),'pr')==='手打的公關部'&&await txt(pb,'pr')==='手打的公關部');
+  await admin(d=>d.doc('weeks/pr__agl').set({deptId:'pr',date:today,text:'最新週報的內容',auto:false,createdAt:TS.now(),updatedAt:TS.now(),updatedBy:'su'}));
+  await admin(d=>d.doc('weeks/events__agl').set({deptId:'events',date:today,text:'活動部後來才交的',auto:false,createdAt:TS.now(),updatedAt:TS.now(),updatedBy:'su'}));
+  await pa.click('#agPull');await pa.waitForFunction(()=>$('#dlg').open&&/換成最新週報/.test($('#dlg').textContent),null,{timeout:15000});await pa.click('#dlg [data-act="ok"]');
+  ok(await until(async()=>its(await ag(),'pr')==='最新週報的內容')&&await until(async()=>await txt(pb,'pr')==='最新週報的內容')&&(await sleep(1500),await txt(pa,'pr')==='最新週報的內容'),'刷新換成最新週報：存進去的是新的，兩台都看到（'+its(await ag(),'pr')+'）');
+  ok(its(await ag(),'works')==='A 接著寫','……沒有新週報的部門，手打的留著');
+  ok(its(await ag(),'events')==='活動部後來才交的','存過以後部門才交的週報：下一次存就寫進去（會議過了那天才看得到）（'+its(await ag(),'events')+'）');
+  await pb.evaluate(()=>{MT.at=0});await admin(d=>d.doc('weeks/events__agl').update({text:'活動部又更新的',updatedAt:TS.now()}));await pa.click('#agPull');
+  ok(await until(async()=>its(await ag(),'events')==='活動部又更新的'),'部門又更新：刷新後存進去的是最新那份');
+  await until(async()=>await txt(pb,'marketing')!==null&&(await pb.evaluate(()=>AG.base.items.find(i=>i.dept==='events').text))==='活動部又更新的');await typ(pb,'marketing','B 開著很久才改');await until(async()=>its(await ag(),'marketing')==='B 開著很久才改');
+  ok(its(await ag(),'marketing')==='B 開著很久才改'&&its(await ag(),'events')==='活動部又更新的','開著很久、手上是舊週報的那一台再存：不會把新的換回舊的（'+its(await ag(),'events')+'）');
+  /* 3d. 會長室要不要報告（2026-12-27）：還沒存過的，自動帶入的週報不算；以前存過、沒有記開關的照舊 */
+  ok(await pa.evaluate(()=>{const it=[{dept:'president',text:'週報',auto:true}],d=today();return [agPresOn({date:d,items:it}),agPin({date:d,items:it},true).pres,agPresOn({id:'x',date:d,items:it}),agPresOn({date:d,items:[{dept:'president',text:'自己打的'}]})].join()})==='false,false,true,true','會長室：自動帶入的不會自己打開；以前存過的、自己打的照樣在');
   /* 4. 誰也在編輯 */
   ok(await until(()=>pa.evaluate(()=>/secb 同學（[^）]+）\s*也在編輯/.test($('#agSt').textContent))),'A 的狀態列寫「secb 同學（部門）也在編輯」');
   ok(await until(()=>pb.evaluate(()=>/seca 同學.*也在編輯/.test($('#agSt').textContent))),'B 的狀態列寫 A 也在編輯');
