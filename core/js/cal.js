@@ -17,7 +17,7 @@ const Cal=(()=>{
   /* ---------- 帳號與資料 ----------
      U.u：undefined＝還不知道、null＝沒登入；U.r：undefined＝角色還沒讀到、null＝沒有任何部門 */
   const U={u:undefined,r:undefined},DB={};let A=null,F=null,booting=null,offR=null;
-  const dbReset=()=>Object.assign(DB,{ev:new Map(),my:[],myYm:"",meets:new Map(),inb:[],ppl:null,free:new Map(),names:new Map(),cards:new Map(),proj:null,on:undefined,err:""});dbReset();
+  const dbReset=()=>Object.assign(DB,{ev:new Map(),my:[],myYm:"",meets:new Map(),inb:[],ppl:null,free:new Map(),names:new Map(),cards:new Map(),proj:null,on:undefined,err:"",old:false});dbReset();
   const me=()=>U.u?U.u.uid:"",roleOf=d=>U.r&&(U.r.depts||{})[d];
   const mine=()=>Object.keys(U.r&&U.r.depts||{}).filter(d=>["admin","editor"].includes(roleOf(d))),member=()=>!!U.r&&(U.r.super===true||mine().length>0);
   const edits=()=>U.r&&U.r.super===true?[...new Set([...mine(),...window.BOARD_DEPTS.map(d=>d.id)])]:mine(),canEdit=d=>edits().includes(d);
@@ -31,13 +31,15 @@ const Cal=(()=>{
     }).catch(e=>{booting=null;DB.err="net";paint();throw e}));
   }
   /* 主頁開著時盯著邀約：有人約我、有人回覆，日曆鈕的數字（日曆開著時連同畫面）自己更新（cal-fs.js 的 watch）；登出、換帳號、角色變了就停掉重來 */
-  let offW=null,wn=0,wt=null;
-  const unwatch=()=>{wn++;clearTimeout(wt);if(offW)offW();offW=null};
+  let offW=null,wn=0,wt=null,offB=null;
+  const unwatch=()=>{wn++;clearTimeout(wt);if(offW)offW();if(offB)offB();offW=offB=null};
+  /* 有東西沒讀到：記著（畫面寫「沒有連上網路」），下一次 refresh 全部再讀一次才清掉。因為沒連上網路的，連上時自己再讀 */
+  const lost=e=>{DB.err="net";if(U.u&&!offB&&e&&e.code==="unavailable")offB=F.back(cfg,()=>{offB=null;if(DB.err)refresh()})};
   async function watch(){if(offW||!DB.on)return;const n=++wn,off=await F.watch(cfg,mine(),()=>{clearTimeout(wt);wt=setTimeout(()=>refresh(true),300)}).catch(()=>null);if(n===wn)offW=off;else if(off)off()}
   const errOf=e=>({"permission-denied":"沒有權限",conflict:"剛剛有人改過，已換成最新的",cancelled:"對方已經取消這次約時間",unavailable:"沒有連上網路，稍後再試"})[e&&e.code]||"沒有成功，稍後再試";
 
   /* ---------- 畫面狀態 ---------- */
-  const C={host:null,seg:"my",d0:today(),mon:ymOf(today()),q:"",drop:false,pk:[],re:null,step:"who",who:"",dep:"",ans:new Map(),hot:"",ls:null};   /* re＝正在換時間的那一次約；dep＝全會只看哪個部門；ans＝這次打開後回覆過的邀約（卡片留著，按錯可以改） */
+  const C={host:null,seg:"my",auto:true,d0:today(),mon:ymOf(today()),q:"",drop:false,pk:[],re:null,step:"who",who:"",dep:"",ans:new Map(),hot:"",ls:null};   /* re＝正在換時間的那一次約；dep＝全會只看哪個部門；ans＝這次打開後回覆過的邀約（卡片留著，按錯可以改） */
   const narrow=()=>NARROW.matches,end=()=>addDays(C.d0,6);
 
   /* ---------- 讀取：看到哪裡讀到哪裡（一個月一包，讀過的留著） ---------- */
@@ -45,34 +47,40 @@ const Cal=(()=>{
   const evYms=()=>[...new Set([...span(ymAdd(ymOf(C.d0),-1),ymOf(end())),...span(ymAdd(C.mon,-1),C.mon),...(C.q?span(ymAdd(ymOf(today()),-1),ymAdd(ymOf(today()),4)):[])])];   /* 前一個月也讀：跨月還沒結束的事才看得到（更早就開始的另外讀，見 load 的 longs） */
   const mtYms=()=>[...new Set([...span(ymOf(today()),ymAdd(ymOf(today()),3)),ymOf(C.d0),ymOf(end())])];
   /* 還在讀：看得到的七天、我的時間、選到的人有沒有空還沒回來。七天與格子慢慢呼吸（board.css 的 .cy.wait），格子先不能點（不然每一格都像有空） */
-  const waiting=()=>!DB.err&&(!U.u||U.r===undefined||span(ymAdd(ymOf(C.d0),-1),ymOf(end())).some(m=>!DB.ev.has(m))||C.seg!=="all"&&(DB.on===undefined||DB.on&&!DB.myYm)||C.seg==="meet"&&C.pk.some(p=>p[0]==="u"&&!DB.free.has(p.slice(2))));
+  const unread=()=>DB.old||!U.u||U.r===undefined||span(ymAdd(ymOf(C.d0),-1),ymOf(end())).some(m=>!DB.ev.has(m))||C.seg!=="all"&&(DB.on===undefined||DB.on&&(!DB.myYm||!DB.free.has(me())))||C.seg==="meet"&&C.pk.some(p=>p[0]==="u"&&!DB.free.has(p.slice(2))),waiting=()=>!DB.err&&unread();
   /* 讀到的部門時間，一筆只算一次：很長的時間會同時在它開始的那個月和 longs 那一包，留改過比較多次的 */
   const evs=()=>{const o=new Map();DB.ev.forEach(a=>a.forEach(r=>{const x=o.get(r.id);if(!x||x.rev<r.rev)o.set(r.id,r)}));return [...o.values()]};
   let loading=0;
-  async function run(ps){loading++;try{const r=await Promise.allSettled(ps);const bad=r.find(x=>x.status==="rejected");DB.err=bad?bad.reason&&bad.reason.code==="permission-denied"?"":"net":"";if(bad)console.warn("日曆讀取失敗",bad.reason)}finally{loading--}}
+  /* 一起讀；回傳＝都讀到了沒有。沒有權限的不算斷線 */
+  async function run(ps){loading++;try{const bad=(await Promise.allSettled(ps)).filter(x=>x.status==="rejected").map(x=>x.reason||{}),net=bad.filter(e=>e.code!=="permission-denied");if(bad.length)console.warn("日曆讀取失敗",bad[0]);if(net.length)lost(net[0]);return !bad.length}finally{loading--}}
+  /* 讀到就放進 DB。沒連上網路時拿到的是這台裝置上剩的（cal-fs.js 的 read 放在 e.old）：手上還沒有的才放，先給人看；DB.old＝有這種內容，連上後要全部重讀，在那之前不能拿來算誰有空 */
+  const take=(p,has,set)=>p.then(set,e=>{if(e&&e.old&&!has()){set(e.old);DB.old=true}throw e});
+  const more=()=>DB.err?refresh():load();   /* 換一週、換分段：上次沒讀齊就全部再讀一次，讀齊的只讀還沒讀過的月份 */
   async function load(force,again=force,fresh=force){   /* again＝讀過的月份也再問一次（cal-fs.js 有效期限內用這台裝置存的）；force＝一定連線重讀；fresh＝這個月、下個月的邀約連線重讀 */
     if(!F||!U.u)return;
     const mt=member()&&DB.on?mtYms():[],m0=ymAdd(ymOf(C.d0),-1);
-    const jobs=[...evYms().filter(m=>again||!DB.ev.has(m)).map(m=>F.events(cfg,m,force).then(x=>DB.ev.set(m,x))),...mt.filter(m=>again||!DB.meets.has(m)).map(m=>F.meets(cfg,m,force||fresh&&m<=ymAdd(ymOf(today()),1)).then(x=>DB.meets.set(m,x)))];
+    const jobs=[...evYms().filter(m=>again||!DB.ev.has(m)).map(m=>take(F.events(cfg,m,force),()=>DB.ev.has(m),x=>DB.ev.set(m,x))),...mt.filter(m=>again||!DB.meets.has(m)).map(m=>take(F.meets(cfg,m,force||fresh&&m<=ymAdd(ymOf(today()),1)),()=>DB.meets.has(m),x=>DB.meets.set(m,x)))];
     if(again||!DB.ev.has(m0+"<"))jobs.push(F.longs(cfg,m0,force).then(x=>DB.ev.set(m0+"<",x),()=>{}));   /* 比 m0 更早開始、那時還沒結束的；讀不到就照沒有，下次再讀 */
-    if(!DB.proj)jobs.push(storeDeptIssues("events").then(x=>{DB.proj=x},()=>{DB.proj=[]}));
+    if(!DB.proj)jobs.push(storeDeptIssues("events").then(x=>{DB.proj=x},()=>{}));
     if(DB.on&&DB.myYm>ymAdd(ymOf(C.d0),-1))jobs.push(loadMy(false));
-    if(jobs.length){await run(jobs);if(again&&!DB.err){DB.ev.delete("+");DB.meets.delete("+")}paint()}   /* 剛讀的已經有自己加的那幾筆 */
+    if(jobs.length){const ok=await run(jobs);if(again&&ok){DB.ev.delete("+");DB.meets.delete("+")}paint()}   /* 剛讀的已經有自己加的那幾筆 */
     await extras();
   }
-  const loadMy=async force=>{const from=ymAdd([ymOf(C.d0),ymOf(today())].sort()[0],-1);DB.my=await F.mine(cfg,from,force);DB.myYm=from};
+  const loadMy=force=>{const from=ymAdd([ymOf(C.d0),ymOf(today())].sort()[0],-1);return take(F.mine(cfg,from,force),()=>!!DB.myYm,x=>{DB.my=x;DB.myYm=from})};
   /* 角色讀到之後：個人時間、有空沒空、邀約。讀自己的 freeBusy 被拒＝規則還沒發布（docs/architecture/calendar.md）：DB.on＝false，畫面只留部門時間，不報錯 */
   async function refresh(force,fresh=force||!offW){   /* fresh：剛打開日曆、還沒開始盯著時，邀約一定讀最新的，不用這台裝置存的（盯著之後的變動才會自己跟上） */
-    if(!F||!U.u||U.r===undefined)return;const u=me();   /* 角色還沒讀到：讀到時（boot 的 onRoles）會再叫一次 */
-    if(!member()){DB.on=false;if(C.seg!=="all"&&C.host){C.seg="all";C.ls.set("all")}paint();badgePaint();return load(force)}
-    try{DB.free.set(u,await F.free(cfg,u,force));DB.on=true}catch(e){DB.on=e&&e.code==="permission-denied"?false:undefined;if(DB.on===undefined)DB.err="net"}
+    if(!F||!U.u||U.r===undefined)return;const u=me();DB.err="";   /* 角色還沒讀到：讀到時（boot 的 onRoles）會再叫一次 */
+    const depts=async()=>{paint();badgePaint();await load(force,true);if(me()===u&&DB.old&&!DB.err){DB.old=false;paint()}};   /* 只讀得到部門時間的 */
+    if(C.host&&C.auto){const k=member()?"my":"all";if(C.seg!==k){C.seg=k;C.ls.set(k)}}   /* 剛打開：有部門的看「我的」，沒有的看「全會」。自己選過分段就不再換掉 */
+    if(!member()){DB.on=false;return depts()}
+    try{await take(F.free(cfg,u,force),()=>DB.free.has(u),x=>DB.free.set(u,x));DB.on=true}catch(e){if(e&&e.code==="permission-denied")DB.on=false;else{lost(e);if(DB.on===undefined)DB.on=true}}   /* 連不上時先當成有開通：其他的照讀，這台裝置上有的先給人看 */
     if(me()!==u)return;
-    if(!DB.on){paint();return load(force)}
-    const inb=()=>F.inbox(cfg,mine(),fresh).then(x=>{DB.inb=x});
+    if(!DB.on)return depts();
+    const inb=()=>take(F.inbox(cfg,mine(),fresh),()=>DB.inb.length>0,x=>{DB.inb=x});
     if(!C.host){await run([inb()]);badgePaint();return watch()}   /* 主頁還沒打開日曆：只查有沒有要處理的，其他打開時才讀 */
     if(C.seg==="meet"){loadPeople(true);loadPicked(true)}   /* 還沒讀好就切到「約時間」的 */
     await Promise.all([run([loadMy(force),inb()]),load(force,true,fresh)]);
-    if(me()!==u)return;
+    if(me()!==u)return;if(!DB.err)DB.old=false;
     paint();badgePaint();watch();await extras();await syncFree();
   }
   /* 補名稱：邀約裡的人、這七天的卡片名稱（讀過的不再讀） */
@@ -85,9 +93,9 @@ const Cal=(()=>{
     await Promise.allSettled(jobs);if(n)paint();
   }
   /* 名單、選到的人有沒有空（一人一份，一定連線讀）。again＝手上有的也再問一次：主頁常常開著很久，進到「約時間」時要是最新的 */
-  async function loadPeople(again){if(!DB.on||DB.ppl&&!again)return;try{DB.ppl=await F.people(cfg)}catch(e){if(e&&e.code==="permission-denied")DB.ppl=[];else DB.err="net"}paint()}
+  async function loadPeople(again){if(!DB.on||DB.ppl&&!again)return;try{DB.ppl=await F.people(cfg)}catch(e){if(e&&e.code==="permission-denied")DB.ppl=[];else lost(e)}paint()}
   async function loadPicked(again){const us=C.pk.filter(p=>p[0]==="u").map(p=>p.slice(2)).filter(u=>again||!DB.free.has(u));if(!us.length)return;
-    await Promise.allSettled(us.map(u=>F.free(cfg,u,true).then(x=>DB.free.set(u,x),e=>{if(e&&e.code==="permission-denied")DB.free.set(u,null);else DB.err="net"})));paint()}
+    await Promise.allSettled(us.map(u=>F.free(cfg,u,true).then(x=>DB.free.set(u,x),e=>{if(e&&e.code==="permission-denied")DB.free.set(u,null);else lost(e)})));paint()}
 
   /* ---------- 一筆一筆的時間（共用形狀）：k＝my 個人／dept 部門／sent 我約的／got 我答應的／proj 專案；s、e＝起訖日（e 含當天），t0、t1＝時刻（沒有＝空字串） ---------- */
   const mk=(k,key,o)=>({k,key,title:o.title||"（未命名）",place:o.place||"",s:o.start.slice(0,10),t0:o.start.slice(11),e:(o.end||o.start).slice(0,10),t1:(o.end||"").slice(11),...o.x});
@@ -191,9 +199,9 @@ const Cal=(()=>{
       return `<article class="cy-iv${done?" done":""}" data-iv="${esc(x.id)}"><span class="cy-t num">${esc(whenT(i))}</span><b>${esc(x.title)}</b><small>${esc(`${nameOf(x.from)}${x.fromDept?`（${dn(x.fromDept)}）`:""} 約${x.toDept?dn(x.toDept):"你"}`)}${x.place?`・${esc(x.place)}`:""}</small>${bz?`<small class="cy-bz">這時候${esc(x.toDept?dn(x.toDept):"你")}有別的事</small>`:""}
         <span class="cy-ans">${yn(1,"可以")}${yn(0,"沒空")}</span></article>`}).join("")}</div>`;
   }
-  const weekHTML=()=>{if(!DB.on)return "";const f=DB.free.get(me()),n=f&&f.week.length;
+  const weekHTML=()=>{if(!DB.on||!DB.free.has(me()))return "";const f=DB.free.get(me()),n=f&&f.week.length;
     return `<button type="button" class="cy-wkb${n?"":" todo"}" data-cy="week">${ico("clock","solo")}<span><b>${n?"我的課表":"填課表"}</b><small>${n?`每週 ${n} 小時沒空`:"大家才知道你什麼時候有空"}</small></span></button>`};
-  const netHTML=()=>DB.err==="net"?`<p class="cy-none">沒有連上網路，看到的可能不是最新的 <button type="button" data-cy="retry">再試一次</button></p>`:"";
+  const netHTML=(t="看到的可能不是最新的")=>DB.err==="net"?`<p class="cy-none">沒有連上網路，${t} <button type="button" data-cy="retry">再試一次</button></p>`:"";
   /* 約時間：選人（部門＋每個部門的成員） */
   const chip=(p,t,s="")=>`<button type="button" class="cy-chip" data-cypk="${esc(p)}" aria-pressed="${C.pk.includes(p)}">${esc(t)}${s?`<small>${esc(s)}</small>`:""}</button>`;
   function pickHTML(){
@@ -203,10 +211,11 @@ const Cal=(()=>{
     return `<label class="dsearch cy-q"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="搜尋名字或部門" aria-label="搜尋名字或部門" data-cywho value="${esc(C.who)}"></label>
       <div class="cy-pks">${dps.length?`<section class="cy-pg"><h4>部門</h4><div class="cy-chs">${q?"":`<button type="button" class="cy-chip" data-cypk="all" aria-pressed="${window.BOARD_DEPTS.every(d=>C.pk.includes("d:"+d.id))}">全部部門</button>`}${dps.map(d=>chip("d:"+d.id,d.name)).join("")}</div></section>`:""}
       ${grp.map(([d,ps])=>`<section class="cy-pg"><h4>${esc(d.name)}</h4><div class="cy-chs">${ps.map(p=>chip("u:"+p.uid,p.name,lead(p,d))).join("")}</div></section>`).join("")}
-      ${DB.on===false?`<p class="cy-none">個人時間與邀約還沒開通</p>`:!DB.ppl?netHTML()||`<p class="cy-none">讀取中…</p>`:q&&!dps.length&&!grp.length?`<p class="cy-none">找不到</p>`:""}</div>`;
+      ${DB.on===false?`<p class="cy-none">個人時間與邀約還沒開通</p>`:!DB.ppl?DB.err?narrow()?netHTML("名單還沒讀到"):"":`<p class="cy-none">讀取中…</p>`:q&&!dps.length&&!grp.length?`<p class="cy-none">找不到</p>`:""}</div>`;
   }
   /* 約時間：七天 × 每小時一格；大家都有空的格子寫時間，其他的只留淡淡一格（照樣可以點，送出前會寫誰沒空） */
   function gridHTML(){
+    if(DB.err&&unread())return "";   /* 沒讀到（或手上是舊的）就不畫：空的格子會被當成大家都有空 */
     const cs=target(),t=today(),now=nowS(),none=cs.filter(([,c])=>c.none).map(([p])=>tokName(p)),days=Array.from({length:7},(_,n)=>addDays(C.d0,n));
     const nm=C.pk.map(tokName),ttl=!nm.length?"你有空的時間":`${listT(nm)}和你都有空`;
     return `<div class="cy-gh"><b>${esc(ttl)}</b>${C.re?`<small>${esc(`「${C.re.title}」原本約 ${C.re.t}`)}</small>`:""}${none.length?`<small>${esc(listT(none))} 還沒填課表，可能不準</small>`:""}</div>
@@ -232,7 +241,7 @@ const Cal=(()=>{
   }
   function bodyHTML(){
     const gate=gateHTML();if(gate)return {main:gate,side:"",gate:true};
-    const err=netHTML(),n=narrow(),wk=wkHTML(),drop=n&&C.drop?`<div class="cy-dp">${searchHTML()}${monthHTML()}</div>`:"";   /* 搜尋在上：打字時鍵盤佔掉下半，結果緊接在輸入框下面 */
+    const err=netHTML(C.seg==="meet"&&unread()?"還看不到誰有空":undefined),n=narrow(),wk=wkHTML(),drop=n&&C.drop?`<div class="cy-dp">${searchHTML()}${monthHTML()}</div>`:"";   /* 搜尋在上：打字時鍵盤佔掉下半，結果緊接在輸入框下面 */
     if(C.seg==="meet"){
       if(!n)return {side:pickHTML(),main:wk+`<div class="cy-sc">${err}${gridHTML()}</div>`};
       return C.step==="who"||!C.pk.length?{main:`<div class="cy-sc cy-who">${pickHTML()}</div>`,go:C.pk.length?`看${listT(C.pk.map(tokName))}有空的時間`:""}:{main:selHTML()+wk+drop+`<div class="cy-sc">${err}${gridHTML()}</div>`};
@@ -260,7 +269,7 @@ const Cal=(()=>{
     if(how&&moved&&!reduceMotion()){const t=m.querySelector(".cy-sc")||m.firstElementChild;if(t)t.animate([{transform:`translateX(${how*28}px)`,opacity:0},{transform:"none",opacity:1}],{duration:MO.base,easing:MO.out})}
     if(C.hot){const e=h.querySelector(".cy-it.hot");if(e){e.scrollIntoView({block:"nearest",behavior:reduceMotion()?"auto":"smooth"});clearTimeout(C.hotT);C.hotT=setTimeout(()=>{C.hot="";e.classList.remove("hot");m._h=""},2400)}}
   }
-  const shift=(d,how)=>{const dir=d>C.d0?1:-1;C.d0=d;C.mon=ymOf(d);paint(how===undefined?dir:how);load()};
+  const shift=(d,how)=>{const dir=d>C.d0?1:-1;C.d0=d;C.mon=ymOf(d);paint(how===undefined?dir:how);more()};
 
   /* ---------- 新增、修改 ---------- */
   /* 預設的開始：那天第一個沒有別的事的整點（今天＝下一個整點起、最晚 22 點，結束才不會跨到明天；其他天、還沒天亮＝10 點起）。
@@ -311,7 +320,7 @@ const Cal=(()=>{
     const x=read(v),w=i?"":v.who||who[0][0];if(!i)C.lastWho=w;
     Sfx.play("ok");toast(i?"已改好":"已加上");const sd=x.start.slice(0,10);if((x.end||sd).slice(0,10)<C.d0||sd>end())shift(sd);else paint();   /* 還看得到就留在原位（好幾天的事常常從更早開始） */
     if(C.seg==="all"&&(isMy||w==="me"))setSeg("my");
-    syncFree();load();
+    syncFree();more();
   }
   const evDrop=id=>DB.ev.forEach((a,m)=>DB.ev.set(m,a.filter(r=>r.id!==id)));
   const canDel=i=>i.k==="dept"&&canEdit(i.dept)&&!i.r.cardId&&!i.r.pub&&(DB.on||U.r.super===true);
@@ -411,8 +420,8 @@ const Cal=(()=>{
 
   /* ---------- 操作 ---------- */
   function setSeg(k,re=null){
-    const a=SEGS.findIndex(s=>s[0]===C.seg),b=SEGS.findIndex(s=>s[0]===k);C.seg=k;C.drop=false;C.q="";C.re=re;if(C.ls)C.ls.set(k);if(k!=="meet"&&C.step==="when")stepWho();
-    paint(Math.sign(b-a)||undefined);load();if(k==="meet"){loadPeople(true);loadPicked(true)}
+    const a=SEGS.findIndex(s=>s[0]===C.seg),b=SEGS.findIndex(s=>s[0]===k);C.seg=k;C.auto=false;C.drop=false;C.q="";C.re=re;if(C.ls)C.ls.set(k);if(k!=="meet"&&C.step==="when")stepWho();
+    paint(Math.sign(b-a)||undefined);more();if(k==="meet"){loadPeople(true);loadPicked(true)}
   }
   /* 手機「約時間」的第二步（看有空的時間）多推一筆瀏覽紀錄：系統返回鍵回到選人（home.js 的 popstate 呼叫 back），不會整層關掉 */
   function stepWhen(later){C.step="when";try{history.pushState({hmLayer:"cal",sub:1},"")}catch(_){}if(!later)paint(1)}
@@ -424,7 +433,7 @@ const Cal=(()=>{
     if(p==="all"){const all=window.BOARD_DEPTS.map(d=>"d:"+d.id),on=all.every(x=>C.pk.includes(x));C.pk=C.pk.filter(x=>!all.includes(x));if(!on)C.pk.push(...all)}
     else C.pk=C.pk.includes(p)?C.pk.filter(x=>x!==p):[...C.pk,p];
     if(!C.pk.length)C.re=null;
-    Sfx.play("move");paint();loadPicked();
+    Sfx.play("move");paint();if(DB.err)refresh();else loadPicked();
   }
   function onClick(e){
     const q=s=>{const x=e.target.closest(s);return x&&C.host.contains(x)?x:null};let b;
@@ -440,10 +449,10 @@ const Cal=(()=>{
     if(b=q("[data-cygo]")){C.drop=false;return shift(b.dataset.cygo)}
     if(b=q("[data-cy]")){const k=b.dataset.cy;
       if(k==="next"||k==="prev")shift(addDays(C.d0,k==="next"?7:-7));else if(k==="today")shift(today());
-      else if(k==="mnext"||k==="mprev"){C.mon=ymAdd(C.mon,k==="mnext"?1:-1);paint();load()}
+      else if(k==="mnext"||k==="mprev"){C.mon=ymAdd(C.mon,k==="mnext"?1:-1);paint();more()}
       else if(k==="drop"){C.drop=!C.drop;if(!C.drop)C.q="";paint();const p=C.host.querySelector(".cy-dp");if(p&&!reduceMotion())p.animate([{transform:"translateY(-12px)",opacity:0},{transform:"none",opacity:1}],{duration:MO.base,easing:MO.out})}
       else if(k==="add")edit(null);else if(k==="week")weekEdit();else if(k==="who")stepWho();else if(k==="when")stepWhen();
-      else if(k==="login")login();else if(k==="apply")Onboard.apply();else if(k==="retry"){DB.err="";paint();boot().then(()=>refresh(true)).then(loadPicked).catch(()=>{})}
+      else if(k==="login")login();else if(k==="apply")Onboard.apply();else if(k==="retry"){DB.err="";paint();boot().then(()=>F.wake(cfg).catch(()=>{})).then(()=>refresh(true)).catch(()=>{})}
       return}
     const d=q("[data-cyday]");if(d&&!d.querySelector(".cy-dh").disabled&&e.target.closest(".cy-its,.cy-d")&&!e.target.closest("button"))edit(null,d.dataset.cyday);   /* 點那天空白的地方＝加在那天 */
   }
@@ -454,7 +463,7 @@ const Cal=(()=>{
     if(c&&c!=="redirect"&&!/popup-closed-by-user|cancelled-popup-request/.test(c))toast(c==="auth/network-request-failed"?"沒有連上網路，稍後再試":"登入沒有成功，再試一次");
   }
   function onInput(e){
-    const t=e.target;if(t.matches("[data-cyq]")){const was=C.q;C.q=t.value;const r=C.host.querySelector("[data-cyres]");if(r)r.innerHTML=resHTML();if(!was&&C.q)load().then(()=>{const x=C.host&&C.host.querySelector("[data-cyres]");if(x)x.innerHTML=resHTML()});return}
+    const t=e.target;if(t.matches("[data-cyq]")){const was=C.q;C.q=t.value;const r=C.host.querySelector("[data-cyres]");if(r)r.innerHTML=resHTML();if(!was&&C.q)more().then(()=>{const x=C.host&&C.host.querySelector("[data-cyres]");if(x)x.innerHTML=resHTML()});return}
     if(t.matches("[data-cywho]")){C.who=t.value;paint()}
   }
   /* 開著過夜：昨天停在「今天」的，回到畫面時換成新的今天；正在看別的日子就不動 */
@@ -463,7 +472,7 @@ const Cal=(()=>{
   const onSize=()=>paint(),onSee=()=>{if(document.hidden)return;newDay();const old=Date.now()-C.at>12e4;if(old)C.at=Date.now();refresh(old)};
   addEventListener("pageshow",e=>{if(e.persisted){newDay();refresh()}});   /* 從部門頁退回來、瀏覽器直接拿出留著的主頁（bfcache）：也跟上 */
   function mount(host){
-    Object.assign(C,{host,seg:"my",d0:today(),day:today(),mon:ymOf(today()),q:"",drop:false,step:"who",who:"",dep:"",hot:"",at:Date.now()});C.ans.clear();
+    Object.assign(C,{host,seg:"my",auto:true,d0:today(),day:today(),mon:ymOf(today()),q:"",drop:false,step:"who",who:"",dep:"",hot:"",at:Date.now()});C.ans.clear();
     host.innerHTML=`<div class="cy"><header class="cy-h"><h2 class="sec-h cy-ti" data-en="CALENDAR">日曆</h2><div class="lseg glass cy-seg" role="tablist" aria-label="日曆顯示" hidden><span class="lseg-lens" aria-hidden="true"></span>${SEGS.map(([k,t])=>`<button type="button" role="tab" data-k="${k}" aria-selected="${k==="my"}">${t}</button>`).join("")}</div>
       <span class="cy-ac"><button type="button" class="cy-add" data-cy="add" aria-label="新增行程" hidden>${ico("plus","solo")}<span>新增</span></button><button type="button" class="hm-round hm-ly-x" aria-label="關閉">${ico("close","solo")}</button></span></header>
       <aside class="cy-l"></aside><div class="cy-r"></div><button type="button" class="cy-go" data-cy="when" inert><span></span>${ico("next","solo")}</button></div>`;

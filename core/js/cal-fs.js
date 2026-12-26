@@ -8,7 +8,7 @@
    時間在這裡進出都是台灣時間的字串："YYYY-MM-DD"（整天）或 "YYYY-MM-DD HH:MM"。錯誤一律丟出帶 code 的 Error */
 import { fb, authReady } from "./fb-app.js";
 import { cached, drop, stats } from "./fs-cache.js";
-import { doc, collection, query, where, orderBy, limit, startAfter, documentId, getDoc, getDocs, getCountFromServer, onSnapshot, setDoc, deleteDoc, writeBatch, runTransaction, serverTimestamp, Timestamp }
+import { doc, collection, query, where, orderBy, limit, startAfter, documentId, getDoc, getDocs, getCountFromServer, onSnapshot, setDoc, deleteDoc, writeBatch, runTransaction, serverTimestamp, enableNetwork, disableNetwork, Timestamp }
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const SM = window.StoreMap, T = Timestamp, MIN = 60e3, DAY = 864e5;
@@ -22,9 +22,17 @@ const nextDay = s => SM.fmtTaipei(SM.parseTaipei(s).ms + DAY, true);
 const ctx = async cfg => { await authReady(cfg); const { db, auth } = fb(cfg); if (!auth.currentUser) throw fail("permission-denied"); return { db, me: auth.currentUser.uid }; };
 /* 寫入用：裝置沒連網就馬上說。Firestore 的寫入沒連上時會一直等，畫面會停在「儲存中…」 */
 const online = cfg => navigator.onLine ? ctx(cfg) : Promise.reject(fail("unavailable"));
-const rows = async q => { const s = await getDocs(q); stats.docs += Math.max(1, s.docs.length); return s.docs; };
+/* 讀一批、讀一份。沒連上網路（或等太久）時 SDK 不會報錯，會把這台裝置上剩的當成讀到了：可能是舊的、少了幾筆、整個是空的。
+   有給 c＝記下 c.old（由 read 處理）；讀一批時沒給 c＝直接說沒有連上網路 */
+const rows = async (q, c) => { const s = await getDocs(q); stats.docs += Math.max(1, s.docs.length); if (s.metadata.fromCache) { if (!c) throw fail("unavailable"); c.old = true; } return s.docs; };
+const one = async (r, c) => { const s = await getDoc(r); stats.docs += 1; if (c && s.metadata.fromCache) c.old = true; return s.exists() ? s.data() : null; };
+/* 讀到的存在這台裝置一陣子（fs-cache.js）。沒連上網路時拿到的不存、也不算讀到：丟 unavailable，內容放在錯誤的 old，畫面先給人看、同時寫「沒有連上網路」（cal.js 的 take） */
+const read = (key, ttl, fn, force) => cached(key, ttl, async () => { const c = {}, v = await fn(c); if (c.old) throw Object.assign(fail("unavailable"), { old: v }); return v; }, T, force);
+/* 斷線後 SDK 隔幾秒到一分鐘才自己再連一次，這段時間怎麼讀都是舊的。wake＝馬上重連（按「再試一次」）；
+   back＝連上了叫 cb 一次（盯著自己的 freeBusy，拿到伺服器給的內容＝連上了），回傳停止用的函式 */
+const wake = async cfg => { const { db } = await ctx(cfg); await disableNetwork(db); await enableNetwork(db); };
+const back = (cfg, cb) => { const { db, auth } = fb(cfg), off = onSnapshot(doc(db, "freeBusy", auth.currentUser.uid), { includeMetadataChanges: true }, s => { if (!s.metadata.fromCache) { off(); cb(); } }, () => {}); return off; };
 const gone = e => { if (e && e.code === "permission-denied") return null; throw e; };   /* 沒有權限＝當作沒有；沒連上網路就丟出去（讀名稱時不把「沒有」存起來，下次再讀） */
-const one = async r => { const s = await getDoc(r); stats.docs += 1; return s.exists() ? s.data() : null; };
 const chunk = (a, n) => a.length ? [a.slice(0, n), ...chunk(a.slice(n), n)] : [];
 const nextYm = ym => { const [y, m] = ym.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; };
 
@@ -37,25 +45,25 @@ const evRow = s => {
 };
 async function events(cfg, ym, force) {
   const { db, me } = await ctx(cfg), b = at(nextYm(ym) + "-01");
-  return cached(`${me}|calev|${ym}`, b.toMillis() < Date.now() ? 6 * 60 * MIN : 10 * MIN, async () =>
-    (await rows(query(collection(db, "events"), where("start", ">=", at(ym + "-01")), where("start", "<", b)))).map(evRow).filter(Boolean), T, force);
+  return read(`${me}|calev|${ym}`, b.toMillis() < Date.now() ? 6 * 60 * MIN : 10 * MIN, async c =>
+    (await rows(query(collection(db, "events"), where("start", ">=", at(ym + "-01")), where("start", "<", b)), c)).map(evRow).filter(Boolean), force);
 }
 /* ym 以前就開始、到 ym 還沒結束的部門時間（很少，例如三個月的徵選期）。先數有幾筆：「結束在 ym 以後」減「開始在 ym 以後」，兩次計數各算 1 次讀取；
    有才從 ym 往前找，找齊就停（最多往前 200 筆） */
 async function longs(cfg, ym, force) {
   const { db, me } = await ctx(cfg), a = at(ym + "-01"), ev = collection(db, "events");
-  return cached(`${me}|calev|${ym}<`, 6 * 60 * MIN, async () => {
+  return read(`${me}|calev|${ym}<`, 6 * 60 * MIN, async c => {
     const num = async f => { stats.docs += 1; return (await getCountFromServer(query(ev, where(f, ">=", a)))).data().count; };
     const [ends, starts] = await Promise.all([num("end"), num("start")]), out = [];
     let q = query(ev, where("start", "<", a), orderBy("start", "desc"), limit(50));
     for (let i = 0, left = ends - starts; left > 0 && i < 4; i++) {
-      const d = await rows(q), hit = d.filter(s => ms(s.data().end) >= a.toMillis());
+      const d = await rows(q, c), hit = d.filter(s => ms(s.data().end) >= a.toMillis());
       out.push(...hit); left -= hit.length;
       if (d.length < 50) break;
       q = query(q, startAfter(d[49]));
     }
     return out.map(evRow).filter(Boolean);
-  }, T, force);
+  }, force);
 }
 /* 時間所屬卡片的名稱（一張卡 1 次讀取，存 6 小時）；卡片刪掉了、沒有權限＝空字串 */
 async function card(cfg, id) {
@@ -101,8 +109,8 @@ const myRow = s => {
 };
 async function mine(cfg, fromYm, force) {
   const { db, me } = await ctx(cfg);
-  return cached(`${me}|calmy|${fromYm}`, MIN, async () =>   /* 只存一分鐘：手機剛加的，打開電腦就要看得到 */
-    (await rows(query(collection(db, "personalTimes", me, "items"), where("end", ">=", at(fromYm + "-01"))))).map(myRow).filter(Boolean), T, force);
+  return read(`${me}|calmy|${fromYm}`, MIN, async c =>   /* 只存一分鐘：手機剛加的，打開電腦就要看得到 */
+    (await rows(query(collection(db, "personalTimes", me, "items"), where("end", ">=", at(fromYm + "-01"))), c)).map(myRow).filter(Boolean), force);
 }
 /* 規則要求結束晚於開始：整天＝到隔天 00:00；沒填結束＝一小時 */
 async function myPut(cfg, id, it) {
@@ -118,7 +126,7 @@ async function myDel(cfg, id) { const { db, me } = await online(cfg); await dele
 /* ---------- 有空沒空（freeBusy） ---------- */
 async function free(cfg, uid, force) {
   const { db, me } = await ctx(cfg);
-  return cached(`${me}|calfree|${uid}`, MIN, async () => { const d = await one(doc(db, "freeBusy", uid)); return d ? { week: d.week || [], busy: d.busy || [] } : null; }, T, force);
+  return read(`${me}|calfree|${uid}`, MIN, async c => { const d = await one(doc(db, "freeBusy", uid), c); return d ? { week: d.week || [], busy: d.busy || [] } : null; }, force);
 }
 /* part＝{week}（課表）或 {busy}（沒空的起訖）：只換那一半，另一半留資料庫裡現在的（同一個人的手機和電腦可能剛各改一半）。回傳寫進去的整份 */
 async function setFree(cfg, part) {
@@ -131,12 +139,12 @@ async function setFree(cfg, part) {
 /* ---------- 可以約的人：每個部門的成員名單（deptMembers）＋名稱（profiles） ---------- */
 async function people(cfg, force) {
   const { db, me } = await ctx(cfg);
-  return cached(`${me}|calppl`, 120 * MIN, async () => {
+  return read(`${me}|calppl`, 120 * MIN, async c => {
     const m = new Map();
-    (await rows(collection(db, "deptMembers"))).forEach(s => { const d = s.data(); if (!m.has(d.uid)) m.set(d.uid, { uid: d.uid, name: "", depts: [], lead: [] }); const p = m.get(d.uid); p.depts.push(d.deptId); if (d.role === "admin") p.lead.push(d.deptId); });
-    await Promise.all(chunk([...m.keys()], 30).map(async ids => (await rows(query(collection(db, "profiles"), where(documentId(), "in", ids)))).forEach(s => { m.get(s.id).name = String(s.data().displayName || ""); })));
+    (await rows(collection(db, "deptMembers"), c)).forEach(s => { const d = s.data(); if (!m.has(d.uid)) m.set(d.uid, { uid: d.uid, name: "", depts: [], lead: [] }); const p = m.get(d.uid); p.depts.push(d.deptId); if (d.role === "admin") p.lead.push(d.deptId); });
+    await Promise.all(chunk([...m.keys()], 30).map(async ids => (await rows(query(collection(db, "profiles"), where(documentId(), "in", ids)), c)).forEach(s => { m.get(s.id).name = String(s.data().displayName || ""); })));
     return [...m.values()].filter(p => p.name);
-  }, T, force);
+  }, force);
 }
 /* 名單上沒有的人（例如已經離開部門的發起人）的名稱 */
 async function nameOf(cfg, uid) {
@@ -148,22 +156,25 @@ async function nameOf(cfg, uid) {
 const INV_ID = /^m[0-9a-f]{16}_\d{1,2}$/;
 const inRow = (id, d) => INV_ID.test(id) ? { id, mid: d.meetId, from: d.from, fromDept: d.fromDept || "", toUid: d.toUid || "", toDept: d.toDept || "", title: String(d.title || ""), place: String(d.place || ""),
   start: str(d.start), end: str(d.end), with: Array.isArray(d.with) ? d.with.map(String) : [], st: String(d.status), rev: d.rev | 0 } : null;
-const inv = async (db, ...w) => (await rows(query(collection(db, "meetInvites"), ...w))).map(s => inRow(s.id, s.data())).filter(Boolean);
-const oneMeet = (db, me, mid) => inv(db, where("from", "==", me), where("meetId", "==", mid));   /* 我約的某一次，每個對象一份 */
+const inv = async (db, c, ...w) => (await rows(query(collection(db, "meetInvites"), ...w), c)).map(s => inRow(s.id, s.data())).filter(Boolean);
+const oneMeet = (db, me, mid) => inv(db, null, where("from", "==", me), where("meetId", "==", mid));   /* 我約的某一次，每個對象一份（一定要齊：少一份就會漏掉取消） */
 /* 要我處理的（還沒過的）：等我或我的部門回覆的；我約的、有人說沒空的（一次約合成一筆，no＝誰沒空）。按過「知道了」的不再出現（hush，記在這台裝置；又多一個人沒空才再出現） */
 const HUSH = "cal-hush", hushed = () => { try { return JSON.parse(localStorage.getItem(HUSH)) || []; } catch (_) { return []; } }, hushKey = x => `${x.mid}:${x.no.length}`;
 const hush = x => { try { localStorage.setItem(HUSH, JSON.stringify([hushKey(x), ...hushed()].slice(0, 50))); } catch (_) {} };
 async function inbox(cfg, depts, force) {
-  const { db, me } = await ctx(cfg), is = s => where("status", "==", s), now = str(T.now()), old = hushed(), no = new Map();
-  const xs = (await cached(`${me}|calinb|${depts.join()}`, MIN, async () => (await Promise.all([inv(db, where("toUid", "==", me), is("pending")), ...depts.map(d => inv(db, where("toDept", "==", d), is("pending"))),
-    inv(db, where("from", "==", me), is("declined"))])).flat(), T, force)).filter(x => x.end > now);
-  xs.filter(x => x.st === "declined").forEach(x => { if (!no.has(x.mid)) no.set(x.mid, { ...x, no: [] }); no.get(x.mid).no.push(x.toUid ? "u:" + x.toUid : "d:" + x.toDept); });
-  return [...[...no.values()].filter(x => !old.includes(hushKey(x))), ...xs.filter(x => x.st === "pending" && (x.from !== me || x.toDept))];
+  const { db, me } = await ctx(cfg), is = s => where("status", "==", s);
+  const tidy = all => {
+    const now = str(T.now()), old = hushed(), no = new Map(), xs = all.filter(x => x.end > now);
+    xs.filter(x => x.st === "declined").forEach(x => { if (!no.has(x.mid)) no.set(x.mid, { ...x, no: [] }); no.get(x.mid).no.push(x.toUid ? "u:" + x.toUid : "d:" + x.toDept); });
+    return [...[...no.values()].filter(x => !old.includes(hushKey(x))), ...xs.filter(x => x.st === "pending" && (x.from !== me || x.toDept))];
+  };
+  return read(`${me}|calinb|${depts.join()}`, MIN, async c => (await Promise.all([inv(db, c, where("toUid", "==", me), is("pending")), ...depts.map(d => inv(db, c, where("toDept", "==", d), is("pending"))),
+    inv(db, c, where("from", "==", me), is("declined"))])).flat(), force).then(tidy, e => { if (e && e.old) e.old = tidy(e.old); throw e; });
 }
 /* 某個月我發出的、約我的（部門的看 events）；這個月與下個月的常有人回覆，只存一分鐘 */
 async function meets(cfg, ym, force) {
   const { db, me } = await ctx(cfg), m = where("ym", "==", ym);
-  return cached(`${me}|calmt|${ym}`, ym > nextYm(str(T.now()).slice(0, 7)) ? 10 * MIN : MIN, async () => (await Promise.all([inv(db, where("from", "==", me), m), inv(db, where("toUid", "==", me), m)])).flat(), T, force);
+  return read(`${me}|calmt|${ym}`, ym > nextYm(str(T.now()).slice(0, 7)) ? 10 * MIN : MIN, async c => (await Promise.all([inv(db, c, where("from", "==", me), m), inv(db, c, where("toUid", "==", me), m)])).flat(), force);
 }
 /* 主頁開著時盯著邀約：有人約我、約我的部門，我約的（這個月、下個月）有人回覆 → 叫 cb。第一次的內容、自己剛寫的不算。回傳停止用的函式，登出、換帳號、角色變了一定要呼叫 */
 async function watch(cfg, depts, cb) {
@@ -217,5 +228,5 @@ async function cancel(cfg, mid, own) {
   await Promise.all((own || (all.length ? all[0].with.filter(p => p.startsWith("d:") && !all.some(x => "d:" + x.toDept === p)).map(p => p.slice(2)) : [])).map(d => deptDel(cfg, d, `${d}__c${mid.slice(1)}`).catch(gone)));
 }
 
-window.BoardCal = { events, longs, card, deptPut, deptDel, mine, myPut, myDel, free, setFree, people, nameOf, inbox, hush, meets, watch, invite, send, answer, cancel, stats };
+window.BoardCal = { events, longs, card, deptPut, deptDel, mine, myPut, myDel, free, setFree, people, nameOf, inbox, hush, meets, watch, invite, send, answer, cancel, wake, back, stats };
 dispatchEvent(new Event("board-cal-ready"));
