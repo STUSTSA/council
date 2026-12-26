@@ -218,6 +218,7 @@ async function staffPplLoad(){
     if(fsRole()==="super"){const A=await acctLoad(),[rs,us]=await Promise.all([A.rolesList(),A.usersList()]);
       staffPpl.roles=rs.filter(r=>(r.depts||{})[CFG.deptId]).map(r=>r.uid);us.forEach(u=>{if(u.email)staffPpl.mail[u.uid]=u.email})}
     else{const A=await acctLoad();staffPpl.editors=await A.roster(CFG.deptId)}
+    await acctNamesFill(staffPpl.roles||staffPpl.editors);
   }catch(_){staffPpl.key=""}   /* 讀不到：只有已標的與自己，下次開始編輯再試 */
   if(editing&&kp&&!document.querySelector(".csel.open"))render();   /* 原位編輯器的專員選項 */
 }
@@ -374,7 +375,7 @@ async function fsLoadLog(){
     fsLog.vers.push(...r.rows);fsLog.cur=r.cursor;logState.done=!r.more;
     if(fsRole()==="super"){const from=logState.done||!fsLog.vers.length?0:Math.min(...fsLog.vers.map(v=>v.t));
       fsLog.audits=(await F.auditSince(CFG.firebase,from)).filter(a=>fsAuditDept(a)===CFG.deptId)}
-    logState.items=fsLogItems([...fsLog.vers,...fsLog.audits]);
+    const rows=[...fsLog.vers,...fsLog.audits];await acctNamesFill(rows.map(x=>x.by));logState.items=fsLogItems(rows);
   }catch(e){fsReadErr("編輯紀錄",e);msg=e&&e.code==="permission-denied"?"沒有權限":"讀取失敗"}
   logState.busy=false;renderLog(msg);
 }

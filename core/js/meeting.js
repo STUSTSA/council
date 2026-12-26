@@ -57,9 +57,10 @@ document.addEventListener("toggle",e=>{const d=e.target;if(!d.matches||!d.matche
 /* 秘書處「會議」分頁的報告事項（2026-11-06 使用者：一個一個編輯每個部門釘選要報告的即時回報，最後根據改動的紀錄匯出會議紀錄 PDF）：
    上面一排有報告事項的部門（件數；改過還沒儲存的部門有小圓點），一次看一個；下面上一個／下一個部門。
    會長室今天開放時，按這張的「編輯」就能改（每個部門都能改，切換部門不會丟掉；按「儲存」才一起寫回）。沒有報告事項的部門列在最下面一行 */
+const mtSee=()=>secShown()==="agenda"||!!$("#agOv")&&!$("#agOv").hidden;   /* 正在看「會議資料」那一頁或打開的文件 */
 function renderMeet(){
   const edp=$("#meetEdPanel");if(edp)edp.hidden=!CFG.meeting;if(!CFG.meeting)return;
-  if(!MT.depts.size&&!MT.loading){mtLoadAll();return}
+  if(!MT.depts.size&&!MT.loading){if(mtSee())mtLoadAll();return}   /* 沒在看會議資料就不讀（一次是其他九個部門） */
   if(!edp){renderAgenda();return}   /* 2026-12-06：「會議報告事項」「各部門週報」從畫面拿掉了（shell.js）；各部門資料照舊要讀，會議資料頁要用 */
   const ms=[...MT.depts.values()],has=ms.filter(m=>mtEvs(m).length),none=ms.filter(m=>m.data&&!mtEvs(m).length),errs=ms.filter(m=>!m.data&&m.err!=="還沒有資料");
   if(!has.some(m=>m.id===MTS.sel))MTS.sel=has[0]?has[0].id:"";
@@ -225,7 +226,7 @@ function minutesHTML(mn,all){
 /* 取消編輯：丟掉其他部門的修改 */
 function mtDiscard(){MT.depts.forEach(m=>{if(m.dirty&&m.base){m.data=JSON.parse(JSON.stringify(m.base));m.dirty=false}})}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-mtrefresh]");if(b){MT.at=0;mtLoadAll(true)}});
-if(CFG.meeting)document.addEventListener("visibilitychange",()=>{if(!document.hidden)mtLoadAll()});
+if(CFG.meeting)document.addEventListener("visibilitychange",()=>{if(!document.hidden&&mtSee())mtLoadAll()});
 
 /* ---------- 秘書處：各部門週報調閱（2026-11-05，使用者要求「秘書處有按鈕可以擷取每個部門的每週概述跟調閱」） ----------
    只讀：直接用上面 MT.depts 讀到的各部門資料（weeks[]），不另外存任何東西。「擷取最新」＝重新讀一次各部門的資料檔。
@@ -628,7 +629,7 @@ function agPeekHTML(){
   const d=AG.doc,L=agList(d),n=L.filter(i=>!agEmpty(i)).length,t=esc(agTitle(d)),when=[agRoc(d.date),d.time,d.place].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("");
   return `<span class="ag-pk-st"><span class="ag-pk-p ag-pk-cv"><span class="ag-pk-in"><span class="ag-pk-t">${t}<small>會議資料</small></span><span class="ag-pk-logo">${suLogoColor("南臺科大學生會")}</span></span></span></span>
     <span class="ag-pk-i"><b class="ag-pk-h" style="--n:${cssNum([...agTitle(d)].length,4)}">${t}</b><span class="ag-pk-d num">${when}</span>
-      <span class="ag-pk-s"><b class="num">${n}</b>／${L.length} 個部門交了報告</span>
+      <span class="ag-pk-s">${MT.depts.size&&(MT.at||!MT.loading)?`<b class="num">${n}</b>／${L.length} 個部門交了報告`:"讀取各部門的報告…"}</span>
       <span class="ag-pk-go">打開會議資料<span aria-hidden="true">→</span></span></span>`;
 }
 function renderAgenda(){

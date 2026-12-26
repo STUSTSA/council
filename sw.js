@@ -4,7 +4,7 @@
    - GitHub API：不經過這裡 */
 /* 快取版本：換大版本（改版 03 上線，2026-11-17 改 v2；新介面上線改 v3；ui-08 修正批改 v4；ui-09 改 v5；ui-10 改 v6；ui-11 改 v7；ui-12 改 v8；ui-13 改 v9；ui-14 改 v10；11-20 部長稱呼改 v12；設定浮上來時接住點擊改 v39）時改這個名字。sw.js 內容一變，瀏覽器下次開頁就會裝新的 Service Worker（skipWaiting＋clients.claim），
    activate 時刪掉自己舊名字（board-cache-*）的快取，離線備份不會留著舊版的 JS／CSS 跟新的網頁混用 */
-const CACHE="board-cache-v267";
+const CACHE="board-cache-v268";
 const NO_CACHE=/(^|\/)data(-[^/]*)?\.json$|\/archive\//;
 /* 安裝時先收進離線備份的檔案：網頁本身、看板（index.html）載入的所有 CSS／JS、主頁另外用的 home.js 與九個部門標誌——
    App 打開的是主頁，只開過主頁就離線、再點部門時看板也畫得出來；第一次只打開看板就離線時，主頁也打得開。
@@ -38,26 +38,50 @@ async function warmShell(){
   }));
 }
 self.addEventListener("message",e=>{if((e.data||{}).type==="warm")e.waitUntil(warmShell())});
-async function networkFirst(req,url){
-  const c=await caches.open(CACHE);const key=url.origin+url.pathname;   /* 2026-11-06：網頁也照路徑各存一份（App 打開的是 home.html，不能拿到看板 index.html 的備份） */
-  if(Date.now()-(warmAt.get(key)||0)<WARM_MS){const hit=await c.match(key);if(hit){warmAt.delete(key);return hit}}   /* 剛 warm 過：用一次就算數 */
+/* 網路連得上但不回應（訊號很弱、要登入的公用 Wi-Fi）：請求一直掛著、不會失敗，以前就一直等、畫面空白。
+   網頁本身 NAV_MS 內沒有開始回應（或斷線）＝這一次開頁整頁用離線備份：offline 記著這個分頁，後面的 CSS／JS 都從備份拿、不再等網路，新舊檔案不會混在同一頁。
+   網頁有回、後面的檔 SUB_MS 內沒有開始回應＝用備份那一支（跟斷線時一樣）；剛上線新版（這個分頁已經拿到跟備份不一樣的檔，fresh 記著；或正在裝新的 sw.js）就繼續等，不拿舊的補。
+   等的時間從「網路最後一次有動靜」（任何一支開始回應或下載完，alive）算起：網速慢、檔案在排隊的不會被當成沒回應，照樣拿到最新版。沒有備份（第一次開）照舊一直等 */
+const NAV_MS=5000,SUB_MS=8000,offline=new Set(),fresh=new Set();
+const mark=(set,id)=>{if(!id)return;if(set.size>40)set.clear();set.add(id)},verOf=r=>r.headers.get("etag")||r.headers.get("last-modified")||"";   /* 分頁記號；檔案的版本（GitHub Pages 每次上線都會換） */
+const net=(url,signal)=>fetch(url.href,{cache:"no-cache",credentials:"same-origin",signal});
+let alive=0;const touch=()=>{alive=Date.now()};
+async function netIn(url,ms){
+  const a=new AbortController(),t0=Date.now();let t;
+  const chk=()=>{const left=ms-(Date.now()-Math.max(t0,alive));if(left>0)t=setTimeout(chk,left);else a.abort()};chk();
+  try{const res=await net(url,a.signal);touch();return res}finally{clearTimeout(t)}
+}
+async function networkFirst(e,url){
+  const c=await caches.open(CACHE),key=url.origin+url.pathname,nav=e.request.mode==="navigate",id=nav?e.resultingClientId:e.clientId;   /* 2026-11-06：網頁也照路徑各存一份（App 打開的是 home.html，不能拿到看板 index.html 的備份） */
+  const hit=await c.match(key);
+  if(hit&&!nav&&offline.has(id))return hit;
+  if(hit&&Date.now()-(warmAt.get(key)||0)<WARM_MS){warmAt.delete(key);return hit}   /* 剛 warm 過：用一次就算數 */
   try{
-    const res=await fetch(url.href,{cache:"no-cache",credentials:"same-origin"});
-    if(res.ok){c.put(key,res.clone());warmAt.set(key,0)}
+    const res=hit?await netIn(url,nav?NAV_MS:SUB_MS).catch(err=>{if(!nav&&err.name==="AbortError"&&(fresh.has(id)||self.registration.installing||self.registration.waiting))return net(url);throw err}):await net(url);
+    if(res.ok){if(hit&&verOf(res)!==verOf(hit))mark(fresh,id);c.put(key,res.clone()).then(touch,()=>{});warmAt.set(key,0)}
     return res;
   }catch(err){
-    const hit=await c.match(key,{ignoreSearch:true});if(hit)return hit;
-    throw err;
+    if(!hit)throw err;
+    if(nav)mark(offline,id);
+    return hit;
   }
+}
+/* Google 字型：有備份用備份。沒有備份時樣式表最多等 FONT_MS——它在 <head> 裡會擋住第一次畫面，沒回應就先給空的（用系統字型），下次再拿 */
+const FONT_MS=3000;
+async function font(req){
+  const c=await caches.open(CACHE),hit=await c.match(req);if(hit)return hit;
+  const got=fetch(req).then(res=>{if(res.ok||res.type==="opaque")c.put(req,res.clone());return res});
+  if(req.destination!=="style")return got;
+  return Promise.race([got,new Promise(r=>setTimeout(()=>r(new Response("",{headers:{"Content-Type":"text/css"}})),FONT_MS))]);
 }
 self.addEventListener("fetch",e=>{
   const req=e.request;if(req.method!=="GET")return;
   const url=new URL(req.url);
   if(url.origin===location.origin){
     if(NO_CACHE.test(url.pathname))return;              /* 資料：只走網路 */
-    e.respondWith(networkFirst(req,url));
+    e.respondWith(networkFirst(e,url));
   }else if(/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)){
-    e.respondWith(caches.open(CACHE).then(c=>c.match(req).then(hit=>hit||fetch(req).then(res=>{c.put(req,res.clone());return res}))));
+    e.respondWith(font(req));
   }
 });
 /* 通知提醒（2026-12-21；core/js/push.js、backend/reminder/remind.js）：Firebase Cloud Messaging 送來的是純資料訊息 {data:{title,body,url,tag,dept}}，

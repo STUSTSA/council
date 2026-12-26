@@ -124,21 +124,24 @@ async function versionsSince(cfg, dept, since) {
 /* 生成週報的「完成事項」用（2026-12-04）：卡片不記每一行是哪一天勾的，從版本歷史推回去（不改資料結構、不改規則）。
    since（毫秒）之後有存過版本的卡片，各取「這段期間開始前的最後一版」（期間內最早那一版的前一版；期間內才新建的＝沒有前一版＝空的；
    遷移匯入的第 1 版本身就是匯入前的樣子）裡已經勾起來的行。回傳 {卡片 ID（畫面上的）: {at（期間內最後一次存檔，毫秒）, checked: [{id, text}]}}；
-   前一版讀不到的卡片不列（不猜）。不暫存：剛勾的要馬上算得到。 */
-async function checkedBefore(cfg, dept, since) {
+   前一版讀不到的卡片給 null（不猜）。until（毫秒，可不給）：只看到這個時間以前的版本，往前翻一週時只補那一段。這裡不暫存；一天讀一次的那一份由 weekKeep 存 */
+async function checkedBefore(cfg, dept, since, until) {
   await authReady(cfg);
   const d = fb(cfg).db, M = window.StoreMap, first = new Map(), last = new Map(), out = {};
-  const qs = await getDocs(query(collectionGroup(d, "versions"), where("deptId", "==", dept), where("at", ">=", Timestamp.fromMillis(since)), orderBy("at")));
+  const qs = await getDocs(query(collectionGroup(d, "versions"), where("deptId", "==", dept), where("at", ">=", Timestamp.fromMillis(since)), ...(until ? [where("at", "<", Timestamp.fromMillis(until))] : []), orderBy("at")));
   stats.docs += Math.max(1, qs.docs.length);
   qs.docs.forEach(s => { const v = s.data(), id = v.cardId; if (typeof id !== "string" || !(v.version >= 1)) return;
     if (!first.has(id) || v.version < first.get(id).version) first.set(id, v); last.set(id, Math.max(last.get(id) || 0, v.at ? v.at.toMillis() : 0)); });
   await Promise.all([...first].map(async ([id, v]) => {
     let base = v.imported === true ? v : null, known = !!base || v.version === 1;
     if (!known) { const s = await getDoc(doc(d, "cards", id, "versions", String(v.version - 1))).catch(() => null); stats.docs += 1; if (s && s.exists()) { base = s.data(); known = true; } }
-    if (known) out[M.oid(dept, id)] = { at: last.get(id), checked: base ? M.fromFsBlocks(dept, base.blocks).filter(b => b.check).map(b => ({ id: b.id, text: String(b.text || "") })) : [] };
+    if (!known) out[M.oid(dept, id)] = null;
+    else out[M.oid(dept, id)] = { at: last.get(id), checked: base ? M.fromFsBlocks(dept, base.blocks).filter(b => b.check).map(b => ({ id: b.id, text: String(b.text || "") })) : [] };
   }));
   return out;
 }
+/* 每週報告要的「七天前勾著哪些」（weekly.js 的 weekBase）：存在這台裝置 ms 毫秒內用同一份。鑰匙不放在 dept| 底下，存檔時不會一起作廢；登出、強制刷新照樣清掉 */
+const weekKeep = async (cfg, dept, ms, make) => { await authReady(cfg);return cached(`${uidOf(cfg)}|wkb|${dept}`, ms, make, T); };
 /* 一頁（由新往舊）：cursor＝上一頁最舊的那一筆（同一個時間的不會漏掉） */
 async function versionsPage(cfg, dept, cursor, n) {
   await authReady(cfg);
@@ -179,5 +182,5 @@ const clearCache = async () => { await drop(""); return wipePersistence(); };   
 /* 設定的「強制刷新」：這個登入身分在這台裝置上存的讀取結果全部作廢（別的部門、行事曆、名單下次用到時才重讀；目前的部門由呼叫端立刻強制重讀） */
 const dropCache = () => drop("");
 
-window.BoardFirestore = { loadDept, loadTerm, loadTimes, dropDept, versionsSince, versionsPage, checkedBefore, auditSince, eventsByScope, issuesOf, clearCache, dropCache, stats };
+window.BoardFirestore = { loadDept, loadTerm, loadTimes, dropDept, versionsSince, versionsPage, checkedBefore, weekKeep, auditSince, eventsByScope, issuesOf, clearCache, dropCache, stats };
 dispatchEvent(new Event("board-firestore-ready"));

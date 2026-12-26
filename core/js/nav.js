@@ -69,7 +69,7 @@ function tbFrame(){
   /* 整條列：拖過兩端時跟著偏最多 4px（EaseOut；lens.off＝超出兩端的距離），按下時沿長邊放大 16px */
   const fr=clampV(lens.off.x/len,-1,1),ease=1-Math.pow(1-Math.abs(fr),2),po=4*Math.sign(fr)*ease;
   main.style.transform=po?`translate${rail?"Y":"X"}(${po.toFixed(2)}px)`:"";main.style.scale=p>.0005?(1+16/len*p).toFixed(4):"";
-  const ts=(1+.2*p).toFixed(4);if(G.ts!==ts){G.ts=ts;G.box.style.setProperty("--ts",ts)}   /* 值有變才寫：自訂屬性一寫，整列分頁的樣式都要重算 */
+  const ts=(1+.2*lens.press.t).toFixed(4);if(G.ts!==ts){G.ts=ts;G.box.style.setProperty("--ts",ts)}   /* 值有變才寫：自訂屬性一寫，整列分頁的樣式都要重算 */
   /* 設定鍵（手機、桌面同一套） */
   const g=gearSt,gh=G.gh||1,gw=G.gw||1,md=Math.min(gw,gh),mx=Math.max(gw,gh),ox=g.ox.x,oy=g.oy.x;
   const gs=1+4/gh*g.p.x,ang=Math.atan2(oy,ox),mds=4/gh;

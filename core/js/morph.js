@@ -16,7 +16,8 @@
 const MORPH_KEYS=["key","ev","done","issue","blk","lk","tp","dk","week","fw","fk","set","hub","zone","kpf","evfk","iffk","kplb","lblname"];
 const MORPH_RT=["ico-on","ico-once","opening","closing","animating","ev-dragging","sec-anim","peek","peeking","flash","lit","hov","go-l","go-r","lb-a","lb-b","lb-up"];
 const morphCls=n=>{for(const c of n.classList)if(!MORPH_RT.includes(c))return c;return ""};   /* 第一個 class（不算程式執行時加的） */
-const morphKey=n=>{if(n.nodeType!==1)return "";if(n.id)return "#"+n.id;const d=n.dataset;if(!d)return "";for(const k of MORPH_KEYS){const v=d[k];if(v!=null&&v!=="")return k+":"+v}return ""};
+const MORPH_IX=new Map(MORPH_KEYS.map((k,i)=>["data-"+k,i]));
+const morphKey=n=>{if(n.nodeType!==1)return "";if(n.id)return "#"+n.id;let b=99,v="";for(const a of n.attributes){const i=MORPH_IX.get(a.name);if(i<b&&a.value!==""){b=i;v=a.value}}return b<99?MORPH_KEYS[b]+":"+v:""};
 const MORPH_ST=new WeakMap();   /* 節點 → 上一次 HTML 寫的 style */
 const morphCssEl=document.createElement("i"),morphCss=v=>{morphCssEl.setAttribute("style",v||"");return morphCssEl.style.cssText};   /* 比較前正規化（程式改過再改回來，字串寫法會不同） */
 const morphMark=n=>{if(n.nodeType!==1)return;if(n.hasAttribute("style"))MORPH_ST.set(n,n.getAttribute("style"));n.querySelectorAll("[style]").forEach(x=>MORPH_ST.set(x,x.getAttribute("style")))};   /* 從 HTML 新建的節點：記下 HTML 寫的 style */
@@ -47,8 +48,10 @@ function morphKids(a,b){
   }
   while(cur){const nx=cur.nextSibling;cur.remove();cur=nx}
 }
+const MORPH_LIVE="input,textarea,select";
 function morphNode(a,b){
   if(a.nodeType!==1){if(a.data!==b.data)a.data=b.data;return}
+  if(a.isEqualNode(b)&&!a.matches(MORPH_LIVE)&&!a.querySelector(MORPH_LIVE)){morphMark(a);return}   /* 整段一模一樣：不用逐一比（有輸入欄的照舊比，畫面上的值可能跟屬性不同） */
   const act=document.activeElement,focused=a===act,t=a.tagName;
   /* 正在編輯的 contenteditable：整塊不動 */
   if(a.isContentEditable&&act&&a.contains(act)&&!(a.parentElement&&a.parentElement.isContentEditable))return;

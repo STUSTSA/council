@@ -152,7 +152,7 @@ const atKey=()=>`${atMe()}|${atSee()}`;
 function renderAttendance(force){
   const p=$("#attPanel");if(!p)return;
   if(!atOn()||!atMe()){p.hidden=true;return}
-  if(AT.key!==atKey()&&!AT.loading){AT.key=atKey();if(atSee()){AT.members=undefined;AT.wait=true;atLoad()}else{p.hidden=true}return}
+  if(AT.key!==atKey()&&!AT.loading){if(secShown()!=="attend")return;AT.key=atKey();if(atSee()){AT.members=undefined;AT.wait=true;atLoad()}}   /* 往下先畫「讀取中…」 */
   p.hidden=!atSee();if(p.hidden)return;
   const h=atHTML();if(h!==AT.html||force){AT.html=h;$("#attBody").innerHTML=h}
   const nb=p.querySelector("[data-at=nav]");nb.disabled=!AT.members;nb.textContent=AT.page===""?"管理":AT.page==="menu"?"‹ 回點名":"‹ 管理";

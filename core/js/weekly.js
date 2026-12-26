@@ -115,21 +115,26 @@ function weeklyText(d,title,base,rep){
      有內容才建第一筆（整週沒有報告事項也沒有完成事項＝不建，秘書處那邊就是「還沒交」）。編輯者看到的畫面每次都重排（week.js 的 wkDocs），不用等存檔。
    - 以前手動改過的那一週（auto:false）照存的畫、不再自動改；「改回自動更新」＝變回 auto:true 重排。
    - 這一週已經有別的報告（以前按「生成」或「新增」存的）＝不自動建，免得一週兩份。過了這一輪的自動報告留著當紀錄，不再變動。
-   勾選項目：七天前已經勾著的行要從版本歷史讀（storeCheckedBefore），一天讀一次記在 WKB；那時七天內沒有存過版本的卡片＝現在勾著的就是七天前的樣子（snap），之後才新增的卡片＝七天前沒有勾。
+   勾選項目：七天前已經勾著的行要從版本歷史讀（storeCheckedBefore），一天讀一次記在 WKB，也存在這台裝置到當天結束（storeWeekKeep：再進同一個部門不重讀）；那時七天內沒有存過版本的卡片＝現在勾著的就是七天前的樣子（snap），之後才新增的卡片＝七天前沒有勾。
    讀不到（沒登入、沒權限、離線、舊的 GitHub 模式）＝只列完成的卡片，跟以前一樣。 */
 const wkLive=w=>!!w&&w.auto===true&&String(w.id).startsWith("wauto");
 const WKB={day:"",base:null,snap:{},busy:false,bad:0,miss:false};   /* bad：上次讀失敗的時間，隔一分鐘才再試；miss：讀到之前存過一次，報告還沒跟上 */
+const wkCk=e=>(e.blocks||[]).filter(x=>x.check).map(x=>({id:x.id,text:String(x.text||"")}));   /* 這張卡現在勾著的行 */
 function weekBase(){
   if(!fsMode()||!fsWriter())return;
   if(WKB.day!==today()&&!WKB.busy&&Date.now()-WKB.bad>6e4){
     WKB.busy=true;const day=today();
-    storeCheckedBefore(pd(addDays(day,-6)).getTime()).then(b=>{
-      WKB.snap={};state.events.forEach(e=>{if(!e.doneAt&&!b[e.id])WKB.snap[e.id]=(e.blocks||[]).filter(x=>x.check).map(x=>({id:x.id,text:String(x.text||"")}))});
-      WKB.base=b;WKB.day=day}).catch(e=>{console.error(e);WKB.base=null;WKB.bad=Date.now()}).finally(()=>{WKB.busy=false;if(!WKB.base)return;renderWeek();if(WKB.miss&&!editing&&!dirty&&canEdit())fsPersist("",{quiet:true})});
+    storeWeekKeep(Date.now()-pd(day).getTime(),async()=>{
+      const snap={};(storeFsBase?storeFsBase.state:state).events.forEach(e=>{snap[e.id]=wkCk(e)});   /* 讀之前先記（資料庫裡的樣子，不含正在打的）；讀到有版本的那幾張改用版本的 */
+      const b=await storeCheckedBefore(pd(addDays(day,-6)).getTime());for(const k of Object.keys(b))if(b[k])delete snap[k];else delete b[k];
+      return {base:b,snap}})
+      .then(r=>{WKB.base=r.base;WKB.snap=r.snap;WKB.day=day}).catch(e=>{console.error(e);WKB.base=null;WKB.bad=Date.now()}).finally(()=>{WKB.busy=false;if(!WKB.base)return;renderWeek();if(WKB.miss&&!editing&&!dirty&&canEdit())fsPersist("",{quiet:true})});
   }
   if(!WKB.base)return;
   const b={...WKB.base},now=Date.now();
-  state.events.forEach(e=>{if(!e.doneAt&&!b[e.id])b[e.id]={at:now,checked:WKB.snap[e.id]||[]}});
+  state.events.forEach(e=>{if(e.doneAt||b[e.id])return;
+    if(!WKB.snap[e.id]&&e.createdAt&&String(e.createdAt).slice(0,10)<WKB.day)WKB.snap[e.id]=wkCk(e);   /* 以前就有、今天才又出現的（從學期資料放回來）：現在勾著的不算這七天勾的 */
+    b[e.id]={at:now,checked:WKB.snap[e.id]||[]}});
   return b;
 }
 const weekLive=()=>buildWeekly(weekBase());
@@ -152,7 +157,8 @@ const WKC=new Map();
 function wkCkAt(t){
   const k=String(t),c=WKC.get(k);if(c&&(c.busy||Date.now()-c.got<6e5))return c.data;
   WKC.set(k,{busy:true,data:c?c.data:null,got:0});
-  storeCheckedBefore(t).then(b=>{WKC.set(k,{data:b,got:Date.now()})}).catch(e=>{console.error(e);WKC.set(k,{data:c?c.data:null,got:Date.now()})}).finally(()=>renderWeek());
+  const near=[...WKC].filter(([x,v])=>+x>t&&v.data&&!v.busy&&Date.now()-v.got<6e5).map(([x])=>+x).sort((a,b)=>a-b)[0],nd=near?WKC.get(String(near)):null;
+  storeCheckedBefore(t,near).then(b=>{const m=nd?{...nd.data,...b}:b;WKC.set(k,{data:m,got:nd?nd.got:Date.now()})}).catch(e=>{console.error(e);WKC.set(k,{data:c?c.data:null,got:Date.now()})}).finally(()=>renderWeek());
   return c?c.data:null;
 }
 function wkChecks(w){
