@@ -447,7 +447,7 @@ label.fld-check{display:flex;align-items:center;gap:10px;font-size:13px;color:va
 @media (max-height:379px){#mmZoom{display:none}}
 @media (min-width:480px) and (max-width:899px) and (max-height:519px){.mm-ed{right:auto;width:320px;margin:0;gap:10px;padding:12px}}
 /* 合併欄位 */
-.fno{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--blk);font-size:13px;padding-top:1.6px}
+.fno{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--blk);font-size:13px;padding-top:1.9px}
 .fno.cur{background:var(--acc);color:var(--acc-ink)}
 .pill-d summary>.sub{padding-top:3.6px}   /* 右邊的範例字直接在 summary 裡，跟左邊包在 15px <b> 裡的字基線不同，往下補 */
 .pill-d summary .sub{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1898,11 +1898,15 @@ function pathHit(path,b,op){
   const cross=([x1,y1],[x2,y2])=>{let t0=0,t1=1;const dx=x2-x1,dy=y2-y1;for(const [p,q] of [[-dx,x1-b.x1],[dx,b.x2-x1],[-dy,y1-b.y1],[dy,b.y2-y1]]){if(!p){if(q<0)return false;continue}const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r}else{if(r<t0)return false;if(r<t1)t1=r}}return true};
   if(R.some(v=>v.some((p,i)=>(i<v.length-1||!strk)&&cross(p,v[(i+1)%v.length]))))return true;if(strk)return false;
   const x=(b.x1+b.x2)/2,y=(b.y1+b.y2)/2;let w=0,n=0;for(const v of R)for(let i=0;i<v.length;i++){const [ax,ay]=v[i],[bx,by]=v[(i+1)%v.length];if((ay>y)!==(by>y)&&x<ax+(y-ay)/(by-ay)*(bx-ax)){n++;w+=by>ay?1:-1}}return eo?n%2===1:w!==0}
-/* 走過一段內容。C：{P,doc, ops:每個畫字指令的字, want:要拿掉的 Map(指令→Set(第幾個字)), box:畫框, kill:要拿掉的圖形編號（null＝只收集）, n, seq, pid:第幾個畫圖形的指令, items, ink, H:掛鉤, hk:畫字指令→掛鉤, hkB:畫框→掛鉤, sh:要拿掉的影子 [{r:圖的位置, h:掛鉤}]} */
+/* 我們加進去的資源名稱用什麼開頭：這裡做出來的檔案再拿來當範本時，裡面已經有 MK… 了，換一個沒人用過的編號，不然會蓋掉人家的 */
+function mkTag(P,doc){let n=-1;const see=(d,lv)=>{for(const [k,v] of d.entries()){const m=/^\/MK(\d*)[A-Za-z]/.exec(String(k));if(m)n=Math.max(n,+m[1]);if(lv<4&&v instanceof P.PDFDict)see(v,lv+1)}};
+  for(const [,o] of doc.context.enumerateIndirectObjects()){const d=o instanceof P.PDFDict?o:o.contents?o.dict:null;if(d)see(d,0)}return n<0?"MK":"MK"+(n+1)}
+/* 走過一段內容。C：{P,doc, tag:我們的名稱用什麼開頭, ops:每個畫字指令的字, want:要拿掉的 Map(指令→Set(第幾個字)), box:畫框, kill:要拿掉的圖形編號（null＝只收集）, use／cut:還在用的／換掉的圖和表單, n, seq, pid:第幾個畫圖形的指令, items, ink, H:掛鉤, hk:畫字指令→掛鉤, hkB:畫框→掛鉤, sh:要拿掉的影子 [{r:圖的位置, h:掛鉤}], pic:留在頁面上的圖 [{x:圖, m:位置, k:之後又畫了哪些東西（pnt 從第幾個開始）, ok:照原樣畫的}]} */
 function pdfWalk(C,s,res,S,depth){
   const {P,doc}=C,N=k=>P.PDFName.of(k),ed=[],st=[],mc=[],add={XObject:{},ExtGState:{}},M0=S.m;let path=[],cur=null,cx=0,cy=0,clip=false,inBT=false;
-  const at=(h,p)=>Object.assign(h,{ed,add,at:p,S:{...S}}),fix=(h,why,mask)=>{const n=(mask?"MKS":"MKH")+h.id;h.fix=why;h.tok=h.ed;h.path=[];h.add[mask?"ExtGState":"XObject"][n]=C.none(mask);h.ed.push(h.e={a:h.at,b:h.at,r:mask?` /${n} gs`:` q /${n} Do Q`})},
-    live=f=>{if(C.H)for(const h of C.H)if(h.at!==undefined&&!h.fix)f(h)},cover=(o,hit)=>live(h=>{if(bbHit(bbCut(o,S.clip),h.bb)&&(!hit||hit(h)))fix(h,"cov")}),
+  const seen=(o,cut)=>(cut&&!C.hold?C.cut:C.use).add(o),endMc=m=>{if(m&&m.d)seen(m.d,m.cut)};
+  const at=(h,p)=>Object.assign(h,{ed,add,at:p,S:{...S}}),fix=(h,why,mask)=>{const n=C.tag+(mask?"S":"H")+h.id;h.fix=why;h.tok=h.ed;h.path=[];h.add[mask?"ExtGState":"XObject"][n]=C.none(mask);h.ed.push(h.e={a:h.at,b:h.at,r:mask?` /${n} gs`:` q /${n} Do Q`})},
+    live=f=>{if(C.H)for(const h of C.H)if(h.at!==undefined&&!h.fix)f(h)},cover=(o,hit)=>{if(C.pnt&&!C.hold)C.pnt.push(bbCut(o,S.clip));live(h=>{if(bbHit(bbCut(o,S.clip),h.bb)&&(!hit||hit(h)))fix(h,"cov")})},
     /* 細線（底線、格線、外框）要真的碰到原本的筆畫才算，只是在旁邊的不算 */
     lies=(v,op,h)=>{const s=/^[Ss]$/.test(op),a=[],b=[];for(const p of v)(s||p.x2-p.x1<1.5||p.y2-p.y1<1.5?a:b).push(p);return a.length>0&&pathHit(a,h.b0,op)||b.length>0&&pathHit(b,h.bb,op)},
     from=(hs,b)=>{for(const h of hs||[]){if(!h)continue;if(h.fix){h.e.r="";h.fix=null}h.at=undefined;if(S.tr>3)h.mask=h.mask||S.tr;if(inBT)h.wait=ed;else at(h,b)}},
@@ -1925,14 +1929,14 @@ function pdfWalk(C,s,res,S,depth){
   const form=(sr,S1,make)=>{const st2=sr instanceof P.PDFRef?doc.context.lookup(sr):sr;if(!st2||!st2.dict||depth>12)return null;let src;try{src=streamStr(P,st2)}catch(_){return null}
     const nums=k=>{const v=st2.dict.lookup(N(k));return v instanceof P.PDFArray?v.asArray().map((_,i)=>{const x=v.lookup(i);return x&&x.asNumber?x.asNumber():0}):[]},mat=nums("Matrix"),bb=nums("BBox"),r2=st2.dict.lookup(N("Resources")),m=mMul(mat.length===6?mat:mI,S1.m),grp=st2.dict.has(N("Group"));
     const rr=r2 instanceof P.PDFDict?r2:res,gp=grp?{ga:S1.ga*S1.ca,ca:1,sm:0}:{},c=bb.length===4?[[0,1],[2,1],[0,3],[2,3]].map(([p,q])=>mPt(m,bb[p],bb[q])):null,cb=c&&{x1:Math.min(...c.map(p=>p[0])),y1:Math.min(...c.map(p=>p[1])),x2:Math.max(...c.map(p=>p[0])),y2:Math.max(...c.map(p=>p[1]))};
-    const w=pdfWalk(C,src,rr,{...S1,...gp,m,clip:bbCut(S1.clip,cb)},depth+1),solo=grp&&(S1.ca<.999||S1.nb||S1.sm);live(h=>{if(h.ed!==w.ed)return;if(solo)fix(h,"stay");else h.up=true});
+    if(!make)C.hold=(C.hold||0)+1;const w=pdfWalk(C,src,rr,{...S1,...gp,m,clip:bbCut(S1.clip,cb)},depth+1);if(!make)C.hold--;const solo=grp&&(S1.ca<.999||S1.nb||S1.sm);live(h=>{if(h.ed!==w.ed)return;if(solo)fix(h,"stay");else h.up=true});
     if(!make||!w.ed.length)return null;
     const ns=doc.context.flateStream(U8(applyEdits(src,w.ed)));for(const [k,v] of st2.dict.entries())if(!/^\/(Filter|DecodeParms|Length)$/.test(String(k)))ns.dict.set(k,v);
     ns.dict.set(N("Resources"),w.res);return [doc.context.register(ns),w.ed]};
   const text=(op,args,a,b)=>{   /* 畫字指令 */
     if(!S.font)return;const strs=op==="TJ"?args.filter(t=>t.t==="s"||t.t==="#"):args.filter(t=>t.t==="s").slice(-1);if(op==="TJ"?!args.some(t=>t.t==="p"):!strs.length)return;
-    const id=++C.n,want=C.want.get(id);if(!want)return;
-    C.ink.set(id,{fill:S.fill,stroke:S.stroke});if(C.H)from(C.hk.get(id),b);
+    const id=++C.n,want=C.want.get(id);C.ink.set(id,{fill:S.fill,stroke:S.stroke});if(!want)return;
+    if(C.H)from(C.hk.get(id),b);
     const gl=C.ops[id]||[],by=strs.filter(t=>t.t==="s").map(t=>pdfBytes(t.v)),all=[].concat(...by),two=gl.some(g=>g.f&&g.f.composite),len=codeLens(all,gl,two);
     if(!len){C.fail++;return}
     const parts=[];let run=[],gi=0,si=0;const flush=()=>{if(run.length){parts.push("<"+run.map(x=>x.toString(16).padStart(2,"0")).join("")+">");run=[]}},kern=v=>{flush();const l=parts.length-1;if(typeof parts[l]==="number")parts[l]+=v;else parts.push(v)};
@@ -1964,10 +1968,10 @@ function pdfWalk(C,s,res,S,depth){
       case"cs":S.fill={cs:nm(),res,t:null};break;case"CS":S.stroke={cs:nm(),res,t:null};break;
       case"sc":case"scn":S.fill={...S.fill,cs:S.fill.cs,res,t:num.map(pdfNum).join(" "),pn:nm(),base:M0};break;
       case"SC":case"SCN":S.stroke={...S.stroke,cs:S.stroke.cs,res,t:num.map(pdfNum).join(" "),pn:nm(),base:M0};break;
-      case"BMC":mc.push(null);break;case"EMC":mc.pop();break;
-      case"BDC":{const raw=s.slice(a,b),tag=args[0]&&args[0].t==="n"?args[0].v:"Span";let hit=/ActualText/.test(raw),id=(raw.match(/\/MCID\s+(\d+)/)||[])[1];
-        if(!hit&&args[1]&&args[1].t==="n"){const pd=res&&res.lookup(N("Properties")),d=pd instanceof P.PDFDict?pd.lookup(N(args[1].v)):null;if(d instanceof P.PDFDict&&d.has(N("ActualText")))hit=true}
-        mc.push(hit?{a,b,r:id?`/${tag} <</MCID ${id}>> BDC`:`/${tag} BMC`}:null);break}
+      case"BMC":mc.push(null);break;case"EMC":endMc(mc.pop());break;
+      case"BDC":{const raw=s.slice(a,b),tag=args[0]&&args[0].t==="n"?args[0].v:"Span";let hit=/ActualText/.test(raw),dd=null,id=(raw.match(/\/MCID\s+(\d+)/)||[])[1];
+        if(!hit&&args[1]&&args[1].t==="n"){const pd=res&&res.lookup(N("Properties")),d=pd instanceof P.PDFDict?pd.lookup(N(args[1].v)):null;if(d instanceof P.PDFDict&&d.has(N("ActualText"))){hit=true;dd=d}}
+        mc.push(hit?{a,b,d:dd,r:id?`/${tag} <</MCID ${id}>> BDC`:`/${tag} BMC`}:null);break}
       case"m":sub(0,0,a);cx=num[0];cy=num[1];pt(cx,cy);cur.b=b;break;
       case"l":if(!cur)sub(0,0,a);pt(num[0],num[1]);cur.n++;cur.b=b;break;
       case"c":if(!cur)sub(0,0,a);for(let i=0;i<6;i+=2)pt(num[i],num[i+1]);cur.n++;cur.b=b;break;
@@ -1982,18 +1986,28 @@ function pdfWalk(C,s,res,S,depth){
       case"'":text(op,args,a,b);break;
       case'"':if(num.length>=2){S.tw=num[0];S.tc=num[1]}text(op,args,a,b);break;
       case"BI":case"Do":{
-        const im=()=>{C.pid++;const c=[[0,0],[1,0],[0,1],[1,1]].map(([x,y])=>mPt(S.m,x,y)),o={x1:Math.min(...c.map(p=>p[0])),x2:Math.max(...c.map(p=>p[0])),y1:Math.min(...c.map(p=>p[1])),y2:Math.max(...c.map(p=>p[1])),n:0},bx=new Set();C.mr=o;if(shade(o,a,b," "))return;if(C.box.length&&obj(o,"img",bx)){ed.push({a,b,r:" "});if(C.H)from([...bx].map(k=>C.hkB[k]),b)}else cover(o)};
+        const im=()=>{C.pid++;const c=[[0,0],[1,0],[0,1],[1,1]].map(([x,y])=>mPt(S.m,x,y)),o={x1:Math.min(...c.map(p=>p[0])),x2:Math.max(...c.map(p=>p[0])),y1:Math.min(...c.map(p=>p[1])),y2:Math.max(...c.map(p=>p[1])),n:0},bx=new Set();C.mr=o;if(shade(o,a,b," "))return true;if(C.box.length&&obj(o,"img",bx)){ed.push({a,b,r:" "});if(C.H)from([...bx].map(k=>C.hkB[k]),b);return true}cover(o);return false};
         if(op==="BI"){im();break}
         const xd=res&&res.lookup(N("XObject")),k=nm(),ref=xd instanceof P.PDFDict&&k?xd.get(N(k)):null,x=ref instanceof P.PDFRef?doc.context.lookup(ref):ref;if(!x||!x.dict)break;
-        const ty=String(x.dict.lookup(N("Subtype")));if(ty==="/Image"){im();break}if(ty!=="/Form")break;
-        const nr=form(ref,S,true);if(nr){let i=1;while(xd.has(N("MKX"+(C.xn+i))))i++;C.xn+=i;const nn="MKX"+C.xn;add.XObject[nn]=nr[0];ed.push({a,b,r:`/${nn} Do`});for(const h of C.H||[])if(h.fix&&h.tok===nr[1]){h.path.unshift(nn);h.tok=ed}}
+        const ty=String(x.dict.lookup(N("Subtype")));if(ty==="/Image"){const cut=im();seen(x,cut);if(!cut&&C.pic&&!C.hold)C.pic.push({x,ref,m:S.m,clip:S.clip,k:C.pnt.length,ok:S.ca*S.ga>.995&&!S.nb&&!S.sm&&!["SMask","Mask","ImageMask"].some(k=>x.dict.has(N(k)))});break}if(ty!=="/Form")break;
+        const nr=form(ref,S,true);seen(x,!!nr);if(nr){const nn=C.tag+"X"+(++C.xn);add.XObject[nn]=nr[0];ed.push({a,b,r:`/${nn} Do`});for(const h of C.H||[])if(h.fix&&h.tok===nr[1]){h.path.unshift(nn);h.tok=ed}}
         live(h=>{if(h.up){h.up=false;at(h,b)}});break}
     }
   });
+  mc.forEach(endMc);
   if(!depth){let t="";if(inBT)t+=" ET";for(let i=st.length;i--;)t+=" Q";if(t)ed.push({a:s.length,b:s.length,r:t,tail:true})}
   /* 資源最後要用的時候才組：記號可能在這一段走完之後才決定放在這裡 */
   return {ed,get res(){let r2=res;for(const kind in add){const a=add[kind];if(!Object.keys(a).length)continue;if(r2===res)r2=res.clone();const o=res.lookup(N(kind)),d=o instanceof P.PDFDict?o.clone():doc.context.obj({});for(const k in a)d.set(N(k),a[k]);r2.set(N(kind),d)}return r2}};
 }
+/* 換掉的舊內容（包著舊名字的表單、圖片、另外寫的實際文字）不要留在檔案裡：畫面上看不到，搜尋檔案還是找得到。整份檔案都沒有再用到的才清成空的。
+   walks＝改過的頁 Map(頁→{c:走過的紀錄, ok:真的換掉了}) */
+function pdfPurge(P,doc,walks){
+  const N=k=>P.PDFName.of(k),cut=new Set(),live=new Set(),D=v=>v instanceof P.PDFRef?doc.context.lookup(v):v;for(const {c,ok} of walks.values()){c.use.forEach(o=>live.add(o));c.cut.forEach(o=>(ok?cut:live).add(o))}
+  if(![...cut].some(o=>!live.has(o)))return;
+  /* 沒有改過的頁：好幾頁常常共用同一份資源，真的有畫出來的才算在用 */
+  const near=(rs,seen)=>rs instanceof P.PDFDict&&["XObject","Properties"].some(k=>{const d=rs.lookup(N(k));return d instanceof P.PDFDict&&d.values().some(v=>{const o=D(v);if(cut.has(o))return true;if(!o||!o.contents||seen.has(o))return false;seen.add(o);return near(o.dict.lookup(N("Resources")),seen)})});
+  doc.getPages().forEach((page,i)=>{const rs=page.node.Resources();if(!walks.has(i)&&rs&&near(rs,new Set()))pdfWalk({P,doc,tag:"MK",ops:[],want:new Map(),box:[],kill:new Set(),use:live,cut:live,n:-1,seq:0,pid:0,items:[],ink:new Map(),xn:0},pageStr(P,doc,page),rs,wS0(mI),0)});
+  for(const o of cut){if(live.has(o))continue;if(!o.contents){o.delete(N("ActualText"));continue}const r=doc.context.getObjectRef(o);if(r)doc.context.assign(r,doc.context.stream("",{Type:"XObject",Subtype:"Form",BBox:[0,0,1,1]}))}}
 /* 印得出來的註解（圖章、表單內容、文字方塊）先畫進頁面裡，之後就跟一般內容一樣可以選、可以換 */
 function pdfFlatten(P,doc){
   const N=k=>P.PDFName.of(k);let any=false;
@@ -2013,7 +2027,7 @@ function pdfFlatten(P,doc){
     if(!draw.length&&keep.length===an.size())continue;any=true;
     if(draw.length){const rs=(page.node.Resources()||doc.context.obj({})).clone(),xo=rs.lookup(N("XObject")),xd=xo instanceof P.PDFDict?xo.clone():doc.context.obj({});let t="";
       draw.forEach(([r,q],i)=>{let k="MKA"+i;while(xd.has(N(k)))k+="_";xd.set(N(k),r);t+=`${q} /${k} Do Q\n`});rs.set(N("XObject"),xd);page.node.set(N("Resources"),rs);
-      const s=pageStr(P,doc,page);let bal=pdfWalk({P,doc,ops:[],want:new Map(),box:[],kill:new Set(),n:-1,seq:0,pid:0,ink:new Map(),xn:0},s,rs,wS0(mI),0).ed;
+      const s=pageStr(P,doc,page);let bal=pdfWalk({P,doc,tag:"MK",ops:[],want:new Map(),box:[],kill:new Set(),use:new Set(),cut:new Set(),n:-1,seq:0,pid:0,ink:new Map(),xn:0},s,rs,wS0(mI),0).ed;
       page.node.set(N("Contents"),doc.context.register(doc.context.flateStream(U8("q\n"+applyEdits(s,bal)+"\nQ\n"+t))))}
     if(keep.length)page.node.set(N("Annots"),doc.context.obj(keep));else page.node.delete(N("Annots"))}
   return any;
@@ -2022,8 +2036,8 @@ const wS0=m=>({m,ca:1,ga:1,nb:false,sm:0,tr:0,clip:null,font:false,fs:0,tc:0,tw:
 function pageStr(P,doc,page){const ct=page.node.Contents();if(!ct)return "";const sts=ct instanceof P.PDFArray?ct.asArray().map(r=>doc.context.lookup(r)):[ct];return sts.filter(x=>x&&x.dict).map(st=>{try{return streamStr(P,st)}catch(_){return ""}}).join("\n")}
 /* ================= 1. 合併列印 ================= */
 /* fields：欄位，順序＝名單第幾欄。spots＝這個欄位要換掉的地方：{p 第幾頁, g 字的編號}（反白選的）或 {p, box}（畫框選的）。
-   adj：單獨調整，見 mmAdjKey。auto：看起來一頁有幾格；seen：這次的預覽畫好了沒；why：預覽做不出來的原因 */
-const MM={name:"",bytes:null,doc:null,raster:false,pages:[],page:0,fields:[],cur:0,rows:[],ids:[],head:null,mode:"pick",rec:0,draw:false,grid:[1,1],font:"auto",soft:null,adj:{},sel:null,ed:null,seq:0,auto:1,seen:false,why:""};
+   adj：單獨調整，見 mmAdjKey。auto：看起來一頁有幾格；hint：格數選單裡多放的一種；seen：這次的預覽畫好了沒；why：預覽做不出來的原因 */
+const MM={name:"",bytes:null,doc:null,raster:false,pages:[],page:0,fields:[],cur:0,rows:[],ids:[],head:null,mode:"pick",rec:0,draw:false,grid:[1,1],hint:null,font:"auto",soft:null,adj:{},sel:null,ed:null,seq:0,auto:1,seen:false,why:""};
 const GRIDS=[[1,1,"1 格"],[2,1,"2 格左右"],[1,2,"2 格上下"],[2,2,"4 格"],[2,3,"6 格"],[2,4,"8 格"],[3,3,"9 格"],[2,5,"10 格"]];
 const newField=()=>({id:"f"+Math.random().toString(36).slice(2,8),spots:[],align:"",font:"",wt:0});
 MM.fields=[newField()];
@@ -2040,12 +2054,12 @@ async function mmOpen(file){
   try{await busyRun(async()=>{
     const L=await getPdfjs(),P=await getPdfLib();let bytes=new Uint8Array(await file.arrayBuffer()),raster=false;
     try{const d=await P.PDFDocument.load(bytes.slice(),{updateMetadata:false});if(pdfFlatten(P,d))bytes=await d.save({updateFieldAppearances:false})}catch(e){raster=true}
-    const doc=await L.getDocument(pdfOpts(bytes.slice())).promise,keep={doc:MM.doc,oc:MM.oc,pages:MM.pages},pages=Array.from({length:doc.numPages},(_,i)=>({i}));
+    const doc=await L.getDocument(pdfOpts(bytes.slice())).promise,keep={doc:MM.doc,oc:MM.oc,pages:MM.pages},old=pgQ.splice(0),pages=Array.from({length:doc.numPages},(_,i)=>({i}));
     let oc=null;try{oc=await doc.getOptionalContentConfig()}catch(_){}
     Object.assign(MM,{doc,oc,pages});
-    try{if(!pages.length)throw new Error("empty");await mmPage(0)}catch(e){Object.assign(MM,keep);doc.destroy();throw e}
-    Object.assign(MM,{name:file.name,bytes,raster,page:0,fields:[newField()],cur:0,rec:0,draw:false,grid:mmDetect(pages[0]),mode:"pick",adj:{},sel:null,ed:null,seq:MM.seq+1,seen:false,why:""});MM.auto=mmPer();
-    HIS.un.length=HIS.re.length=0;if(keep.doc)keep.doc.destroy();
+    let fit;try{if(!pages.length)throw new Error("empty");fit=await mmDetect(await mmPage(0))}catch(e){Object.assign(MM,keep);pgQ.splice(0,9,...old);doc.destroy();throw e}
+    Object.assign(MM,{name:file.name,bytes,raster,page:0,fields:[newField()],cur:0,rec:0,draw:false,...fit,mode:"pick",adj:{},sel:null,ed:null,seq:MM.seq+1,seen:false,why:""});MM.auto=mmPer();
+    HIS.un.length=HIS.re.length=0;old.forEach(o=>{if(o.c)o.c.width=o.c.height=0});if(keep.doc)keep.doc.destroy();
   },"讀取 PDF…");}catch(e){console.error(e);Sfx.result(false);toast(e.message==="lib"?"需要網路才能讀取 PDF":e.name==="PasswordException"?"這個 PDF 有密碼，請先解除密碼再上傳":"這個 PDF 無法讀取");return}
   const n=MM.pages[0].G.some(g=>!g.ws),N=mmPer();
   Sfx.result(true);toast(N>1?`偵測到一頁 ${N} 格，只要在其中一格選欄位，其他格會自動套用`:n?"在頁面上反白要替換的文字，再按確認":"這個 PDF 沒有可選的文字，可以用畫框");
@@ -2057,8 +2071,11 @@ async function mmRender(p,scale,crop){
   c.width=Math.max(1,Math.round(crop?crop[2]*scale:vp.width));c.height=Math.max(1,Math.round(crop?crop[3]*scale:vp.height));
   await p.render({canvasContext:c.getContext("2d",{willReadFrequently:true}),viewport:vp,background:"#fff",annotationMode:0}).promise;return c}
 const pxOf=c=>c.px||=c.getContext("2d",{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data;
-/* 某一頁第一次用到時才讀：畫一張量測用的圖、逐字位置 */
+/* 某一頁第一次用到時才讀：畫一張量測用的圖、逐字位置。一頁要四十幾 MB：只留最近看的三頁、第一頁（別頁的格子照它）、選過欄位的頁，其他的放掉，要用再重讀 */
+const pgQ=[];
 function mmPage(i){const pg=MM.pages[i];
+  if(pgQ[pgQ.length-1]!==pg){const k=pgQ.indexOf(pg);if(k>=0)pgQ.splice(k,1);pgQ.push(pg);
+    for(const o of pgQ.slice(0,-3)){if(MM.pages[o.i]===o){if(!o.i||o.i===MM.page||!o.lines||MM.fields.some(f=>f.spots.some(s=>s.p===o.i)))continue;MM.pages[o.i]={i:o.i};o.p.cleanup()}pgQ.splice(pgQ.indexOf(o),1);if(o.c)o.c.width=o.c.height=0}}
   return pg.ready||=(async()=>{const L=await getPdfjs(),p=await MM.doc.getPage(i+1),vp=p.getViewport({scale:1}),W=vp.width,H=vp.height;
     const R=Math.min(8,Math.max(3,2200/Math.max(W,H)),Math.sqrt(12e6/(W*H)));
     Object.assign(pg,{p,vp,W,H,R});pg.c=await mmRender(p,R);
@@ -2068,7 +2085,7 @@ function mmPage(i){const pg=MM.pages[i];
 /* --- 一頁多格 --- */
 /* 頁面縮成小灰階圖，找內容範圍：跟頁邊的底色不同的地方（掃描的紙、有底色的頁不是純白） */
 function mmSmall(pg){
-  const W=Math.min(600,pg.c.width),H=Math.round(pg.c.height*W/pg.c.width),c=document.createElement("canvas");c.width=W;c.height=H;
+  const W=Math.max(1,Math.round(Math.min(600,pg.c.width,900*pg.c.width/pg.c.height))),H=Math.max(1,Math.round(pg.c.height*W/pg.c.width)),c=document.createElement("canvas");c.width=W;c.height=H;
   const g=c.getContext("2d",{willReadFrequently:true});g.imageSmoothingQuality="high";g.drawImage(pg.c,0,0,W,H);
   const d=g.getImageData(0,0,W,H).data,gr=new Float32Array(W*H),rim=[[],[],[]],add=(x,y)=>{const k=(y*W+x)*4;for(let i=0;i<3;i++)rim[i].push(d[k+i])};
   for(let x=2;x<W-2;x+=2){add(x,2);add(x,H-3)}for(let y=2;y<H-2;y+=2){add(2,y);add(W-3,y)}
@@ -2078,25 +2095,34 @@ function mmSmall(pg){
   let x1=first(cx,W),x2=last(cx,W),y1=first(cy,H),y2=last(cy,H);if(x1<0||y1<0){x1=0;y1=0;x2=W-1;y2=H-1}
   /* 有字的地方另外記下來：每格寫不同人名時，先不管字、只比版面 */
   const k=W/pg.W,mk=new Uint8Array(W*H);for(const t of pg.G||[]){if(t.ws||!t.q)continue;const xs=t.q.map(p=>p[0]*k),ys=t.q.map(p=>p[1]*k),a=Math.max(0,Math.floor(Math.min(...xs))-1),b=Math.min(W,Math.ceil(Math.max(...xs))+2),e=Math.min(H,Math.ceil(Math.max(...ys))+2);for(let y=Math.max(0,Math.floor(Math.min(...ys))-1);y<e;y++)mk.fill(1,y*W+a,Math.max(y*W+a,y*W+b))}
-  /* 每個小格子裡最暗的一點：再細的線縮小之後也不會不見 */
-  const D=pxOf(pg.c),w0=pg.c.width,h0=pg.c.height,dk=new Uint8Array(W*H).fill(255);for(let y=0;y<h0;y++){const o=Math.min(H-1,Math.floor(y*H/h0))*W;for(let x=0;x<w0;x++){const i=(y*w0+x)*4,v=(D[i]*77+D[i+1]*151+D[i+2]*28)>>8,j=o+Math.min(W-1,Math.floor(x*W/w0));if(v<dk[j])dk[j]=v}}
+  /* 每個小格子裡最暗的一點：再細的線縮小之後也不會不見。像棋盤那樣隔一點看一點，快一倍，直線橫線都不會漏 */
+  const D=pxOf(pg.c),w0=pg.c.width,h0=pg.c.height,dk=new Uint8Array(W*H).fill(255),X=Uint16Array.from({length:w0},(_,x)=>Math.min(W-1,Math.floor(x*W/w0)));for(let y=0;y<h0;y++){const o=Math.min(H-1,Math.floor(y*H/h0))*W;for(let x=y&1,i=(y*w0+x)*4;x<w0;x+=2,i+=8){const v=(D[i]*77+D[i+1]*151+D[i+2]*28)>>8,j=o+X[x];if(v<dk[j])dk[j]=v}}
+  pg.c.px=null;c.width=c.height=0;   /* 用完就放掉：手機的畫布和記憶體都有上限 */
   pg.sm={W,H,gr,mk,dk,ns:flat?Math.max(...dv)*4:0,k:pg.W/W,box:[x1,y1,x2+1,y2+1]};pg.fit={};pg.cells={};pg.lats=null;pg.shift={};
 }
-/* 一個方向分 n 格：試每種間距，回傳最像的那個（score＝平均灰階差，越小越像） */
-function mmAxis(pg,n,horiz){
-  const no=!!pg.noText,key=(horiz?"x":"y")+n+(no?"t":"");if(pg.fit[key])return pg.fit[key];
-  const {W,gr,mk,box:[x1,y1,x2,y2]}=pg.sm,T=horiz?x2-x1:y2-y1;
-  if(n<2||T<20)return pg.fit[key]={p:T,w:T,score:0};
-  /* 每隔 st 點取一點，跟隔 p 的那一格同一點與左右（上下）一點比，取最接近的，避免縮圖時的半像素誤差；v＝掃描稍微歪掉時，隔壁那格會高（低）幾點 */
-  const diff=(p,v=0,st=2)=>{let s=0,m=0;const a=horiz?1:W,b=horiz?W:1,A1=horiz?x1:y1,A2=horiz?x2:y2,B1=Math.max(horiz?y1:x1,(horiz?y1:x1)-v),B2=Math.min(horiz?y2:x2,(horiz?y2:x2)-v),o=p*a+v*b;
-    for(let y=B1;y<B2;y+=st)for(let x=A1+1;x<A2-p-1;x+=st){const i=y*b+x*a,j=i+o;if(no&&(mk[i]||mk[j]))continue;const g=gr[i];s+=Math.min(Math.abs(g-gr[j]),Math.abs(g-gr[j-a]),Math.abs(g-gr[j+a]));m++}
-    return s/(m||1)};
-  const lo=Math.ceil(T/n),hi=Math.min(Math.floor(T/n*1.25),Math.floor(T/(n-1))-1);let best={p:lo,v:0,score:1e9};const go=(p,v,st)=>{const s=diff(p,v,st);if(s<best.score)best={p,v,score:s}};
-  for(let p=lo;p<=hi;p++)for(const v of [0,-2,2,-4,4])go(p,v,4);
-  const {p:p0,v:v0}=best;best.score=1e9;for(let p=Math.max(lo,p0-2);p<=Math.min(hi,p0+2);p++)for(let v=v0-1;v<=v0+1;v++)go(p,v,2);
-  best.half=diff(Math.max(1,Math.round(best.p/2)),best.v);   /* 錯開半格的差：真的重複時會比對齊時大很多 */
-  best.w=T-(n-1)*best.p;return pg.fit[key]=best;
-}
+/* 再縮成四分之一大，先粗找用 */
+const smQ=s=>s.q||=(()=>{const W=Math.max(1,s.W>>2),H=Math.max(1,s.H>>2),gr=new Float32Array(W*H),mk=new Uint8Array(W*H),[a,b,c,d]=s.box;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=0,m=0;for(let j=0;j<4;j++)for(let i=0,o=(y*4+j)*s.W+x*4;i<4;i++){v+=s.gr[o+i];m|=s.mk[o+i]}gr[y*W+x]=v/16;mk[y*W+x]=m}
+  return {W,gr,mk,box:[a>>2,b>>2,Math.min(W,Math.ceil(c/4)),Math.min(H,Math.ceil(d/4))]}})();
+/* 整張圖隔 p 點（另一個方向偏 v 點）跟自己差多少：每隔 st 點取一點，跟那一點與左右（上下）一點比，取最接近的，避免縮圖時的半像素誤差；no＝有字的地方不比 */
+function smDiff({W,gr,mk,box:[x1,y1,x2,y2]},hz,no,p,v,st){
+  let s=0,m=0;const a=hz?1:W,b=hz?W:1,A1=hz?x1:y1,A2=hz?x2:y2,B1=Math.max(hz?y1:x1,(hz?y1:x1)-v),B2=Math.min(hz?y2:x2,(hz?y2:x2)-v),o=p*a+v*b;
+  for(let y=B1;y<B2;y+=st)for(let x=A1+1;x<A2-p-1;x+=st){const i=y*b+x*a,j=i+o;if(no&&(mk[i]||mk[j]))continue;const g=gr[i];s+=Math.min(Math.abs(g-gr[j]),Math.abs(g-gr[j-a]),Math.abs(g-gr[j+a]));m++}
+  return s/(m||1)}
+/* 一個方向分 n 格：試每種間距，回傳最像的那個（score＝平均灰階差，越小越像；v＝掃描稍微歪掉時，隔壁那格會高或低幾點）。
+   先在四分之一大的圖上找，最像的幾個再細看；lim＝自動偵測時的門檻，粗看就差很多的（far）不用細看 */
+function mmAxis(pg,n,horiz,lim){
+  const no=!!pg.noText,key=(horiz?"x":"y")+n+(no?"t":""),old=pg.fit[key];if(old&&(lim||!old.far))return old;
+  const sm=pg.sm,[x1,y1,x2,y2]=sm.box,T=horiz?x2-x1:y2-y1;if(n<2||T<20)return pg.fit[key]={p:T,w:T,score:0};
+  const lo=Math.ceil(T/n),hi=Math.max(lo,Math.min(Math.floor(T/n*1.25),Math.floor(T/(n-1))-1)),q=smQ(sm),in1=p=>Math.max(lo,Math.min(hi,p)),end=(b,far)=>pg.fit[key]={...b,far,half:far?0:smDiff(sm,horiz,no,Math.max(1,Math.round(b.p/2)),b.v,2),w:T-(n-1)*b.p};   /* half＝錯開半格的差：真的重複時會比對齊時大很多 */
+  const rough=[];for(let p=Math.floor(lo/4);p<=Math.ceil(hi/4);p++){let b=null;for(const v of [0,-1,1]){const s=smDiff(q,horiz,no,p,v,2);if(!b||s<b.score)b={p,v,score:s}}rough.push(b)}
+  rough.sort((a,b)=>a.score-b.score);const top=[];for(const r of rough)if(top.length<3&&!top.some(t=>Math.abs(t.p-r.p)<2))top.push(r);
+  if(lim&&top[0].score>lim*1.6+2)return end({p:in1(top[0].p*4),v:0,score:top[0].score},true);
+  let best={p:lo,v:0,score:1e9};const seen=new Set(),go=(p,v,st)=>{const k=p+"|"+v+"|"+st;if(seen.has(k))return;seen.add(k);const s=smDiff(sm,horiz,no,p,v,st);if(s<best.score)best={p,v,score:s}};
+  for(const t of top)for(const dp of [0,-2,2,-4,4])for(const dv of [0,-2,2])go(in1(t.p*4+dp),t.v*4+dv,4);
+  if(lim&&best.score>lim*1.6+2)return end(best,true);
+  const {p:p0,v:v0}=best;best.score=1e9;for(let p=in1(p0-2);p<=in1(p0+2);p++)for(let v=v0-1;v<=v0+1;v++)go(p,v,2);
+  return end(best,false)}
 /* 頁面上的字切成一段一段：同一行裡隔很開的分開算（隔壁格的字常常在同一條基準線上）；整行字距都放得一樣開的不切。
    x、y～ex、ey＝這一段佔的起點和終點（直書從字的上緣算起），trk＝字和字之間多空多少（pt） */
 const mmRuns=pg=>pg.runs||=pg.lines.flatMap(L=>{const v=L.filter(g=>!g.ws),gap=v.map((g,k)=>{let d=0;if(k)for(let i=v[k-1].at+1;i<=g.at;i++)d+=L[i].gap+(i<g.at?L[i].len/L[i].fs:0);return d}),in1=gap.slice(1).filter(d=>d<3),md=in1.length>1?median(in1):0,lim=md>.5?Math.max(1.2,md*1.5+.3):1.2,o=[];
@@ -2110,6 +2136,13 @@ function mmAlike(pg,C){const cell=Array.from({length:C.n},()=>[]),R=mmRuns(pg);l
   const A=cell.reduce((m,c)=>c.length>m.length?c:m,cell[0]);if(!A.length)return R.length?0:1;if(out>R.length*.3)return 0;let hit=0,all=0,no=0;
   for(const B of cell){if(B===A)continue;if(!B.length){no++;continue}all+=Math.max(A.length,B.length);const used=new Set();for(const p of A){const k=B.findIndex((q,i)=>!used.has(i)&&runSame(p.r,q.r,q.ox-p.ox,q.oy-p.oy));if(k>=0){used.add(k);hit++}}}
   return no>C.n/2||!all?0:hit/all}
+/* 名單表格每一列本來就排得一樣，隔幾列剛好有一樣的字就會被看成格子：再切細一點（每一列、每幾列）也一樣整齊，跟別格一樣的字又不多，就是表格不是格子。
+   一樣的字只有零星幾個（兩張名牌剛好同一個職稱）也不算 */
+function mmTrust(pg,C,weak){
+  const R=mmRuns(pg).filter(r=>C.has((r.x1+r.x2)/2,(r.y1+r.y2)/2)),S=R.filter((_,i)=>i%Math.ceil(R.length/80)===0),hit=f=>S.filter(a=>R.some(b=>b!==a&&f(a,b))).length/(S.length||1),near=(a,b,dx,dy)=>runSame(a,b,dx,dy)||runSame(a,b,-dx,-dy);
+  const same=hit((a,b)=>a.t===b.t&&(C.c>1&&near(a,b,C.dx,0)||C.r>1&&near(a,b,0,C.dy)));if(!weak&&same<.2)return false;
+  if(same<.6)for(let k=2;k<=16;k++)if(C.r>1&&C.dy/k>7&&hit((a,b)=>near(a,b,0,C.dy/k))>=.85||C.c>1&&C.dx/k>7&&hit((a,b)=>near(a,b,C.dx/k,0))>=.85)return false;
+  return true}
 /* 同樣的字（weak：只看一樣大的字）在頁面上重複出現、排成等距的格子：回傳各種可能的格數與格距，最可靠的排前面。最後一格空著也認得出來 */
 function mmLats(pg){
   if(pg.lats)return pg.lats;
@@ -2120,29 +2153,33 @@ function mmLats(pg){
       return [...vote.values()].map(o=>({...o,dx:median(o.dx),dy:median(o.dy)})).filter(o=>o.c<=8&&o.r<=16&&(o.c<2||o.dx>=60&&o.c*o.dx<pg.W*1.12)&&(o.r<2||o.dy>=45&&o.r*o.dy<pg.H*1.12)).sort((a,b)=>b.w-a.w)},
     sty=r=>[r.fs.toFixed(0),r.d.map(v=>v.toFixed(1))].join("|");
   return pg.lats=[...find(r=>r.t+"|"+sty(r),r=>r.x,false),...find(sty,r=>(r.x1+r.x2)/2,true),...find(sty,r=>r.x,true)]}
-/* 自動偵測：先看字（最準，跟底色、照片無關），再看畫面，左右、上下各自找能整齊重複的最多格數 */
-function mmDetect(pg){
-  pg.noText=false;const L=mmLats(pg).find(o=>!o.weak&&mmAlike(pg,mmCells(pg,[o.c,o.r]))>=.75);if(L)return [L.c,L.r];
-  const g=mmDetectPx(pg);if(g[0]*g[1]>1&&mmAlike(pg,mmCells(pg,g))<.7){pg.noText=false;pg.cells={};return [1,1]}return g}
-function mmDetectPx(pg){
+/* 自動偵測：先看字（最準，跟底色、照片無關），再看畫面，左右、上下各自找能整齊重複的最多格數。算得久，中間要讓畫面喘口氣。
+   每格寫不同人名、又沒有固定的字（標籤紙）：只看得出字的大小排成格子。排滿整頁才自動套用，不然放進選單讓人自己選。回傳 {grid, hint:選單多放的那一種} */
+async function mmDetect(pg){
+  pg.noText=false;let w=null,wa=0,n=0;const got=(g,h=g)=>({grid:g,hint:h}),rest=async()=>{const r=ftRest();if(r)await r};
+  for(const o of mmLats(pg)){if(o.weak&&n++>5)break;await rest();const C=mmCells(pg,[o.c,o.r]),a=mmAlike(pg,C);if(a<.75||!mmTrust(pg,C,o.weak))continue;if(!o.weak)return got([o.c,o.r]);if(a>wa+.02){w=o;wa=a}}
+  if(w&&w.c>1&&w.c*w.r>5&&w.c*w.dx>pg.W*.9&&w.r*w.dy>pg.H*.88)return got([w.c,w.r]);
+  const g=await mmDetectPx(pg,rest);if(g[0]*g[1]>1&&mmAlike(pg,mmCells(pg,g))>=.7)return got(g);
+  pg.noText=false;pg.cells={};return got([1,1],w&&w.c*w.r>3?[w.c,w.r]:null)}
+async function mmDetectPx(pg,rest){
   const {W,gr,box:[x1,y1,x2,y2]}=pg.sm;let s=0,s2=0,m=0;
   for(let y=y1;y<y2;y+=3)for(let x=x1;x<x2;x+=3){const v=gr[y*W+x];s+=v;s2+=v*v;m++}
   const sd=Math.sqrt(Math.max(0,s2/m-(s/m)**2));if(sd<8)return [1,1];
-  /* 掃描的紙沒有文字層，名字不同、紙有雜點，差會大一些：寬高幾乎排滿才放寬 */
-  const lim=Math.max(4,sd*.15),pic=!pg.G.some(g=>!g.ws&&!isHid(g)),pick=(max,h)=>{let b=1;for(let n=2;n<=max;n++){const a=mmAxis(pg,n,h);if(a.score<lim&&a.half>3&&(a.score<a.half*.12&&a.w>a.p*.7||pic&&a.score<a.half*.3&&a.w>a.p*.85))b=n}return b};
-  const all=()=>[pick(4,true),pick(5,false)],a=all();pg.noText=false;if(a[0]>1&&a[1]>1)return a;
+  /* 掃描的紙沒有文字層（或整頁鋪一張圖、上面再打字），名字不同、紙有雜點，差會大一些：寬高幾乎排滿才放寬 */
+  const lim=Math.max(4,sd*.15),pic=!pg.G.some(g=>!g.ws&&!isHid(g))||pg.im.some(({m:q})=>Math.abs(q[0]*q[3]-q[1]*q[2])>pg.W*pg.H*.8),pick=async(max,h)=>{let b=1;for(let n=2;n<=max;n++){await rest();const a=mmAxis(pg,n,h,lim);if(a.score<lim&&a.half>3&&(a.score<a.half*.12&&a.w>a.p*.7||pic&&a.score<a.half*.3&&a.w>a.p*.85))b=n}return b};
+  const all=async()=>[await pick(4,true),await pick(5,false)],a=await all();if(a[0]>1&&a[1]>1)return a;
   /* 只有一個方向（或都沒有）整齊：可能是每格的字不同，遮掉字再比一次 */
-  pg.noText=true;const b=all();if(b[0]*b[1]>a[0]*a[1])return b;pg.noText=false;return a;
+  pg.noText=true;const b=await all();if(b[0]*b[1]>a[0]*a[1])return b;pg.noText=false;return a;
 }
 /* 某頁目前的格子：第一格的左上角、格距（＝一格的寬高，卡片之間的空隙對分）；at＝某一點在第幾格，has＝在不在格子裡 */
 function mmCells(pg,[c,r]=MM.grid){
-  if(c*r<2||!pg.sm)return {c:1,r:1,n:1,x:0,y:0,dx:0,dy:0,cw:pg.W,ch:pg.H,at:()=>0,has:()=>true};
+  if(c*r<2||!pg.sm)return {c:1,r:1,n:1,x:0,y:0,dx:0,dy:0,cw:pg.W,ch:pg.H,at:()=>0,has:()=>true,txt:[false,false]};
   return pg.cells[c+"x"+r]||=(()=>{const L=mmLats(pg),k=pg.sm.k,P=MM.pages[0],o=L.find(o=>o.c===c&&o.r===r),lx=o||L.find(o=>o.c===c&&c>1&&!o.weak),ly=o||L.find(o=>o.r===r&&r>1&&!o.weak);
     /* 這一頁的字看不出來（例如背面只有圖）：照第一頁的格子 */
     if((c>1&&!lx||r>1&&!ly)&&pg!==P&&P.sm&&Math.abs(P.W-pg.W)<2&&Math.abs(P.H-pg.H)<2)return mmCells(P,[c,r]);
     /* 手動選了格數，畫面上卻找不到重複的樣子：平均分 */
     const ax=(h,n,S)=>{const a=mmAxis(pg,n,h);return a.score<Math.max(12,a.half*.7)&&a.w>a.p*.5?a.p*k:S/n},dx=c<2?0:lx?lx.dx:ax(true,c,pg.W),dy=r<2?0:ly?ly.dy:ax(false,r,pg.H);
-    return mmBoxCells(pg,c,r,dx,dy)})()}
+    return Object.assign(mmBoxCells(pg,c,r,dx,dy),{txt:[!!lx,!!ly]})})()}   /* txt＝左右、上下的格距是不是從字算出來的 */
 function mmBoxCells(pg,c,r,dx,dy){
   /* 格子裡的字：隔一格的地方有同樣大小的字；其他的（頁首頁尾）不拿來決定格子在哪裡 */
   const R=mmRuns(pg),peer=R.filter(a=>R.some(b=>b!==a&&(c>1&&(runSame(a,b,dx,0)||runSame(a,b,-dx,0))||r>1&&(runSame(a,b,0,dy)||runSame(a,b,0,-dy))))),oth=R.filter(a=>!peer.includes(a)),
@@ -2174,7 +2211,15 @@ function mmPhase(pg,hz,n,d,peer,oth){
   const a=peer.length?Math.min(...peer.map(p1))+.5:((hz?box[0]+box[2]:box[1]+box[3])*k-n*d)/2+d*.5,out=[];
   for(const [p,w] of cand.sort((a,b)=>b[1]-a[1])){const v=p*k+Math.floor((a-p*k)/d)*d;if(out.length<4&&!out.some(o=>Math.abs(o-v)<d*.03))out.push(v)}return out}
 const mmPer=()=>MM.grid[0]*MM.grid[1];
-/* 從 a 格到 b 格的精確位移：先拿兩格裡一樣的字對位置（要好幾個字的差距都一樣才算數）；不夠就用畫面比對到次像素；再不行就照格距 */
+/* 兩格裡同一個位置的那一段字（內容不一樣也算）說的位移，跟格距差多少：名字長短不同，靠左的對起點、置中的對中間、靠右的對終點，好幾段都同意的那個才對；基準線一定一樣高。
+   回傳 [左右, 上下]，看不出來的是 null */
+function mmLineUp(pg,C,a,b,e,tol){
+  const V=[[],[]],pos=r=>{const g=r.g[0],z=r.g[r.g.length-1],d=g.d,S=q=>q.x*d[0]+q.y*d[1];return {fs:g.fs,d,s:S(g),z:S(z)+z.len,t:dot(g.V?g.c:[g.x,g.y],[-d[1],d[0]])}},of=j=>mmCellRuns(pg,C).filter(r=>r.j===j&&!isHid(r.g[0])&&Math.max(...r.g[0].d.map(Math.abs))>.999).map(pos),B=of(b);
+  of(a).forEach((p,i)=>{const d=p.d,se=dot(e,d),te=dot(e,[-d[1],d[0]]);let k=null,kd=tol;for(const q of B){if(dot(q.d,d)<.99||Math.abs(q.fs/p.fs-1)>.1)continue;const t=q.t-p.t-te,v=[q.s-p.s-se,(q.s+q.z-p.s-p.z)/2-se,q.z-p.z-se],m=Math.min(...v.map(Math.abs));if(Math.abs(t)<tol&&m<kd){kd=m;k={t,v}}}
+    if(!k)return;const h=Math.abs(d[0])>.5;k.v.forEach(v=>V[h?0:1].push([v*(h?d[0]:d[1]),i]));V[h?1:0].push([k.t*(h?d[0]:-d[1]),i])});
+  return V.map((L,x)=>{let w=null;for(const [p] of L){const q=L.filter(z=>Math.abs(z[0]-p)<.15),n=new Set(q.map(z=>z[1])).size,c=median(q.map(z=>z[0]));if(Math.abs(c)<tol&&(!w||n>w.n||n===w.n&&Math.abs(c)<Math.abs(w.c)))w={n,c}}
+    return w&&(w.n<2&&C.txt[x]&&Math.abs(w.c)<.5?0:w.c)})}   /* 只有一段字、格距又是從整頁的字算出來的：小小的差是那個名字自己的，照格距 */
+/* 從 a 格到 b 格的精確位移：先拿兩格裡一樣的字對位置（要好幾個字的差距都一樣才算數）；不夠就看同一個位置的字；再不夠用畫面比對到次像素；再不行就照格距 */
 function mmShift(pg,C,a,b){
   if(a===b)return [0,0];const key=`${C.c}x${C.r}:${a}>${b}`;if(pg.shift[key])return pg.shift[key];
   const e=[(b%C.c-a%C.c)*C.dx,(Math.floor(b/C.c)-Math.floor(a/C.c))*C.dy],tol=Math.max(3,Math.min(C.cw,C.ch)*.02),v=[],by=pg.byU||=pg.G.reduce((m,g)=>{if(!g.ws&&!g.gone&&g.c){m.has(g.u)?m.get(g.u).push(g):m.set(g.u,[g])}return m},new Map());
@@ -2182,8 +2227,8 @@ function mmShift(pg,C,a,b){
     for(const h of by.get(g.u)||[]){const d=Math.hypot(h.x-g.x-e[0],h.y-g.y-e[1]);if(d<bd&&Math.abs(h.fs-g.fs)<g.fs*.03&&C.at(...h.c)===b){bd=d;best=h}}
     if(best)v.push([best.x-g.x,best.y-g.y])}
   let ok=[];for(const p of v){const q=v.filter(z=>Math.hypot(z[0]-p[0],z[1]-p[1])<.4);if(q.length>ok.length)ok=q}
-  let r=e;if(ok.length>=3)r=[0,1].map(i=>median(ok.map(p=>p[i])));
-  else{   /* 挑明暗變化大的點，兩格疊起來找差最小的位移 */
+  let r=e;const ln=ok.length>=3?null:mmLineUp(pg,C,a,b,e,tol);if(!ln)r=[0,1].map(i=>median(ok.map(p=>p[i])));
+  else if(ln[0]===null||ln[1]===null){   /* 挑明暗變化大的點，兩格疊起來找差最小的位移 */
     const c=pg.c,d=pxOf(c),W=c.width,H=c.height,R=pg.R,X0=Math.max(2,Math.floor((C.x+(a%C.c)*C.dx)*R)),Y0=Math.max(2,Math.floor((C.y+Math.floor(a/C.c)*C.dy)*R)),X1=Math.min(W-3,X0+Math.floor(C.cw*R)),Y1=Math.min(H-3,Y0+Math.floor(C.ch*R)),lum=(x,y)=>{const k=(y*W+x)*4;return d[k]*.3+d[k+1]*.59+d[k+2]*.11},pts=[],txt=[],K=pg.sm.W/W,mk=pg.sm.mk;
     /* 每格的名字不一樣，先只看字以外的線條；線條太少才連字一起看 */
     for(let y=Y0;y<Y1;y+=2)for(let x=X0;x<X1;x+=2)if(Math.abs(lum(x+1,y)-lum(x-1,y))+Math.abs(lum(x,y+1)-lum(x,y-1))>50)(mk[Math.min(pg.sm.H-1,Math.floor(y*K))*pg.sm.W+Math.floor(x*K)]?txt:pts).push([x,y]);
@@ -2194,7 +2239,7 @@ function mmShift(pg,C,a,b){
       const sub=(l,m,h)=>{const q=l+h-2*m;return q>0?Math.max(-.5,Math.min(.5,(l-h)/2/q)):0};
       /* 停在搜尋範圍的邊上、或疊起來還是很不像（對面是空的格子）：不可信 */
       if(Math.max(Math.abs(bu),Math.abs(bv))<n-1&&bs<P.length*40)r=[(ex+bu+sub(sad(bu-1,bv),bs,sad(bu+1,bv)))/R,(ey+bv+sub(sad(bu,bv-1),bs,sad(bu,bv+1)))/R]}}
-  return pg.shift[key]=r;
+  if(ln)r=r.map((v,i)=>ln[i]===null?v:e[i]+ln[i]);return pg.shift[key]=r;
 }
 
 /* --- 每個欄位在每一格的位置 --- */
@@ -2257,12 +2302,12 @@ async function mmBuild(){
     for(let j=0;j<C.n;j++){if(j===h)continue;const t=run?mmTwin(pg,C,run.g,own,j,mmShift(pg,C,h,j)):null;if(t===undefined)continue;if(!t)return false;const v=fl.st.map(i=>t.pair.get(i));if(v.includes(undefined))return false;fl.tw[j]=new Map(fl.st.map((i,k)=>[i,v[k]]));del.push(...v)}
     mmDel(pg,w,withDup(pg,del));w.pls.push(...fl.flds.flatMap(e=>Array.from({length:C.n},(_,j)=>({sp:e.sp,j,del:j===h?fl.st:fl.tw[j]?[...fl.tw[j].values()]:[]}))));return true});mmKeep(pg,w);if(!MM.raster)mmShades(pg,w)}
   if(!MM.raster&&by.size)try{
-    const doc=await P.PDFDocument.load(MM.bytes.slice(),{updateMetadata:false}),pages=doc.getPages();
+    const doc=await P.PDFDocument.load(MM.bytes.slice(),{updateMetadata:false}),pages=doc.getPages(),tag=res.tag=mkTag(P,doc);
     for(const [pi,w] of by){const pg=MM.pages[pi],page=pages[pi],s=pageStr(P,doc,page),rs=page.node.Resources()||doc.context.obj({}),ops=[];pg.G.forEach(g=>{(ops[g.op]||=[])[g.k]=g});
-      const mk=x=>({P,doc,ops,want:w.want,box:w.box,kill:new Set(),n:-1,seq:0,pid:0,items:[],ink:new Map(),fail:0,xn:0,...x}),S=()=>wS0(pg.vp.transform),none=[];
+      const mk=x=>({P,doc,tag,ops,want:w.want,box:w.box,kill:new Set(),use:new Set(),cut:new Set(),n:-1,seq:0,pid:0,items:[],ink:new Map(),fail:0,xn:0,...x}),S=()=>wS0(pg.vp.transform),none=[];
       let kill=new Set();if(w.box.length){const c=mk({kill:null,want:new Map()});pdfWalk(c,s,rs,S(),0);kill=mmKill(c.items,w,pg);w.gone=c.items.filter(o=>kill.has(o.id))}
       const hk=new Map();w.hk.forEach(h=>h.ops.forEach(o=>hk.has(o)?hk.get(o).push(h):hk.set(o,[h])));
-      const c=mk({kill,sh:w.sh,H:w.hk,hk,hkB:w.box.map(b=>w.hk.find(h=>h.box===b)),none:m=>none[m?1:0]||=(()=>{const f=doc.context.register(doc.context.stream("",{Type:"XObject",Subtype:"Form",BBox:[0,0,1,1],...(m?{Group:{S:"Transparency"}}:{})}));return m?doc.context.register(doc.context.obj({Type:"ExtGState",SMask:{Type:"Mask",S:"Alpha",G:f}})):f})()}),r=pdfWalk(c,s,rs,S(),0),put=(ed,rs2)=>{page.node.set(P.PDFName.of("Contents"),doc.context.register(doc.context.flateStream(U8(applyEdits(s,ed)))));page.node.set(P.PDFName.of("Resources"),rs2)};w.ok=c.n+1===pg.nops&&!c.fail;w.ink=c.ink;
+      const c=mk({kill,sh:w.sh,H:w.hk,hk,pic:[],pnt:[],hkB:w.box.map(b=>w.hk.find(h=>h.box===b)),none:m=>none[m?1:0]||=(()=>{const f=doc.context.register(doc.context.stream("",{Type:"XObject",Subtype:"Form",BBox:[0,0,1,1],...(m?{Group:{S:"Transparency"}}:{})}));return m?doc.context.register(doc.context.obj({Type:"ExtGState",SMask:{Type:"Mask",S:"Alpha",G:f}})):f})()}),r=pdfWalk(c,s,rs,S(),0),put=(ed,rs2)=>{page.node.set(P.PDFName.of("Contents"),doc.context.register(doc.context.flateStream(U8(applyEdits(s,ed)))));page.node.set(P.PDFName.of("Resources"),rs2)};w.c=c;w.ok=c.n+1===pg.nops&&!c.fail;w.ink=c.ink;
       /* 框裡拿掉的圖形（轉外框的字）原本是什麼顏色：新字照用，CMYK 黑還是 CMYK 黑 */
       w.box.forEach((_,i)=>{const m=new Map();for(const o of w.gone||[]){if(o.b!==i||o.kind!=="path")continue;const k=o.ink?JSON.stringify([o.ink.t,o.ink.cs,o.ink.pn]):"",q=m.get(k)||{a:0,ink:o.ink};q.a+=(o.x2-o.x1)*(o.y2-o.y1);m.set(k,q)}const t=[...m.values()].sort((a,b)=>b.a-a.a)[0];if(t&&t.ink)w.ink.set("b"+i,{fill:t.ink})});
       /* 拿錯字的話退回原本的內容（只補齊 q／Q），改用補背景 */
@@ -2276,8 +2321,9 @@ async function mmBuild(){
     /* 還看得到的筆畫：畫框裡的殘留、看不見的字（掃描檔的文字層）底下的圖、或整頁都拿不掉的時候 */
     const seen=g=>!isHid(g),zones=w.box.filter((b,k)=>!r.ok||!(w.gone||[]).some(o=>o.b===k)&&!pg.G.some(g=>w.del.has(g.i)&&!g.ws&&g.c&&inBox(b,g.c)&&seen(g)));   /* 框裡已經拿掉看得見的東西，剩下的就是底，不用補 */
     for(const ids of w.zone){const gl=ids.map(i=>pg.G[i]),ocr=gl.some(g=>!seen(g));if(r.ok&&!ocr)continue;zones.push({...mmBB(gl),fs:median(gl.filter(g=>!g.ws).map(g=>g.fs))||0,text:true})}
-    if(zones.length){const src=r.ok?r.p:pg.p;for(const z of zones){const pt=await scanWipe(src,pg,z,z.fs,!!z.text);if(pt)r.patch.push(pt)}
+    if(zones.length){const src=r.ok?r.p:pg.p;for(const z of zones){const pt=await scanWipe(src,pg,z,z.fs,!!z.text);if(pt){if(r.ok)await scanTone(P,pt,pg,src,w.c);r.patch.push(pt)}}
       if(r.patch.length){const c=document.createElement("canvas");c.width=r.c.width;c.height=r.c.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(r.c,0,0);r.patch.forEach(q=>g.drawImage(q.cv,q.x*pg.R,q.y*pg.R,q.w*pg.R,q.h*pg.R));r.c=c}}}
+  if(res.doc)pdfPurge(P,res.doc,new Map([...by].filter(x=>x[1].c).map(([pi,w])=>[pi,{c:w.c,ok:res.pages[pi].ok}])));
   return res;
 }
 /* 掃描檔有時把辨識出來的字墊在圖底下：字拿掉之後畫面一點都沒變，就是看不見的字，跟透明的文字層一樣處理。回傳有沒有新發現（要重來一次） */
@@ -2370,18 +2416,21 @@ function scanLines(mk,W,H,z,size,m,thin){
     for(let t=-n;t<=n;t++){
       const k=t/n*.04,sh=new Int16Array(N),act=[],row=[];for(let i=0;i<N;i++)sh[i]=Math.round(k*(i-N/2));
       for(let l=0;l<=M;l++){
-        let a=-1,e=-9,c=0,s=0,f=-1,sum=0;const seg=[];
-        if(l<M)for(let i=0;i<=N+3;i++){const L=i<N?l+sh[i]:-1;if(L>=0&&L<M&&mk[ix(L,i)]){if(a<0){a=i;c=0;s++;if(f<0)f=i}c++;sum++;e=i}
+        let a=-1,e=-9,c=0,f=-1,sum=0;const seg=[],st=[];
+        if(l<M)for(let i=0;i<=N+3;i++){const L=i<N?l+sh[i]:-1;if(L>=0&&L<M&&mk[ix(L,i)]){if(a<0){a=i;c=0;st.push(i);if(f<0)f=i}c++;sum++;e=i}
           else if(a>=0&&i-e>3){const len=e-a+1,o1=a<=p1,o2=e>=p2;if(c>=len*.8&&a<z2&&e>z1){if(o1&&o2||len>=size*1.3&&(o1||o2)||len>=size*2.2)seg.push([a,e,0]);else if(len>=(z2-z1)*.35&&len>=size*.3)seg.push([a,e,1])}a=-1}}
-        row.push({n:sum,s,f,e});
+        row.push({n:sum,st,f,e});
         for(const q of seg){const g=act.find(g=>g.l2===l-1&&Math.min(g.b,q[1])-Math.max(g.a,q[0])>Math.min(g.b-g.a,q[1]-q[0])*.5);if(g){g.l2=l;g.a=Math.min(g.a,q[0]);g.b=Math.max(g.b,q[1]);g.sc+=(q[1]-q[0])**2;if(!q[2])g.may=false}else act.push({v,k,N,l1:l,l2:l,a:q[0],b:q[1],sc:(q[1]-q[0])**2,may:!!q[2]})}}
       for(const g of act)if(g.l2-g.l1+1<=thin&&(!g.may||g.b-g.a>(g.l2-g.l1+1)*24))C.push(g);
-      /* 虛線、點線：一段一段排成一排，上下都是空的 */
-      const ok=r=>r.s>4&&r.e-r.f>Math.max((z2-z1)*.6,size*2.2)&&r.n>(r.e-r.f)*.2,quiet=(l,g)=>l<0||l>=M||row[l].n<(g.b-g.a)*.03;
+      /* 虛線、點線（一長一短的也算）：一段一段等距排成一排，上下都是空的。字的筆畫也會剛好排成一排，可是間隔有大有小 */
+      const even=(v,q)=>{const d=v.slice(q).map((x,i)=>x-v[i]),h=median(d);return d.filter(x=>Math.abs(x-h)<=Math.max(1.5,h*.2)).length>=d.length*.6},
+        ok=r=>r.st.length>4&&r.e-r.f>Math.max((z2-z1)*.6,size*2.2)&&r.n>(r.e-r.f)*.2&&(even(r.st,1)||even(r.st,2)),quiet=(l,g)=>l<0||l>=M||row[l].n<(g.b-g.a)*.03;
       for(let l=0;l<M;l++){if(!ok(row[l]))continue;const g={v,k,N,l1:l,l2:l,a:row[l].f,b:row[l].e,sc:0,may:false,dash:true};while(l<M&&ok(row[l])){g.l2=l;g.a=Math.min(g.a,row[l].f);g.b=Math.max(g.b,row[l].e);g.sc+=row[l].n**2;l++}
         if(g.l2-g.l1+1<=thin&&[1,2,3].some(d=>quiet(g.l1-d,g))&&[1,2,3].some(d=>quiet(g.l2+d,g)))C.push(g)}}
     C.sort((p,q)=>(p.may-q.may)||(!!p.dash-!!q.dash)||q.sc-p.sc);const mid=(g,i)=>(g.l1+g.l2)/2+g.k*(i-N/2);
-    const got=[];for(const g of C)if(!got.some(q=>{const a=Math.max(g.a,q.a),b=Math.min(g.b,q.b);return b>a&&(Math.abs(mid(g,a)-mid(q,a))<=thin||Math.abs(mid(g,b)-mid(q,b))<=thin)}))got.push(g);
+    /* 真的線兩邊大多是空的；字裡面剛好連成一長條的筆畫，旁邊都還有別的筆畫。兩頭都伸到字外面的可以放寬一點（整排字常常壓在底線上） */
+    const on=(g,l,i)=>{const q=l+Math.round(g.k*(i-N/2));return q>=0&&q<M?mk[ix(q,i)]:0},side=(g,l,s)=>{let c=0;for(let i=g.a;i<=g.b;i++)if(on(g,l+s*2,i)+on(g,l+s*3,i)+on(g,l+s*4,i)+on(g,l+s*5,i)<2)c++;return c/(g.b-g.a+1)},free=g=>side(g,g.l1,-1)+side(g,g.l2,1)>=(g.a<=p1&&g.b>=p2?1:1.4);
+    const got=[];for(const g of C)if(!got.some(q=>{const a=Math.max(g.a,q.a),b=Math.min(g.b,q.b);return b>a&&(Math.abs(mid(g,a)-mid(q,a))<=thin||Math.abs(mid(g,b)-mid(q,b))<=thin)})&&free(g))got.push(g);
     out.push(...got)}
   return out}
 
@@ -2403,9 +2452,11 @@ async function scanWipe(p,pg,z,fs,text){
   let {bg,sd}=scanPaper(D,W,H,Z,Math.max(2,Math.round(K*1.5)));
   const df=new Uint8Array(W*H),calc=()=>{for(let i=0;i<W*H;i++)df[i]=Math.min(255,Math.max(Math.abs(D[i*4]-bg[i*3]),Math.abs(D[i*4+1]-bg[i*3+1]),Math.abs(D[i*4+2]-bg[i*3+2])))};calc();
   const T=()=>Math.max(24,Math.min(56,sd*5)),mk=new Uint8Array(W*H),mark=()=>{const t=T();for(let i=0;i<mk.length;i++)mk[i]=df[i]>t?1:0};mark();
+  /* 一塊裡面多深才算「實心」：色塊整片一樣深；低解析度的粗體字，筆畫之間的縫也是灰的，但是沒有筆畫那麼深 */
+  const deep=b=>{const v=b.px.filter((_,i)=>i%Math.ceil(b.px.length/2000)===0).map(q=>df[q]).sort((p,q)=>p-q);return v[Math.floor(v.length*.9)]*.75},solid=b=>{const l=deep(b);return b.px.reduce((s,q)=>s+(df[q]>=l?1:0),0)/b.n};
   /* 框比色塊大：框裡大半是一整塊實心的顏色，那塊才是底，字在它上面 */
   if(!text){const {B}=scanBlobs(mk,W,H),zw=Z.x2-Z.x1,zh=Z.y2-Z.y1,b=B.sort((p,q)=>q.n-p.n)[0];
-    if(b&&b.x2-b.x1>zw*.6&&b.y2-b.y1>zh*.5&&b.n>(b.x2-b.x1+1)*(b.y2-b.y1+1)*.5&&b.x1>=Z.x1-K&&b.x2<=Z.x2+K&&b.y1>=Z.y1-K&&b.y2<=Z.y2+K){const e=Math.round(K*1.5),q=scanPaper(D,W,H,{x1:b.x1+e*2,x2:b.x2-e*2,y1:b.y1+e*2,y2:b.y2-e*2},e);bg=q.bg;sd=q.sd;calc();mark();Object.assign(Z,{x1:Math.max(Z.x1,b.x1),x2:Math.min(Z.x2,b.x2),y1:Math.max(Z.y1,b.y1),y2:Math.min(Z.y2,b.y2)})}}
+    if(b&&solid(b)>.85&&b.x2-b.x1>zw*.6&&b.y2-b.y1>zh*.5&&b.n>(b.x2-b.x1+1)*(b.y2-b.y1+1)*.5&&b.x1>=Z.x1-K&&b.x2<=Z.x2+K&&b.y1>=Z.y1-K&&b.y2<=Z.y2+K){const e=Math.round(K*1.5),q=scanPaper(D,W,H,{x1:b.x1+e*2,x2:b.x2-e*2,y1:b.y1+e*2,y2:b.y2-e*2},e);bg=q.bg;sd=q.sd;calc();mark();Object.assign(Z,{x1:Math.max(Z.x1,b.x1),x2:Math.min(Z.x2,b.x2),y1:Math.max(Z.y1,b.y1),y2:Math.min(Z.y2,b.y2)})}}
   /* 線：連同邊緣的模糊一起標出來（rule＝第幾條線），再量每一排平常的顏色，之後補線用 */
   const rule=new Int16Array(W*H),L=scanLines(mk,W,H,Z,S,m*K,thin),pos=(g,l,i)=>{const q=l+Math.round(g.k*(i-g.N/2)),w=g.v?W:H;return q<0||q>=w?-1:g.v?i*W+q:q*W+i};
   const lay=(g,no)=>{const lim=Math.max(7,sd*1.6),soft=l=>{const v=[];for(let i=g.a;i<=g.b;i+=2){const q=pos(g,l,i);if(q>=0)v.push(df[q])}v.sort((p,q)=>p-q);return g.dash||v.length&&v[v.length>>1]>lim};
@@ -2419,7 +2470,8 @@ async function scanWipe(p,pg,z,fs,text){
   /* 一塊一塊看是不是要換的字 */
   const {id,B}=scanBlobs(on,W,H),inn=q=>{const x=q%W,y=(q-x)/W;return x>=Z.x1&&x<=Z.x2&&y>=Z.y1&&y<=Z.y2},ends=[];
   L.forEach((g,i)=>{if(g.f1!==undefined)for(const e of [g.a,g.b])ends.push({g,i:e})});
-  const block=b=>{const r=Math.max(2,Math.round(S*.18)),w=b.x2-b.x1+1,h=b.y2-b.y1+1;if(w<2*r||h<2*r)return false;const I=new Int32Array((w+1)*(h+1));for(let y=0;y<h;y++){let s=0;for(let x=0;x<w;x++){s+=id[(y+b.y1)*W+x+b.x1]===b.i?1:0;I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+s}}
+  /* 裡面有一塊夠大的實心 */
+  const block=b=>{const r=Math.max(2,Math.round(S*.18)),w=b.x2-b.x1+1,h=b.y2-b.y1+1;if(w<2*r||h<2*r)return false;const lim=deep(b),I=new Int32Array((w+1)*(h+1));for(let y=0;y<h;y++){let s=0;for(let x=0;x<w;x++){const q=(y+b.y1)*W+x+b.x1;s+=id[q]===b.i&&df[q]>=lim?1:0;I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+s}}
     const d=2*r+1;for(let y=0;y+d<=h;y++)for(let x=0;x+d<=w;x++)if(I[(y+d)*(w+1)+x+d]-I[y*(w+1)+x+d]-I[(y+d)*(w+1)+x]+I[y*(w+1)+x]>=d*d*.97)return true;return false};
   for(const b of B){const w=b.x2-b.x1+1,h=b.y2-b.y1+1;b.in=b.px.reduce((s,q)=>s+(inn(q)?1:0),0);b.f=b.in/b.n;b.edge=b.x1<1||b.y1<1||b.x2>W-2||b.y2>H-2;
     if(text){const ov=Math.max(0,Math.min(b.x2,Z.x2)-Math.max(b.x1,Z.x1)+1)*Math.max(0,Math.min(b.y2,Z.y2)-Math.max(b.y1,Z.y1)+1);b.mine=ov>=w*h*.3&&!(b.edge&&b.f<.5)}else b.mine=b.f>=.15;
@@ -2454,7 +2506,38 @@ async function scanWipe(p,pg,z,fs,text){
   const o=new ImageData(W,H),rgb=new Uint8Array(W*H*3),al=new Uint8Array(W*H);for(let i=0;i<W*H;i++)for(let c=0;c<3;c++)rgb[i*3+c]=D[i*4+c];
   for(const i of all){const n=gr>1?(rnd()+rnd()+rnd())*gr*2:0;for(let c=0;c<3;c++)rgb[i*3+c]=Math.max(0,Math.min(255,Math.round(bg[i*3+c]+F[i*3+c]+n)));al[i]=255}
   for(let i=0;i<W*H;i++){for(let c=0;c<3;c++)o.data[i*4+c]=rgb[i*3+c];o.data[i*4+3]=al[i]}
-  const cv=document.createElement("canvas");cv.width=W;cv.height=H;cv.getContext("2d").putImageData(o,0,0);return {x:X,y:Y,w:W/K,h:H/K,cv,rgb,al,W,H}}
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H;cv.getContext("2d").putImageData(o,0,0);return {x:X,y:Y,w:W/K,h:H/K,cv,rgb,al,W,H,K,gr}}
+
+/* 補上去的顏色要跟原圖用同一種色彩。原圖是 CMYK、或帶著 Adobe RGB、P3 這類描述檔時，每種閱讀器、印刷機換算出來的顏色不一樣，拿 RGB 補，這裡看不出來，別的地方看得到淡淡的舊字。
+   帶描述檔的 RGB、灰階：補的圖掛同一份描述檔（q.cs、q.n＝幾個顏色）。其他的（CMYK、特別色…）：從原圖自己乾淨的地方搬過來蓋，
+   q.cl＝[{x1,y1,x2,y2:蓋哪一塊, m:把圖擺在哪, ref:哪張圖}]，長度單位 pt；整塊都搬得到（q.all）就不用再放補的圖。頁面上圖的外面還畫了別的東西、圖有透明的，就維持原本的做法 */
+async function scanTone(P,q,pg,p,c){
+  const N=k=>P.PDFName.of(k),nm=v=>v instanceof P.PDFName?v.decodeText():"",{W,H,K,al,rgb}=q;let x1=W,y1=H,x2=0,y2=0;for(let i=0;i<al.length;i++)if(al[i]){const x=i%W,y=(i-x)/W;if(x<x1)x1=x;if(x>x2)x2=x;if(y<y1)y1=y;if(y>y2)y2=y}if(x2<x1)return;
+  const hold=(o,r)=>o.ok&&(!o.clip||r.x1>=o.clip.x1-.1&&r.x2<=o.clip.x2+.1&&r.y1>=o.clip.y1-.1&&r.y2<=o.clip.y2+.1)&&[[r.x1,r.y1],[r.x2,r.y1],[r.x1,r.y2],[r.x2,r.y2]].every(t=>mPt(mInv(o.m),...t).every(v=>v>-.001&&v<1.001))&&!c.pnt.slice(o.k).some(b=>bbHit(b,r)),
+    rect=(a,b,d,e)=>({x1:q.x+a/K,y1:q.y+b/K,x2:q.x+d/K,y2:q.y+e/K}),top=r=>{for(let i=c.pic.length;i--;)if(hold(c.pic[i],r))return c.pic[i];return null};
+  const im=top(rect((x1+x2)/2,(y1+y2)/2,(x1+x2)/2+1,(y1+y2)/2+1));if(!im)return;
+  let v=im.x.dict.lookup(N("ColorSpace")),raw=im.x.dict.get(N("ColorSpace"));if(v instanceof P.PDFArray&&nm(v.lookup(0))==="Indexed"){raw=v.get(1);v=v.lookup(1)}
+  const kind=nm(v)||v instanceof P.PDFArray&&nm(v.lookup(0));if(!kind||/^(Device|Cal)(RGB|Gray)$/.test(kind))return;
+  if(kind==="ICCBased"){const n=v.lookup(1)?.dict?.lookup(N("N"))?.asNumber?.();if(n===1||n===3){q.cs=raw;q.n=n;return}}
+  /* 多看旁邊一圈，一塊一塊找：搬過來的每一點都要是紙，顏色跟要補的差最少；找不到就切小一點再找。
+     旁邊先切成 st 大小的小格，記下每一格有沒有邊緣、是什麼顏色（T＝前綴和：邊緣、紅、綠、藍），挑地方只看小格，挑到了才一點一點對 */
+  const e=Math.min(Math.ceil((y2-y1)*1.6),Math.ceil((x2-x1)*1.6),500),X0=Math.max(-e,-Math.floor(q.x*K)),Y0=Math.max(-e,-Math.floor(q.y*K)),X9=Math.min(W+e,Math.floor((pg.W-q.x)*K)),Y9=Math.min(H+e,Math.floor((pg.H-q.y)*K)),w=X9-X0,h=Y9-Y0,D=(await mmRender(p,K,[q.x+X0/K,q.y+Y0/K,w/K,h/K])).getContext("2d").getImageData(0,0,w,h).data;
+  const st=Math.max(2,Math.round(Math.min(y2-y1,x2-x1)/14)),far=14+q.gr*4,ok=2.5+q.gr*.6,cw=Math.ceil(w/st),ch=Math.ceil(h/st),T=new Float64Array((cw+1)*(ch+1)*4),rest=async()=>{const r=ftRest();if(r)await r};
+  for(let r=0;r<ch;r++){await rest();const n=[0,0,0,0];for(let k=0;k<cw;k++){for(let y=r*st,y9=Math.min(h,y+st);y<y9;y++)for(let x=k*st,x9=Math.min(w,x+st);x<x9;x++){const i=(y*w+x)*4,a=x<w-2?8:0,b=y<h-2?w*8:0;for(let o=0;o<3;o++){const v=D[i+o];n[o+1]+=v;if(Math.abs(v-D[i+a+o])>far||Math.abs(v-D[i+b+o])>far)n[0]++}}
+    const g=((r+1)*(cw+1)+k+1)*4,u=g-(cw+1)*4;for(let o=0;o<4;o++)T[g+o]=T[u+o]+n[o]}}
+  const sum=(x,y,x9,y9,o)=>T[(y9*(cw+1)+x9)*4+o]-T[(y*(cw+1)+x9)*4+o]-T[(y9*(cw+1)+x)*4+o]+T[(y*(cw+1)+x)*4+o],
+    dirty=(x,y,j)=>{if(x<0||y<0||x>=w||y>=h)return false;const i=(y*w+x)*4;return Math.abs(D[i]-rgb[j])>far||Math.abs(D[i+1]-rgb[j+1])>far||Math.abs(D[i+2]-rgb[j+2])>far};
+  const get=async(a,b,d,e2,lv)=>{const t=[],M=[0,0,0],lo=[255,255,255],hi=[0,0,0];for(let y=b;y<e2;y++)for(let x=a;x<d;x++)if(al[y*W+x]){t.push([x,y]);for(let o=0,j=(y*W+x)*3;o<3;o++){const v=rgb[j+o];M[o]+=v;if(v<lo[o])lo[o]=v;if(v>hi[o])hi[o]=v}}if(!t.length)return true;
+    let C=[];for(let dy=Y0-b;dy<=Y9-e2;dy+=st){await rest();const y=Math.floor((b+dy-Y0)/st),y9=Math.min(ch,Math.ceil((e2+dy-Y0)/st));for(let dx=X0-a;dx<=X9-d;dx+=st){const x=Math.floor((a+dx-X0)/st),x9=Math.min(cw,Math.ceil((d+dx-X0)/st));if(sum(x,y,x9,y9,0))continue;
+      const n=(Math.min(w,x9*st)-x*st)*(Math.min(h,y9*st)-y*st);let er=Math.hypot(dx,dy)*.0005;for(let o=0;o<3;o++){const z=Math.abs(sum(x,y,x9,y9,o+1)/n-M[o]/t.length);if(z>ok*2+(hi[o]-lo[o])/2){er=1e9;break}if(z>er)er=z}
+      if(er<1e9&&(C.length<40||er<C[39].er)){C.push({er,dx,dy});C.sort((p,q)=>p.er-q.er);if(C.length>40)C.pop()}}}
+    const S=t.filter((_,i)=>i%Math.ceil(t.length/400)===0);C=C.map(({dx,dy})=>{const s=[0,0,0];let ab=0;for(const [x,y] of S){const i=((y+dy-Y0)*w+x+dx-X0)*4,j=(y*W+x)*3;let m=0;for(let o=0;o<3;o++){const z=D[i+o]-rgb[j+o];s[o]+=z;m=Math.max(m,Math.abs(z))}ab+=m}return {er:Math.max(...s.map(z=>Math.abs(z/S.length)))+Math.max(0,ab/S.length-q.gr*2)*.3+Math.hypot(dx,dy)*.0005,dx,dy}}).filter(c=>c.er<ok).sort((p,q)=>p.er-q.er);
+    /* 每一點連同隔壁都看過：差一點點就會把別的字的一角搬過來 */
+    for(const {dx,dy} of C){await rest();const g=top(rect(a+dx,b+dy,d+dx,e2+dy));if(!g)continue;let bad=0;if(t.some(([x,y])=>{const X=x+dx-X0,Y=y+dy-Y0,j=(y*W+x)*3;return (dirty(X,Y,j)||dirty(X-1,Y,j)||dirty(X+1,Y,j)||dirty(X,Y-1,j)||dirty(X,Y+1,j))&&++bad>t.length*.0005}))continue;
+      (q.cl||=[]).push({...rect(a,b,d,e2),ref:g.ref,m:[...g.m.slice(0,4),g.m[4]-dx/K,g.m[5]-dy/K]});for(const [x,y] of t){const i=((y+dy-Y0)*w+x+dx-X0)*4,j=(y*W+x)*3;for(let o=0;o<3;o++)rgb[j+o]=D[i+o]}return true}
+    if(lv>6||Math.max(d-a,e2-b)<K*3)return false;const wd=d-a>e2-b,m=wd?(a+d)>>1:(b+e2)>>1,u=await get(a,b,wd?m:d,wd?e2:m,lv+1),v=await get(wd?m:a,wd?b:m,d,e2,lv+1);return u&&v};
+  q.all=await get(x1,y1,x2+1,y2+1,0);if(!q.cl)return;
+  const g=q.cv.getContext("2d"),o=g.getImageData(0,0,W,H);for(let i=0;i<W*H;i++)if(al[i])for(let c=0;c<3;c++)o.data[i*4+c]=rgb[i*3+c];g.putImageData(o,0,0)}
 /* ================= 模糊陰影 =================
    簡報、排版軟體、瀏覽器做的柔邊陰影是一張半透明的圖，墊在字的下面：名字換了，影子也得換。
    拿頁面上的字算出「偏移、糊掉」之後的樣子，跟圖的濃淡比；形狀真的對得起來才當作影子，順便量出偏移、模糊、濃淡，輸出時照樣替新的字做一張。 */
@@ -2471,6 +2554,8 @@ function shRead(o,lum){
   const w=o.width,h=o.height,n=w*h;if(!(n>64&&n<2e7)||!o.bitmap&&!(o.data&&(o.kind===3||lum&&o.kind===2)))return null;
   const mk=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return [c,c.getContext("2d",{willReadFrequently:true})]},[c,g]=mk(w,h);
   if(o.bitmap)g.drawImage(o.bitmap,0,0);else{const m=new ImageData(w,h),d=m.data;if(o.kind===3)d.set(o.data.subarray(0,n*4));else for(let i=0;i<n;i++){d[i*4]=o.data[i*3];d[i*4+1]=o.data[i*3+1];d[i*4+2]=o.data[i*3+2];d[i*4+3]=255}g.putImageData(m,0,0)}
+  /* 柔邊的影子到處是半透明的點；幾乎沒有的話，是補背景、貼圖這種邊緣很利的圖（抽 64 列看） */
+  let half=0,full=0;for(let i=0;i<64;i++){const d=g.getImageData(0,Math.min(h-1,Math.floor((i+.5)*h/64)),w,1).data;for(let x=0;x<w*4;x+=4){const v=lum?(d[x]*.3+d[x+1]*.59+d[x+2]*.11)*d[x+3]/255:d[x+3];if(v>247)full++;else if(v>8)half++}}if(half*20<full)return null;
   const k=Math.min(1,Math.sqrt(6e4/n)),W=Math.max(4,Math.round(w*k)),H=Math.max(4,Math.round(h*k)),[,q]=mk(W,H);q.imageSmoothingQuality="high";q.drawImage(c,0,0,W,H);
   const d=q.getImageData(0,0,W,H).data,a=new Float32Array(W*H);let top=0;for(let i=0;i<a.length;i++){a[i]=(lum?(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)*d[i*4+3]/255:d[i*4+3])/255;if(a[i]>top)top=a[i]}
   if(top<.02)return null;const s=[0,0,0,0];for(let i=0;i<a.length;i++)if(a[i]>top*.6){for(let j=0;j<3;j++)s[j]+=d[i*4+j]*a[i];s[3]+=a[i]}
@@ -2581,13 +2666,16 @@ async function geoBox(pg,r,b,sp){
   const a=mmSkew(pg),X=[Math.cos(a),Math.sin(a)],Y=[X[1],-X[0]],W0=b.x2-b.x1,H0=b.y2-b.y1,at=(p,s,t)=>[p[0]+X[0]*s+Y[0]*t,p[1]+X[1]*s+Y[1]*t],O=at([(b.x1+b.x2)/2,(b.y1+b.y2)/2],-W0/2,-H0/2);   /* X 往右、Y 往上；O＝框的左下角 */
   /* 框切到字也沒關係：往外多看一點，被擦掉的筆畫都算（別的欄位那邊只看到一半的距離） */
   const e=Math.min(5,Math.min(W0,H0)*.25),near=(u,v,f)=>[...r.box,...r.zone].reduce((m,o)=>o[u]>=b[v]||o[v]<=b[u]?m:Math.min(m,Math.max(0,f(o)/2)),e),l=near("y1","y2",o=>o.x2<=b.x1+1?b.x1-o.x2:2*e),R2=near("y1","y2",o=>o.x1>=b.x2-1?o.x1-b.x2:2*e),dn=near("x1","x2",o=>o.y1>=b.y2-1?o.y1-b.y2:2*e),up=near("x1","x2",o=>o.y2<=b.y1+1?b.y1-o.y2:2*e);
-  const I=await inkSeen(pg,r,O,X,Y,-l,W0+R2,-dn,H0+up),q=I&&I.t2-I.t1>1?I:null;let col=q&&I.col;
-  if(!col){const B=pxOf(r.c),W=r.c.width,R=pg.R,bg=[0,1,2].map(ch=>{const v=[];for(let y=Math.max(0,Math.round(b.y1*R));y<=Math.min(r.c.height-1,b.y2*R);y+=3)for(let x=Math.max(0,Math.round(b.x1*R));x<=Math.min(W-1,b.x2*R);x+=3)v.push(B[(y*W+x)*4+ch]);return median(v)});col=bg[0]*.3+bg[1]*.59+bg[2]*.11<140?[255,255,255]:[0,0,0]}
-  const f=q?null:boxFree(pg,r,b),w=q?q.s2-q.s1:f.x2-f.x1,h=q?q.t2-q.t1:f.y2-f.y1,L=q?at(O,q.s1,q.t1):at([(f.x1+f.x2)/2,(f.y1+f.y2)/2],-w/2,-h/2),V=H0>W0*2.2&&h>w*1.6,op=sp&&q?"b"+r.box.findIndex(k=>k.sp===sp&&k.hm):"";   /* L＝字（或空位）的左下角 */
+  const I=await inkSeen(pg,r,O,X,Y,-l,W0+R2,-dn,H0+up),q=I&&I.t2-I.t1>1?I:null;let col=q&&I.col,op=sp&&q?"b"+r.box.findIndex(k=>k.sp===sp&&k.hm):"";
+  const f=q?null:boxFree(pg,r,b),w=q?q.s2-q.s1:f.x2-f.x1,h=q?q.t2-q.t1:f.y2-f.y1,L=q?at(O,q.s1,q.t1):at([(f.x1+f.x2)/2,(f.y1+f.y2)/2],-w/2,-h/2),V=H0>W0*2.2&&h>w*1.6;   /* L＝字（或空位）的左下角 */
   const lab=q||V?null:mmRuns(pg).filter(k=>k.d[0]>.99&&k.fs<H0*1.15&&k.fs>h*.3&&k.y>f.y1+h*.45&&k.y<f.y2+h*.25&&(k.ex<=b.x1+3||k.x>=b.x2-3)).map(k=>[Math.max(b.x1-k.ex,k.x-b.x2),k]).filter(k=>k[0]<k[1].fs*12).sort((i,j)=>i[0]-j[0]).map(k=>k[1])[0];
+  /* 顏色：框裡原本沒有字，就跟標籤（「姓名：」）一樣；沒有標籤，或標籤的顏色在這裡看不清楚，就用黑或白，頁面上有差不多的黑（白）字就連寫法也照它（CMYK 的單色黑） */
+  if(!col){const B=pxOf(r.c),W=r.c.width,R=pg.R,bg=[0,1,2].map(ch=>{const v=[];for(let y=Math.max(0,Math.round(b.y1*R));y<=Math.min(r.c.height-1,b.y2*R);y+=3)for(let x=Math.max(0,Math.round(b.x1*R));x<=Math.min(W-1,b.x2*R);x+=3)v.push(B[(y*W+x)*4+ch]);return median(v)}),ok=g=>g&&!g.ws&&!isHid(g)&&g.col&&!g.pat&&g.tr===0&&g.al>.98&&!g.bm;
+    col=lumOf(bg)<140?[255,255,255]:[0,0,0];const g=[lab&&pg.G[lab.ids[0]]].find(g=>ok(g)&&Math.abs(lumOf(g.col)-lumOf(bg))>60)||pg.G.find(g=>ok(g)&&Math.max(...g.col.map((v,i)=>Math.abs(v-col[i])))<56);if(g){col=g.col;op=g.op}}
   const fs=lab?lab.fs:V?(q?w/.92:w*.8):(q?h/.9:h*.8),mul=(v,k)=>[v[0]*k,v[1]*k],o=V?at(L,w/2,h):lab?[L[0],lab.y+(L[0]-lab.x)*Math.tan(a)]:L;
   return {V,o,d:V?mul(Y,-1):X,w:V?X:Y,X:mul(X,fs),Y:mul(Y,fs),fs,em:fs,hh:fs,sk:0,trk:0,aw:0,a1:0,a2:0,ink:V?{s1:0,s2:h,t1:-w/2,t2:w/2}:lab?{s1:0,s2:w,t1:-.08*fs,t2:.84*fs}:{s1:0,s2:w,t1:0,t2:h},base:lab?0:null,row:!!lab,exact:true,src:"",gl:[],main:[],font:"",f:null,col,scol:col,al:1,sal:1,tr:0,lw:0,bm:"",op:r.ink.has(op)?op:-1,lay:[],prev:null,next:null,blank:!q,sw:q?I.sw:0,ocr:false};
 }
+const lumOf=c=>c[0]*.3+c[1]*.59+c[2]*.11;
 /* 沒辦法從字型量墨跡（Type3、掃描檔的文字層）：看畫面 */
 async function geoFix(pg,r,geo){const m=geo.fs*.5,I=geo.ink,s=await inkSeen(pg,r,geo.o,geo.d,geo.w,I.s1-m,I.s2+m,I.t1-m,I.t2+m);if(!s)return;geo.ink={s1:s.s1,s2:s.s2,t1:s.t1,t2:s.t2,seen:true};geo.sw=s.sw;if(!geo.col)geo.col=s.col}
 /* 從墨跡往四邊走，看看多遠碰到別的顏色（膠囊邊、表格線、旁邊的字）；從半高處內插，準到次像素。own＝這個欄位自己的字 */
@@ -2609,8 +2697,18 @@ function geoRoom(pg,cl,geo,cell,own){
       prev=e;ref=[ref[0]*.85+c[0]*.15,ref[1]*.85+c[1]*.15,ref[2]*.85+c[2]*.15]}};
   const sp=(a,b,n)=>Array.from({length:n},(_,i)=>a+(b-a)*(i+.5)/n),span=(ts,mk)=>{const v=ts.map(mk),near=k=>v.map(x=>x[k].d).sort((a,b)=>a-b)[rough>6?2:0],lo=near(0),hi=near(1),c=v.filter(x=>!x[0].end&&!x[1].end).map(x=>(x[1].d-x[0].d)/2),md=median(c);
     /* 每一條量到的中心都一樣，才是真的容器；上下（左右）只是別行的字的話，字縫之間會參差不齊 */
-    return {lo,hi,c:c.length===v.length&&Math.max(...c)-Math.min(...c)<Math.max(.7,geo.fs*.03)?md:null}};
+    return {v,lo,hi,c:c.length===v.length&&Math.max(...c)-Math.min(...c)<Math.max(.7,geo.fs*.03)?md:null}};
   const h=span(sp(I.t1,I.t2,15),t=>[walk(I.s1-.3,t,-1,0),walk(I.s2+.3,t,1,0)]),v=span(sp(I.s1,I.s2,31),s=>[walk(s,I.t1-.3,0,-1),walk(s,I.t2+.3,0,1)]);
+  /* 名字旁邊的裝飾（淡色的圓、斜的色塊）不是界線，名字長一點本來就會壓上去。要都符合才算：邊不是直的、也不是往外凸的（膠囊的圓頭）、字是在主要的底色上（不是坐在一塊筆刷、緞帶上）。
+     算的話回傳可以走到多遠：遇到直的邊、細線、跟字的顏色太接近的地方就停；花花的圖案、標誌不算裝飾（回傳 null） */
+  const main=()=>{const c0=px(...P((I.s1+I.s2)/2,(I.t1+I.t2)/2));let n=0,k=0;if(c0)for(let j=0;j<48;j++)for(let i=0;i<48;i++){const c=px(lim.x1+(lim.x2-lim.x1)*(i+.5)/48,lim.y1+(lim.y2-lim.y1)*(j+.5)/48);if(!c)continue;n++;if(df(c,c0)<=edge)k++}return k>=n*.35},
+    past=k=>{const q=h.v.map(x=>x[k]),D=q.map(x=>x.end?1e9:x.d),e=Math.max(.7,geo.fs*.03),a=Math.min(...D),z=Math.max(...D),m=D.slice(5,10).reduce((s,v)=>Math.min(s,v),1e9);if(a>=1e9||z-a<e||m>Math.max(D[0],D[14])+e||!main())return null;
+      const st=1/R,dir=[geo.d[0]*(k?1:-1),geo.d[1]*(k?1:-1)],T=[];let stop=1e9;
+      for(const t of sp(I.t1,I.t2,15)){const p=P(k?I.s2+.3:I.s1-.3,t),mx=toCell(p,dir),at=n=>px(p[0]+dir[0]*n*st,p[1]+dir[1]*n*st),v=[];let ref=at(0),n=1;for(;ref&&n*st<mx-.6;n++){const c=at(n);if(!c)break;if(df(c,ref)<=edge){ref=ref.map((x,i)=>x*.85+c[i]*.15);continue}
+          const far=at(n+Math.ceil(3*R)),nx=at(n+3);v.push(n*st);if(!nx||far&&df(far,ref)<=edge||Math.abs(lumOf(nx)-lumOf(geo.col))<60)break;n+=3;ref=nx}
+        stop=Math.min(stop,n*st);T.push(v)}
+      const w=T.flat().sort((a,b)=>a-b).find(d=>T.filter(v=>v.some(x=>Math.abs(x-d)<.6)).length>=13)??1e9,to=Math.min(stop,w);return T.reduce((s,v)=>s+v.filter(x=>x<to-.6).length,0)>T.length*2.5?null:to},
+    deco=[0,1].map(k=>h.c===null&&!geo.blank&&geo.col&&!geo.V?past(k):null);
   /* 字下面的底線（填空的橫線）：從哪裡到哪裡。線下面要變回原來的底色，不然那是膠囊或色塊的下緣 */
   let ul=null;if(!geo.V)for(let t=-.02*geo.fs+(geo.base||0);!ul&&t>(geo.base||0)-.5*geo.fs;t-=.8/R){const c0=(I.s1+I.s2)/2,bg=px(...P(c0,t+.12*geo.fs+1.5/R)),on=(s,h=0)=>{const q=px(...P(s,t-h));return !!q&&df(q,bg)>40};if(!bg||!on(c0))continue;
     const th=Math.max(3,geo.fs*.12);let h=0;while(h<=th&&on(c0,h))h+=.7/R;if(h>th)break;
@@ -2621,11 +2719,12 @@ function geoRoom(pg,cl,geo,cell,own){
     if(!more){const x=g.c[0]-geo.o[0],y=g.c[1]-geo.o[1],s=x*geo.d[0]+y*geo.d[1],t=x*geo.w[0]+y*geo.w[1];more=(t>I.t2&&t<I.t2+v.hi||t<I.t1&&t>I.t1-v.lo)&&s>I.s1-h.lo&&s<I.s2+h.hi}
     const on=q=>{const v=q.map(v=>[v[0]-geo.o[0],v[1]-geo.o[1]]),s=v.map(v=>dot(v,geo.d)),t=v.map(v=>dot(v,geo.w));return [Math.min(...s),Math.max(...s),Math.min(...t),Math.max(...t)]};let [a,b,t1,t2]=on(g.q);o1=Math.min(o1,a-I.s1+cl1);o2=Math.min(o2,I.s2+cl2-b);if(t2<I.t1+th||t1>I.t2-th)continue;
     const k=pdfInk(g);if(k){[a,b,t1,t2]=on([[k[0],k[1]],[k[2],k[1]],[k[2],k[3]],[k[0],k[3]]].map(([x,y])=>[g.x+g.X[0]*x+g.Y[0]*y,g.y+g.X[1]*x+g.Y[1]*y]));if(t2<I.t1+th||t1>I.t2-th)continue}const c=(a+b)/2;if(c>I.s2)nr=Math.min(nr,Math.max(0,a-I.s2));else if(c<I.s1)nl=Math.min(nl,Math.max(0,I.s1-b))}
-  const L=Math.min(h.lo+.3,cl1,nl),Rr=Math.min(h.hi+.3,cl2,nr);
-  return {L,R:Rr,rough,ul,cx:h.c===null||nl<h.lo-.5||nr<h.hi-.5?null:(I.s1+I.s2)/2+h.c,wide:I.s2-I.s1+h.lo+h.hi,edgeL:L>=cl1-.5,edgeR:Rr>=cl2-.5,cy:v.c===null?null:(I.t1+I.t2)/2+v.c,tall:I.t2-I.t1+v.lo+v.hi,more,c1:cl1,c2:cl2,o1:o1<1e9?o1:0,o2:o2<1e9?o2:0,mid:(cl2-cl1)/2+(I.s1+I.s2)/2,mid0:(toCell(P(I.s2,geo.base||0),geo.d)-toCell(P(I.s1,geo.base||0),[-geo.d[0],-geo.d[1]])+I.s1+I.s2)/2};
+  const L=Math.min((deco[0]??h.lo)+.3,cl1,nl),Rr=Math.min((deco[1]??h.hi)+.3,cl2,nr);
+  return {L,R:Rr,rough,ul,cx:h.c===null||nl<h.lo-.5||nr<h.hi-.5?null:(I.s1+I.s2)/2+h.c,wide:I.s2-I.s1+h.lo+h.hi,edgeL:L>=cl1-.5,edgeR:Rr>=cl2-.5,cy:v.c===null?null:(I.t1+I.t2)/2+v.c,tall:I.t2-I.t1+v.lo+v.hi,more,c1:cl1,c2:cl2,len:cl1+cl2+I.s2-I.s1,o1:o1<1e9?o1:0,o2:o2<1e9?o2:0,mid:(cl2-cl1)/2+(I.s1+I.s2)/2,mid0:(toCell(P(I.s2,geo.base||0),geo.d)-toCell(P(I.s1,geo.base||0),[-geo.d[0],-geo.d[1]])+I.s1+I.s2)/2};
 }
-/* 名字很長、一路排到紙邊（或格子邊）時要留多少：印表機印得到、裁切也安全的距離，而且不要比同一面其他字更貼邊太多；原本就更靠邊的照原本 */
-const edgePad=(room,fs,gap,o)=>Math.min(gap,Math.max(room.one?14.2:8.5,fs*.3,Math.min(o,gap)*.4));
+/* 名字很長、一路排到紙邊（或格子邊）時要留多少：印表機印得到、裁切也安全的距離（很小的標籤照紙的大小縮），而且不要比同一面其他字更貼邊太多（最多多留一個字）；原本就更靠邊的照原本。
+   o＝其他字離邊多遠：靠左的版面，右邊本來就很空，看左邊留多少（padBy） */
+const edgePad=(room,fs,gap,o)=>Math.min(gap,Math.max(Math.min(room.one?14.2:8.5,room.len*.09),fs*.3,Math.min(o*.4,gap*.4,fs))),padBy=(room,al)=>al==="left"?[room.o1,room.o1]:al==="right"?[room.o2,room.o2]:[room.o1,room.o2];
 /* 原本是置中、靠左還是靠右。lab＝句子前面是「姓名：」這種標籤 */
 function geoAlign(pg,geo,room,own,lab){
   const I=geo.ink,fs=geo.fs,c=(I.s1+I.s2)/2,tr=Math.max(0,geo.trk)*geo.em/2;
@@ -2774,11 +2873,13 @@ const mmAdvOf=(pl,val,adj)=>{const r=mmRun(pl,val);return r.us.some(u=>u.g.bb)?(
 function mmMid(pl,F){
   if(pl.axis!==undefined)return pl.axis;const {geo,room}=pl,I=geo.ink,lean=geo.sk*(I.t1+I.t2)/2*geo.em/geo.hh,c0=(I.s1+I.s2)/2,u0=c0-lean,a0=geo.aw?(geo.a1+geo.a2)/2:u0,tr=Math.max(0,geo.trk)*geo.em/2,
     fit=(m,e,b=m)=>{const p=Math.min(Math.abs(b-u0),Math.abs(b-a0),Math.abs(b-a0-tr)),q=Math.abs(m-c0);if(Math.min(p,q)>e)return false;pl.tilt=q<p;pl.axis=pl.tilt?m:b;return true};   /* m＝字中間那個高度的中線，b＝基準線上的中線（字有轉或斜切時兩個不一樣） */
+  /* 有別行的字用同一條中心線：跟著它們。一頁多格只看同一格的（上下幾格的同一個欄位本來就在同一條線上，不算數） */
+  const C=mmCells(pl.pg),row=(v,e)=>mmRuns(pl.pg).some(r=>{if(dot(r.d,geo.d)<.99||r.x===geo.o[0]&&r.y===geo.o[1]||C.at((r.x1+r.x2)/2,(r.y1+r.y2)/2)!==pl.home)return false;const s=(dot([r.x-geo.o[0],r.y-geo.o[1]],geo.d)+dot([r.ex-geo.o[0],r.ey-geo.o[1]],geo.d))/2,t=dot([r.x-geo.o[0],r.y-geo.o[1]],geo.w);return Math.abs(t)>r.fs*.5&&Math.abs(s-v)<e});
+  /* 底色有一邊多一條色邊時，兩邊的正中間就不是原本的中心線：別行的字對得很準就先聽它們的。原字看得到的部分正好在正中間就不用（這個網頁做出來的檔就是這樣擺的） */
+  if(room.cx!==null&&!geo.blank&&!geo.sk&&geo.aw&&Math.abs(room.cx-a0)>.3&&Math.abs(room.cx-c0)>.3&&row(a0,.15)){pl.tilt=false;return pl.axis=a0}
   if(room.cx!==null&&!F.inl){if(geo.blank)return pl.axis=room.cx;if(fit(room.cx,Math.max(geo.fs*.2,Math.min(room.wide*.03,geo.fs*.35))+tr))return pl.axis}
   if(geo.prev||geo.next)return pl.axis=a0;if(room.one&&fit(room.mid,.4,room.mid0))return pl.axis;   /* 一頁多格時格子的邊界是估的，不拿來對齊 */
-  /* 有別行的字用同一條中心線：跟著它們 */
-  const row=mmRuns(pl.pg).some(r=>{if(dot(r.d,geo.d)<.99||r.x===geo.o[0]&&r.y===geo.o[1])return false;const s=(dot([r.x-geo.o[0],r.y-geo.o[1]],geo.d)+dot([r.ex-geo.o[0],r.ey-geo.o[1]],geo.d))/2,t=dot([r.x-geo.o[0],r.y-geo.o[1]],geo.w);return Math.abs(t)>r.fs*.5&&Math.abs(s-a0)<.5});
-  if(!row&&room.one&&!geo.sk&&Math.abs(geo.d[0]*geo.d[1])<.001&&fit(room.mid,.1*geo.fs))return pl.axis;pl.tilt=false;return pl.axis=a0}
+  if(!row(a0,.5)&&room.one&&!geo.sk&&Math.abs(geo.d[0]*geo.d[1])<.001&&fit(room.mid,.1*geo.fs))return pl.axis;pl.tilt=false;return pl.axis=a0}
 /* 斜體字的左右範圍：外框上每一點照斜度推過去 */
 const leanBB=(u,k)=>{const g=u.g;if(!k||!g.p.length)return g.bb;const m=g.lean||=new Map(),id=k.toFixed(4);if(!m.has(id)){let a=1e9,b=-1e9;for(const c of g.p)for(let i=0;i<c.length;i+=2){const x=c[i]+c[i+1]*k;if(x<a)a=x;if(x>b)b=x}m.set(id,[a,g.bb[1],b,g.bb[3]])}return m.get(id)};
 /* 回傳 {it:[{u,x,y,X,Y}], box:四角, k:縮小比例, sq:字距有沒有收掉一大截, miss:字型缺的字, none:哪個字型都沒有的字, empty}；座標是選取那一格的，其他格再加位移。fl＝句子裡的欄位：起點與縮放已經算好 */
@@ -2789,7 +2890,7 @@ function mmLay(pl,val,adj={},fl=null){
   let E=ex(trk);
   /* 可以用多寬：到膠囊邊、旁邊的字、頁邊為止，留一點空 */
   const pad=(gap,edge,nb,o)=>nb?Math.min(gap,geo.fs*.22):edge?edgePad(room,geo.fs,gap,o):Math.min(gap*.55,geo.fs*.6),nbL=geo.prev&&Math.abs(geo.prev.gap*geo.fs-room.L)<geo.fs*.5,nbR=geo.next&&Math.abs(geo.next.gap*geo.fs-room.R)<geo.fs*.5;
-  const l0=I.s1-room.L+pad(room.L,room.edgeL,nbL,room.o1),r0=I.s2+room.R-pad(room.R,room.edgeR,nbR,room.o2),avail=Math.max(geo.fs*.5,al==="left"?r0-I.s1:al==="right"?I.s2-l0:2*Math.min(cx-l0,r0-cx));
+  const [o1,o2]=padBy(room,al),l0=I.s1-room.L+pad(room.L,room.edgeL,nbL,o1),r0=I.s2+room.R-pad(room.R,room.edgeR,nbR,o2),avail=Math.max(geo.fs*.5,al==="left"?r0-I.s1:al==="right"?I.s2-l0:2*Math.min(cx-l0,r0-cx));
   let k=1,need=(E.b-E.a)/1000*em;const orig=I.s2-I.s1;
   if(fl)k=fl.k;else if(need>avail+.05&&need>orig*1.002){   /* 太長：先收字距，還不夠才整段等比縮小 */
     if(trk>0&&n>1){const over=(need-avail)/em*1000/(n-1);trk=Math.max(0,trk-over);E=ex(trk);need=(E.b-E.a)/1000*em}
@@ -2839,7 +2940,7 @@ function mmFlows(pg,list){
 const mmW0=g=>{const z=g.gl[g.gl.length-1];return dot([z.x-g.o[0],z.y-g.o[1]],g.d)+z.len};
 function mmFlowLay(fl,val,adj){
   const w=fl.pls.map(pl=>({pl,w0:mmW0(pl.geo),w1:mmAdvOf(pl,val(pl),adj(pl))})),{room,geo}=fl,al=fl.pls.map(p=>p.f.align).find(Boolean)||fl.al,keep=(gap,edge,o)=>edge?edgePad(room,geo.fs,gap,o):Math.min(gap*.55,geo.fs*.6),
-    l=room.L-keep(room.L,room.edgeL,room.o1),r=room.R-keep(room.R,room.edgeR,room.o2),max=Math.max(0,al==="left"?r:al==="right"?l:2*Math.min(l,r)),sum=k=>w.reduce((s,x)=>s+x.w1*k-x.w0,0);
+    [o1,o2]=padBy(room,al),l=room.L-keep(room.L,room.edgeL,o1),r=room.R-keep(room.R,room.edgeR,o2),max=Math.max(0,al==="left"?r:al==="right"?l:2*Math.min(l,r)),sum=k=>w.reduce((s,x)=>s+x.w1*k-x.w0,0);
   let k=1,D=sum(1);if(D>max){const W=w.reduce((s,x)=>s+x.w1,0);k=Math.max(.25,Math.min(1,(W-(D-max))/W));D=sum(k)}
   let sh=al==="left"?0:al==="right"?-D:-D/2;const at=new Map(),st=[];
   for(const q of fl.seq){if(q.g){st.push({g:q.g,ds:sh});continue}const x=w.find(x=>x.pl.sp===q.e.sp);if(!x)continue;at.set(x.pl,{s0:sh,k});sh+=x.w1*k-x.w0}
@@ -2898,7 +2999,7 @@ const bgC=[];
 async function mmBg(pi,clean,S){
   const pg=await mmPage(pi),cl=clean?await mmClean():null,r=cl&&cl.pages[pi],key=[MM.seq,pi,S.toFixed(3),r?MMC.key:"o"].join("|"),h=bgC.find(x=>x.key===key);if(h)return h.p;
   const p=(async()=>{const c=await mmRender(r&&r.ok?r.p:pg.p,S);if(r&&r.patch.length){const g=c.getContext("2d");r.patch.forEach(q=>g.drawImage(q.cv,q.x*S,q.y*S,q.w*S,q.h*S))}return c})();
-  bgC.unshift({key,p});bgC.length=Math.min(bgC.length,4);p.catch(()=>{const i=bgC.findIndex(x=>x.key===key);if(i>=0)bgC.splice(i,1)});return p}
+  bgC.unshift({key,p});bgC.splice(4).forEach(x=>x.p.then(c=>{c.width=c.height=0},()=>{}));p.catch(()=>{const i=bgC.findIndex(x=>x.key===key);if(i>=0)bgC.splice(i,1)});return p}
 
 /* 頁內連結（目錄、回首頁）：記下每個連結要跳到第幾頁，從頁面拿掉原本的去處，輸出時指到同一份裡的那一頁。回傳每一頁的 [{i:第幾個註解, pi:去第幾頁, a:停在哪裡}] */
 function mmLinks(P,src){
@@ -2920,20 +3021,28 @@ async function mmExport(tick,only){   /* only＝{k,pi}：只做第 k 份的第 p
   /* 名單和單獨調整照按下去那一刻的，產生到一半有人改名單也不會混在一起 */
   const now={rows:MM.rows,ids:MM.ids,grid:MM.grid,adj:JSON.parse(JSON.stringify(MM.adj))},still=f=>{const {rows,ids,grid,adj}=MM;Object.assign(MM,now);try{return f()}finally{Object.assign(MM,{rows,ids,grid,adj})}},K0=only?only.k:0,K=only?only.k+1:mmSets();
   const P=await getPdfLib(),plan=await mmPlan(),cl=await mmClean();await mmFonts(plan,pl=>still(()=>mmTexts(pl)));if(!only)await mmTrace(plan,pl=>still(()=>mmVals(pl)));
-  const out=await P.PDFDocument.create(),cx=out.context,N=k=>P.PDFName.of(k),n=MM.pages.length,src=MM.raster?null:cl.doc||await P.PDFDocument.load(MM.bytes.slice(),{updateMetadata:false});
+  const out=await P.PDFDocument.create(),cx=out.context,N=k=>P.PDFName.of(k),n=MM.pages.length,src=MM.raster?null:cl.doc||await P.PDFDocument.load(MM.bytes.slice(),{updateMetadata:false}),tag=cl.tag||(src?mkTag(P,src):"MK");
+  /* 設計軟體留給自己用的資料印不出來，裡面可能還有整份原稿（Illustrator）和舊名字：不帶 */
+  if(src&&!src.mmTrim){src.mmTrim=true;for(const d of [...src.getPages().map(p=>p.node),...src.context.enumerateIndirectObjects().filter(x=>x[1].contents).map(x=>x[1].dict)])for(const k of ["PieceInfo","Metadata","Thumb","LastModified"])d.delete(N(k))}
   out.setProducer("");out.setCreator("");
-  const fonts=new Map(),q0=cx.register(cx.stream("q\n")),q1=cx.register(cx.stream("\nQ\n")),T=[];
-  const fontOf=u=>{const k=u.fk;let f=fonts.get(k);if(!f){f=new PdfFont(P,out,u.face?u.face.vf?`${u.face.ps.split("-")[0]}-${ftWtName(+u.k.split("|")[1])}`:u.face.ps:u.ps,fonts.size);f.tag="MKf"+fonts.size;fonts.set(k,f)}return f};
+  const fonts=new Map(),q0=cx.register(cx.stream("q\n")),q1=cx.register(cx.stream("\nQ\n")),T=[],num=a=>a.map(pdfNum).join(" "),cp=src?P.PDFObjectCopier.for(src.context,cx):null;
+  const fontOf=u=>{const k=u.fk;let f=fonts.get(k);if(!f){f=new PdfFont(P,out,u.face?u.face.vf?`${u.face.ps.split("-")[0]}-${ftWtName(+u.k.split("|")[1])}`:u.face.ps:u.ps,fonts.size);f.tag=tag+"f"+fonts.size;fonts.set(k,f)}return f};
   /* 每一頁範本準備一次：外框轉換、共用資源、補背景的圖 */
   for(let pi=only?only.pi:0;pi<(only?only.pi+1:n);pi++){const has=plan.some(x=>x.p===pi),r=cl.pages[pi],t={pi,has,pg:null,hooks:r&&!MM.raster?mmHooks(P,src,pi,r.hooks):[],own:[],add:{Font:{},ExtGState:{},XObject:{},ColorSpace:{},Pattern:{}},pre:""};T.push(t);
     if(has||MM.raster)t.pg=await mmPage(pi);if(!t.pg)continue;const {pg}=t;t.inv=MM.raster?[1,0,0,-1,0,pg.H]:mInv(pg.vp.transform);
-    if(MM.raster){const S=Math.min(300/72,Math.sqrt(24e6/(pg.W*pg.H))),c=await mmBg(pi,has,S),im=await out.embedJpg(new Uint8Array(await (await new Promise(q=>c.toBlob(q,"image/jpeg",.93))).arrayBuffer()));t.add.XObject.MKbg=im.ref;t.pre=`q ${pdfNum(pg.W)} 0 0 ${pdfNum(pg.H)} 0 0 cm /MKbg Do Q\n`}
-    else if(r)for(const [i,p] of r.patch.entries()){const im={Type:"XObject",Subtype:"Image",Width:p.W,Height:p.H,BitsPerComponent:8},mk=cx.register(cx.flateStream(p.al,{...im,ColorSpace:"DeviceGray"}));t.add.XObject["MKp"+i]=cx.register(cx.flateStream(p.rgb,{...im,ColorSpace:"DeviceRGB",SMask:mk}));t.pre+=`q ${mMul([p.w,0,0,-p.h,p.x,p.y+p.h],t.inv).map(pdfNum).join(" ")} cm /MKp${i} Do Q\n`}
+    if(MM.raster){   /* 300 dpi；手機的畫布最多 1600 萬點，還是畫不出來就再畫小一點 */
+      let bl=null;for(const m of [16e6,9e6,4e6]){try{const c=await mmBg(pi,has,Math.min(300/72,Math.sqrt(m/(pg.W*pg.H))));bl=await new Promise(q=>c.toBlob(q,"image/jpeg",.93))}catch(e){console.warn("mm page image",e)}if(bl)break}if(!bl)throw new Error("canvas");
+      const im=await out.embedJpg(new Uint8Array(await bl.arrayBuffer()));t.add.XObject[tag+"bg"]=im.ref;t.pre=`q ${pdfNum(pg.W)} 0 0 ${pdfNum(pg.H)} 0 0 cm /${tag}bg Do Q\n`}
+    else if(r)for(const [i,p] of r.patch.entries()){const im={Type:"XObject",Subtype:"Image",Width:p.W,Height:p.H,BitsPerComponent:8},mk=cx.register(cx.flateStream(p.al,{...im,ColorSpace:"DeviceGray"})),at=`${num([p.w,0,0,-p.h,p.x,p.y+p.h])} cm`,cs=p.cs&&cp?cp.copy(p.cs):"DeviceRGB";
+      if(!p.all||!cp){t.add.XObject[tag+"p"+i]=cx.register(cx.flateStream(cs!=="DeviceRGB"&&p.n===1?p.rgb.filter((_,k)=>k%3===1):p.rgb,{...im,ColorSpace:cs,SMask:mk}));t.pre+=`q ${num(t.inv)} cm ${at} /${tag}p${i} Do Q\n`}
+      /* 原圖搬過來的：隔著同一張遮罩，把整張圖挪個位置再畫一次，一塊一塊只露出要蓋的地方 */
+      if(p.cl&&cp){const f=cx.register(cx.flateStream(`q ${at} /A Do Q`,{Type:"XObject",Subtype:"Form",BBox:[p.x,p.y,p.x+p.w,p.y+p.h],Group:{S:"Transparency",CS:"DeviceGray"},Resources:{XObject:{A:mk}}}));t.add.ExtGState[tag+"q"+i]=cx.register(cx.obj({Type:"ExtGState",SMask:{Type:"Mask",S:"Luminosity",G:f}}));
+        t.pre+=`q ${num(t.inv)} cm /${tag}q${i} gs\n`;for(const z of p.cl){const k=tag+"i"+String(z.ref).replace(/\D+/g,"_");t.add.XObject[k]=cp.copy(z.ref);t.pre+=`q ${num([z.x1,z.y1,z.x2-z.x1,z.y2-z.y1])} re W n ${num(z.m)} cm /${k} Do Q\n`}t.pre+="Q\n"}}
     t.pre=t.pre?cx.register(cx.flateStream(t.pre)):null}
   /* 顏色照原檔的寫法：灰階、RGB、CMYK 直接寫；特別色與漸層把那個色彩資源帶過去 */
-  const lk=src?mmLinks(P,src):[],cp=src?P.PDFObjectCopier.for(src.context,cx):null,cnt={},spg=src?src.getPages():null;
-  const twin=(o,f)=>{const v=cx.lookup(o),d=(v.dict||v).clone(cx);f(d);return cx.register(v.dict?P.PDFRawStream.of(d,v.contents):d)};   /* 複製一份字典或資料流，只改字典 */
-  const res=(t,kind,from,name,M)=>{if(!from)return null;const d=from.lookup(N(kind));if(!(d instanceof P.PDFDict)||!d.has(N(name)))return null;t.cs||=new Map();const v=d.get(N(name)),id=kind+name+String(v)+(M||"");if(!t.cs.has(id)){const k="MKc"+(cnt.c=(cnt.c||0)+1);let o=cp.copy(v);
+  const lk=src?mmLinks(P,src):[],cnt={},spg=src?src.getPages():null;
+  const twin=(o,f)=>{const v=cx.lookup(o),st=!(v instanceof P.PDFDict),d=(st?v.dict:v).clone(cx);f(d);return cx.register(st?P.PDFRawStream.of(d,v.contents):d)};   /* 複製一份字典或資料流，只改字典 */
+  const res=(t,kind,from,name,M)=>{if(!from)return null;const d=from.lookup(N(kind));if(!(d instanceof P.PDFDict)||!d.has(N(name)))return null;t.cs||=new Map();const v=d.get(N(name)),id=kind+name+String(v)+(M||"");if(!t.cs.has(id)){const k=tag+"c"+(cnt.c=(cnt.c||0)+1);let o=cp.copy(v);
       if(M)o=twin(o,d=>{const m=d.lookup(N("Matrix")),m0=m instanceof P.PDFArray?m.asArray().map((_,i)=>m.lookup(i).asNumber()):mI;d.set(N("Matrix"),cx.obj(mMul(m0,M)))});
       t.add[kind][k]=o;t.cs.set(id,k)}return t.cs.get(id)};
   /* to＝畫在哪個座標裡：漸層、花紋的位置是跟著原本那段內容算的，換地方畫就要換算 */
@@ -2941,10 +3050,10 @@ async function mmExport(tick,only){   /* only＝{k,pi}：只做第 k 份的第 p
     if(/^Device(Gray|RGB|CMYK)$/.test(c.cs)&&c.t)return c.t+" "+({DeviceGray:"g",DeviceRGB:"rg",DeviceCMYK:"k"}[c.cs][st?"toUpperCase":"toString"]());
     let s="";if(c.cs==="Pattern"&&!c.res)return f;if(c.cs!=="Pattern"){const k=res(t,"ColorSpace",c.res,c.cs);if(!k)return f;s=`/${k} ${st?"CS":"cs"} `}else s=`/Pattern ${st?"CS":"cs"} `;
     if(c.pn){const M=mMul(c.base||to,mInv(to)),k=res(t,"Pattern",c.res,c.pn,M.some((v,i)=>Math.abs(v-mI[i])>1e-5)?M:null);if(!k)return f;return s+(c.t?c.t+" ":"")+`/${k} ${st?"SCN":"scn"}`}return c.t?s+c.t+(st?" SCN":" scn"):s.trim()};
-  const gsOf=(t,y,h)=>{const al=h?Math.min(1,y.al/h.S.ga):y.al,sal=h?Math.min(1,y.sal/h.S.ga):y.sal;if(!h&&al>.999&&sal>.999&&!y.bm)return "";const k=[al,sal,y.bm].join("|");t.gs||=new Map();if(!t.gs.has(k)){const nm="MKg"+t.gs.size,bm=y.bm?y.bm.replace(/(^|-)(\w)/g,(_,a,b)=>b.toUpperCase()):"Normal";t.add.ExtGState[nm]=cx.obj({Type:"ExtGState",ca:al,CA:sal,BM:bm});t.gs.set(k,nm)}return `/${t.gs.get(k)} gs `};
-  const num=a=>a.map(pdfNum).join(" "),emo=new Map();
-  /* 一批字畫成一段內容，座標是看到的頁面。h＝要放回去的層次（見 pdfWalk），mask＝只要形狀，當遮罩用 */
-  const draw=async(t,jobs,h,mask)=>{let s=h?"[] 0 d 0 J 0 Tc 0 Tw 100 Tz 0 Ts 0 Tr\n":"";const to=h?mI:t.pg.vp.transform;
+  const gsOf=(t,y,h)=>{const al=h?Math.min(1,y.al/h.S.ga):y.al,sal=h?Math.min(1,y.sal/h.S.ga):y.sal;if(!h&&al>.999&&sal>.999&&!y.bm)return "";const k=[al,sal,y.bm].join("|");t.gs||=new Map();if(!t.gs.has(k)){const nm=tag+"g"+t.gs.size,bm=y.bm?y.bm.replace(/(^|-)(\w)/g,(_,a,b)=>b.toUpperCase()):"Normal";t.add.ExtGState[nm]=cx.obj({Type:"ExtGState",ca:al,CA:sal,BM:bm});t.gs.set(k,nm)}return `/${t.gs.get(k)} gs `};
+  const emo=new Map();
+  /* 一批字畫成一段內容，座標是看到的頁面。h＝要放回去的層次（見 pdfWalk），mask＝1 只要形狀，當遮罩用；2 看不見的，只給搜尋、複製用 */
+  const draw=async(t,jobs,h,mask)=>{const bt=mask===2?"BT 3 Tr ":"0 g BT ";let s=h?"[] 0 d 0 J 0 Tc 0 Tw 100 Tz 0 Ts 0 Tr\n":"";const to=h?mI:t.pg.vp.transform;
     /* 同一種字型連著的字寫成一串，間距用 TJ 補，選取、搜尋時才會是完整的一段 */
     const text=(it,dx,dy,V)=>{let r="",f=null,run="",end=null,size="";const close=()=>{if(run)r+=`[${run}] TJ `;run=""};
       for(const o of it){if(o.u.g.img)continue;const F=fontOf(o.u),id=F.id(ftBig(o.u,Math.sqrt(Math.hypot(...o.X)*Math.hypot(...o.Y)))).toString(16).padStart(4,"0"),x=o.x+dx,yy=o.y+dy,l2=dot(o.X,o.X),sz=num([...o.X,...o.Y]);
@@ -2955,25 +3064,26 @@ async function mmExport(tick,only){   /* only＝{k,pi}：只做第 k 份的第 p
       close();return r};
     for(const job of jobs){const {L,pl:{geo},d,side}=job,st=jobSty(job),ink=cl.pages[t.pi]&&cl.pages[t.pi].ink;
       /* 一個字畫出來的樣式：顏色照原本的指令，描邊、透明度也照舊 */
-      const sty=(y,col)=>{if(mask)return "0 g BT ";const c=ink&&ink.get(y.op)||{};return gsOf(t,y,h)+(y.tr!==1?paint(t,c.fill,y.col||col,false,to)+" ":"")+(y.tr===1||y.tr===2?`${paint(t,y.ring&&c.fill?{...c.fill,t:c.fill.t&&c.fill.t.replace(/(rg|g|k)$/,x=>x.toUpperCase())}:c.stroke,y.scol,true,to)} ${pdfNum(y.lw||.5)} w ${y.lj|0} j ${y.lc?y.lc+" J ":""}${pdfNum(y.ml||10)} M ${y.da?`[${num(y.da[0])}] ${pdfNum(y.da[1])} d `:""}`:"")+"BT "+(y.tr?`${y.tr} Tr `:"")};
+      const sty=(y,col)=>{if(mask)return bt;const c=ink&&ink.get(y.op)||{};return gsOf(t,y,h)+(y.tr!==1?paint(t,c.fill,y.col||col,false,to)+" ":"")+(y.tr===1||y.tr===2?`${paint(t,y.ring&&c.fill?{...c.fill,t:c.fill.t&&c.fill.t.replace(/(rg|g|k)$/,x=>x.toUpperCase())}:c.stroke,y.scol,true,to)} ${pdfNum(y.lw||.5)} w ${y.lj|0} j ${y.lc?y.lc+" J ":""}${pdfNum(y.ml||10)} M ${y.da?`[${num(y.da[0])}] ${pdfNum(y.da[1])} d `:""}`:"")+"BT "+(y.tr?`${y.tr} Tr `:"")};
       if(side){let run=[],key="";const out=()=>{if(run.length)s+="q "+sty(run[0].sty)+text(run,d[0],d[1],false)+"ET Q\n";run=[]};for(const o of side){const y=o.sty,k2=[y.op,y.tr,y.al,y.bm].join();if(k2!==key){out();key=k2}run.push(o)}out()}
       if(L.empty)continue;
       for(const y of mask?[st]:[...st.lay,st]){const dx=(y===st?0:y.dx)+d[0],dy=(y===st?0:y.dy)+d[1];s+="q "+sty(y,st.col||geo.col)+text(L.it,dx,dy,geo.V)+"ET ";
-        for(const o of L.it)if(o.u.g.img&&y===st){const q=o.u.g.img;if(!emo.has(o.u.k)){const im=await out.embedPng(new Uint8Array(await (await new Promise(r=>q.c.toBlob(r,"image/png"))).arrayBuffer()));emo.set(o.u.k,["MKe"+emo.size,im.ref])}const [nm,ref]=emo.get(o.u.k);t.add.XObject[nm]=ref;
+        for(const o of L.it)if(o.u.g.img&&y===st){const q=o.u.g.img;if(!emo.has(o.u.k)){const im=await out.embedPng(new Uint8Array(await (await new Promise(r=>q.c.toBlob(r,"image/png"))).arrayBuffer()));emo.set(o.u.k,[tag+"e"+emo.size,im.ref])}const [nm,ref]=emo.get(o.u.k);t.add.XObject[nm]=ref;
           const P0=[o.x+dx+(o.X[0]*q.x+o.Y[0]*q.y)/1000,o.y+dy+(o.X[1]*q.x+o.Y[1]*q.y)/1000];s+=`q ${num([o.X[0]*q.w/1000,o.X[1]*q.w/1000,o.Y[0]*q.h/1000,o.Y[1]*q.h/1000,...P0])} cm /${nm} Do Q `}
         s+="Q\n"}}
-    if(mask&&h.keep.length)s+="0 g BT "+text(h.keep.map(i=>{const g=t.pg.G[i];return {u:pdfUnit(g),x:g.x,y:g.y,X:g.X,Y:g.Y}}),0,0,false)+"ET\n";
+    if(mask&&h.keep.length)s+="q "+bt+text(h.keep.map(i=>{const g=t.pg.G[i];return {u:pdfUnit(g),x:g.x,y:g.y,X:g.X,Y:g.Y}}),0,0,false)+"ET Q\n";
     return s};
   /* 影子：一整片同一個顏色，濃淡放在遮罩裡 */
   const shadow=(t,h,m)=>{const im={Type:"XObject",Subtype:"Image",Width:m.W,Height:m.H,BitsPerComponent:8,Interpolate:true},px=new Uint8Array(m.W*m.H*3);for(let i=0;i<px.length;i++)px[i]=h.sh.col[i%3];const S=cx.register(cx.flateStream(px,{...im,ColorSpace:"DeviceRGB",SMask:cx.register(cx.flateStream(m.al,{...im,ColorSpace:"DeviceGray"}))}));
     return cx.register(cx.flateStream(U8(`/G gs ${num([m.w,0,0,-m.h,m.x,m.y+m.h])} cm /S Do`),{Type:"XObject",Subtype:"Form",BBox:[0,0,t.pg.W,t.pg.H],Matrix:mInv(h.S.m),Resources:{XObject:{S},ExtGState:{G:{Type:"ExtGState",ca:h.sh.ca,CA:h.sh.ca,BM:h.sh.bm||"Normal",SMask:"None"}}}}))};
   /* 一般的字接在頁面最後面；要放回原本層次的，每一份做一張小表單，換掉記號指的東西。剪裁範圍放不下新字時只好畫在最上面 */
-  const overlay=async(t,jobs)=>{const top=[],by=new Map(t.hooks.filter(h=>h.mask).map(h=>[h,[]])),fits=(h,j)=>{const c=h.S.clip;return !c||!j.L.box||j.L.box.every(p=>p[0]+j.d[0]>c.x1-.5&&p[0]+j.d[0]<c.x2+.5&&p[1]+j.d[1]>c.y1-.5&&p[1]+j.d[1]<c.y2+.5)};
+  const overlay=async(t,jobs)=>{let ghost="";const top=[],by=new Map(t.hooks.filter(h=>h.mask).map(h=>[h,[]])),fits=(h,j)=>{const c=h.S.clip;return !c||!j.L.box||j.L.box.every(p=>p[0]+j.d[0]>c.x1-.5&&p[0]+j.d[0]<c.x2+.5&&p[1]+j.d[1]>c.y1-.5&&p[1]+j.d[1]<c.y2+.5)};
     for(const j of jobs){const h=t.hooks.find(h=>!h.sh&&h.own.some(o=>o.sp===j.pl.sp&&o.j===j.j));if(h&&(h.mask||fits(h,j)))by.has(h)?by.get(h).push(j):by.set(h,[j]);else top.push(j)}
-    const hs=[];for(const h of t.hooks)if(h.sh){const m=shMake([...jobs.filter(j=>h.own.some(o=>o.sp===j.pl.sp&&o.j===j.j)).flatMap(j=>[...(j.side||[]),...(j.L.empty?[]:j.L.it)].map(o=>({...o,x:o.x+j.d[0],y:o.y+j.d[1]}))),...h.keep.map(i=>{const g=t.pg.G[i];return {u:pdfUnit(g),x:g.x,y:g.y,X:g.X,Y:g.Y}})],h.sh);if(m)hs.push({h,kind:"XObject",name:"MKH"+h.id,ref:shadow(t,h,m)})}
+    const hs=[];for(const h of t.hooks)if(h.sh){const m=shMake([...jobs.filter(j=>h.own.some(o=>o.sp===j.pl.sp&&o.j===j.j)).flatMap(j=>[...(j.side||[]),...(j.L.empty?[]:j.L.it)].map(o=>({...o,x:o.x+j.d[0],y:o.y+j.d[1]}))),...h.keep.map(i=>{const g=t.pg.G[i];return {u:pdfUnit(g),x:g.x,y:g.y,X:g.X,Y:g.Y}})],h.sh);if(m)hs.push({h,kind:"XObject",name:tag+"H"+h.id,ref:shadow(t,h,m)})}
     for(const [h,js] of by){const form=async m=>cx.register(cx.flateStream(U8(await draw(t,js,h,m)),{Type:"XObject",Subtype:"Form",BBox:[0,0,t.pg.W,t.pg.H],Matrix:mInv(h.S.m),Resources:t.hres||=cx.nextRef(),...(m?{Group:{S:"Transparency"}}:{})}));
-      if(!h.mask||h.mask<7)hs.push({h,kind:"XObject",name:"MKH"+h.id,ref:await form(false)});if(h.mask)hs.push({h,kind:"ExtGState",name:"MKS"+h.id,ref:cx.register(cx.obj({Type:"ExtGState",SMask:{Type:"Mask",S:"Alpha",G:await form(true)}}))})}
-    return {hs,top:top.length?cx.register(cx.flateStream(U8(`q ${num(t.inv)} cm\n${await draw(t,top)}Q\n`))):null}};
+      if(!h.mask||h.mask<7)hs.push({h,kind:"XObject",name:tag+"H"+h.id,ref:await form(0)});if(h.mask)hs.push({h,kind:"ExtGState",name:tag+"S"+h.id,ref:cx.register(cx.obj({Type:"ExtGState",SMask:{Type:"Mask",S:"Alpha",G:await form(1)}}))});
+      if(h.mask===7)ghost+=await draw(t,js,h,2)}   /* 漸層字只在遮罩裡，搜尋不到：另外放一份看不見的字 */
+    return {hs,top:top.length||ghost?cx.register(cx.flateStream(U8(`q ${num(t.inv)} cm\n${await draw(t,top)}${ghost}Q\n`))):null}};
   /* 把記號換成這一份的字；記號在包了幾層的表單裡，那幾層也要各做一份 */
   const own=(rs,hs,lv=0)=>{const o=rs.clone(cx),set=(kind,k,v)=>{const a=o.lookup(N(kind)),d=o.mk&&o.mk[kind]||(a instanceof P.PDFDict?a.clone(cx):cx.obj({}));(o.mk||={})[kind]=d;d.set(N(k),v);o.set(N(kind),d)},sub=new Map();
     for(const x of hs){const k=x.h.path[lv];if(k===undefined)set(x.kind,x.name,x.ref);else sub.has(k)?sub.get(k).push(x):sub.set(k,[x])}
@@ -3105,18 +3215,19 @@ async function mmListRead(u){
   const t=mmDecode(u);if(/<table[\s>]/i.test(t.slice(0,20000))&&/<\/t[dr]>/i.test(t)){const r=htmlRows(t);if(r)return {text:rowsText(r),note:[]}}
   if(/^\s*<\?xml/.test(t))no("這個檔案是 XML，請用 Excel 打開、另存成 .xlsx 再上傳");if(/[\u0000-\u0008\u000e-\u001f]/.test(t.slice(0,2000)))no("這個檔案不是名單，請給 Excel、.csv 或 .txt");if(!t.trim())no("這個檔案是空的");return {text:t,note:[]}}
 /* ================= 合併列印：畫面 ================= */
-const CHEV=d=>`<svg class="ico" viewBox="0 0 24 24"><path d="${d<0?"M14.5 6 8.5 12l6 6":"m9.5 6 6 6-6 6"}"/></svg>`,SIGN=d=>`<svg class="ico" viewBox="0 0 24 24"><path d="${d<0?"M6.5 12h11":"M6.5 12h11M12 6.5v11"}"/></svg>`;
+const SIGN=d=>`<svg class="ico" viewBox="0 0 24 24"><path d="${d<0?"M6.5 12h11":"M6.5 12h11M12 6.5v11"}"/></svg>`;
 const ALIGNS=[["left","靠左"],["center","置中"],["right","靠右"]];
 /* 名單、欄位、字型、格數變了：該更新的都更新 */
 function mmList(){clearTimeout(listT);listT=0;mmParse();mmTable();mmGen();mmFieldsUI();if(MM.mode==="preview"){if(!MM.rows.length||!mmValid().length)segs.mm.set("pick"),MM.mode="pick",MM.ed=null;mmView()}}
 function mmAll(){mmFileBox();mmView();mmFieldsUI();mmFontUI();mmTable();mmGen()}
 
 function mmFileBox(){
-  const one=[MM.grid[0],MM.grid[1]],list=GRIDS.some(g=>g[0]===one[0]&&g[1]===one[1])?GRIDS:[...GRIDS,[...one,`${mmPer()} 格`]];
+  /* 看起來的、現在用的格數不在常用的裡面就加上去；格數一樣、排法不同的把排法寫出來 */
+  const one=[...MM.grid],list=[...GRIDS],hn=MM.hint?MM.hint[0]*MM.hint[1]:0;for(const g of [MM.hint,one])if(g&&!list.some(q=>q[0]===g[0]&&q[1]===g[1]))list.push([...g,`${g[0]*g[1]} 格${list.some(q=>q[0]*q[1]===g[0]*g[1])?`（${g[0]}×${g[1]}）`:""}`]);
   $("#mmFileBox").innerHTML=MM.bytes
     ?`<div class="mm-file">${ICO.file}<b>${esc(MM.name)}</b><span class="sub">${MM.pages.length} 頁</span><button class="icon" id="mmRepick" data-sfx="open">換檔案</button></div>
       <div class="mm-gridpick"><div class="lab">一頁幾格</div><div class="chips">${list.map(([c,r,l])=>`<label class="chip"><input type="radio" name="mmgrid" value="${c},${r}" ${one[0]===c&&one[1]===r?"checked":""}><span>${l}</span></label>`).join("")}</div>
-      <p class="sub">${mmPer()>1?"在其中一格選欄位就好，其他格會自動套用；名單一格放一人，排滿一頁再換下一頁。":"一張卡片印好幾份在同一頁時，選格數，欄位只要選一格。"}${MM.auto>mmPer()?`這頁看起來有 ${MM.auto} 格，沒算進來的格子會維持原本的字。`:""}</p>${MM.raster?`<p class="sub">這個 PDF 有上鎖，輸出時每一頁會轉成高解析圖片，換上去的字還是清楚的文字。</p>`:""}</div>`
+      <p class="sub">${mmPer()>1?"在其中一格選欄位就好，其他格會自動套用；名單一格放一人，排滿一頁再換下一頁。":hn>MM.auto?`這頁的字排得像一頁 ${hn} 格。一格放一個人的話選「${hn} 格」，欄位只要選一格。`:"一張卡片印好幾份在同一頁時，選格數，欄位只要選一格。"}${MM.auto>mmPer()?`這頁看起來有 ${MM.auto} 格，沒算進來的格子會維持原本的字。`:""}</p>${MM.raster?`<p class="sub">這個 PDF 有上鎖，輸出時每一頁會轉成高解析圖片，換上去的字還是清楚的文字。</p>`:""}</div>`
     :`<p class="sub mm-none">還沒有檔案，點虛線框上傳。</p>`}
 $("#mmFileBox").addEventListener("change",e=>{if(e.target.name!=="mmgrid")return;MM.grid=e.target.value.split(",").map(Number);MM.rec=0;MM.ed=null;
   mmFileBox();mmView();mmFieldsUI();mmGen();toast(mmPer()>1?`一頁 ${mmPer()} 格，其他格已自動套用`:"已改成一頁一份")});
@@ -3151,7 +3262,7 @@ let paintT=0,realT=0;
 async function mmPaint(tok,clean,jobs,quick){
   const id=++paintT,pi=MM.page,k=MM.rec,pg=MM.pages[pi],S=Math.min(mmStageS()*Math.min(3,devicePixelRatio||1),Math.sqrt(16e6/(pg.W*pg.H)),6),real=clean&&mmFancy(pi);let bg=null,all=jobs;clearTimeout(realT);
   if(real&&!quick)try{bg=await mmRender(await mmTrue(k,pi),S);jobs=[]}catch(e){console.warn("mm true",e)}
-  bg||=await mmBg(pi,clean,S);if(tok!==mmViewT||id!==paintT)return;if(real&&quick)realT=setTimeout(()=>mmPaint(tok,clean,all).then(()=>{if(tok===mmViewT)mmEdVals()}),140);
+  try{bg||=await mmBg(pi,clean,S)}catch(e){if(tok===mmViewT&&id===paintT)throw e}if(tok!==mmViewT||id!==paintT)return;   /* 畫到一半換了別的檔案：舊的那一張不用管 */if(real&&quick)realT=setTimeout(()=>mmPaint(tok,clean,all).then(()=>{if(tok===mmViewT)mmEdVals()}),140);
   const cv=$("#mmCv");if(!cv)return;cv.width=bg.width;cv.height=bg.height;const g=cv.getContext("2d");g.drawImage(bg,0,0);jobs.forEach(j=>mmDraw(g,S,j));g.setTransform(1,0,0,1,0,0)}
 /* 選取模式的框：格線、已選的欄位、其他格自動套用的位置 */
 function mmPickOv(){
@@ -3371,11 +3482,14 @@ function mmEdPos(scroll){
     at=y2<top?[cx,lo]:y1>innerHeight?[cx,H-h]:y2+14+h<=H&&y2+14>=lo?[cx,y2+14]:y1-14-h>=lo&&y1-14<=H?[cx,y1-14-h]:x2+14+w<=W?[x2+14,fy(mid-h/2)]:x1-14-w>=12?[x1-14-w,fy(mid-h/2)]:null;
   mmEd.style.left=(at?at[0]:cx)+"px";mmEd.style.top=(at?at[1]:mid<(top+innerHeight)/2?H-h:lo)+"px";
   if(scroll&&(!at||y1<top+4||y2>innerHeight-8))edGo(at?Math.min(y1-top-8,mid-(top+innerHeight)/2):y1-top-10)}
-/* 調完之後面板蓋到字、或字跑出畫面，換個位置。滑鼠還在面板上（正在按加減）就等移開再換，按鈕才不會從底下跑掉 */
-let edOver=false,edBack=null;
-function mmEdKeep(now){mmEd.classList.remove("thru");if(mmEd.hidden||edD||edOver&&!now)return;const b=mmEdBox();if(!b||!mmEdHit(b)&&b.y1>=edTop()&&b.y2<=innerHeight)return;
+/* 調完之後面板蓋到字、或字跑出畫面，換個位置。滑鼠還在面板上（正在按加減）就等移開再換（edDue），按鈕才不會從底下跑掉；沒有調、只是滑鼠經過，或自己捲走了，都不動 */
+let edOver=false,edBack=null,edDue=false,edWh=null;
+function mmEdKeep(now){mmEd.classList.remove("thru");if(mmEd.hidden||edD)return;if(edOver&&!now){edDue=true;return}edDue=false;const b=mmEdBox();if(!b||!mmEdHit(b)&&b.y1>=edTop()&&b.y2<=innerHeight)return;
   const p=mmEd.getBoundingClientRect();mmEdPos(true);const q=mmEd.getBoundingClientRect(),x=p.left-q.left,y=p.top-q.top;if((x||y)&&!reduceMotion())mmEd.animate([{translate:`${x}px ${y}px`},{translate:"0 0"}],{duration:MO.base,easing:MO.out})}
-mmEd.addEventListener("pointerenter",e=>{edOver=e.pointerType==="mouse"});mmEd.addEventListener("pointerleave",()=>{edOver=false;mmEdKeep()});
+mmEd.addEventListener("pointerenter",e=>{edOver=e.pointerType==="mouse"});mmEd.addEventListener("pointerleave",()=>{edOver=false;if(edDue)mmEdKeep()});
+/* 滑鼠停在面板上滾滾輪：捲後面的頁面（面板自己捲得動就先捲面板） */
+mmEd.addEventListener("wheel",e=>{if(e.ctrlKey)return;const s=edScr(),d=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?innerHeight:1),t=performance.now();if(mmEd.scrollHeight>mmEd.clientHeight+1&&(d<0?mmEd.scrollTop>0:mmEd.scrollTop+mmEd.clientHeight<mmEd.scrollHeight-1))return;edDue=false;
+  edWh={t,to:Math.max(0,Math.min(s.scrollHeight-s.clientHeight,(edWh&&t-edWh.t<180?edWh.to:s.scrollTop)+d))};s.scrollTo({top:edWh.to,behavior:Math.abs(d)<40||reduceMotion()?"auto":"smooth"})},{passive:true});
 const mmStep=(k,d)=>{const s=STEPS.find(x=>x[0]===k)[2],a=mmOwn();hisPut(k+mmOwnKey());if(k==="sz")mmSetOwn({sz:Math.max(.2,Math.min(4,Math.round(((a.sz||1)+d*s)*1000)/1000))});else mmSetOwn(mmKeepIn({[k]:Math.round(((a[k]||0)+d*s)*1e5)/1e5}));relP.then(()=>mmEdKeep());mmAfterAdj()};
 /* 按住加減會連續動 */
 let holdT;const holdOff=()=>{clearTimeout(holdT);holdT=null};
@@ -3469,7 +3583,7 @@ const famLab=l=>`<span${/[\u2e80-\u9fff\uf900-\ufaff]/.test(l)?"":' class="la"'}
 function mmFontUI(){
   const pl=MMC.res&&MMC.res.plan||[],now=mmFontKey(),up=FAMS_.filter(f=>f.up);
   /* PDF 原本用的字型，找得到同一套就直接用 */
-  const gs=pl.map(p=>[mmGuess(p.geo),p.geo.font||""]),uq=v=>[...new Set(v.filter(Boolean))],lab=v=>uq(v.map(([g])=>ftFam(g.fam||mmDef()).label)).join("、"),got=gs.filter(([g])=>g.fam&&!g.like),miss=gs.filter(([g])=>!g.fam||g.like),nm=uq(miss.map(x=>x[1]).filter(n=>!ftOdd(n))).slice(0,3).join("、");
+  const gs=pl.map(p=>[mmGuess(p.geo),p.geo.font||""]),uq=v=>[...new Set(v.filter(Boolean))],lab=v=>uq(v.map(([g])=>ftFam(g.fam||mmDef()).label)).join("、").replace(/^(?=[!-~])/," "),got=gs.filter(([g])=>g.fam&&!g.like),miss=gs.filter(([g])=>!g.fam||g.like),nm=uq(miss.map(x=>x[1]).filter(n=>!ftOdd(n))).slice(0,3).join("、");
   const note=now!=="auto"||!pl.length?"":[got.length?`認出原本的字型是${lab(got)}，已經用同一套。`:"",!miss.length?"":nm?`${got.length?"另外":"原本的字型"}是 ${nm}，這裡沒有這一套，先用${miss.every(([g])=>g.like)?"最像的":""}${lab(miss)}；上傳字型檔就會自動換成同一套。`:`${got.length?"其他":""}看不出原本是什麼字型，先用${lab(miss)}。`].join("");
   $("#mmFonts").innerHTML=`<div class="chips"><label class="chip"><input type="radio" name="mmfont" value="auto" ${now==="auto"?"checked":""}><span>跟 PDF 一樣</span></label>${FAMS_.map(f=>`<label class="chip"><input type="radio" name="mmfont" value="${esc(f.key)}" ${f.key===now?"checked":""}>${famLab(f.label)}</label>`).join("")}</div>
     ${note?`<p class="sub">${esc(note)}</p>`:""}
