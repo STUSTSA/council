@@ -149,7 +149,7 @@ const tsPrev=f=>{const all=[...(f.closest(".evf-when,form,.evf-ed")||document).q
 function tsDefault(f){const p=tsPrev(f);
   if(f.dataset.tsk==="date")return p?addDays(p.value,1):today();
   if(p)return pad(Math.min(23,+p.value.slice(0,2)+1))+":"+p.value.slice(3,5);
-  const d=new Date(),m=Math.round(d.getMinutes()/5)*5;return pad((d.getHours()+(m===60?1:0))%24)+":"+pad(m%60)}
+  return nowHM()}
 /* 一格：日期 ±1 天、時 ±1（0～23 循環）、分 ±5（取到 5 分鐘、0～55 循環） */
 function tsTick(f,k,dir){const v=tsInp(f).value;if(!v)return;
   if(k==="d")tsSet(f,addDays(v,dir),k);

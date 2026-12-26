@@ -119,7 +119,7 @@ async function fsGrantSet(want){
     await busyRun(async()=>{
       const W=await storeWriteGet();
       await W.setMeetGrant(CFG.firebase,want?StoreMap.parseTaipei(today()).ms+864e5:null,mtWho()||"會長室");
-      try{storeFsUse(await storeFsLoad(true))}catch(e){fsReadErr("會長室看板",e)}
+      try{const r=await storeFsLoad(true);if(!editing&&!dirty)storeFsUse(r)}catch(e){fsReadErr("會長室看板",e)}
     });
     toast(want?"已開放秘書處今天的會議編輯":"已關閉秘書處的會議編輯");
   }catch(e){console.error(e);toast(e&&e.code==="permission-denied"?"沒有權限，沒有切換":"切換失敗，請稍後再試")}
@@ -167,7 +167,7 @@ async function mtPushFsRun(dirty){
   render();toast(fails.length?`沒有寫回：${fails.join("、")}`:`已寫回 ${dirty.map(m=>m.name).join("、")}`);
   if(!rec.length)return;
   mtRecord(rec);render();
-  try{await W.saveMinutes(CFG.firebase,today(),(state.minutes||[]).filter(x=>x.date===today()));toast("已記進今天的會議紀錄")}
+  try{await W.saveMinutes(CFG.firebase,today(),(state.minutes||[]).filter(x=>x.date===today()));(await storeFsGet()).dropDept(CFG.firebase,CFG.deptId);toast("已記進今天的會議紀錄")}
   catch(e){console.error(e);toast("今天的會議紀錄沒有寫進去，請稍後重新整理再看")}
 }
 /* ---------- 會議紀錄（2026-11-06）：寫回各部門成功時，記下改了哪一筆、哪些欄位、改完的內容 ----------
@@ -278,7 +278,7 @@ document.addEventListener("click",e=>{
    多人同時編輯（2026-12-16，DievE：我要可以同時編輯的功能）：firestore 模式打開會議資料頁時即時監聽那一天（agWatchSync），別人存的改動逐欄併進畫面；
    存的時候也在交易裡跟伺服器上最新的逐欄合併（agMerge3），兩個人改不同部門、不同欄位都留著，只有同一欄兩人都改才是後存的為準。誰也在編輯寫在狀態列（live 欄位，agLive）。
    資料：agendas[]＝{id,date,title,by,at,prev,items:[{dept,deptName,weekDate,text,auto（文字是自動帶入的週報，會跟著更新）,decision,notes{卡片id:結論},extra[{id,title,note}]}]}。畫面插入的文字一律 esc。 */
-const AG={mode:"agenda",card:"",doc:null,busy:false,t:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false};   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
+const AG={mode:"agenda",card:"",doc:null,draft:null,busy:false,t:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false};   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
 /* 各部門最新一份週報（有內容的）：fresh＝這週產出的 */
 function agItems(){
   const last=d=>(d&&d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()).sort((a,b)=>b.date.localeCompare(a.date))[0]:null)||null;
@@ -688,7 +688,10 @@ async function agEditStart(el){
   if(!f.one)w.rows=Math.min(18,Math.max(3,val.split("\n").length+1));
   el.replaceChildren(w);el.classList.add("is-ed");w.focus();if(!f.type)w.setSelectionRange(w.value.length,w.value.length);
   let done=false;
-  const end=(save)=>{if(done)return;done=true;AG.ed=null;if(save&&w.value!==val){try{f.set(w.value,o)}catch(_){}agChanged()}renderAgenda()};
+  const end=async save=>{if(done)return;done=true;const v=w.value;
+    if(save&&v!==val&&k==="date"&&(state.agendas||[]).some(a=>a.date===v)){   /* 日期改成已經有會議資料的那一天＝換到那一場：現在這份先存好或先問 */
+      AG.ed=null;if(await agLeave())f.set(v,o);renderAgenda();return}
+    AG.ed=null;if(save&&v!==val){try{f.set(v,o)}catch(_){}agChanged()}renderAgenda()};
   w.addEventListener("blur",()=>end(true));
   w.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();end(false)}else if(e.key==="Enter"&&(f.one||e.ctrlKey||e.metaKey)){e.preventDefault();end(true)}});
 }
@@ -749,8 +752,16 @@ async function agTagPop(btn){
   inp.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();end(null)}else if(e.key==="Enter"){e.preventDefault();end(inp.value)}});
   if(k==="chair"&&AT.members===undefined&&typeof atSee==="function"&&atSee())atLoad().then(()=>{if(!done){const q=pop.querySelector(".ag-tops");const t=document.createElement("div");t.innerHTML=agTagPopHTML(k,inp.value);q.replaceWith(t.querySelector(".ag-tops"));const p=pop.querySelector(".sub");if(p&&agTagOpts(k).length)p.remove()}});   /* 名冊還沒讀過：讀完補上選項 */
 }
-/* 改過：存過的自動存（停 0.9 秒），還沒存的留在草稿 */
-function agChanged(){if(agSaved()){clearTimeout(AG.t);AG.t=setTimeout(()=>agSaveDoc(true),900)}}
+/* 改過：存過的自動存（停 0.9 秒），還沒存的留在草稿（AG.draft＝改過、還沒存過的那一份） */
+function agChanged(){clearTimeout(AG.t);AG.t=0;if(agSaved())AG.t=setTimeout(()=>{AG.t=0;agSaveDoc(true)},900);else AG.draft=AG.doc}
+/* 還有沒寫完的會議資料：離開這一頁前等它（store.js 的 fsIdle）；都寫完＝null */
+const agIdle=()=>fsMode()&&AG.doc&&(AG.t||AG.busy)?agSaveNow():null;
+/* 換到另一場之前：等自動存寫完；還沒存過、改過的草稿（或沒存成的）先問。回傳 true＝可以換 */
+async function agLeave(){
+  const saved=agSaved();
+  if(saved?!(AG.t||AG.busy)||await busyRun(agSaveNow,"儲存中…"):AG.draft!==AG.doc)return true;
+  return !!await ask(saved?"剛才改的還沒存成":"這份還沒存過",[],{note:"換到另一場，剛才打的內容會不見。要留著先按「取消」，再按「儲存」。"});
+}
 async function agSaveDoc(quiet){
   if(AG.busy){AG.again=true;return false}
   const d=AG.doc,items=d.items;if(!items.some(agKeep))return false;   /* 空的部門也存（2026-12-16）：報告順序才完整留著，多人同時編輯時各台的順序一致 */
@@ -768,8 +779,8 @@ async function agSaveDoc(quiet){
 }
 /* 馬上存好（存到雲端用）：正在自動存就等它存完再存一次；回傳有沒有存成 */
 async function agSaveNow(){
-  clearTimeout(AG.t);while(AG.busy)await new Promise(r=>setTimeout(r,80));
-  clearTimeout(AG.t);return agSaveDoc(true);
+  clearTimeout(AG.t);AG.t=0;while(AG.busy)await new Promise(r=>setTimeout(r,80));
+  clearTimeout(AG.t);AG.t=0;return agSaveDoc(true);
 }
 /* 存一份議程：GitHub 模式進秘書處資料檔，firestore 模式進 meetingMinutes/{日期} 的 agenda 欄位 */
 /* merge：firestore 模式交易裡拿伺服器上現在那一份併成要寫的（別人剛存的不會被整份蓋掉）；回傳實際存進去的那一份，失敗回 null */
@@ -777,7 +788,7 @@ async function agSave(a,okMsg,failMsg,denyMsg,merge){
   AG.busy=true;let fin=a;
   const put=()=>agPut(fin);
   try{
-    if(fsMode()){const put1=async()=>{const W=await storeWriteGet();fin=await W.saveAgenda(CFG.firebase,a.date,a,merge)||a};await (okMsg?busyRun(put1,"儲存中…"):put1());put();   /* 自動存（沒有 okMsg）不蓋「處理中」，狀態寫在 #agSt */
+    if(fsMode()){const put1=async()=>{const W=await storeWriteGet();fin=await W.saveAgenda(CFG.firebase,a.date,a,merge)||a;(await storeFsGet()).dropDept(CFG.firebase,CFG.deptId)};await (okMsg?busyRun(put1,"儲存中…"):put1());put();   /* 自動存（沒有 okMsg）不蓋「處理中」，狀態寫在 #agSt */
       render();if(okMsg)toast(okMsg)}
     else await settingSave(put,okMsg);
     AG.busy=false;return fin
@@ -864,7 +875,7 @@ document.addEventListener("click",async e=>{
   if(!t.closest("#agOv"))return;
   if(t.closest("#agRight button")&&document.activeElement&&document.activeElement.blur)document.activeElement.blur();   /* 按鈕按下去後編輯欄要能重畫 */
   const tg=t.closest("[data-ag-tg]");if(tg){tg.closest(".ag-tools").classList.toggle("is-open");return}
-  const pk=t.closest("[data-md-pick]");if(pk){clearTimeout(AG.t);AG.doc=agDraftOf(pk.dataset.mdPick||today());AG.sel="";renderAgenda();return}
+  const pk=t.closest("[data-md-pick]");if(pk){if(!(await agLeave()))return;AG.doc=agDraftOf(pk.dataset.mdPick||today());AG.sel="";renderAgenda();return}
   const ps0=t.closest("[data-ag-pres]");if(ps0){if(!(await agLogin()))return;   /* 會長室要報告：開關只換 .on（滑動有過渡），再重畫紙與膠囊 */
     const want=!agPresOn(AG.doc);AG.doc.pres=want;ps0.classList.toggle("on",want);ps0.setAttribute("aria-checked",want);
     if(!want&&AG.sel===AG_PRES){AG.sel="";AG.card=""}
