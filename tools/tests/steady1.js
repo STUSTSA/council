@@ -69,6 +69,12 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
     await until(()=>has(D1,'馬上換場前打的'));await sleep(600);
     await p.goto(s.BASE+'/home.html');await sleep(500);await p.goto(s.BASE+'/index.html?d=secretariat');await p.mine();await start();
     ok(await p.evaluate(d=>!!document.querySelector(`#agPast [data-md-pick="${d}"]`),D1),'提前做好的那一場，回主頁再進來還在');
+    /* 斷線時沒存成：換場先問，連回來自己存 */
+    await p.ctx.setOffline(true);await type('斷線時打的');await until(()=>p.evaluate(()=>AG.mod&&!AG.t&&!AG.busy),40000);
+    ok(await p.evaluate(()=>$('#agSt').textContent.startsWith('剛才改的還沒存成')),'斷線沒存成：狀態列寫還沒存成，不寫「已存」');
+    await pick(D2);await until(()=>dlgOn(p),40000);ok(await dlgOn(p)&&await p.evaluate(()=>AG.doc.date===today()),'斷線沒存成時換到另一場：先問，不會直接換掉');
+    await press(p,'取消');await sleep(300);await p.ctx.setOffline(false);await until(()=>has(T,'斷線時打的'),40000);
+    ok(await has(T,'斷線時打的')&&await until(()=>p.evaluate(()=>!AG.mod)),'連回來：剛才沒存成的自己存進去');
     /* 打完字馬上離開這一頁：等它寫完 */
     await type('離開前最後一句');ok(await p.evaluate(()=>!!fsIdle()),'自動存還沒送出：離開這一頁會等它');await until(()=>has(T,'離開前最後一句'));
     ok(await has(T,'離開前最後一句'),'離開前最後一句有存進去');
@@ -145,8 +151,9 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
     ok(String(await twice('**/core/js/fb-push.js*','()=>pushMod()'))==='false,true','通知的程式第一次沒載到：再按就好');
     ok(String(await twice('**/qrcode-generator/**','()=>qrLoad()'))==='false,true','QR 的程式第一次沒載到：再按就好');
     /* 離線登出 */
-    await p.evaluate(()=>{localStorage.setItem('push-doc','a'.repeat(64));return pushMod()});await p.ctx.setOffline(true);await sleep(300);
-    ok(await p.evaluate(()=>Promise.race([acctSignOut().then(()=>true,()=>true),new Promise(r=>setTimeout(()=>r(false),8000))]))&&!await p.evaluate(()=>acct.user),'開過通知的裝置沒有網路：照樣登得出去');await p.ctx.close();
+    await p.evaluate(()=>{localStorage.setItem('push-doc','a'.repeat(64));window.__unsub=0;navigator.serviceWorker.getRegistration=async()=>({pushManager:{getSubscription:async()=>({unsubscribe:async()=>{window.__unsub++}})}});return pushMod()});await p.ctx.setOffline(true);await sleep(300);
+    ok(await p.evaluate(()=>Promise.race([acctSignOut().then(()=>true,()=>true),new Promise(r=>setTimeout(()=>r(false),8000))]))&&!await p.evaluate(()=>acct.user),'開過通知的裝置沒有網路：照樣登得出去');
+    ok(await p.evaluate(()=>window.__unsub)===1,'沒有網路時登出：這台的通知訂閱自己取消');await p.ctx.close();
     /* 帳號的程式沒載到：自己再試 */
     const q=await s.open({dept:'rights',sub:'ed-9',role:'editor'});await q.ctx.route('**/core/js/fb-account.js*',r=>r.abort());await q.reload();await q.ready();await sleep(1500);
     const was=await q.evaluate(()=>acct.ready);await q.ctx.unroute('**/core/js/fb-account.js*');ok(!was&&await until(()=>q.evaluate(()=>acct.ready&&!!acct.user),14000),'帳號的程式開頁時沒載到：幾秒後自己補上，不用重新整理');await q.ctx.close();

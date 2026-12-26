@@ -65,6 +65,7 @@ async function openPush(p,signed,role=true){
     ok((await p.evaluate(()=>__pt.saved[0]))==='android','App：存成 android');
     await p.click('.set-hub [data-hub="test"]');await p.click('.set-hub [data-hub="off"]');await p.waitForTimeout(500);
     ok((await p.evaluate(()=>__app.join(',')))==='enable,test,disable','App：叫原生開啟、試一則、關閉');
+    await p.evaluate(async()=>{pushDocSet('f'.repeat(64));await pushForget()});ok((await p.evaluate(()=>__app.join(',')))==='enable,test,disable,disable','App：登出前也叫原生取消');
     await c.close();
     const c2=await ctxOf(b,{userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36; wv'});
     await c2.addInitScript(`window.CouncilApp={login(){},print(){},themeColor(){}};`);
