@@ -6,7 +6,7 @@
    4. 核取行：勾了文字變淡加刪除線
    5. Keep 式編輯：點一行原位編輯；點外面＝存檔（已儲存＋復原）；再點外面＝收回；Esc＝存檔、再 Esc＝收回；編輯中鎖整頁捲動；復原
    6. 上一張／下一張：換卡片、舊內容的分身滑出、工具列不動；到頭變淡
-   7. 時間頁：選一段用方向鍵、數字調整；人頁只有負責人；母議題自製選單
+   7. 時間頁：選一段用方向鍵、數字調整；人頁只有專員；母議題自製選單
    8. 拖到角落：拖到另一顆上＝換位置（存 order）；右上角＝完成（doneAt、彩帶）；左上角＝刪除確認（有時間標記再確認一次）
    9. 音效開關關閉時不建立 AudioContext；開著時建立
    10. reduced-motion：完成時沒有彩帶
@@ -61,7 +61,7 @@ const seed=(p,id)=>p.evaluate(id=>{const ev=state.events.find(e=>e.id===id);
         listW:Math.round($('#events').getBoundingClientRect().width),cardX:Math.round(lc.getBoundingClientRect().left)}});
     ok(r.split&&r.sel&&r.cardX>r.listW,`1300：左邊膠囊清單（${r.listW}）、右邊卡片，打開的膠囊有框`);
     ok(r.dot&&r.r1!==null&&r.r2.every(v=>v!==null&&v>r.r1)&&r.r3>r.r2[0],`三排：燈號＋名稱 → 上一張／下一張＋報告 → 狀態「${r.st}」（${r.r1} / ${r.r2.join(',')} / ${r.r3}）`);
-    ok(!r.back&&r.prevDis&&r.tri,`寬螢幕沒有返回鍵；第一張的上一張變淡不能按；三角是實心`);
+    ok(r.back&&r.prevDis&&r.tri,`寬螢幕也有返回鍵（2026-12-25）；第一張的上一張變淡不能按；三角是實心`);
     ok(r.pa&&r.tools==='text,staff,time,place,check,link'&&r.status,`底部工具列：母議題＋文字、人、時間、地點、核取、超連結；儲存回饋 role=status`);}
 
   /* 3. 時間線 */
@@ -147,7 +147,7 @@ const seed=(p,id)=>p.evaluate(id=>{const ev=state.events.find(e=>e.id===id);
     ok(d0==='2999-01-02T10:00'&&d1==='2999-01-03T14:00',`點一段再用方向鍵、數字調整（${d0} → ${d1}）`);
     await p.click('#evDetail [data-lctool="staff"]');await p.waitForTimeout(500);
     const s=await p.evaluate(()=>({h:[...document.querySelectorAll('#evDetail .lc-body h4')].map(x=>x.textContent)}));
-    ok(s.h.join()==='負責人',`人頁只有「負責人」（${s.h.join()}）`);
+    ok(s.h.join()==='專員',`人頁只有「專員」（${s.h.join()}）`);
     await p.click('#evDetail [data-lcpa]');await p.waitForTimeout(400);
     const po=await p.evaluate(()=>({pop:!!$('#evDetail .lc-pop[role=listbox]'),opts:document.querySelectorAll('#evDetail .lc-pop [role=option]').length,native:!!document.querySelector('#evDetail select')}));
     ok(po.pop&&po.opts>1&&!po.native,`母議題：自製選單（${po.opts} 項，沒有原生下拉）`);
@@ -201,16 +201,14 @@ const seed=(p,id)=>p.evaluate(id=>{const ev=state.events.find(e=>e.id===id);
     ok(await p.evaluate(id=>!state.events.find(e=>e.id===id).doneAt&&!document.querySelector('.cp.drag'),ids[1]),`唯讀：不能拖`);
     await p.evaluate(id=>{roView=false;state.events.find(e=>e.id===id).report=false;render()},ids[0]);await p.waitForTimeout(400);}
 
-  /* 12. 完成紀錄 */
-  {await p.click('#tabbar .tab[data-tab="done"]');await p.waitForTimeout(800);
-    const did=await p.evaluate(()=>{const e=state.events.find(e=>e.doneAt&&e.blocks&&e.blocks.length);return e.id});
-    await p.evaluate(id=>doneWeekFor(id),did);await p.click(`#doneList .cp[data-cp="${did}"]`);await p.waitForTimeout(900);
-    const r=await p.evaluate(()=>{const lc=$('#doneDetail .lc');return lc&&{ro:lc.classList.contains('ro'),k:lc.dataset.lc,st:lc.querySelector('.lc-meta .ev-st').textContent,date:/\d/.test(lc.querySelector('.lc-meta .num')?.textContent||''),
-      lines:lc.querySelectorAll('.lc-body .ln').length,tools:!!lc.querySelector('.lc-tools'),go:!!lc.querySelector('[data-kpgo]'),nav:lc.querySelectorAll('.lc-tri').length,op:getComputedStyle(document.querySelector('#doneList .cp:not(.sel)')).opacity}});
-    ok(r&&r.ro&&r.k==='done'&&r.st==='完成'&&r.date&&r.lines>0&&!r.tools&&!r.go&&r.nav===2,`完成紀錄：同一套卡片唯讀，狀態「完成」、完成日、逐行內容（${r&&r.lines} 行）、上一張／下一張、沒有工具列`);
-    ok(r&&r.op==='0.5',`完成紀錄的膠囊半透明`);
-    await p.keyboard.press('Escape');await p.waitForTimeout(500);
-    await p.click('#tabbar .tab[data-tab="live"]');await p.waitForTimeout(800);}
+  /* 12. 完成的卡片（從右邊的每週報告點開，在中間那一欄） */
+  {const did=await p.evaluate(()=>{const e=state.events.find(e=>e.doneAt&&e.blocks&&e.blocks.length);return e.id});
+    await c.openDone(p,did);
+    const r=await p.evaluate(()=>{const lc=$('#evDetail .lc');return lc&&{ro:lc.classList.contains('ro'),k:lc.dataset.lc,st:lc.querySelector('.lc-meta .ev-st').textContent,date:/\d/.test(lc.querySelector('.lc-meta .num')?.textContent||''),
+      lines:lc.querySelectorAll('.lc-body .ln').length,tools:!!lc.querySelector('.lc-tools'),go:!!lc.querySelector('[data-kpgo]'),nav:lc.querySelectorAll('.lc-tri').length,sel:document.querySelectorAll('#wkPane .on,#wkPane .cp.sel').length}});
+    ok(r&&r.ro&&r.k==='done'&&r.st==='完成'&&r.date&&r.lines>0&&!r.tools&&!r.go&&r.nav===2,`完成的卡片：同一套卡片唯讀，狀態「完成」、完成日、逐行內容（${r&&r.lines} 行）、上一張／下一張、沒有工具列`);
+    ok(r&&r.sel===1,`右邊的報告標出現在打開的那一張`);
+    await p.keyboard.press('Escape');await p.waitForTimeout(500);await p.evaluate(()=>wkGo(repWeek()));await p.waitForTimeout(500);}
 
   /* 13. 跳脫 */
   {ids=await live(p);const X='<img src=x onerror="window.__x=1">';
@@ -315,12 +313,11 @@ const seed=(p,id)=>p.evaluate(id=>{const ev=state.events.find(e=>e.id===id);
     const w2=await q.evaluate(()=>({split:$('#liveMD').classList.contains('split'),full:!!document.querySelector('#lcFull:not([hidden]) .lc'),open:lvOpen}));
     ok(w2.split&&!w2.full&&w2.open===ids3[1],`P2-4 容器放回 1180：同一張改成右邊分欄`);
     await q.keyboard.press('Escape');await q.waitForTimeout(700);
-    /* P2-6：完成紀錄卡片標題跟膠囊一樣帶段次 */
+    /* P2-6：完成的卡片標題跟右邊那一列一樣帶段次 */
     const did=await q.evaluate(()=>{const e=state.events.find(e=>e.doneAt);e.round=3;render();return e.id});
-    await q.click('#tabbar .tab[data-tab="done"]');await q.waitForTimeout(800);
-    await q.evaluate(id=>doneWeekFor(id),did);await q.click(`#doneList .cp[data-cp="${did}"]`);await q.waitForTimeout(900);
-    const t=await q.evaluate(id=>({cp:document.querySelector(`#doneList .cp[data-cp="${id}"] b`).textContent,card:$('#doneDetail .lc-title')?.textContent}),did);
-    ok(t.card===t.cp&&/第 3 段/.test(t.card||''),`P2-6 完成紀錄卡片標題＝膠囊名稱（${t.card}）`);
+    await c.openDone(q,did);
+    const t=await q.evaluate(id=>({cp:document.querySelector(`#wkPane .cp[data-wr="done:${id}"] b`)?.textContent,card:$('#evDetail .lc-title')?.textContent}),did);
+    ok(t.card&&(!t.cp||t.card===t.cp)&&/第 3 段/.test(t.card||''),`P2-6 完成的卡片標題帶段次（${t.card}；右邊那一列 ${t.cp||'寫在報告裡'}）`);
     await q.keyboard.press('Escape');await q.waitForTimeout(500);
     {const er=q.errs.filter(x=>!/status of 500/.test(x));ok(!er.length,`審查修正 1300 沒有錯誤（模擬的 500 除外；${er.slice(0,3).join(' | ')}）`)}
     await q.close();

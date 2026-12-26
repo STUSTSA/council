@@ -50,8 +50,8 @@ await setClose();
 ok(!p.errs.length,'沒有錯誤 '+p.errs.join(' | '));
 /* 減少動態：切區塊時沒有在跑的動畫 */
 await p.emulateMedia({reducedMotion:'reduce'});await p.reload();await p.waitForTimeout(1800);
-await p.evaluate(()=>setSection('done'));await p.waitForTimeout(100);
+await p.evaluate(()=>setSection('progress'));await p.waitForTimeout(100);
 const n=await p.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running'&&a.effect&&a.effect.target&&a.effect.target.closest&&a.effect.target.closest('.layout')).length);
-ok(n===0&&await p.evaluate(()=>curSec)==='done','減少動態：切到完成紀錄沒有在跑的動畫 '+n);
+ok(n===0&&await p.evaluate(()=>curSec)==='progress','減少動態：切到進度沒有在跑的動畫 '+n);
 ok(!p.errs.filter(e=>!/Failed to load resource/.test(e)).length,'減少動態沒有錯誤 '+p.errs.join(' | '));   /* 重新整理後 data-*.json 等找不到的檔案（404）不算 */
 await b.close();process.exit(bad?1:0)})();

@@ -93,7 +93,7 @@
 
 
   /* ---------- 手機：錢包式卡片堆（DESIGN-next 第六節） ----------
-     動作引擎在 core/js/wallet.js（完成紀錄的週卡片共用同一份）；這裡只決定畫什麼（部門）與點了焦點卡要做什麼（進入部門）。 */
+     動作引擎在 core/js/wallet.js；這裡只決定畫什麼（部門）與點了焦點卡要做什麼（進入部門）。 */
   const WAL=Wallet.make({onShow:rf=>{H.i=rf},onEnter:i=>hmEnter(i)});
   function walHTML(){return `<nav class="hm-wal" id="hmWal" aria-label="${H.view==="proj"?"專案":"部門"}">${L.map((d,i)=>`<a class="hm-wc${d.done?" hm-end":""}" data-i="${i}" href="${href(d)}" tabindex="-1">${tileIn(d,i)}</a>`).join("")}</nav>`}
   /* ---------- 畫面：桌面／手機各自一套，跨過 640px 時重畫 ---------- */

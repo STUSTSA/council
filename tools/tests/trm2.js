@@ -4,6 +4,7 @@
       編輯者直接呼叫也寫不進去（規則）；之後存部門設定（文件清單）不會把勾的洗掉。
    2. 開學第一天（2027-02-22）：多留前一週。開學後（2027-03-10）：現行畫面只剩還沒完成的、這學期的、勾了保留的（連同時間標記），讀的份數變少；存一張舊的未完成卡片，時間標記不會不見。
    3. 學期資料：沒登入也看得到、只能看；搜尋；打開一項（登入才有時間）；部長「放回原本的畫面」「收回學期資料」；看板搜尋最後一列帶著字過去。
+      每週報告翻到最舊那一週，下面的「看 115 上學期」（電腦右欄、手機拉上來的那一張）點得開；手機再按系統返回＝回到即時回報，沒有多出來的瀏覽紀錄。
    4. 備份、工作報告仍然有上學期的；秘書處翻到上學期的會議按「刷新」找得到那一輪的週報、會議名稱不變；有部門沒讀到，整份拿出去之前補讀也找得到。
    5. 總管理員改開學日：填錯擋下來；往後改＝全部回到現行畫面；部長寫不進去（規則）。資料一份都沒少。
    6. 提示：開學前 14 天內問部長、開學後告訴編輯者，每台裝置一次；活動專案頁不分學期。
@@ -152,6 +153,18 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   eq((await follows('rights')).length,3,'保留清單回到三項');
   await ed.evaluate(()=>closeSettings());await sleep(500);await ed.fill('#dSearch input, .dsrow .dsearch input','停車場');await ed.locator('#boardRes [data-term-open]').click();await ed.waitForSelector('.trm .trm-i');
   eq([await ed.inputValue('[data-tdq]'),await list(ed)],['停車場','done|d2,week|w2'],'看板搜尋的最後一列：帶著字到學期資料');
+
+  /* 每週報告翻到最舊那一週：下面的入口（電腦右欄；手機從報告進去，報告那一層換成學期資料這一層） */
+  const way=async(p,q)=>{const prev=p.locator(q+' [data-wrstep="1"]'),n=await p.locator(q+' [data-term-open]').count();for(let i=0;i<9&&await prev.isEnabled();i++){await prev.click();await sleep(250)}
+    const a=p.locator(q+' [data-term-open]'),got=[n,await a.count(),await a.innerText().catch(()=>'')];await a.click().catch(()=>{});await p.waitForSelector('.trm .trm-i').catch(()=>{});return got};
+  const [desk,ph]=await Promise.all([open(POST),open(POST,{w:360,h:740,touch:true})]);
+  eq(await way(desk,'#wkPane'),[0,1,'看 115 上學期'],'電腦：每週報告翻到最舊那一週才有「看 115 上學期」');
+  eq(await list(desk),'done|d1,done|d2,done|d3,issue|i2,issue|i3,week|w1,week|w2','電腦：點了到學期資料');
+  await ph.click('#wkBar');await ph.waitForSelector('#wkSheet .wr');await sleep(500);
+  eq(await way(ph,'#wkSheet'),[0,1,'看 115 上學期'],'手機：拉上來的報告也有');await sleep(700);
+  eq(await ph.evaluate(()=>[document.querySelectorAll('.trm .trm-i').length,$('#wkSheet').hidden]),[7,true],'手機：點了到學期資料，報告收起來');
+  const at0=ph.url();await ph.goBack({timeout:4000}).catch(()=>{});await sleep(900);
+  eq([ph.url()===at0,await ph.evaluate(()=>typeof Back==='undefined'?'離開了':[Back.depth(),setOpen,curSec,!!(history.state&&history.state.bl)])],[true,[0,false,'live',false]],'手機：按系統返回＝回到即時回報，沒有多出來的瀏覽紀錄');
 
   /* ---- 4. 備份、工作報告、會議資料 ---- */
   const bak=await boss.evaluate(async()=>{let d;window.saveJsonFile=async(n,x)=>{d=x};await exportBackup();return JSON.parse(d)});

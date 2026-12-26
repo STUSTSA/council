@@ -36,7 +36,7 @@ const done=()=>{try{fs.rmSync(DIR,{recursive:true,force:true})}catch(_){}};
       await p.click(`#evDetail [data-kpgo="${bid}"]`);await p.waitForTimeout(500);
       ok(await p.evaluate(()=>editing&&!!document.querySelector('#evDetail [data-kptx],#evDetail [data-kpgrp]')),`${tag}：點一行就在原位編輯`);
       await p.keyboard.press('End');await p.keyboard.type('（預覽）');
-      await p.click('#evH');await p.waitForTimeout(2500);
+      await p.click('#evH',{position:{x:20,y:12}});await p.waitForTimeout(2500);
       const s1=await p.evaluate(id=>{const e=state.events.find(x=>x.id===id);let l=null;try{l=JSON.parse(localStorage.getItem('workboard:preview-03'))}catch(_){}
         const le=l&&l.events.find(x=>x.id===id);return {editing,b:e.blocks[0],lb:le&&le.blocks[0]}},id);
       ok(!s1.editing&&/（預覽）$/.test(s1.b.text)&&!!s1.lb&&s1.lb.text===s1.b.text,`${tag}：點外面儲存，存進 localStorage（${JSON.stringify(s1.lb)}）`);

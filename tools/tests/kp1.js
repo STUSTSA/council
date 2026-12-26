@@ -69,7 +69,7 @@ const XSS='<img src=x onerror="window.__xss=1">\'"';
   const box=id=>`.lc[data-ev="${id}"]`;
   /* 打開卡片（還沒開的話點膠囊；1300 在右邊） */
   const expand=async(p,id)=>{if(await p.evaluate(id=>lvOpen!==id,id)){await p.click(`#events .cp[data-cp="${id}"]`);await p.waitForTimeout(700)}};
-  const outside=async p=>{await p.click('#evH');await settled(p)};
+  const outside=async p=>{await p.click('#evH',{position:{x:20,y:12}});await settled(p)};
   const lineSel=(id,n)=>`${box(id)} .lns .ln:nth-child(${n})`;
   /* 新增圓鈕（ui-04）只在即時回報分頁、沒有卡片打開時出現：點之前先回到即時回報、收回打開的卡片 */
   const liveTop=p=>p.evaluate(()=>{if(curSec!=="live")setSection("live",{instant:true});lvOpen=null;dnOpen=null;render()}).then(()=>p.waitForTimeout(400));
@@ -84,7 +84,7 @@ const XSS='<img src=x onerror="window.__xss=1">\'"';
     if(eh){await p.click(`${T} [data-teset="e"]`);await p.waitForTimeout(200);await p.click(`${T} [data-sg="eh"]`);await p.keyboard.type(eh);await p.click(`${T} [data-sg="em"]`);await p.keyboard.type(em)}
     await p.waitForTimeout(200)};
   /* 原位編輯：點「沒有說明」開始、每一行打字＋Enter */
-  const typeLines=async(p,id,lines)=>{await p.click(`${box(id)} [data-kpgo=""]`);await p.waitForTimeout(500);
+  const typeLines=async(p,id,lines)=>{await p.click(`${box(id)} .lc-body [data-kpgo]`);await p.waitForTimeout(500);
     for(let i=0;i<lines.length;i++){if(i)await p.keyboard.press('Enter');await p.keyboard.type(lines[i])}};
 
   const ed=await open();const edUid=await signIn(ed,'kped');await setRole(edUid,{[DEPT]:'editor'});
@@ -150,7 +150,7 @@ const XSS='<img src=x onerror="window.__xss=1">\'"';
   ok(await ed.evaluate(()=>!editing&&!document.querySelector('.lc-ed'))&&(await read(C(k1))).version===v4,'沒改就點外面：只離開編輯、不寫入');
   await ed.click(`${box(k1)} [data-kpgo="${r1.blocks[1].id}"]`);await ed.waitForTimeout(300);
   await ed.keyboard.type('（改）');
-  await ed.click('#evH');
+  await ed.click('#evH',{position:{x:20,y:12}});
   ok(await ed.evaluate(()=>!editing&&!document.querySelector('.lc-ed')),'點外面：馬上離開編輯');
   ok(await until(()=>ed.evaluate(id=>{const s=document.querySelector(`.lc[data-ev="${id}"] .lc-save .kp-st`);return s&&s.dataset.st==='ok'&&s.textContent==='已儲存'},k1)),'儲存回饋：已儲存');
   c=await read(C(k1));ok(c.version===v4+1&&c.blocks.text[1]==='乙（改）','點外面：寫入（新的版本）');
@@ -164,7 +164,7 @@ const XSS='<img src=x onerror="window.__xss=1">\'"';
   /* 收合就消失 */
   await ed.click(`${box(k1)} [data-kpgo="${r1.blocks[1].id}"]`);await ed.waitForTimeout(300);await ed.keyboard.type('x');await outside(ed);
   ok(await ed.evaluate(id=>!!document.querySelector(`.lc[data-ev="${id}"] [data-kpundo]`),k1),'再改一次：又有復原鈕');
-  await ed.click('#evH');await ed.waitForTimeout(900);await expand(ed,k1);   /* 再點一次外面＝卡片收回 */
+  await ed.click('#evH',{position:{x:20,y:12}});await ed.waitForTimeout(900);await expand(ed,k1);   /* 再點一次外面＝卡片收回 */
   ok(await ed.evaluate(id=>!document.querySelector(`.lc[data-ev="${id}"] [data-kpundo]`),k1),'收回後再打開：復原鈕消失');
   /* 開始下一次編輯就消失 */
   await ed.click(`${box(k1)} [data-kpgo="${r1.blocks[1].id}"]`);await ed.waitForTimeout(300);await ed.keyboard.press('Backspace');await outside(ed);
@@ -177,7 +177,7 @@ const XSS='<img src=x onerror="window.__xss=1">\'"';
   const r6=await evOf(ed,k2),v6=(await read(C(k2))).version;
   await ed.click(`${box(k2)} [data-kpgo="${r6.blocks[0].id}"]`);await ed.waitForTimeout(300);await ed.keyboard.type('（草稿）');
   await setRole(edUid,{});await until(()=>ed.evaluate(()=>boardLocked()));
-  await ed.click('#evH');await settled(ed);
+  await ed.click('#evH',{position:{x:20,y:12}});await settled(ed);
   const f6=await ed.evaluate(id=>({editing,card:cardEdit,kp:!!document.querySelector('.lc-ed'),st:(document.querySelector('.lc-ed .lc-save .kp-st')||{}).dataset,txt:(document.querySelector('.lc-ed .lc-save .kp-st')||{}).textContent,
     draft:((document.querySelector(`[data-kptx],[data-kpgrp]`)||{value:''}).value).split('\n')[0],dlg:!!document.querySelector('#dlg[open]')}),k2);
   ok(f6.editing&&f6.card==='e:'+k2&&f6.kp&&f6.st&&f6.st.st==='fail'&&/儲存失敗/.test(f6.txt)&&f6.draft==='插入的一行（草稿）'&&!f6.dlg,`儲存失敗：不收合、保留草稿、顯示「${f6.txt}」、不跳對話框`);

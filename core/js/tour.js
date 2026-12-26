@@ -1,4 +1,4 @@
-/* 核心｜跟著做一次的新手引導（2026-12-06 重寫，DievE：教學重點兩個——①開新卡片（標題幫他填好）、收回、自動儲存、標記報告、拖到右上角完成、刪除；②到完成紀錄看每一週自己做了什麼）
+/* 核心｜跟著做一次的新手引導（2026-12-06 重寫，DievE：教學重點兩個——①開新卡片（標題幫他填好）、收回、自動儲存、標記報告、拖到右上角完成、刪除；②看每一週自己做了什麼。2026-12-25 完成紀錄併進即時回報：②改成看每週報告自己寫好了）
    在真的畫面上一步一步帶著做：每一步一個氣泡指著要按的地方，使用者真的做了才進下一步（「下一步」只出現在只要看的那幾步），隨時可以「結束」。
    練習模式（tourSand）：引導一開始把整份資料記下來；引導進行中 persist／fsPersist／prepareSave 不寫任何東西（save.js、store.js 的入口各自先問 tourSand），
    所以練習建的卡片、刪除、完成都只在這個畫面上；結束（做完、按「結束」）就換回開始時那一份，練習的卡片全部消失。重新整理或離開頁面也一樣什麼都沒存。
@@ -16,7 +16,7 @@ const tourPhone=()=>!lvWide();
 const TOUR_NEW="新的即時回報",TOUR_NAME="測試使用教學";   /* 新卡片的預設名稱（events.js 的 [data-fabadd]）；引導幫他填好的標題 */
 const tourEv=id=>id&&state.events.find(e=>e.id===id);
 const tourPill=id=>id&&document.querySelector(`#events [data-cp="${CSS.escape(id)}"]`);
-const tourWeek=()=>wkStart(today());
+const tourRow=()=>[...document.querySelectorAll(`${tourPhone()?"#wkSheet":"#wkPane"} [data-wr="done:${CSS.escape(TR.mine)}"]`)].find(x=>x.offsetParent);   /* 剛剛那張在每週報告裡的那一行（week.js） */
 /* 每一步：txt＝氣泡文字、at＝指著哪裡（找不到就放在畫面下方中間）、done＝做完了沒（沒有＝只要看，按「下一步」）、in＝進到這一步時做的事 */
 const TOUR_STEPS=[
   /* 0 開新卡片：一偵測到新卡片就把標題寫成「測試使用教學」（直接寫進那張卡片的資料，名稱欄畫出來時跟著換；2026-12-07 DievE 實測「建立好就消失」：
@@ -31,15 +31,15 @@ const TOUR_STEPS=[
      if(!f){if(k<20)setTimeout(()=>sync(k+1),150);return}   /* 卡片還在打開：等名稱欄畫出來 */
      if(ev&&f.value!==ev.name)f.value=ev.name;if(document.activeElement===f)f.blur()};sync(0)},
    next:"下一步"},
-  /* 2 收回：要真的離開編輯才往下。手機＝左上返回鈕（框起來）；電腦＝Esc 或點卡片以外的地方（框起來的是左邊清單那一欄） */
-  {txt:()=>tourPhone()?"現在還在編輯這張卡片。按框起來的「返回」，卡片收回清單，才算寫完":"現在還在編輯這張卡片。按鍵盤 Esc，或點框起來的左邊清單區（卡片以外的地方），編輯才會結束",
-   at:()=>tourPhone()?$(".lc [data-lcback]"):$("#events"),
+  /* 2 收回：要真的離開編輯才往下。框起來的是卡片左上的返回鈕（電腦按 Esc、點卡片以外的地方也算） */
+  {txt:()=>"現在還在編輯這張卡片。按框起來的「返回」，卡片收回清單，才算寫完",
+   at:()=>$(".lc:not(.lc-ghost) [data-lcback]"),
    in:()=>{const a=document.activeElement;if(a&&a.closest&&a.closest(".lc-ed"))a.blur()},
    done:()=>!kp&&!editing&&!!tourEv(TR.mine)&&(!tourPhone()||!lvOpen)},
   {txt:()=>"這樣就存好了。每次編輯完、離開卡片，系統會自己儲存，不用按儲存（練習中不會真的存）",
    at:()=>tourPill(TR.mine),next:"下一步"},
-  /* 4 報告：這週開會要講的事標「報告」（每週報告會列進去，每週三自動失效） */
-  {txt:()=>lvOpen===TR.mine?"這週開會要報告的事，要標記「報告」：按框起來的「報告」":`這週開會要報告的事，要標記「報告」：先點開「${TOUR_NAME}」`,
+  /* 4 報告：這週開會要講的事標「報告」（每週報告當下就多一行，每週三自動失效） */
+  {txt:()=>lvOpen===TR.mine?`這週開會要報告的事：按框起來的「報告」，${tourPhone()?"卡片下面那一條":"右邊的每週報告"}會馬上跟著變`:`這週開會要報告的事，要標記「報告」：先點開「${TOUR_NAME}」`,
    at:()=>lvOpen===TR.mine?$(".lc [data-evrep]")||tourPill(TR.mine):tourPill(TR.mine),
    done:()=>{const ev=tourEv(TR.mine);return !!ev&&reportOn(ev)}},
   {txt:()=>lvOpen&&tourPhone()?"標好了，右邊會出現紅字「報告」。先按左上角的返回，回到清單":`事情做完了：${tourCoarse()?"長按":"按住"}「${TOUR_NAME}」，拖到右上角＝完成`,
@@ -50,16 +50,15 @@ const TOUR_STEPS=[
      evTouch(ev);state.events.push(ev);TR.del=ev.id;render()},
    at:()=>lvOpen===TR.del?$("[data-lcdel]")||tourPill(TR.del):tourPill(TR.del),
    done:()=>!!TR.del&&!tourEv(TR.del)},
-  {txt:()=>lvOpen&&tourPhone()?"先按左上角的返回":"做完的事都在「完成紀錄」：按這個分頁",
-   at:()=>lvOpen&&tourPhone()?$(".lc [data-lcback]"):$('.tab[data-tab="done"]'),
-   done:()=>curSec==="done"},
-  {txt:()=>"一週一張卡：點這一週",
-   skip:()=>!WKPHONE.matches,
-   at:()=>document.querySelector(`#doneList .hm-wc[data-week="${tourWeek()}"]`),
-   done:()=>doneWeek===tourWeek()},
-  {txt:()=>"這一週完成的事都在這裡，剛剛那張也在。"+(repWeek()===tourWeek()?"這一週的每週報告也自動把它寫進去了，不用按生成":"它也自動寫進最上面那一週的每週報告（下週開會用），不用按生成"),
-   in:()=>{if(!WKPHONE.matches&&doneWeek!==tourWeek())doneWeekShow(tourWeek())},   /* 電腦：右邊換到這一週（週五起最上面是下一週） */
-   at:()=>document.querySelector(`#doneList [data-done="${CSS.escape(TR.mine)}"]`)||document.querySelector("#doneList .wk-rep"),next:"結束練習"},
+  /* 8～9 每週報告：手機先點底部那一條拉上來；電腦一直在右邊，直接看。專案頁沒有每週報告（只有完成的那一筆） */
+  {txt:()=>lvOpen?"先按左上角的返回":"每週報告在下面這一條：點一下拉上來",
+   skip:()=>!tourPhone()||!wkHas(),
+   at:()=>lvOpen?$(".lc [data-lcback]"):$("#wkBar"),
+   done:()=>wsOn},
+  {txt:()=>projCur()?"做完的事都留在這裡，點一下就能打開來看":"剛剛做完的那張，已經自動寫進每週報告，不用按生成。點報告的任何一行就會打開那張卡片",
+   skip:()=>!wkHas(),
+   in:()=>{wkSel=null;renderWeek();const r=tourRow();if(r)wkReveal(r)},
+   at:()=>tourRow()||$(tourPhone()?"#wkSheet .ws-box":"#wkPane"),next:"結束練習"},
 ];
 const tourBox=()=>{let t=$("#tour");if(!t){document.body.insertAdjacentHTML("beforeend",`<div class="tour" id="tour" role="status" hidden><p class="tour-t"></p><div class="tour-bar"><span class="tour-n num"></span><button type="button" class="tour-skip" data-tourskip></button><button type="button" class="tour-go" data-tournext></button></div></div>`);t=$("#tour")}return t};
 /* 氣泡位置：指著的東西下面（放不下就上面）；沒有指著的東西就在畫面下方中間。被指著的加 .tour-hl */
@@ -100,7 +99,7 @@ function tourStart(){
   tourAsk(false);
   if(setOpen)closeSettings();
   if(curSec!=="live")setSection("live");
-  if(lvOpen){lcSet("live",null);lcGone();render()}
+  wsClose(true);wkSel=null;whoSel="";lvOpen=dnOpen=fvOpen=null;lcGone();render();
   TR.snap={json:JSON.stringify(state),ids:new Set(state.events.map(e=>e.id))};TR.mine="";TR.del="";
   tourGo(0);clearInterval(TR.tm);TR.tm=setInterval(tourTick,300);
 }
@@ -111,7 +110,7 @@ function tourEnd(all){
   const b=$("#tour");if(b){b.hidden=true;b.classList.remove("tour-run")}document.querySelectorAll(".tour-hl").forEach(x=>x.classList.remove("tour-hl"));
   if(fabOn)fabClose(true);
   const snap=TR.snap;TR.snap=null;
-  if(snap){kp=null;editing=false;dirty=false;cardEdit="";lcSet("live",null);lcSet("done",null);lcGone();state=normalize(JSON.parse(snap.json));render()}
+  if(snap){kp=null;editing=false;dirty=false;cardEdit="";wsClose(true);lvOpen=dnOpen=null;lcGone();state=normalize(JSON.parse(snap.json));render()}
   toast(all?"練習完成，剛剛練習的卡片都清掉了":"已結束練習，剛剛練習的卡片都清掉了");
 }
 /* 第一次用：＋鈕旁邊問一句。fabSync（nav.js）每次重畫後交進來「現在圓鈕能不能出現」 */
@@ -144,7 +143,7 @@ addEventListener("resize",()=>{if(NT.i>=0)ntDraw();else if(TR.i>=0)tourDraw();el
    只要看：同一個氣泡（#tour）與外框（.tour-hl）依序指著底部工具列每一格、上方鈴鐺、有長按選單的那一格、左上首頁鈕，各一句白話；
    只有「下一步」（最後一步是「完成」）與「略過」，隨時 Esc 也是略過，不用真的去按那些東西。
    步驟依部門自動增減：工具列有哪幾格照 nav.js 的 TABS（專案頁沒有進度）、鈴鐺看得到才講（唯讀的單位沒有鈴鐺）、
-   長按選單只講有的（秘書處 CFG.meeting：完成紀錄＝會議資料、點名，也可以點完成紀錄頁上面的切換鈕；會長室 CFG.follow：前三格＝自己、收藏）。
+   長按選單只講有的（秘書處 CFG.meeting：即時回報＝會議資料、點名，也可以點即時回報頁上面的切換鈕；會長室 CFG.follow：前兩格＝自己、收藏）。
    - 什麼時候自動跑：這個帳號（acct.user.uid；沒登入＝"guest"）在這台裝置第一次進任何部門看板時跑一次。等登入狀態讀到（account.js 的 acctKnown，最多 5 秒）、
      開場畫面收掉，而且沒有全螢幕的東西開著（設定、通知、打開的卡片、對話框、會議資料、工作報告、編輯紀錄、主頁新用戶引導的那一層）、沒在搜尋或編輯時才跑；
      被擋住就過一下再看（每 1.5 秒）。導覽中打開了這些東西，氣泡先藏起來，關掉再出現。
@@ -163,10 +162,9 @@ const ntDue=()=>!navigator.webdriver&&!ntSeen(ntKey());
 const ntHold=()=>NT.ran||ntDue();   /* 「跟著做一次」先不問 */
 /* 擋住導覽的東西：開場畫面、全螢幕的層、搜尋、編輯、另一個引導、長按選單或＋鈕選單開著 */
 const ntBlocked=()=>document.hidden||!$("#tabbar")||!!$("#splash")||document.body.classList.contains("intro")||setOpen||notiOpen||editing||TR.i>=0||tbm.on||fabOn
-  ||liveCardOpen()||!!dnOpen||!!HS.mode||!!HS.q||!!($("#dlg")&&$("#dlg").open)||[...document.querySelectorAll("#agOv,#rptOv,#logOv,#obLayer")].some(x=>!x.hidden);
+  ||!!lcCur()||wsOn||!!HS.mode||!!HS.q||!!($("#dlg")&&$("#dlg").open)||[...document.querySelectorAll("#agOv,#rptOv,#logOv,#obLayer")].some(x=>!x.hidden);
 const NT_TAB={
-  live:()=>"「即時回報」：正在做的事一件一張卡，進度隨時改，大家都看得到",
-  done:()=>"「完成紀錄」：做完的事照週排好，每週報告也在這裡",
+  live:()=>`「即時回報」：正在做的事一件一張卡，進度隨時改。${secOn("weekly")&&!projCur()?`每週報告就在${lvWide()?"右邊":"下面那一條"}，會自己跟著寫好`:"大家都看得到"}`,
   progress:()=>ISS==="專案"?"「專案」：每個活動專案的階段、日期都在這裡":"「進度」：每個議題從開始到結束的時程，一張圖看完",
   cal:()=>"「行事曆」：約時間、看撞期都在這裡；能編輯的人點一天，按「+ 新增行程」就能加行程",
 };
