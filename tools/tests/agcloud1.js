@@ -241,7 +241,7 @@ const GAPI_JS=GAPI+`;{const m=/[?&]onload=([^&]+)/.exec(document.currentScript.s
   {const r=await pa.evaluate(async()=>{const me=acct.user,n=()=>window.__asks.length;window.__asks=[];await Drive.token();const a=n();acct.user={...me,uid:'someone'};await Drive.token();const b=n();acct.user=me;await Drive.token();return [a,b,n()]});ok(r.join()==='0,1,2','雲端權杖只給確認過的那個帳號用，換人登入要重新確認 '+r)}
 
   /* 11. 沒有權限的人看不到；安卓 App */
-  await po.evaluate(()=>setSection('agenda',{instant:true}));await po.waitForTimeout(400);await po.evaluate(()=>{openAgenda('agenda')});await po.waitForTimeout(600);await fakeTok(po);const n11=G.calls.length;po.toasts.length=0;
+  await po.evaluate(()=>setSection('agenda',{instant:true}));await po.waitForTimeout(400);await po.evaluate(()=>{openAgenda('agenda')});await until(()=>po.evaluate(()=>!$('#agOv').hidden),4000);await po.waitForTimeout(300);await fakeTok(po);const n11=G.calls.length;po.toasts.length=0;
   {const none=async(p,m)=>{const r=await btn(p);ok(r.hid&&!r.st&&!(await p.evaluate(()=>$('#agOv').hidden)),m+'：看不到「存到雲端」與雲端那一行 '+JSON.stringify([r.hid,r.st]))};await none(po,'別部門的編輯者');
     for(const [sub,m] of [['norole','登入了但沒有角色'],['','沒登入']]){const p=await open(sub);await p.evaluate(()=>{setSection('agenda',{instant:true});openAgenda('agenda')});await until(()=>p.evaluate(()=>!$('#agOv').hidden&&!MT.loading&&MT.depts.size>3),15000);await p.waitForTimeout(400);await none(p,m);await p.context().close()}}
   await po.evaluate(()=>agCloud());await po.waitForTimeout(500);ok(G.calls.length===n11&&!(await dlg(po))&&(await po.evaluate(()=>window.__asks.length))===0&&po.toasts.some(x=>/需要秘書處的編輯權限/.test(x)),'別部門的編輯者：不能存，也不會跳 Google 視窗');
