@@ -23,6 +23,7 @@ const ctx = async cfg => { await authReady(cfg); const { db, auth } = fb(cfg); i
 /* 寫入用：裝置沒連網就馬上說。Firestore 的寫入沒連上時會一直等，畫面會停在「儲存中…」 */
 const online = cfg => navigator.onLine ? ctx(cfg) : Promise.reject(fail("unavailable"));
 const rows = async q => { const s = await getDocs(q); stats.docs += Math.max(1, s.docs.length); return s.docs; };
+const gone = e => { if (e && e.code === "permission-denied") return null; throw e; };   /* 名稱讀不到：沒有權限＝當作沒有；沒連上網路就丟出去，不把「沒有」存起來，下次再讀 */
 const one = async r => { const s = await getDoc(r); stats.docs += 1; return s.exists() ? s.data() : null; };
 const chunk = (a, n) => a.length ? [a.slice(0, n), ...chunk(a.slice(n), n)] : [];
 const nextYm = ym => { const [y, m] = ym.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; };
@@ -56,10 +57,10 @@ async function longs(cfg, ym, force) {
     return out.map(evRow).filter(Boolean);
   }, T, force);
 }
-/* 時間所屬卡片的名稱（一張卡 1 次讀取，存 6 小時）；卡片刪掉了、讀不到＝空字串 */
+/* 時間所屬卡片的名稱（一張卡 1 次讀取，存 6 小時）；卡片刪掉了、沒有權限＝空字串 */
 async function card(cfg, id) {
   const { db, me } = await ctx(cfg);
-  return cached(`${me}|calcard|${id}`, 6 * 60 * MIN, async () => { const c = await one(doc(db, "cards", id)).catch(() => null); return c ? String(c.title || "") : ""; }, T);
+  return cached(`${me}|calcard|${id}`, 6 * 60 * MIN, async () => { const c = await one(doc(db, "cards", id)).catch(gone); return c ? String(c.title || "") : ""; }, T);
 }
 /* 一筆時間 → events 的欄位（跟 store-map.js 的 desired 同一種寫法：整天的結束日含當天；沒有結束＝endRaw 空字串、end 等於 start） */
 const evTime = it => {
@@ -128,7 +129,7 @@ async function people(cfg, force) {
 /* 名單上沒有的人（例如已經離開部門的發起人）的名稱 */
 async function nameOf(cfg, uid) {
   const { db, me } = await ctx(cfg);
-  return cached(`${me}|calname|${uid}`, 120 * MIN, async () => { const p = await one(doc(db, "profiles", uid)).catch(() => null); return p ? String(p.displayName || "") : ""; }, T);
+  return cached(`${me}|calname|${uid}`, 120 * MIN, async () => { const p = await one(doc(db, "profiles", uid)).catch(gone); return p ? String(p.displayName || "") : ""; }, T);
 }
 
 /* ---------- 約時間（meetInvites） ---------- */

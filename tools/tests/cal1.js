@@ -9,7 +9,7 @@
       主頁開著（日曆沒打開）有人約，日曆鈕的數字自己出現；進到約時間時，別人有沒有空是最新的
    G. 部門頁與日曆互相改，兩邊都馬上看得到（含返回時瀏覽器直接拿出留著的那一頁）
       同一個人兩台裝置輪流改：手上是舊的那一台加一筆，不會把另一台剛填的課表、沒空蓋掉
-   H. 手機送出後按一次返回就關掉日曆（正在淡出的視窗不算開著）；三個多月前開始、還沒結束的部門時間與個人時間看得到；加在還沒讀過的月份，那個月別的事也在
+   H. 手機送出後按一次返回就關掉日曆（正在淡出的視窗不算開著）；三個多月前開始、還沒結束的部門時間與個人時間看得到；加在還沒讀過的月份，那個月別的事也在；用注音輸入法搜尋名字、行程，組到一半畫面重畫也不會散掉；開著過夜會換到新的今天
    E. 規則還沒發布（拿掉 2026-12-25 新增的規則）：部門時間照常看、照常加；個人時間、邀約不出現，沒有錯誤
    執行（會自己開模擬器與網站）：cd backend && npm run test:web */
 const {chromium}=require('playwright');const fs=require('fs');const path=require('path');const http=require('http');
@@ -68,6 +68,8 @@ const OLD=[['match /personalTimes/','match /x1/'],['match /freeBusy/','match /x2
   const its=(p,d)=>p.evaluate(d=>[...document.querySelectorAll(d?`.cy-d[data-cyday="${d}"] .cy-it`:'.cy-days .cy-it')].map(x=>x.querySelector('b').textContent+'｜'+[...x.querySelectorAll('small')].map(s=>s.textContent).join('｜')),d);
   const has=(p,d,s)=>until(async()=>(await its(p,d)).some(x=>x.includes(s))),dlg=p=>p.waitForSelector('#dlg[open]',{timeout:8000}),okBtn=async p=>{await p.click('#dlg [data-act=ok]')},shut=p=>p.waitForFunction(()=>!document.querySelector('#dlg[open]'),null,{timeout:8000});
   const ready=p=>p.waitForSelector('#hmCal .cy-days',{timeout:12000});
+  /* 像注音輸入法那樣打字：先組字（ㄌ、ㄌㄧ、ㄌㄧˇ），再選字；回傳輸入框最後的內容 */
+  const ime=async(p,sel,steps,word)=>{const c=await p.context().newCDPSession(p);await p.click(sel);for(const t of steps){await c.send('Input.imeSetComposition',{text:t,selectionStart:t.length,selectionEnd:t.length});await sleep(150)}await c.send('Input.insertText',{text:word});await c.detach();return p.inputValue(sel)};
 
   /* A. 沒登入、沒有部門 */
   const A=await open('home.html',true);await A.waitForSelector('#hmCalBtn');await A.click('#hmCalBtn');
@@ -211,7 +213,8 @@ const OLD=[['match /personalTimes/','match /x1/'],['match /freeBusy/','match /x2
   /* H. 林可欣（社務部） */
   const fay=await idp('fay'),far=(d,t)=>TS.fromDate(new Date(`${d}T${t||'00:00'}:00+08:00`)),prE=(l,a,b,all)=>({deptId:'affairs',cardId:null,blockId:null,label:l,place:'',start:far(...a),end:far(...b),startRaw:a.join('T'),endRaw:b.join('T'),allDay:all,toIssue:false,scope:'dept',visibility:'internal',rev:1,updatedAt:TS.now(),updatedBy:fay});
   await admin(async d=>{await d.doc('roles/'+fay).set({super:false,depts:{affairs:'editor'},rev:1,lastVia:'manual',lastRef:'bootstrap',updatedAt:TS.now(),updatedBy:'su'});await d.doc('profiles/'+fay).set({displayName:'林可欣',updatedAt:TS.now()});await d.doc('deptMembers/affairs__'+fay).set({deptId:'affairs',uid:fay,role:'editor',at:TS.now()})});
-  const M=await open('home.html',true,'fay');await M.click('#hmCalBtn');await ready(M);await M.click('.cy-seg [data-k=meet]');await M.click(`[data-cypk="u:${U.eve}"]`);await M.click('.cy-go');await M.click(`[data-cyc="${D3} 18:00"]`);await dlg(M);await okBtn(M);
+  const M=await open('home.html',true,'fay');await M.click('#hmCalBtn');await ready(M);await M.click('.cy-seg [data-k=meet]');await M.waitForSelector(`[data-cypk="u:${U.eve}"]`);
+  const nm=await ime(M,'[data-cywho]',['ㄌ','ㄌㄧ','ㄌㄧˇ'],'李'),ls=await M.evaluate(()=>[...document.querySelectorAll('[data-cypk^="u:"]')].map(x=>x.firstChild.textContent).join());ok(nm==='李'&&ls==='李宜蓁',`用注音搜尋名字：打得出字，清單跟著縮小（${nm}｜${ls}）`);await M.click(`[data-cypk="u:${U.eve}"]`);await M.click('.cy-go');await M.click(`[data-cyc="${D3} 18:00"]`);await dlg(M);await okBtn(M);
   await M.waitForFunction(()=>/送出了/.test(document.querySelector('#dlgForm').textContent),null,{timeout:9000});await M.click('#dlg [data-act=cancel]');await shut(M);await M.goBack();
   ok(await until(()=>M.evaluate(()=>!document.getElementById('hmCal')),3000),'手機送出後按一次返回：關掉日曆');await M.context().close();
   await admin(async d=>{await d.doc('events/affairs__clong').set(prE('長期徵選',[day(-100)],[day(30)],true));await d.doc('events/affairs__cfar').set(prE('下學期的',[day(133),'10:00'],[day(133),'11:00'],false));
@@ -219,9 +222,13 @@ const OLD=[['match /personalTimes/','match /x1/'],['match /freeBusy/','match /x2
   const L=await open('home.html?cal=1',false,'fay');await ready(L);const bars=d=>L.evaluate(d=>document.querySelector(`.cy-d[data-cyday="${d}"]`)?[...document.querySelectorAll('.cy-bar b')].map(x=>x.textContent).join():'',d);   /* 好幾天的事是一條，畫在七天上面 */
   ok(await until(async()=>/長期徵選/.test(await bars(day(0)))&&/實習/.test(await bars(day(0))))&&await until(async()=>((await read('freeBusy/'+fay))||{busy:[]}).busy.some(x=>x.startsWith(day(-95).replace(/-/g,'')))),'三個多月前開始、還沒結束：部門時間、個人時間都看得到，別人看得到我沒空');
   await L.click('.cy-bar:has-text("長期徵選")');await dlg(L);await L.fill('#dlgForm [name=title]','長期徵選延長');await okBtn(L);await shut(L);ok(await until(async()=>/長期徵選延長/.test(await bars(day(0)))),'改它的名稱：畫面留在今天，不跳到開始那天');
-  await L.fill('[data-cyq]','長期徵選');await L.click('.cy-res .cy-it');await until(()=>bars(day(-100)));await sleep(900);ok((await bars(day(-100))).split(',').filter(x=>x==='長期徵選延長').length===1,'搜尋它、回到開始那天：只有一張');
+  const sq=await ime(L,'[data-cyq]',['ㄔ','ㄔㄤ','ㄔㄤˊ'],'長期徵選');ok(sq==='長期徵選'&&await until(()=>L.evaluate(()=>document.querySelectorAll('.cy-res .cy-it').length===1)),`用注音搜尋行程（${sq}）`);await L.click('.cy-res .cy-it');await until(()=>bars(day(-100)));await sleep(900);ok((await bars(day(-100))).split(',').filter(x=>x==='長期徵選延長').length===1,'搜尋它、回到開始那天：只有一張');
   await L.click('.cy-add');await dlg(L);await L.click('#dlgForm .chip:has([name=who][value=affairs])');await L.fill('#dlgForm [name=title]','很遠的新的');await L.evaluate(d=>tsSet(document.querySelector('#dlgForm [name=sd]').closest('.ts-f'),d),day(132));await okBtn(L);await shut(L);
-  ok(await has(L,day(132),'很遠的新的')&&await has(L,day(133),'下學期的'),'加在四個月後（還沒讀過的月份）：那個月原本的事也在');await L.context().close();
+  ok(await has(L,day(132),'很遠的新的')&&await has(L,day(133),'下學期的'),'加在四個月後（還沒讀過的月份）：那個月原本的事也在');
+  /* 開著過夜：瀏覽器的日期往後撥一天（計時器照跑），再像切回這個分頁那樣通知它 */
+  const first=()=>L.evaluate(()=>(document.querySelector('.cy-d')||{dataset:{}}).dataset.cyday),wake=async n=>{await L.clock.setFixedTime(new Date(Date.now()+n*864e5));await L.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));await sleep(600)};
+  await L.click('[data-cy=today]');await until(async()=>await first()===day(0));await wake(1);const d1=await first();await L.click('[data-cy=next]');await until(async()=>await first()===day(8));await wake(2);
+  ok(d1===day(1)&&await first()===day(8),`開著過夜：停在今天的換成新的今天，在看別週的不動（${d1}｜${await first()}）`);await L.context().close();
 
   /* E. 規則還沒發布 */
   const t2=await env(OLD);

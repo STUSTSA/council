@@ -173,8 +173,9 @@ const Cal=(()=>{
       <div class="pc-wk" aria-hidden="true">${["MON","TUE","WED","THU","FRI","SAT","SUN"].map(x=>`<span>${x}</span>`).join("")}</div><div class="cy-mg" role="group" aria-label="${y} 年 ${mi+1} 月">${days}</div></div>`;
   }
   const searchHTML=()=>`<label class="dsearch cy-q"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="搜尋行程或部門" aria-label="搜尋行程或部門" data-cyq value="${esc(C.q)}"></label><div class="cy-res" data-cyres aria-live="polite">${resHTML()}</div>`;
+  const kw=s=>s.replace(/[ㄅ-ㄩˊˇˋ˙]/g,"").trim().toLowerCase();   /* 搜尋用的字：注音還沒選字的部分不算，打到一半時清單不會先變成「找不到」 */
   function resHTML(){
-    const q=C.q.trim().toLowerCase();if(!q)return "";const t=today();
+    const q=kw(C.q);if(!q)return "";const t=today();
     const xs=[...new Map([...items(true),...items(false)].map(i=>[i.key,i])).values()].filter(i=>[i.title,i.place,i.dept?dn(i.dept):"",i.r&&i.r.cardId?DB.cards.get(i.r.cardId):""].some(x=>String(x||"").toLowerCase().includes(q)))
       .sort((a,b)=>(a.e<t)-(b.e<t)||(a.e<t?b.s.localeCompare(a.s):a.s.localeCompare(b.s))).slice(0,12);
     return xs.length?xs.map(i=>`<button type="button" class="cy-it k-${i.k}" data-cyto="${esc(i.key)}" data-d="${i.s}"><span class="cy-t num">${esc(whenT(i))}</span><b>${esc(i.title)}</b>${i.dept?`<small>${esc(dn(i.dept))}</small>`:""}</button>`).join(""):`<p class="cy-none">${loading?"讀取中…":"找不到"}</p>`;
@@ -187,7 +188,7 @@ const Cal=(()=>{
       /* 回覆過的：選的那一格變成「已回覆」，另一格是「改成…」（兩格位置不變） */
       const done=x.ans!==undefined,yn=(k,t)=>!done?`<button type="button"${k?` class="primary"`:""} data-cyans="${k}">${t}</button>`:x.ans===!!k?`<span class="cy-did">${ico("check","solo")}已回覆${t}</span>`:`<button type="button" data-cyans="${k}">改成${t}</button>`;
       const mineC=[[x.toDept?"d:"+x.toDept:"u:"+me(),calOf(x.toDept?"d:"+x.toDept:"u:"+me())]],bz=!done&&busyNames(mineC,x.start,x.end).length;
-      return `<article class="cy-iv${done?" done":""}" data-iv="${esc(x.id)}"><span class="cy-t num">${esc(whenT(i))}</span><b>${esc(x.title)}</b><small>${esc(`${nameOf(x.from)}${x.fromDept?`（${dn(x.fromDept)}）`:""} 約${x.toDept?dn(x.toDept):"你"}`)}${x.place?`・${esc(x.place)}`:""}</small>${bz?`<small class="cy-bz">這時候${x.toDept?dn(x.toDept):"你"}有別的事</small>`:""}
+      return `<article class="cy-iv${done?" done":""}" data-iv="${esc(x.id)}"><span class="cy-t num">${esc(whenT(i))}</span><b>${esc(x.title)}</b><small>${esc(`${nameOf(x.from)}${x.fromDept?`（${dn(x.fromDept)}）`:""} 約${x.toDept?dn(x.toDept):"你"}`)}${x.place?`・${esc(x.place)}`:""}</small>${bz?`<small class="cy-bz">這時候${esc(x.toDept?dn(x.toDept):"你")}有別的事</small>`:""}
         <span class="cy-ans">${yn(1,"可以")}${yn(0,"沒空")}</span></article>`}).join("")}</div>`;
   }
   const weekHTML=()=>{if(!DB.on)return "";const f=DB.free.get(me()),n=f&&f.week.length;
@@ -196,7 +197,7 @@ const Cal=(()=>{
   /* 約時間：選人（部門＋每個部門的成員） */
   const chip=(p,t,s="")=>`<button type="button" class="cy-chip" data-cypk="${esc(p)}" aria-pressed="${C.pk.includes(p)}">${esc(t)}${s?`<small>${esc(s)}</small>`:""}</button>`;
   function pickHTML(){
-    const q=C.who.trim().toLowerCase(),own=mine(),ds=[...window.BOARD_DEPTS].sort((a,b)=>own.includes(b.id)-own.includes(a.id)),hit=t=>!q||t.toLowerCase().includes(q);
+    const q=kw(C.who),own=mine(),ds=[...window.BOARD_DEPTS].sort((a,b)=>own.includes(b.id)-own.includes(a.id)),hit=t=>!q||t.toLowerCase().includes(q);
     const dps=ds.filter(d=>hit(d.name)),lead=(p,d)=>p.lead.includes(d.id)?(d.adminTitle||"部長").split("／")[0]:"";
     const grp=(DB.ppl||[]).length?ds.map(d=>[d,DB.ppl.filter(p=>p.uid!==me()&&p.depts.includes(d.id)&&(hit(p.name)||hit(d.name))).sort((a,b)=>b.lead.includes(d.id)-a.lead.includes(d.id)||a.name.localeCompare(b.name,"zh-Hant"))]).filter(([,x])=>x.length):[];
     return `<label class="dsearch cy-q"><svg class="ds-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="搜尋名字或部門" aria-label="搜尋名字或部門" data-cywho value="${esc(C.who)}"></label>
@@ -240,10 +241,14 @@ const Cal=(()=>{
     if(n)return {main:wk+dep+drop+`<div class="cy-sc">${err}${inb}${todo?week:""}${daysHTML()}${todo?"":week}</div>`};
     return {side:monthHTML()+searchHTML()+dep+(todo?week:"")+inb+(todo?"":week),main:wk+`<div class="cy-sc">${err}${daysHTML()}</div>`};
   }
+  /* 正在打字的輸入框（k）留在原地，只換它前後的東西：整個換掉的話，注音組到一半的字會散掉、手機鍵盤會閃。o＝現在的、n＝新畫的，nk＝新的那一個輸入框 */
+  const around=(o,n,k,nk)=>{const a=[...o.childNodes].find(x=>x.contains(k)),xs=[...n.childNodes],i=xs.findIndex(x=>x.contains(nk));
+    [...o.childNodes].forEach(x=>{if(x!==a)x.remove()});xs.forEach((x,j)=>{if(j<i)a.before(x);else if(j>i)o.append(x)});
+    if(a!==k){a.className=xs[i].className;around(a,xs[i],k,nk)}};
   /* 重畫：內容一樣就不動；同一區捲到哪裡、輸入到哪裡都留著（換分段、換一週＝從頭看起；橫排的部門、對象一律留著） */
-  const put=(el,h)=>{if(!el||el._h===h)return false;const k=C.seg+C.step+(C.seg==="meet"?"":C.d0),keep=el._k===k,at=new Map([...el.querySelectorAll(".cy-sc,.cy-pks,.cy-ds,.cy-sel")].map(x=>[x.className,[x.scrollLeft,x.scrollTop]])),f=document.activeElement,fi=f&&el.contains(f)&&f.matches("input")?[f.dataset.cyq!==undefined?"[data-cyq]":"[data-cywho]",f.selectionStart]:null,fk=!fi&&f&&el.contains(f)?["data-cy","data-cypk","data-cydep","data-cyit","data-cynew","data-cygo","data-cyc"].map(a=>f.getAttribute(a)&&`[${a}="${CSS.escape(f.getAttribute(a))}"]`).find(Boolean):"";
-    el._h=h;el._k=k;el.innerHTML=h;at.forEach(([l,t],c)=>{const x=el.getElementsByClassName(c)[0];if(x){x.scrollLeft=l;if(keep)x.scrollTop=t}});
-    if(fi){const i=el.querySelector(fi[0]);if(i){i.focus({preventScroll:true});try{i.setSelectionRange(fi[1],fi[1])}catch(_){}}}else if(fk){const b=el.querySelector(fk);if(b)b.focus({preventScroll:true})}
+  const put=(el,h)=>{if(!el||el._h===h)return false;const k=C.seg+C.step+(C.seg==="meet"?"":C.d0),keep=el._k===k,at=new Map([...el.querySelectorAll(".cy-sc,.cy-pks,.cy-ds,.cy-sel")].map(x=>[x.className,[x.scrollLeft,x.scrollTop]])),f=document.activeElement,t=document.createElement("template"),inp=f&&el.contains(f)&&[["[data-cyq]",C.q],["[data-cywho]",C.who]].filter(([x,v])=>f.matches(x)&&f.value===v).map(x=>x[0])[0],fk=!inp&&f&&el.contains(f)?["data-cy","data-cypk","data-cydep","data-cyit","data-cynew","data-cygo","data-cyc"].map(a=>f.getAttribute(a)&&`[${a}="${CSS.escape(f.getAttribute(a))}"]`).find(Boolean):"";
+    el._h=h;el._k=k;t.innerHTML=h;const ni=inp&&t.content.querySelector(inp);if(ni)around(el,t.content,f,ni);else el.replaceChildren(t.content);at.forEach(([l,t],c)=>{const x=el.getElementsByClassName(c)[0];if(x){x.scrollLeft=l;if(keep)x.scrollTop=t}});
+    if(fk){const b=el.querySelector(fk);if(b)b.focus({preventScroll:true})}
     return true};
   function paint(how){
     const h=C.host;if(!h)return;const b=bodyHTML(),x=h.querySelector(".cy");
@@ -450,11 +455,13 @@ const Cal=(()=>{
     const t=e.target;if(t.matches("[data-cyq]")){const was=C.q;C.q=t.value;const r=C.host.querySelector("[data-cyres]");if(r)r.innerHTML=resHTML();if(!was&&C.q)load().then(()=>{const x=C.host&&C.host.querySelector("[data-cyres]");if(x)x.innerHTML=resHTML()});return}
     if(t.matches("[data-cywho]")){C.who=t.value;paint()}
   }
+  /* 開著過夜：昨天停在「今天」的，回到畫面時換成新的今天；正在看別的日子就不動 */
+  const newDay=()=>{const t=today();if(C.day!==t&&C.d0===C.day){C.d0=t;C.mon=ymOf(t)}C.day=t};
   /* 切回這個分頁：另一個分頁剛改的馬上跟上（那邊存檔時，這台裝置存的已經作廢）；離開超過兩分鐘才全部連線重讀 */
-  const onSize=()=>paint(),onSee=()=>{if(document.hidden)return;const old=Date.now()-C.at>12e4;if(old)C.at=Date.now();refresh(old)};
-  addEventListener("pageshow",e=>{if(e.persisted)refresh()});   /* 從部門頁退回來、瀏覽器直接拿出留著的主頁（bfcache）：也跟上 */
+  const onSize=()=>paint(),onSee=()=>{if(document.hidden)return;newDay();const old=Date.now()-C.at>12e4;if(old)C.at=Date.now();refresh(old)};
+  addEventListener("pageshow",e=>{if(e.persisted){newDay();refresh()}});   /* 從部門頁退回來、瀏覽器直接拿出留著的主頁（bfcache）：也跟上 */
   function mount(host){
-    Object.assign(C,{host,seg:"my",d0:today(),mon:ymOf(today()),q:"",drop:false,step:"who",who:"",dep:"",hot:"",at:Date.now()});C.ans.clear();
+    Object.assign(C,{host,seg:"my",d0:today(),day:today(),mon:ymOf(today()),q:"",drop:false,step:"who",who:"",dep:"",hot:"",at:Date.now()});C.ans.clear();
     host.innerHTML=`<div class="cy"><header class="cy-h"><h2 class="sec-h cy-ti" data-en="CALENDAR">日曆</h2><div class="lseg glass cy-seg" role="tablist" aria-label="日曆顯示" hidden><span class="lseg-lens" aria-hidden="true"></span>${SEGS.map(([k,t])=>`<button type="button" role="tab" data-k="${k}" aria-selected="${k==="my"}">${t}</button>`).join("")}</div>
       <span class="cy-ac"><button type="button" class="cy-add" data-cy="add" aria-label="新增行程" hidden>${ico("plus","solo")}<span>新增</span></button><button type="button" class="hm-round hm-ly-x" aria-label="關閉">${ico("close","solo")}</button></span></header>
       <aside class="cy-l"></aside><div class="cy-r"></div><button type="button" class="cy-go" data-cy="when" inert><span></span>${ico("next","solo")}</button></div>`;
