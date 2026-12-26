@@ -1,5 +1,5 @@
 /* 核心｜Firestore 寫入（02D，docs/architecture/permissions.md 第 5.1 節、5.1d 節）。ES module：
-   只有 source:"firestore" 的部門、有編輯權限的人按「儲存」時才由 store.js 載入。授權一律由 Security Rules 判斷，這裡只照規則要求的形狀寫：
+   只有 source:"firestore" 的部門才由 store.js 載入（登入的人打開部門後先載好，沒登入的不載）。授權一律由 Security Rules 判斷，這裡只照規則要求的形狀寫：
    - 比對「上次讀回來時的畫面資料」與「現在的畫面資料」（store-map.js 的 desired），只寫改過的文件。
    - 卡片：新增＝卡片＋第 1 版同一批；修改內容＝version +1＋同一批新建那一版；從卡片拿掉的時間標記同一批刪掉（一批最多 3 個）；
      只換順序＝只改 order；結案時間＝伺服器時間。新建就是完成的卡片（完成這一段）先建成進行中，下一批再結案。
@@ -12,6 +12,7 @@
      用 opt.only＝e.intended、opt.prev＝上次讀到的原始文件再呼叫一次，只補寫還沒寫進去的；期間被別人改過的文件不寫（e.blocked）。
    - 每一批規則讀取不超過 20 次（照 permissions.md 的算法、不依賴快取），用交易：先讀要改的文件，版本號（version、rev、updatedAt）
      跟上次讀到的不同就整批不寫（conflict），不會蓋掉別人剛存的內容。
+   - 送出後斷線、收不到回覆的那一批：先讀伺服器上現在的內容，認出是自己剛寫的就算寫好（run 的重送、settle），不會被當成別人改的。
    錯誤一律丟出帶 code 的 Error（conflict、permission-denied、unavailable、badtime…）；e.committed＝失敗前已經寫入的批數。 */
 import { fb, authReady } from "./fb-app.js";
 import { doc, collection, query, where, getDoc, getDocs, runTransaction, serverTimestamp, Timestamp, onSnapshot, setDoc, deleteField }
@@ -61,6 +62,42 @@ const stamp = () => ({ updatedAt: serverTimestamp(), updatedBy: me });
 const sameTs = (a, b) => !!a && !!b && typeof a.isEqual === "function" && a.isEqual(b);
 /* 一個不可分割的寫入單位：cost＝規則讀取次數、checks＝交易裡先讀的文件與條件、writes＝寫入 */
 const unit = (cost, writes, checks = []) => ({ cost, writes, checks, paths: writes.map(w => w.path) });
+
+/* ---------- 斷線：認得自己剛寫的（2026-12-26） ----------
+   送出一批之後斷線，收不到回覆就不知道寫進去了沒有；照原樣重送，版本檢查會當成「別人改過」、新建的會被規則當成「沒有權限」，其實是自己剛寫的。
+   所以每一批送出時記下寫完後每一份文件該是什麼內容（sentOf：跟著那一份比對基準的 src，重新讀過部門就是新的一份，舊紀錄跟著丟掉），
+   重送之前（run）與下一次存檔一開始（settle）先讀伺服器上現在的內容來認：版本號、updatedBy、每一個欄位都跟送出的一模一樣才算自己寫的；
+   只要有一點不同（別人改過、別人剛好也寫到同一個版本號、同一個帳號在另一台裝置改的）就不算，照舊由版本檢查擋下。 */
+const SENT = new WeakMap(), NOW = serverTimestamp();
+/* 路徑 → 伺服器上可能的樣子（最後一次確定寫進去的，加上之後沒收到回覆的；null＝刪掉） */
+const sentOf = src => SENT.get(src) || SENT.set(src, new Map()).get(src);
+/* 一批寫完後每一份文件的內容 [[路徑, 內容]…]。was＝寫入前的內容（update 只寫一部分欄位）。稽核紀錄與新建的那一版不列：跟主文件同一批，認主文件就夠 */
+const outcome = (writes, was) => writes.filter(w => !w.path.startsWith("auditLogs/") && (w.op === "delete" || !w.path.includes("/versions/")))
+  .map(w => [w.path, w.op === "delete" ? null : w.op === "update" ? { ...was.get(w.path), ...w.data } : w.data]);
+function isMine(want, got) {
+  if (!want || !got) return want === got;
+  const w = { ...want };
+  for (const k in w) if (NOW.isEqual(w[k]) && got[k] instanceof Timestamp) w[k] = got[k];   /* 伺服器時間：送出時還不知道是幾點 */
+  return stable(M().plain(w)) === stable(M().plain(got));
+}
+/* 在交易裡讀伺服器上現在的內容（照 paths 的順序）。沒有這份＝null：不存在的卡片與版本，規則回的是沒有權限 */
+const readIn = (tx, paths) => Promise.all(paths.map(p => tx.get(doc(db, p)).then(s => s.exists() ? s.data() : null, e => { if (e.code === "permission-denied") return null; throw e; })));
+const docAt = (src, path) => { const [col, id] = path.split("/"); return col === "deptSettings" ? src.settings : (src[col] || []).find(d => d.id === id); };
+/* 存檔一開始：這份比對基準之後送出過的文件，是自己寫的就換進 base（就地換，store.js 手上的是同一份），之後的修改才接得上。
+   新建的那一份已經在、但不是自己寫的樣子（別人接著改過）：擋下（conflict），不能再當成新的寫一次。讀不到（還在斷線）就丟 unavailable，紀錄留著下次再認 */
+async function settle(dept, base) {
+  const sent = sentOf(base.src), paths = [...sent.keys()], mine = [];
+  if (!paths.length) return;
+  let got = null, taken = false;
+  /* 用交易讀：一定連到伺服器（一般的讀取在斷線、剛連回來時會拿這台裝置存著的）。只讀不寫，讀完就丟出來結束 */
+  await runTransaction(db, async tx => { got = await readIn(tx, paths); throw fail("read"); }, { maxAttempts: 3 }).catch(e => { if (e.code !== "read") throw e; });
+  paths.forEach((p, i) => {
+    if (sent.get(p).some(x => isMine(x, got[i]))) mine.push([p, got[i]]);
+    else if (got[i] && !docAt(base.src, p)) taken = true;
+  });
+  if (mine.length) window.fsBaseSet(dept, base, mine);
+  if (taken) throw fail("conflict");
+}
 
 /* 永久刪除（permissions.md 第 5.1 節，順序同 backend/tests/helpers.js 的 purgeCard）。versions＝現存的版本號（由新往舊刪） */
 function purgeUnits(dept, id, card, versions, { start, srcEvents }) {
@@ -119,7 +156,8 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
   const f = fb(cfg);
   db = f.db; me = f.auth.currentUser && f.auth.currentUser.uid;
   if (!me) throw fail("permission-denied");
-  const src = base.src, orig = base.orig;
+  const src = base.src, orig = base.orig, P = opt.prev || null;
+  if (P) SENT.set(src, sentOf(P)); else await settle(dept, base);   /* 補寫（opt.prev）：剛重新讀過，不用再認；送出紀錄接著用前面那幾批的同一份 */
   const draft = JSON.parse(JSON.stringify(next));
   movedTimes(dept, draft, src);
   const B = M().desired(dept, base.state, src, me), N = M().desired(dept, draft, src, me);
@@ -127,17 +165,17 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
   const R = { cards: rawOf("cards"), issues: rawOf("issues"), weeks: rawOf("weeks"), labels: rawOf("labels"), events: rawOf("events") };
   const units = [];
   const ts = t => { if (!t.start || !t.end) throw fail("badtime"); return t; };
-  /* 這次要寫哪些文件（失敗時給 store.js 補寫用）。補寫（opt.only）時只寫清單上的；上次讀到之後被別人改過或刪掉的不寫，記進 blocked */
-  const want = new Set(), blocked = [], P = opt.prev || null;
+  /* 這次要寫哪些文件（失敗時給 store.js 補寫用）。補寫（opt.only）時只寫清單上的；上次讀到之後變了、而且不是前面幾批自己寫的（別人改過或刪掉）不寫，記進 blocked */
+  const want = new Set(), blocked = [];
   const stampOf = d => stable([d.version, d.rev, d.updatedAt, d.state]);
   const pick = (kind, id, inN = true) => {
     const key = kind === "deptSettings" ? `deptSettings/${dept}` : `${kind}/${id}`;
     if (opt.only) {
       if (!opt.only.has(key)) return false;
-      const was = kind === "deptSettings" ? P.settings : (P[kind] || []).find(d => d.id === id);
-      const now = kind === "deptSettings" ? src.settings : R[kind].get(id);
+      const was = docAt(P, key), now = docAt(src, key);
       if (was && !now) { if (inN) blocked.push(key); return false; }
-      if (was && now && stampOf(was) !== stampOf(now) && now.updatedBy !== me) { blocked.push(key); return false; }
+      const raw = kind === "deptSettings" ? orig.settings[dept] : orig[kind][id];
+      if (now && !(was && stampOf(was) === stampOf(now)) && !(sentOf(src).get(key) || []).some(x => isMine(x, raw))) { blocked.push(key); return false; }
     }
     want.add(key); return true;
   };
@@ -248,7 +286,7 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
   try { await resume(dept); } catch (_) { /* 下次儲存再試 */ }
   let done;
   try {
-    done = await run(units);
+    done = await run(units, sentOf(src));
   } catch (e) {
     throw Object.assign(e, { draft, intended: opt.only || want, blocked });
   }
@@ -271,6 +309,7 @@ async function saveMeeting(cfg, dept, base, next) {
   const f = fb(cfg);
   db = f.db; me = f.auth.currentUser && f.auth.currentUser.uid;
   if (!me) throw fail("permission-denied");
+  await settle(dept, base);
   const src = base.src, orig = base.orig;
   const B = M().desired(dept, base.state, src, me), N = M().desired(dept, JSON.parse(JSON.stringify(next)), src, me);
   const diff = (a, b) => [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].filter(k => stable(a && a[k]) !== stable(b && b[k]));
@@ -301,7 +340,7 @@ async function saveMeeting(cfg, dept, base, next) {
     units.push(unit(6, [{ path: `events/${eid}`, op: "update", data: { ...finalize(Object.fromEntries(ks.map(k => [k, e[k]])), orig.events[eid]), rev: r.rev + 1, ...stamp() } }],
       [{ path: `events/${eid}`, ok: s => s && s.rev === r.rev }]));
   }
-  return run(units);
+  return run(units, sentOf(src));
 }
 /* 會長室開放秘書處今天的會議編輯（只有總管理員，規則 grants）：until＝到期的毫秒（今天結束）；null＝關閉（到期＝寫入的那一刻）。rev +1＋同一批稽核紀錄 */
 async function setMeetGrant(cfg, until, by) {
@@ -420,8 +459,8 @@ async function setAgendaLive(cfg, date, info) {
   } catch (e) { throw e && e.code ? e : fail("error"); }
 }
 
-/* 依序裝進每一批（規則讀取 ≤ 20、同一份文件一批只寫一次），每一批一個交易 */
-async function run(units) {
+/* 依序裝進每一批（規則讀取 ≤ 20、同一份文件一批只寫一次），每一批一個交易。sent＝送出紀錄（sentOf），沒給的不留到下一次存檔 */
+async function run(units, sent = new Map()) {
   const batches = [];
   let cur = null;
   for (const u of units) {
@@ -431,21 +470,33 @@ async function run(units) {
   }
   let committed = 0;
   for (const b of batches) {
+    const checks = b.units.flatMap(u => u.checks), writes = b.units.flatMap(u => u.writes);
+    let last = null;   /* 這一批上一次送出的內容 */
+    const note = keep => last.forEach(([p, x]) => { if (p.split("/").length === 2) sent.set(p, (keep && sent.get(p) || []).concat([x])); });
     try {
       await runTransaction(db, async tx => {
-        const checks = b.units.flatMap(u => u.checks);
+        if (last) {   /* 重送：上一次可能已經寫進去了，只是沒收到回覆 */
+          const got = await readIn(tx, last.map(([p]) => p));
+          if (last.length && last.every(([, x], i) => isMine(x, got[i]))) throw fail("landed");
+          if (last.some(([p, x], i) => x && got[i] && !checks.some(c => c.path === p))) throw fail("conflict");   /* 新建的那一份已經在、但不是剛送出的樣子：別人接著改過 */
+        }
         const snaps = await Promise.all(checks.map(c => tx.get(doc(db, c.path))));
         snaps.forEach((s, i) => { if (!checks[i].ok(s.exists() ? s.data() : null)) throw fail("conflict"); });
-        for (const u of b.units) for (const w of u.writes) {
+        for (const w of writes) {
           const ref = doc(db, w.path);
           if (w.op === "delete") tx.delete(ref); else if (w.op === "update") tx.update(ref, w.data); else tx.set(ref, w.data);
         }
+        last = outcome(writes, new Map(checks.map((c, i) => [c.path, snaps[i].data()])));
+        note(true);
       }, { maxAttempts: 3 });
     } catch (e) {
-      const err = e && e.code ? e : fail("error");
-      err.committed = committed;
-      throw err;
+      if (!e || e.code !== "landed") {
+        const err = e && e.code ? e : fail("error");
+        err.committed = committed;
+        throw err;
+      }
     }
+    note(false);   /* 確定寫進去了：之前的樣子不用再認 */
     committed++;
   }
   return { batches: committed };
