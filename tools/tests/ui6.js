@@ -190,6 +190,15 @@ const noAnims=p=>p.evaluate(()=>document.getAnimations().filter(a=>a.playState==
     const b2=await q.evaluate(()=>({set:setOpen,path:location.pathname,st:history.state}));
     ok(!b2.set&&b2.path.endsWith('index.html'),`系統返回：關掉設定、還在看板（${JSON.stringify(b2)}）`);
     await S3.b.close();}
+  /* 9f. 手機：通知頁按改期 → 全螢幕卡片 → 系統返回只關卡片，不離開部門頁 */
+  {const S4=await c.setup(),q=await S4.mk(412,860,'light',true);await S4.login(q);await seed(q);await q.click('#notiBtn');await q.waitForTimeout(900);
+    await q.click('[data-tlgo="l"]');await q.waitForTimeout(1600);
+    const a=await q.evaluate(()=>({st:history.state&&history.state.bl,card:!!lcCur(),noti:notiOpen,ed:!!editing}));
+    ok(a.st==='card'&&a.card&&a.ed&&!a.noti,`412 通知頁按改期：打開卡片、瀏覽紀錄是卡片那一筆（${JSON.stringify(a)}）`);
+    await q.goBack();await q.waitForTimeout(1200);
+    const b3=await q.evaluate(()=>({path:location.pathname,card:typeof lcCur!=='undefined'&&!!lcCur(),st:history.state}));
+    ok(!b3.card&&b3.path.endsWith('index.html'),`412 系統返回：關掉卡片、還在部門頁（${JSON.stringify(b3)}）`);
+    ok(q.errs.length===0,`9f 沒有頁面錯誤${q.errs.length?'：'+q.errs.join(' | '):''}`);await S4.b.close();}
 
   console.log(`\n${passes} 通過、${fails} 失敗`);await b.close();process.exit(fails?1:0);
 })().catch(e=>{console.log('FAIL 例外：'+e.message);process.exit(1)});

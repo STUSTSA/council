@@ -201,8 +201,10 @@ async function notiUndo(){
 /* 改期：回到即時回報、打開那張卡片、進入編輯並換到時間頁，選到那一個時間的日期（live.js） */
 async function notiRetime(evId,tid){
   if(!canEdit())return false;
+  const on=state.events.some(e=>e.id===evId&&!e.doneAt);
+  if(on&&!lvWide())Back.replace("noti","card",lcBack);   /* 全螢幕卡片：通知那一筆瀏覽紀錄直接換成卡片的（back.js 的 replace）；先退一筆再推一筆，按返回會直接離開部門頁 */
   closeNoti(true,"live");
-  if(!state.events.some(e=>e.id===evId&&!e.doneAt))return;
+  if(!on)return;
   lcShow("live",evId);
   if(!canEdit()||!(await kpStart(evId,{focus:null})))return;
   lvPane="time";lvSeg={tid,k:"d",buf:""};render();
