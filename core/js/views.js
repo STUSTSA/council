@@ -124,7 +124,7 @@ function renderGantt(){
   h=h.replace(/<\/div>$/,favU.map(x=>`<div class="g-row g-issue g-fav g-undated" data-fk="gf${esc(x.dept)}${esc(x.i.id)}"><div class="g-name">${favLink(x.i,x.dept)}<span class="sub" style="font-size:11.5px">${esc(deptName(x.dept))} · 未排程</span></div><div class="g-track">${grid}</div></div>`).join("")+"</div>");
   const none=t=>{h=h.replace(/<\/div>$/,`<p class="empty">${t}</p></div>`)};
   if(fvw){if(!favA.length)none(`目前沒有收藏的${ISS}。`);else if(!favI.length&&!favU.length)none(`這段期間沒有收藏的${ISS}。`)}
-  else if(!act.length)none(boardLocked()?`目前沒有進行中的${ISS}。`:loggedIn()?`還沒有${ISS}。`:`還沒有${ISS}，登入後按「+ ${ISS}」開始。`);
+  else if(!act.length)none(storeLag==="none"?STORE_NONE:boardLocked()?`目前沒有進行中的${ISS}。`:loggedIn()?`還沒有${ISS}。`:`還沒有${ISS}，登入後按「+ ${ISS}」開始。`);
   else if(!all.length)none(`這段期間沒有${ISS}。`);
   morphTo($("#gantt"),h);   /* 原位更新（morph.js）：沒變的列、時程條、註記都是同一個節點 */
 }

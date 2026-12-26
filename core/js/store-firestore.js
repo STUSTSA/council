@@ -21,9 +21,24 @@ const T = Timestamp;
 const seen = (s, c) => { if (c && s.metadata.fromCache) c.old = true; return s; };
 const one = async (ref, o, c) => { const s = seen(await (c && c.srv ? getDocFromServer : getDoc)(ref), c); stats.docs += 1; if (!s.exists()) return null; if (o) o[s.id] = s.data(); return { id: s.id, ...plain(s.data()) }; };
 const many = async (q, o, c) => { const r = seen(await (c && c.srv ? getDocsFromServer : getDocs)(q), c); stats.docs += Math.max(1, r.docs.length); return r.docs.map(s => { if (o) o[s.id] = s.data(); return { id: s.id, ...plain(s.data()) }; }); };
-/* 沒連上之後要接回來。wake＝馬上重連（SDK 自己隔 1～60 秒才再試一次，這之前同一頁再讀還是拿到舊的）；back＝連上了叫 cb 一次（讀一份），回傳取消用的函式 */
+/* 沒連上之後要接回來。wake＝馬上重連（SDK 斷得越久、隔越久才再試，最多一分鐘；這之前同一頁再讀還是拿到舊的） */
 const wake = async cfg => { await authReady(cfg); const { db } = fb(cfg); await disableNetwork(db); await enableNetwork(db); };
-const back = (cfg, cb) => { const off = onSnapshot(doc(fb(cfg).db, "org", "config"), { includeMetadataChanges: true }, s => { if (!s.metadata.fromCache) { off(); cb(); } }, () => {}); return off; };
+/* back＝連上了叫 cb 一次（監聽 org/config，讀一份；好幾個地方一起等也只有一個監聽）。看得到這一頁時每 6 秒自己推一次，不等 SDK；
+   推了 4 秒還沒有結果＝連線慢、不是不通，改成隔 30 秒，不打斷正在接的 */
+let waits = null;
+function back(cfg, cb) {
+  if (waits) { waits.push(cb); return; }
+  const mine = waits = [cb], ref = doc(fb(cfg).db, "org", "config"), end = () => { if (waits === mine) waits = null; };
+  const off = onSnapshot(ref, { includeMetadataChanges: true }, s => { if (s.metadata.fromCache || waits !== mine) return; end(); off(); mine.forEach(f => f()); }, end);
+  (async () => {
+    for (let gap = 6e3; ;) {
+      await new Promise(r => setTimeout(r, gap));
+      if (waits !== mine) return;
+      if (document.hidden || navigator.onLine === false) continue;
+      const t = Date.now(); await wake(cfg); await getDoc(ref).catch(() => null); gap = Date.now() - t < 4e3 ? 6e3 : 3e4;
+    }
+  })().catch(end);
+}
 
 /* 一個部門的資料。過了下一個開學日（term.js 的 cut）就只讀這學期的：還沒完成的全部、這學期完成的、部門勾了留下的；之前的在「設定 → 學期資料」（loadTerm）。
    all＝不管學期，全部讀（活動專案頁、匯出備份、期間比這學期早的工作報告）。

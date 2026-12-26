@@ -1,5 +1,5 @@
 /* 核心｜可安裝（PWA）、離線唯讀 */
-let netFail=false;   /* 讀 data.json 或 GitHub 時連不上 */
+let netFail=false;   /* 讀 data.json、GitHub 或新資料庫時連不上（store.js 的 storeLagSet） */
 const isOffline=()=>!navigator.onLine||netFail;
 function offlinePill(){
   let op=document.getElementById("offlinePill");
@@ -7,7 +7,7 @@ function offlinePill(){
   op.hidden=!isOffline();
 }
 window.addEventListener("offline",()=>{if(!editing)render();else offlinePill()});
-window.addEventListener("online",async()=>{netFail=false;if(cloudOn()){const r=await cloudPull({force:true});if(r==="updated")toast("已重新連線，內容已更新")}if(!editing)render();else offlinePill()});
+window.addEventListener("online",async()=>{netFail=!!storeLag;if(storeLag)storeAgain();if(cloudOn()){const r=await cloudPull({force:true});if(r==="updated")toast("已重新連線，內容已更新")}if(!editing)render();else offlinePill()});
 
 /* ---------- 安裝成 App（03 F4；2026-12-13 起入口在主頁設定層的「安裝成 App」，打開的是看板設定的「安裝」頁，nav.js 的 setShared）----------
    瀏覽器支援安裝（Android Chrome、電腦的 Chrome／Edge：beforeinstallprompt）時記下事件，「這台裝置」頁顯示一顆「安裝」；

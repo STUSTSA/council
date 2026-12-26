@@ -9,7 +9,7 @@
      只能改報告卡片的名稱、說明（逐行內容）、已有時間標記的內容（規則 cards 的 meetingEdit、events 的 meetingEditOfReportedCard）；
      會議紀錄寫進 meetingMinutes/{日期}（秘書處與總管理員讀得到）。
    - 「會議要報告」標記由各部門手動取消（生成週報不會清；週三自動清待規則更新）；這裡不改標記本身。 */
-const MT={depts:new Map(),loading:false,at:0,own:null,lag:false,off:null,tries:0};   /* dept id → {data,base,sha,err,dirty,fs,lag}；fs＝{src,orig}（firestore 的部門，寫回用）；lag＝沒有連上：data 是這台裝置上剩的，或還沒讀到（整批只要有一個就 MT.lag，見 mtBack）；own＝秘書處自己不管學期的全部資料（只有看上學期的會議資料時才讀，見 agOld） */
+const MT={depts:new Map(),loading:false,at:0,own:null,lag:false,tries:0};   /* dept id → {data,base,sha,err,dirty,fs,lag}；fs＝{src,orig}（firestore 的部門，寫回用）；lag＝沒有連上：data 是這台裝置上剩的，或還沒讀到（整批只要有一個就 MT.lag，見 mtBack）；own＝秘書處自己不管學期的全部資料（只有看上學期的會議資料時才讀，見 agOld） */
 function withState(s,fn){const keep=state;state=s;try{return fn()}finally{state=keep}}
 const mtOf=el=>{const b=el&&el.closest&&el.closest("[data-mtdept]");return b?MT.depts.get(b.dataset.mtdept):null};
 async function mtLoadAll(force,old=!!force&&agOld()){   /* 五分鐘內不重讀；上次沒有連上的不算，再進來就重讀。old＝不管學期全部讀（看上學期的會議資料時按「刷新」、補讀沒讀到的部門，見 agOld） */
@@ -36,8 +36,7 @@ async function mtLoadAll(force,old=!!force&&agOld()){   /* 五分鐘內不重讀
 const mtLag=id=>!!(MT.depts.get(id)||{}).lag;
 /* 沒有連上時等連線：連上了、還在看會議資料就自己再讀一次；沒在看就等下次進來（mtLoadAll 看 MT.lag）。連上了還是有部門讀不到，最多自己試三次 */
 function mtBack(){
-  if(!MT.lag||MT.off||MT.tries>=3)return;MT.off=()=>{};
-  storeFsGet().then(fs=>{if(!fs.back){MT.off=null;return}MT.off=fs.back(CFG.firebase,()=>{MT.off=null;MT.tries++;if(MT.lag&&mtSee()&&!document.hidden)mtLoadAll(false,agOld())})}).catch(()=>{MT.off=null});
+  if(MT.lag&&MT.tries<3)storeWhenBack("mt",()=>{MT.tries++;if(MT.lag&&mtSee()&&!document.hidden)mtLoadAll(false,agOld())});
 }
 /* 會長室的授權：會長室資料的 meetGrant.date 是今天才算開放（過了那天自動失效） */
 function mtGrant(){const pr=MT.depts.get("president"),g=pr&&pr.data&&pr.data.meetGrant;return g&&g.date===today()?g:null}

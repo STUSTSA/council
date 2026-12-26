@@ -90,7 +90,7 @@ let acctReloadSeq=0;
 function acctReload(){
   const my=++acctReloadSeq;
   storeFsLoad().then(r=>{if(my!==acctReloadSeq)return;storeFsErr=null;storeFsUse(r);render()})
-    .catch(e=>{if(my!==acctReloadSeq)return;storeFsErr=e;storeFsBase=null;state=normalize({});render();toast(e&&e.code==="permission-denied"?"這個部門要登入才能看":"讀取失敗，請到設定按「強制刷新」")});
+    .catch(e=>{if(my!==acctReloadSeq)return;const no=e&&e.code==="permission-denied";storeFsErr=e;storeFsBase=null;state=normalize({});storeLagSet(no?"":"none");render();toast(no?"這個部門要登入才能看":STORE_NONE)});
 }
 /* 收掉帳號與系統管理的面板（登出、換帳號、失去總管理員時） */
 function acctCloseAdmin(){if(typeof setOpen!=="undefined"&&setOpen&&(acctPanels.length||paneKey==="council"||paneKey==="acct"||subOpen))paneClose().catch(()=>{})}

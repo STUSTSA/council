@@ -21,7 +21,7 @@ const storeLocked=()=>storeSource()!=="github"&&!fsWriter()&&!fsProj();
 const boardLocked=()=>!!state.locked||storeLocked()||(typeof projCur!=="undefined"&&!!(projCur()||{}).doneAt)||(fsProj()&&typeof curSec!=="undefined"&&curSec!=="progress");   /* 看板唯讀：定型版（state.locked）、凍結、或 firestore 模式沒有編輯權限（專案權限只有「專案」分頁能改）、或是已結案專案的專案頁（render.js 的 projCur） */
 const STORE_NOTE={frozen:"這個部門正在搬到新資料庫，暫停編輯。",firestore:"你沒有這個部門的編輯權限，只能檢視。"};
 /* 唯讀的原因：還沒讀到資料或角色時不能說「沒有權限」（有權限的人剛好網路慢也會走到這裡） */
-const storeNote=()=>storeSource()!=="firestore"?STORE_NOTE[storeSource()]:!storeFsBase?"還沒讀到最新內容，請重新整理再試。":acctOn()&&!(acct.ready&&acctSeen)?"還沒讀到你的權限，目前只能檢視。":STORE_NOTE.firestore;
+const storeNote=()=>storeSource()!=="firestore"?STORE_NOTE[storeSource()]:storeLag==="none"?STORE_NONE:!storeFsBase?"還沒讀到最新內容，請重新整理再試。":acctOn()&&!(acct.ready&&acctSeen)?"還沒讀到你的權限，目前只能檢視。":STORE_NOTE.firestore;
 /* Firestore 模式：第一次用到才載入橋接模組（type=module，SDK 從 gstatic 載入）；回傳 {data（schemaVersion 13 格式）, src, orig}（store-firestore.js）。
    載不到（斷線）丟 unavailable，而且只記住載好的：失敗就忘掉，網路回來再用到時重新載。有的瀏覽器會記住同一個網址載過、失敗，不再連線，所以重載時網址後面加 ?r=次數 */
 let storeFsMod=null;
@@ -84,7 +84,29 @@ const fsAuditDept=a=>a.col==="deptSettings"&&a.action==="update"?a.docId
 /* 讀到的內容放上畫面，並記下這一份（寫入時拿它跟畫面比對，只寫改過的文件）；讀取失敗時 storeFsBase＝null（唯讀，不會把空白或舊的畫面存回去）。
    登入的人接著先把寫入的程式載好（storeWriteGet）：第一次存檔剛好斷線時，才不會連程式都載不到。這裡載不到就算了，存檔時會再載 */
 let storeFsBase=null;
-function storeFsUse(r){state=normalize(r.data);storeFsBase={src:r.src,orig:r.orig,state:JSON.parse(JSON.stringify(state))};acctNamesFill();acctKnown.then(()=>acct.user&&storeWriteGet()).catch(()=>{})}
+function storeFsUse(r){storeLagSet(r.stale?"old":"");state=normalize(r.data);storeFsBase={src:r.src,orig:r.orig,state:JSON.parse(JSON.stringify(state))};acctNamesFill();acctKnown.then(()=>acct.user&&storeWriteGet()).catch(()=>{})}
+/* 沒有連上：storeLag＝"old" 畫面上是這台裝置上剩的（可以照樣改，存檔時照舊檢查版本）、"none" 什麼都沒讀到、""＝讀到了。
+   標題列寫「離線中」（pwa.js），連上了就自己讀回來（storeAgain），不用重新整理。訊號弱時瀏覽器不會說斷線，所以看資料庫的連線（store-firestore.js 的 back） */
+let storeLag="",storeLagN=0,storeAgainOn=false;
+const STORE_NONE="沒有連上網路，還讀不到內容。",STORE_OLD="沒有連上網路，內容可能不是最新的。";
+function storeLagSet(v){storeLag=v;netFail=!!v;if(v)storeWhenBack("dept",storeAgain);else storeLagN=0}
+/* 等資料庫連上，叫 cb 一次；同一件事（k）同時只等一次。會議資料也用（meeting.js 的 mtBack） */
+const storeWaits=new Set();
+function storeWhenBack(k,cb){
+  if(storeWaits.has(k))return;storeWaits.add(k);const end=()=>storeWaits.delete(k);
+  storeFsGet().then(fs=>fs.back?fs.back(CFG.firebase,()=>{end();cb()}):end()).catch(end);
+}
+/* 連上了：重讀這個部門。正在編輯、還在存、對話框開著就先等，不換掉畫面。連上了還是讀不到，最多自己試三次（之後照舊用設定的「強制刷新」） */
+async function storeAgain(){
+  if(!storeLag||storeAgainOn)return;storeAgainOn=true;
+  try{
+    while(storeLag&&(editing||dirty||fsIdle()||fsDlgOpen()))await new Promise(r=>setTimeout(r,1500));
+    if(!storeLag)return;
+    const r=await storeFsLoad(true);
+    if(storeLag&&!(editing||dirty||fsIdle())){storeFsErr=null;storeFsUse(r);render();toast("已重新連線，內容已更新")}
+  }catch(e){fsReadErr("重新連線",e);if(e&&e.code==="permission-denied"){storeFsErr=e;storeLagSet("")}}
+  finally{storeAgainOn=false;if(storeLag&&++storeLagN<3)storeWhenBack("dept",storeAgain)}
+}
 
 /* ---------- 02D：firestore 模式的儲存（save.js 的 persist 交給這裡） ----------
    store-write.js 算出改了哪些文件、照規則要求的形狀分批寫入（每批規則讀取不超過 20 次）；每一批用交易，先確認文件還是上次讀到的版本，
@@ -181,7 +203,7 @@ async function fsPersistRun(msg,o={}){
   try{r=await storeFsLoad(true)}catch(e){fsReadErr("儲存後重新讀取",e)}   /* 已經寫入、但斷線讀不到新的：畫面與比對基準都留著繼續改，下次儲存一開始會先認出自己剛寫的（store-write.js 的 settle） */
   if(r)try{
     const prev=storeFsBase,fresh=normalize(r.data);
-    storeFsBase={src:r.src,orig:r.orig,state:JSON.parse(JSON.stringify(fresh))};
+    storeFsBase={src:r.src,orig:r.orig,state:JSON.parse(JSON.stringify(fresh))};storeLagSet("");
     fsRebase(state,sent,fresh);
     fsHoldForeign(prev,wrote);
     if(editing&&snapshot)snapshot=JSON.stringify(fsRebase(JSON.parse(snapshot),sent,JSON.parse(JSON.stringify(fresh))));   /* 寫入途中開始的編輯：「取消」要回到的那一份也跟上 */

@@ -1,8 +1,9 @@
 /* lag1：訊號弱（連不上資料庫，但 SDK 不報錯、給這台裝置上剩的）與斷線時才第一次進某一頁（2026-12-27）。Firestore＋Auth 模擬器（emu.js），跟正式網站一樣開著 Firestore 自己的離線保存。
    甲 會議資料，裝置上有昨天的：說沒有連上、不拿舊的換掉存過的字、連上後自己換成新的、舊的不留給部門頁   乙 會議資料，裝置上沒有：不寫成有幾個部門交了，連上後換回這一頁就讀到
    丙 點名：斷線時進去說讀取失敗，連上後換回這一頁自己再讀   丁 每週報告「七天前勾著哪些」：沒連上不算、不記
+   戊 部門頁：什麼都沒讀到、拿到裝置上剩的，都說沒有連上，連上後自己讀回來；正在編輯時不換掉畫面
    執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/lag1.js"（單跑幾組：LAG1=甲乙） */
-const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=process.env.LAG1||'甲乙丙丁';const fs=require('fs'),path=require('path');
+const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=process.env.LAG1||'甲乙丙丁戊';const fs=require('fs'),path=require('path');
 const FBA=fs.readFileSync(path.join(__dirname,'../../core/js/fb-app.js'),'utf8').replace('if (!e) { try','if (true) { try');if(!FBA.includes('if (true) { try'))throw new Error('fb-app.js 開離線保存的那一行改過，這裡也要改');
 (async()=>{
   const s=await E.start(),TS=s.TS,today=new Date(Date.now()+8*36e5).toISOString().slice(0,10);
@@ -48,6 +49,23 @@ const FBA=fs.readFileSync(path.join(__dirname,'../../core/js/fb-app.js'),'utf8')
     const p=await open({dept:'rights',role:'editor',sub:'lag-d'});await p.go();await p.waitForFunction(()=>WKB.base);const keep=()=>p.evaluate(()=>new Promise(r=>{const o=indexedDB.open('board-fs-cache',1);o.onsuccess=()=>{const q=o.result.transaction('c').objectStore('c').getAllKeys();q.onsuccess=()=>r(q.result.filter(k=>/\|wkb\|/.test(k)).length)}}));
     ok(await keep()===1,'連得上：七天前勾著哪些存在這台裝置');await p.later();await p.cut();await sleep(300);
     const r=await p.evaluate(async()=>{WKB.day='';WKB.base=null;WKB.bad=0;weekBase();for(let i=0;i<300&&!WKB.bad;i++)await new Promise(r=>setTimeout(r,100));return {bad:!!WKB.bad,base:WKB.base}});ok(r.bad&&!r.base&&await keep()===0,'沒連上：當成還沒讀到，不拿裝置上剩的算，也不存');
-    await p.mend();ok(!p.errs.length,'沒有例外 '+p.errs.slice(0,2));await p.ctx.close()}};
+    await p.mend();ok(!p.errs.length,'沒有例外 '+p.errs.slice(0,2));await p.ctx.close()},
+  戊:async()=>{
+    const look=p=>p.evaluate(()=>({n:state.events.filter(e=>!e.doneAt).length,lag:storeLag,pill:!document.querySelector('#offlinePill').hidden,txt:document.querySelector('#events').innerText.trim(),wk:!document.querySelector('#wkPane').hidden,toast:(window.__toasts||[]).join('｜')}));
+    const p=await open({dept:'rights',role:'editor',sub:'lag-e'});await p.later();await p.go();let n;   /* 清掉讀過的再進一次：Firestore 自己的離線保存才有內容 */
+    /* 裝置上有昨天的 */
+    await more('lagE',2);n=await real();await p.later();await p.cut();await p.goto(s.BASE+'/index.html?d=rights');await until(()=>p.evaluate(()=>storeLag),30000);await sleep(2500);let a=await look(p);
+    ok(a.lag==='old'&&a.n===n-2&&a.pill&&/內容可能不是最新的/.test(a.toast),`拿到裝置上剩的（${a.n}／${n}）：看得到內容，標題列寫離線中、說可能不是最新的`);
+    /* 連上的時候正在編輯：不換掉，存好之後才更新 */
+    await p.waitForFunction(()=>fsWriter());const id=await p.evaluate(()=>document.querySelector('#events .cp[data-cp]').dataset.cp);await p.locator(`#events .cp[data-cp="${id}"]`).first().click();await sleep(700);await p.evaluate(id=>kpStart(id,{}),id);await sleep(400);await p.keyboard.type('訊號弱時打的字');
+    await p.mend();await sleep(9000);ok(await p.evaluate(()=>editing&&!!kp&&!!storeLag&&document.activeElement.value.includes('訊號弱時打的字')),'連上時正在編輯：編輯器還開著，畫面沒有被換掉');
+    await p.evaluate(()=>kpSave());ok(await until(async()=>!(await look(p)).lag&&(await look(p)).n===n,30000),'存好之後：自己換成最新的（'+(await look(p)).n+'）');
+    ok(await p.evaluate(id=>JSON.stringify(state.events.find(e=>e.id===id).blocks).includes('訊號弱時打的字'),id)&&JSON.stringify((await s.read('cards/rights__'+id))||{}).includes('訊號弱時打的字'),'打的字存進去了');
+    ok(!p.errs.length,'沒有例外 '+p.errs.slice(0,2));await p.ctx.close();
+    /* 裝置上什麼都沒有 */
+    const q=await open({dept:'rights',role:'editor',sub:'lag-f',w:412,h:915,touch:true});await q.later();await q.cut();await q.goto(s.BASE+'/index.html?d=rights');await until(()=>q.evaluate(()=>storeLag),30000);await sleep(2500);a=await look(q);
+    ok(a.lag==='none'&&a.pill&&a.txt==='沒有連上網路，還讀不到內容。'&&!/沒有這個部門的編輯權限|資料庫/.test(a.toast),'什麼都沒讀到：寫「'+a.txt+'」，不寫成沒有即時回報、沒有權限');ok(!await q.evaluate(()=>{const b=document.querySelector('#wkBar');return b&&!b.hidden&&b.offsetParent}),'……也不列一份空的每週報告');
+    await sleep(15000);await q.mend();ok(await until(async()=>(await look(q)).n===n,9000),'斷了一陣子再連上：不用重新整理，自己讀回來（'+(await look(q)).n+'／'+n+'）');a=await look(q);ok(!a.lag&&!a.pill&&await q.evaluate(()=>fsWriter()),'……可以編輯，「離線中」收掉');
+    ok(!q.errs.length,'沒有例外 '+q.errs.slice(0,2));await q.ctx.close()}};
   for(const k of ONLY){console.log('—',k);await J[k]().catch(e=>ok(false,`${k} 中斷：${e.message.split('\n')[0]}`))}
   await s.close();done()})().catch(e=>{console.error(e);process.exit(1)});
