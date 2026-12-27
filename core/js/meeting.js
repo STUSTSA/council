@@ -85,7 +85,7 @@ if(CFG.meeting)document.addEventListener("visibilitychange",()=>{if(!document.hi
    多人同時編輯（2026-12-16，DievE：我要可以同時編輯的功能）：firestore 模式打開會議資料頁時即時監聽那一天（agWatchSync），別人存的改動逐欄併進畫面；
    存的時候也在交易裡跟伺服器上最新的逐欄合併（agMerge3），兩個人改不同部門、不同欄位都留著，只有同一欄兩人都改才是後存的為準。誰也在編輯寫在狀態列（live 欄位，agLive）。
    資料：agendas[]＝{id,date,title,by,at,prev,items:[{dept,deptName,weekDate,text,auto（文字是自動帶入的週報，會跟著更新）,decision,notes{卡片id:結論},extra[{id,title,note}]}]}。畫面插入的文字一律 esc。 */
-const AG={mode:"agenda",card:"",doc:null,draft:null,mod:false,busy:false,deny:false,t:0,rt:0,wait:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false,moving:null,hold:false,to:"",carry:null,from:null,land:null,sent:null,hitAt:0,seen:"",ahead:"",aheadAt:0,past:[],late:null,asking:false,boss:"",bossK:"",bossNo:false,bossP:null};   /* boss＝現任會長的姓名（主席沒填過時用，見 agBoss）；bossK＝用誰的帳號讀的；bossNo＝還要讀；bossP＝正在讀 */   /* moving／hold：日期還在換、選完日期直接點的那一下還沒處理；hitAt：最後一次打字；seen／ahead／past／late：監聽跟上了沒有（agRemote） */   /* deny：上一次沒存成是因為沒有權限；rt／wait：沒存成後自己再試的計時器與間隔（秒） */   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
+const AG={mode:"agenda",card:"",doc:null,draft:null,mod:false,busy:false,deny:false,t:0,rt:0,wait:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false,moving:null,hold:false,to:"",carry:null,from:null,land:null,sent:null,hitAt:0,seen:"",ahead:"",aheadAt:0,past:[],late:null,asking:false,boss:"",bossK:"",bossNo:false,bossP:null,bossT:0,bossGap:0};   /* boss＝現任會長的姓名（主席沒填過時用，見 agBoss）；bossK＝用誰的帳號讀的；bossNo＝還沒讀到；bossP＝正在讀；bossT／bossGap＝沒讀到，隔多久再讀（毫秒） */   /* moving／hold：日期還在換、選完日期直接點的那一下還沒處理；hitAt：最後一次打字；seen／ahead／past／late：監聽跟上了沒有（agRemote） */   /* deny：上一次沒存成是因為沒有權限；rt／wait：沒存成後自己再試的計時器與間隔（秒） */   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
 const wkThisWeek=d=>!!d&&d>=wkStart(today());   /* 這週（週一起）產出的 */
 /* 各部門最新一份週報（有內容的）：fresh＝這週產出的 */
 function agItems(){
@@ -158,11 +158,11 @@ const agMiss=()=>(window.BOARD_DEPTS||[]).filter(d=>(!mnData(d.id)||mtLag(d.id))
 const agMissMsg=(miss,what)=>{const gone=(window.BOARD_DEPTS||[]).filter(d=>miss.includes(d.name)&&!mnData(d.id)).length;
   return gone?`讀不到${miss.join("、")}的資料，現在${what}少掉${miss.length>1?"這些":"這個"}部門${gone<miss.length?"，或是舊的內容":""}。`:`讀不到${miss.join("、")}最新的資料，現在${what}是舊的內容。`};
 const AG_LAG="沒有連上網路，各部門的報告可能不是最新的";
-const agReading=()=>MT.loading||!!AG.bossP&&!AG.boss&&AG.doc.chair==null&&agLive(AG.doc);   /* 紙上要用的還在讀：各部門的資料，或主席還空著、會長的姓名還沒讀到 */
-/* 整份拿出去之前（存到雲端、存成 PDF、複製文字）：各部門還在讀就等它讀完（讀完 mtLoadAll 會重畫、帶入週報），上次沒讀到的再讀一次；回傳還是讀不到的部門 */
+/* 整份拿出去之前（存到雲端、存成 PDF、複製文字）：各部門還在讀就等它讀完（讀完 mtLoadAll 會重畫、帶入週報），上次沒讀到的再讀一次；主席要用的會長姓名也等（agBossWait）；回傳還是讀不到的部門 */
 async function agReady(){
-  for(const t=Date.now();agReading()&&Date.now()-t<6e4;)await new Promise(r=>setTimeout(r,80));   /* 最多等一分鐘，還沒好就當成讀不到 */
+  for(const t=Date.now();MT.loading&&Date.now()-t<6e4;)await new Promise(r=>setTimeout(r,80));   /* 最多等一分鐘，還沒好就當成讀不到 */
   if(agMiss().length){MT.at=0;await mtLoadAll(false,agOld())}
+  await agBossWait();
   return agMiss();
 }
 /* 存成 PDF、複製文字要等的時候：有部門讀不到就問要不要照樣做（只影響自己拿到的這一份；存到雲端會蓋掉完整的檔，所以那邊直接不傳）。
@@ -175,13 +175,13 @@ async function agWait(title,what,validate){
 }
 /* 複製文字：都讀好了就馬上複製，中間不能等（iPhone 只准在點按的當下寫進剪貼簿）；所以有部門讀不到時在按「確定」的當下複製，等完才複製不進去就請使用者再按一次 */
 async function agCopyAll(){
-  const put=()=>navigator.clipboard.writeText(agDocText(AG.doc)).then(()=>{toast("已複製議程與會議紀錄");return ""},()=>"複製失敗"),wait=agReading()||agMiss().length>0;
+  const put=()=>navigator.clipboard.writeText(agDocText(AG.doc)).then(()=>{toast("已複製議程與會議紀錄");return ""},()=>"複製失敗"),wait=MT.loading||!!AG.bossP&&agOwe()||agMiss().length>0;
   if(wait&&await agWait("照樣複製？","複製的話可能",put)!=="ok")return;
   const no=await put();if(no)toast(wait?"都讀好了，再按一次「複製文字」":no);
 }
 /* 存 PDF 前等網頁字型（Noto Sans TC，Google Fonts）都到了才印，不然 PDF 會是別的字型。最多等 8 秒 */
 async function agPrint(){
-  if((agReading()||agMiss().length)&&!(await agWait("照樣存成 PDF？","存的話 PDF 會")))return;
+  if((MT.loading||agOwe()||agMiss().length)&&!(await agWait("照樣存成 PDF？","存的話 PDF 會")))return;
   void $("#agDoc").offsetHeight;   /* 剛補上的部門先排版，瀏覽器才知道還要載哪些字 */
   try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,8000))])}catch(_){}
   printDoc(agFileName(AG.doc));
@@ -239,15 +239,19 @@ const agPresOn=(a,fresh=!a.id)=>a.pres!=null?!!a.pres:a.items.some(i=>i.dept===A
 const agLive=(d,fresh=!agSaved())=>fresh||d.date>=today();
 const agChair=(d,fresh)=>d.chair!=null?String(d.chair):agLive(d,fresh)?AG.boss:"";
 /* 讀會長的姓名：看得到點名的人（秘書處編輯者、總管理員）打開會議資料時讀，換帳號重讀。again＝重新讀一次（再打開、按「刷新」：名冊可能剛改過），讀到之前先用原本的。
-   沒讀到（斷線、等超過 8 秒）下一次重畫再讀；沒有權限就不再試 */
+   沒讀到（斷線、等超過 8 秒）隔 10、20、40…最久 60 秒再讀，離開會議資料就停、下次進來再讀；沒有權限就不再試 */
 function agBoss(again){
-  const k=typeof atSee==="function"&&atSee()?atMe():"";
-  if(k!==AG.bossK)Object.assign(AG,{bossK:k,boss:"",bossNo:!!k,bossP:null});else if(again)AG.bossNo=!!k;
-  if(!AG.bossNo||AG.bossP)return;
-  const p=AG.bossP=Promise.race([atChief(),new Promise((_,no)=>setTimeout(()=>no(new Error("等太久")),8000))]);
-  p.then(n=>{if(AG.bossP!==p)return;AG.bossP=null;AG.bossNo=false;if(n!==AG.boss){AG.boss=n;renderAgenda()}},
-    e=>{if(AG.bossP!==p)return;AG.bossP=null;if(e&&e.code==="permission-denied")AG.bossNo=false;fsReadErr("讀會長的姓名",e)});
+  const k=typeof atChief==="function"&&atSee()?atMe():"";
+  if(k!==AG.bossK)Object.assign(AG,{bossK:k,boss:"",bossNo:!!k,bossP:null,bossGap:0});else if(again)AG.bossNo=!!k;
+  if(!AG.bossNo||AG.bossP||AG.bossGap&&!again)return;
+  const p=AG.bossP=Promise.race([atChief(),new Promise((_,no)=>setTimeout(()=>no(new Error("等太久")),8000))]);clearTimeout(AG.bossT);
+  p.then(n=>{if(AG.bossP!==p)return;AG.bossP=null;AG.bossNo=false;AG.bossGap=0;if(n!==AG.boss){AG.boss=n;renderAgenda()}},
+    e=>{if(AG.bossP!==p)return;AG.bossP=null;fsReadErr("讀會長的姓名",e);if(e&&e.code==="permission-denied"){AG.bossNo=false;return}
+      AG.bossGap=Math.min(6e4,(AG.bossGap||5e3)*2);AG.bossT=setTimeout(()=>{if(mtSee())agBoss(true);else AG.bossGap=0},AG.bossGap)});
 }
+/* 主席還空著、會長的姓名還沒讀到：存檔、存成 PDF、存到雲端、複製文字之前先等它（上次沒讀到的再讀一次；最多 8 秒，還是沒有就照樣做） */
+const agOwe=()=>AG.bossNo&&!AG.boss&&AG.doc.chair==null&&agLive(AG.doc);
+async function agBossWait(){if(!agOwe())return;agBoss(true);while(AG.bossP)await new Promise(r=>setTimeout(r,80))}
 /* 存的時候一起記下來的兩個預設：會長室要不要報告（pres）、主席（chair） */
 const agPin=(a,fresh)=>{const o={...a},c=agChair(a,fresh);if(o.pres==null)o.pres=agPresOn(a,fresh);if(o.chair==null&&c)o.chair=c;return o};
 const agPresKeep=d=>{if(d===AG_PRES&&AG.doc.pres==null)AG.doc.pres=true};
@@ -632,14 +636,15 @@ async function agTagPop(btn){
   pop.style.left=Math.max(8,Math.min(r.left,innerWidth-pw-8))+"px";pop.style.top=(r.bottom+6+ph>innerHeight-8?Math.max(8,r.top-6-ph):r.bottom+6)+"px";
   if(!reduceMotion())pop.animate([{opacity:0,transform:"translateY(-6px) scale(.97)"},{opacity:1,transform:"none"}],{duration:MO.base,easing:MO.out});
   const inp=pop.querySelector("input");inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);
-  let done=false;AG.ed={el:btn,k,pop};
+  let done=false,own=false;AG.ed={el:btn,k,pop};   /* own＝自己選了、打過字：就算跟預設的主席一樣也記下來 */
   const end=v=>{if(done)return;done=true;AG.ed=null;btn.classList.remove("is-on");pop.remove();
     removeEventListener("pointerdown",out,true);$("#agOv .ag-scroll").removeEventListener("scroll",sc);
-    if(v!=null&&v.trim()!==cur){AG.doc[k]=agCut(v,AG_TAG[k].max).trim();agChanged()}renderAgenda()};
+    if(v!=null&&(v.trim()!==cur||own&&v.trim()&&AG.doc[k]==null)){AG.doc[k]=agCut(v,AG_TAG[k].max).trim();agChanged()}renderAgenda()};
   const out=e=>{if(pop.contains(e.target))return;if(btn.contains(e.target))AG.tagShut=performance.now();end(inp.value)};   /* 再點同一顆標籤＝收起，不是收起又打開 */
   const sc=()=>end(inp.value);
   addEventListener("pointerdown",out,true);$("#agOv .ag-scroll").addEventListener("scroll",sc,{passive:true});
-  pop.addEventListener("click",e=>{const o=e.target.closest("[data-agtv]");if(o)end(o.dataset.agtv)});
+  pop.addEventListener("click",e=>{const o=e.target.closest("[data-agtv]");if(o){own=true;end(o.dataset.agtv)}});
+  inp.addEventListener("input",()=>{own=true});
   inp.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();end(null)}else if(e.key==="Enter"&&!e.isComposing){e.preventDefault();end(inp.value)}});
   if(k==="chair"&&AT.members===undefined&&typeof atSee==="function"&&atSee())atLoad().then(()=>{if(!done){const q=pop.querySelector(".ag-tops");const t=document.createElement("div");t.innerHTML=agTagPopHTML(k,inp.value);q.replaceWith(t.querySelector(".ag-tops"));const p=pop.querySelector(".sub");if(p&&agTagOpts(k).length)p.remove()}});   /* 名冊還沒讀過：讀完補上選項 */
 }
@@ -840,7 +845,7 @@ document.addEventListener("click",async e=>{
   if(t.closest("#agDrive")){agCloud();return}   /* 存到雲端、換資料夾：drive.js */
   if(t.closest("[data-ag-folder]")){agCloud(true);return}
   if(t.closest("#agCopy")){agCopyAll();return}
-  if(t.closest("#agGo")){agSaveDoc(false);return}
+  if(t.closest("#agGo")){const dt=AG.doc.date;if(agOwe())await busyRun(agBossWait,"儲存中…");if(AG.doc.date===dt)agSaveDoc(false);return}
   if(t.closest("#agPull")){agPull();return}
   const ts=t.closest("#agDoc [data-agtset]");if(ts){if(!(await agLogin()))return;   /* 加上時間（預設 12:00）／加上結束時刻（開始後一小時） */
     const m=AG_TM.exec(AG.doc.time||"");AG.doc.time=ts.dataset.agtset==="e"&&m?`${m[1]}:${m[2]}–${pad((+m[1]+1)%24)}:${m[2]}`:"12:00";agChanged();renderAgenda();

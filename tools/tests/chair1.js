@@ -1,7 +1,7 @@
 /* chair1：會議資料的主席預設是會長的名字（2026-12-28，meeting.js 的 agChair、agBoss、agPin；attendance.js 的 atChief；attendance-fs.js 的 chiefs）。Firestore＋Auth 模擬器（emu.js）。
    甲 新的一場：封面、內文、複製文字都有會長；沒動過不算改過；存的時候記進去，之後換會長，存過的不變   乙 自己填的、清掉的：都照使用者的，重新整理還在
    丙 存過的會議：今天以後沒填主席的補上，開過的不補、已經有主席的不動   丁 名冊沒有會長、有兩位、停用的：不亂猜   戊 兩個人同時開：別人填的主席不被預設蓋掉
-   己 會長的名字晚到、讀不到：存 PDF 會等，連上了會補   庚 沒登入、別部門的人：不讀名冊、照樣能開
+   己 會長的名字晚到、讀不到：儲存、存 PDF 會等，過一下自己再讀   庚 沒登入、別部門的人：不讀名冊、照樣能開
    執行：node tools/tests/run.js chair1（單跑幾組：CHAIR1=甲乙） */
 const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=process.env.CHAIR1||'甲乙丙丁戊己庚';
 (async()=>{
@@ -39,10 +39,12 @@ const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=proce
     await p.click('#agDoc [data-agtag=chair]');await p.waitForSelector('.ag-tpop [data-agtv]');ok(await p.evaluate(()=>$('.ag-tpop [data-agtv]').dataset.agtv==='林會長'),'要改回會長：名單第一個就是');await p.click('.ag-tpop [data-agtv]');await until(async()=>(await saved(N)).chair==='林會長');ok((await saved(N)).chair==='林會長','……點了就存回去');
     ok(!p.errs.length,'沒有例外 '+p.errs.slice(0,2));await p.ctx.close()},
   丙:async()=>{
-    const p0=await s.open({dept:'secretariat',fast:true}),[O,O2,N,H]=await Promise.all([-7,-14,3,5].map(n=>day(p0,n)));await p0.ctx.close();
+    const p0=await s.open({dept:'secretariat',fast:true}),[O,O2,N,H,P]=await Promise.all([-7,-14,3,5,6].map(n=>day(p0,n)));await p0.ctx.close();
     await put(O,{});await put(O2,{chair:'以前的主席'});await put(N,{});await put(H,{chair:'指定的主席'});
     const p=await sec('s1');await go(p);
     await doc(p,N);ok(await see(p)==='林會長','存過、還沒開、沒填主席的會議：補上會長');await p.evaluate(()=>{AG.doc.place='G212';agChanged()});await until(async()=>(await saved(N)).place==='G212');ok((await saved(N)).chair==='林會長','……下一次存就記進去');
+    await put(P,{});await until(()=>p.evaluate(()=>!AG.busy));await p.reload();await p.mine();await go(p);await doc(p,P);await p.click('#agDoc [data-agtag=chair]');await p.waitForSelector('.ag-tpop [data-agtv]');await p.click('.ag-tpop [data-agtv]');
+    ok(await until(async()=>(await saved(P)).chair==='林會長',6000),'……自己在名單上選會長（跟預設的一樣）：馬上存起來');
     await doc(p,H);ok(await see(p)==='指定的主席','已經有主席的：不動');
     await doc(p,O);ok(await see(p)==='','開過的會議沒填主席：照舊空著');await p.evaluate(()=>{AG.doc.place='補地點';agChanged()});await until(async()=>(await saved(O)).place==='補地點');ok((await saved(O)).chair===undefined,'……改別的地方再存，也不會補');
     await doc(p,O2);ok(await see(p)==='以前的主席','開過的會議原本的主席還在');ok(!p.errs.length,'沒有例外 '+p.errs.slice(0,2));await p.ctx.close()},
@@ -53,8 +55,8 @@ const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=proce
     await save(p);ok((await saved(await day(p,0))).chair===undefined,'……存的時候也不記空的，名冊補好了就會出現');await man('a','林會長','會長');ok(await re()==='林會長','名冊補上會長：同一場馬上帶入');ok(!p.errs.length,'沒有例外 '+p.errs.slice(0,2));await p.ctx.close()},
   戊:async()=>{
     const [a,b]=await Promise.all([sec('s1'),sec('s2')]);await Promise.all([go(a),go(b)]);const T=await day(a,0),typ=(p,d,x)=>p.evaluate(([d,x])=>{const i=agItemOf(d);i.text=x;delete i.auto;agChanged();renderAgenda()},[d,x]);
-    await typ(a,'rights','甲寫的');await a.evaluate(()=>{clearTimeout(AG.t)});await pick(b,'代理主席');await save(b);   /* 甲手上還是預設的會長、還沒存；乙先填了別人 */
-    await a.evaluate(()=>agSaveDoc(true));await until(async()=>JSON.stringify(await saved(T)).includes('甲寫的'));await sleep(1200);
+    await typ(a,'rights','甲寫的');await a.evaluate(()=>{window.__r=agRemote;agRemote=()=>{}});await pick(b,'代理主席');await save(b);   /* 甲還沒收到乙存的，手上是預設的會長；存的時候才在伺服器上遇到 */
+    ok(await see(a)==='林會長','乙填了別人、甲還沒收到');await a.evaluate(()=>agSaveDoc(true).then(()=>{agRemote=window.__r}));await until(async()=>JSON.stringify(await saved(T)).includes('甲寫的'));await sleep(1200);
     ok((await saved(T)).chair==='代理主席'&&await see(a)==='代理主席'&&await see(b)==='代理主席','同事填的主席：不會被這台的預設蓋掉，兩邊畫面一樣（'+[(await saved(T)).chair,await see(a),await see(b)].join('、')+'）');
     const N=await day(a,7);await Promise.all([doc(a,N),doc(b,N)]);await sleep(500);await typ(a,'rights','下一場');await save(a);await until(async()=>await b.evaluate(()=>agSaved()));await pick(b,'乙選的');await until(async()=>(await saved(N)).chair==='乙選的');await until(async()=>await see(a)==='乙選的');
     ok((await saved(N)).chair==='乙選的'&&await see(a)==='乙選的','存過預設的會長以後同事改掉：以同事改的為準');await typ(a,'finance','又改別的');await until(async()=>JSON.stringify(await saved(N)).includes('又改別的'));ok((await saved(N)).chair==='乙選的','……這台再存別的，主席不會變回會長');
@@ -64,9 +66,11 @@ const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=proce
     const slow=(ms,fail)=>p.evaluate(([ms,fail])=>{const B=window.BoardAttendance;B.__c=B.__c||B.chiefs;B.chiefs=async c=>{await new Promise(r=>setTimeout(r,ms));if(fail)throw Object.assign(new Error('offline'),{code:'unavailable'});return B.__c(c)};AG.boss='';AG.bossNo=true},[ms,fail]);
     await slow(1800);await p.evaluate(()=>{window.__pr=[];printDoc=()=>window.__pr.push($('#agDoc [data-agtag=chair]').textContent.trim());openAgenda('agenda')});await p.waitForSelector('#agDoc [data-agtag=chair]');
     ok(await see(p)==='','會長的名字還在讀：先空著，畫面照樣打得開');await p.click('#agPdf');await until(()=>p.evaluate(()=>window.__pr.length));ok(await p.evaluate(()=>window.__pr[0])==='林會長','這時按「存成 PDF」：等讀到才印，紙上有會長');
-    await slow(1500);await p.evaluate(()=>agBoss(true));await pick(p,'陳副手');await until(()=>p.evaluate(()=>!AG.bossP));ok(await see(p)==='陳副手','還在讀的時候自己先填了：讀到以後不會蓋掉');
+    await doc(p,await day(p,14));await slow(1500);await p.evaluate(()=>{agItemOf('rights').text='寫了';agItemOf('rights').auto=false;agBoss(true);renderAgenda()});await p.click('#agGo');const W=await day(p,14);await until(async()=>await saved(W));ok((await saved(W)).chair==='林會長','……這時按「儲存」：也等讀到才存，存進去有會長');
+    await doc(p,await day(p,0));await slow(1500);await p.evaluate(()=>agBoss(true));await pick(p,'陳副手');await until(()=>p.evaluate(()=>!AG.bossP));ok(await see(p)==='陳副手','還在讀的時候自己先填了：讀到以後不會蓋掉');
     await slow(50,true);await doc(p,await day(p,7));await sleep(400);ok(await see(p)===''&&!await p.evaluate(()=>AG.bossP),'讀不到：空著，不影響別的');
-    await p.evaluate(()=>{BoardAttendance.chiefs=BoardAttendance.__c;renderAgenda()});ok(await until(async()=>await see(p)==='林會長'),'……之後畫面一更新就再讀一次，補上會長');
+    await p.evaluate(()=>{BoardAttendance.chiefs=BoardAttendance.__c;window.__pr=[];renderAgenda()});await sleep(300);ok(await see(p)==='','……不會每次重畫都再讀');await p.click('#agPdf');await until(()=>p.evaluate(()=>window.__pr.length));ok(await p.evaluate(()=>window.__pr[0])==='林會長','……按「存成 PDF」：先再讀一次才印');
+    await slow(50,true);await doc(p,await day(p,21));await sleep(400);await p.evaluate(()=>{BoardAttendance.chiefs=BoardAttendance.__c});ok(await see(p)===''&&await until(async()=>await see(p)==='林會長',14000),'……什麼都沒按：十秒左右自己再讀，補上會長');
     await p.evaluate(()=>{window.__n=0;const c=BoardAttendance.__c;BoardAttendance.chiefs=x=>{window.__n++;return c(x)};for(let i=0;i<8;i++)renderAgenda()});await sleep(300);ok(await p.evaluate(()=>window.__n)===0,'讀到以後重畫八次：不會再讀');
     await p.evaluate(()=>closeAgenda(true));await p.evaluate(()=>openAgenda('agenda'));await sleep(500);ok(await p.evaluate(()=>window.__n)===1,'關掉再打開：只再讀一次（名冊可能剛改過）');
     ok(!p.errs.length,'沒有例外 '+p.errs.slice(0,2));await p.ctx.close()},
