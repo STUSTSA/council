@@ -24,8 +24,8 @@ const RANK_OPT=[["member","部員"],["deputy","次長"],["minister","部長／�
 const rankT=q=>q.rank==="deputy"?"次長":q.rank==="member"?"部員":roleT(q.role,q.deptId);
 const deptNameOf=id=>(BOARD_DEPTS.find(d=>d.id===id)||{}).name||id;
 const acctDeptOpts=()=>BOARD_DEPTS.map(d=>[d.id,d.name]);
-const hm=ms=>{if(!ms)return "";const d=new Date(ms),p=n=>String(n).padStart(2,"0");return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`};
-const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`};
+const hm=ms=>{if(!ms)return "";const d=new Date(ms);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${pad(Math.floor(s/60))}:${pad(s%60)}`};
 /* 內建瀏覽器（LINE、臉書、IG、微信、Android WebView 與用 Google 搜尋／Lens 開的頁面）：Google 不讓這類環境登入，要先換到瀏覽器 */
 /* 我們自己的安卓 App（tools/android，window.CouncilApp）不算：它的登入由 App 轉去 Chrome 完成（fb-account.js 的 signIn） */
 const inAppBrowser=()=>!window.CouncilApp&&/\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|; wv\)|\bGSA\//i.test(navigator.userAgent);
@@ -94,11 +94,10 @@ function acctReload(){
 }
 /* 收掉帳號與系統管理的面板（登出、換帳號、失去總管理員時） */
 function acctCloseAdmin(){if(typeof setOpen!=="undefined"&&setOpen&&(acctPanels.length||paneKey==="council"||paneKey==="acct"||subOpen))paneClose().catch(()=>{})}
-const SIGNIN_ERR={"auth/unauthorized-domain":"這個網址還沒開放登入","auth/network-request-failed":"沒有連上網路，稍後再試","auth/operation-not-allowed":"還沒開放 Google 登入","auth/user-disabled":"這個帳號已停用"};
 async function acctSignIn(){
   const A=await acctLoad();acct.err="";acctChanged();
   const c=await A.signIn();
-  if(c&&c!=="redirect"&&!/popup-closed-by-user|cancelled-popup-request/.test(c)){acct.err=SIGNIN_ERR[c]||`登入失敗（${c}）`;acctChanged()}
+  if(signInMsg(c)){acct.err=signInMsg(c);acctChanged()}
   return c==="redirect"?"redirect":!c;   /* true＝登入了；"redirect"＝轉去 Google 登入頁；false＝取消或失敗 */
 }
 async function acctSignOut(){

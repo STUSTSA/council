@@ -126,8 +126,7 @@ function evTimeParts({label,sd,st,ed,et}){
    點一段＝叫出系統的月曆或錶盤（tsPickNative，跟時間頁共用）；滑鼠滾輪、手指按住上下滑＝一格一格調（日期 1 天、時 1 小時、分 5 分鐘），調的時候畫面不動（wheel／touch 在 live.js 的「時間膠囊的滾輪與上下滑」段，跟時間頁同一份）。
    值存在膠囊旁邊的隱藏欄（attr＝它的 name 或 data-e），表單照舊讀 .value；改了會對隱藏欄發 change（對話框的 hint 跟著更新）。
    tsHTML({kind:"date"|"time",attr:'data-e="start"',value,label,clear（可以清掉）}) */
-const TE_WD="日一二三四五六";
-const teDay=d=>d?`${+d.slice(5,7)}/${+d.slice(8,10)} 週${TE_WD[pd(d).getDay()]}`:"";
+const teDay=d=>d?`${+d.slice(5,7)}/${+d.slice(8,10)} 週${WDAY[pd(d).getDay()]}`:"";
 const tsDay=d=>(d.slice(0,4)!==today().slice(0,4)?d.slice(0,4)+"/":"")+teDay(d);
 function tsPills(kind,v,label,clear){
   const x=clear?`<button type="button" class="te-cx" data-tsclr aria-label="清除${esc(label)}">${ico("close","solo")}</button>`:"";

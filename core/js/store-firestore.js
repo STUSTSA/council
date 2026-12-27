@@ -142,7 +142,7 @@ const loadTimes = async (cfg, ids) => { await authReady(cfg);return timesOf(fb(c
 /* 這個部門在這台裝置存的讀取結果作廢（保留勾選寫完、換了開學日之後，下次進來才是新的） */
 const dropDept = (cfg, dept) => drop(`${uidOf(cfg)}|dept|${dept}`);
 
-/* 02D：編輯紀錄與會長室的各部門編輯量。版本歷史＝collection group versions（索引 Q9：deptId＋at；規則只給總管理員與該部門編輯者，
+/* 02D：編輯紀錄、回復檢查（docs/遷移步驟.md）。版本歷史＝collection group versions（索引 Q9：deptId＋at；規則只給總管理員與該部門編輯者，
    其他人讀不到＝permission-denied）；稽核紀錄只有總管理員讀得到（依 at，單一欄位索引）。回傳 {t（毫秒）, by（UID）, ...}。 */
 const verRow = s => { const v = s.data(); return { kind: "ver", t: v.at ? v.at.toMillis() : 0, by: v.by || "", version: v.version, title: v.title || "", deptId: v.deptId, imported: v.imported === true }; };
 async function versionsSince(cfg, dept, since) {

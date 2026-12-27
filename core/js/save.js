@@ -39,14 +39,14 @@ function save(){
   state.savedAt=nowStr();if(meName())state.savedBy=meName();
   if(fsMode())return fsSave();
   editing=false;dirty=false;render();
-  persist().then(()=>{if(CFG.meeting)mtPushAll()});   /* 秘書處：改過的其他部門各自寫回 */
+  persist();
 }
 /* 02D：firestore 模式的儲存。先結束編輯、寫入；失敗時保留畫面上的修改、回到編輯中（取消＝還原到編輯前）。
    編輯中的那張已經不在畫面上（例如永久刪除失敗）就還原成編輯前，卡片照舊在 */
 async function fsSave(){
   const key=editing?cardEdit:"";   /* 編輯前的樣子一直在 snapshot：存的時候重讀過，別人改的也會併進去（store.js 的 fsCarry） */
   editing=false;dirty=false;render();
-  if(await persist()){if(CFG.meeting)mtPushAll();return}   /* 秘書處：改過的其他部門各自寫回（2026-11-20 起 firestore 模式也是） */
+  if(await persist())return;
   if(!key){dirty=true;return}
   const id=key.slice(2),alive=key.startsWith("s:")||(key[0]==="e"?state.events:state.issues).some(x=>x.id===id);
   if(editing){dirty=true;return}   /* 背景儲存途中已經開始編輯別張：不搶回來，沒存進去的修改留在畫面上 */

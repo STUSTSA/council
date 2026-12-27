@@ -1,5 +1,5 @@
 /* ts1：時間膠囊（dialog.js 的 tsHTML；2026-12-07 DievE：秘書處結束時間選不了、進度選時間沒有滾輪與新框框）。
-   進度期間、完成日期、時間標記（秘書處會議卡）、對話框的日期都用這一套：虛線「--:--」點了填預設值、滾輪與方向鍵一格一格調、清除鈕；值在隱藏欄，evTimeParts 讀得到。固定 8300 埠 */
+   進度期間、完成日期、對話框的日期都用這一套：虛線「--:--」點了填預設值、滾輪與方向鍵一格一格調、清除鈕；值在隱藏欄，evTimeParts 讀得到。固定 8300 埠 */
 const {chromium,devices}=require('playwright');
 (async()=>{let bad=0;const ok=(x,m)=>{console.log((x?'OK  ':'FAIL')+' '+m);if(!x)bad++};
  const b=await chromium.launch();
@@ -10,9 +10,9 @@ const {chromium,devices}=require('playwright');
  const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.goto('http://127.0.0.1:8300/index.html');await p.waitForFunction(()=>typeof state!=='undefined'&&state.events,null,{timeout:15000});await p.waitForTimeout(1200);
  await p.evaluate(()=>{window.__pk=[];HTMLInputElement.prototype.showPicker=function(){window.__pk.push(this.type)}});
- await p.evaluate(()=>{const ev=state.events[0];const d=document.createElement('div');d.className='evf open';d.id='tbox';d.style.cssText='position:fixed;left:10px;top:120px;right:10px;z-index:99;background:var(--bg)';d.innerHTML=`<div class="evf-ed">${evTimeEditor(ev,null)}</div>`;document.body.append(d)});
+ await p.evaluate(()=>{const T=(kind,k,label,value,clear)=>tsHTML({kind,attr:`data-e="${k}"`,value,label,clear});const d=document.createElement('div');d.className='evf open';d.id='tbox';d.style.cssText='position:fixed;left:10px;top:120px;right:10px;z-index:99;background:var(--bg)';d.innerHTML=`<div class="evf-ed"><span class="evf-when">${T('date','sd','日期',today())}${T('time','st','時刻','',true)}～${T('date','ed','結束日期','',true)}${T('time','et','結束時刻','',true)}</span></div>`;document.body.append(d)});
  const g=n=>p.$eval(`#tbox [data-e="${n}"]`,e=>e.value);
- ok(await p.$$eval('#tbox input[type=date],#tbox input[placeholder="時刻"]',x=>x.length)===0,tag+' 時間標記沒有原生日期框、手打時刻欄');
+ ok(await p.$$eval('#tbox input[type=date],#tbox input[placeholder="時刻"]',x=>x.length)===0,tag+' 沒有原生日期框、手打時刻欄');
  await p.click('#tbox .ts-f:has([data-e="st"]) [data-tsset]');const st=await g('st');
  ok(/^\d\d:\d[05]$/.test(st),tag+' 開始時刻：點虛線填現在（取到 5 分鐘）'+st);
  await p.click('#tbox .ts-f:has([data-e="et"]) [data-tsset]');const et0=await g('et');

@@ -36,7 +36,6 @@ const Onboard=(()=>{
   const RANK=id=>[["member","部員"],["deputy","次長"],["minister",(deptOf(id)||{}).adminTitle||"部長"]];
   const rankT=(r,id)=>(RANK(id).find(x=>x[0]===r)||["",""])[1];
   const NOTE="想參與的專案：";
-  const SIGN_ERR={"auth/unauthorized-domain":"這個網址還沒開放登入","auth/network-request-failed":"沒有連上網路，稍後再試","auth/operation-not-allowed":"還沒開放 Google 登入","auth/user-disabled":"這個帳號已停用"};
   const REQ_ERR={"permission-denied":"沒有權限","unavailable":"沒有連上網路，稍後再試"};
 
   /* ---------- 帳號（fb-account.js，第一次用到才載入；跟看板共用同一個 Firebase app） ---------- */
@@ -181,7 +180,7 @@ const Onboard=(()=>{
     go("signing");
     try{c=await A.signIn()}catch(e){c=(e&&e.code)||"error"}finally{busyNow=false}
     if(c==="redirect")return;   /* 轉去 Google 登入頁（網頁）或安卓 App 開 Chrome：回來時 onUser 接著做 */
-    if(c){ss(FLOW,null);if(!/popup-closed-by-user|cancelled-popup-request/.test(c))err=SIGN_ERR[c]||`登入失敗（${c}）`;go("auth");return}
+    if(c){ss(FLOW,null);err=signInMsg(c)||err;go("auth");return}
     afterSign();
   }
   /* 登入完成：照意圖與帳號現況決定下一步 */
