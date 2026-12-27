@@ -437,15 +437,16 @@ async function readAgenda(cfg, date) {
   const s = await getDocFromServer(doc(fb(cfg).db, "meetingMinutes", date)), a = s.exists() ? s.data().agenda : null;
   return a && Array.isArray(a.items) ? a : null;
 }
-/* 即時監聽一天的議程（2026-12-16 多人同時編輯）：別人存了就 cb({agenda,live,me})；自己還沒送到伺服器的寫入（hasPendingWrites）不回報。
+/* 即時監聽一天的議程（2026-12-16 多人同時編輯）：別人存了就 cb({agenda,live,me})；自己還沒送到伺服器的寫入（hasPendingWrites）不回報，
+   這台裝置上剩的（fromCache）也不回報：交易寫進去的不會更新裝置上那一份，剛存完就換一天再換回來，會先拿到存之前的樣子。等伺服器的到（includeMetadataChanges：內容一樣也會通知）。
    live＝{uid:{n 名字,sec 正在看的段落,at 伺服器時間毫秒}}。讀不到（沒有權限）就安靜不回報。回傳取消監聽的函式 */
 function watchAgenda(cfg, date, cb) {
   let off = () => {}, dead = false;
   authReady(cfg).then(() => {
     if (dead) return;
     const f = fb(cfg), me = f.auth.currentUser && f.auth.currentUser.uid;
-    off = onSnapshot(doc(f.db, "meetingMinutes", date), s => {
-      if (s.metadata.hasPendingWrites) return;
+    off = onSnapshot(doc(f.db, "meetingMinutes", date), { includeMetadataChanges: true }, s => {
+      if (s.metadata.hasPendingWrites || s.metadata.fromCache) return;
       const d = s.exists() ? s.data() : {}, live = {};
       Object.entries(d.live && typeof d.live === "object" ? d.live : {}).forEach(([k, v]) => {
         if (v && typeof v === "object") live[k] = { n: String(v.n || ""), sec: String(v.sec || ""), at: v.at && v.at.toMillis ? v.at.toMillis() : 0 };

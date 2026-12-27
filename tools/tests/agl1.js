@@ -118,7 +118,7 @@ const ALL=['rights','president','secretariat','marketing','finance','events','af
     const d0=await day(13);await pa.evaluate(d=>{agTake(d);renderAgenda()},d0);await sleep(900);await typ(pa,'rights','還沒存過的草稿');await put(d3,TX);await pa.ctx.setOffline(true);await to(d3);await until(()=>pa.evaluate(d=>AG.doc.date===d,d3),9000);await pa.ctx.setOffline(false);
     ok(await until(async()=>/已經有會議資料了/.test(await asks()),40000),'草稿打過字、斷線時改日期：連上後先問（'+await asks()+'）');await press('取消');
     ok(await until(async()=>await scr()===d0+'｜｜還沒存過的草稿')&&await of(d3)==='同事的地點｜'+TX,'……按「取消」：回到原本的日期、字還在，同事的也還在（'+await scr()+'）');
-    await pa.click('#agTx');await pa.evaluate(d=>{AG.mod=false;AG.draft=null;agTake(d);renderAgenda()},d3);ok(await pa.evaluate(()=>document.querySelector('#agTx').value)===TX,'游標在編輯框裡時換到別天：框裡一定是那一天的字');
+    await pa.click('#agTx');await pa.evaluate(d=>{AG.mod=false;AG.draft=null;agTake(d);renderAgenda()},d3);ok(await until(()=>pa.evaluate(t=>document.querySelector('#agTx').value===t,TX),4000),'游標在編輯框裡時換到別天：框裡一定是那一天的字');
     await pa.evaluate(()=>{AG.mod=false;AG.draft=null;agTake(today());renderAgenda()});await until(()=>pa.evaluate(()=>/也在編輯/.test($('#agSt').textContent)))}
   /* 4. 誰也在編輯 */
   ok(await until(()=>pa.evaluate(()=>/secb 同學（[^）]+）\s*也在編輯/.test($('#agSt').textContent))),'A 的狀態列寫「secb 同學（部門）也在編輯」');
