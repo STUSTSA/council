@@ -14,7 +14,7 @@
      點一個人開編輯視窗（部門、職稱、姓名；取消「在名冊中」＝停用，不再出現在點名，過去的紀錄還在）。不刪文件。名冊由秘書處自己維護，不從帳號帶。
    - 統計頁（stats）：最近幾次有點名的紀錄裡，每個人出席、請假、缺席各幾次與出席率（出席 ÷ 已點名的次數），可下載 CSV（每人每次一格）。
    - 之前的點名（past）：最近 40 次，點一筆回去看或改；「再開一次新的點名」＝同一天要點第二次時用。
-   - 給會議資料用的介面：atSummary(日期) → 那一天的點名結果（人數、名單、一行摘要），沒有就是 null。
+   - 給會議資料用的介面：atSummary(日期) → 那一天的點名結果（人數、名單、一行摘要），沒有就是 null；atChief() → 現任會長的姓名，沒有就是空字串。
    - 只有這個看板（秘書處、會長室）的編輯者以上與總管理員看得到整張卡（個人出缺席資料不公開；規則同樣擋，這裡只管顯示）。
    資料讀寫在 attendance-fs.js（ES module，用到才載入）。畫面插入的文字一律 esc。 */
 const AT={key:"",members:undefined,sessions:[],sel:"",recs:{},wait:true,loading:false,again:false,err:"",html:null,busy:false,page:"",all:null,mk:null};   /* sel：正在點的那一筆（空＝今天還沒開始點）；page：""＝點名｜menu｜roster｜stats｜past；wait：AT.recs 還不是 sel 那一筆的（還沒讀到，畫「讀取中…」，不能畫成「全部還沒點」）；again：讀的時候又要讀一次；all：統計用的各次結果 {場次ID:{成員ID:狀態}}（沒讀過＝null）；mk：正在背後建今天那一筆 */
@@ -229,6 +229,13 @@ async function atSummary(date){
   const s=AT.sessions.find(x=>x.date===date);if(!s)return null;
   const r=atResult(s.id===AT.sel&&!AT.wait?AT.recs:await B.records(CFG.firebase,s.id)),pick=a=>a.map(m=>({name:m.name,dept:m.dept,role:m.role}));
   return {title:s.title,date:s.date,total:r.total,present:pick(r.present),leave:pick(r.leave),absent:pick(r.absent),none:pick(r.none),line:r.line};
+}
+/* 給會議資料用（主席預設帶會長，2026-12-28）：名冊裡職稱是會長、沒有停用的那一位的姓名。
+   看不到點名的人、名冊沒有會長、或不只一位（換屆時舊的還沒停用，不知道是哪一位）＝空字串，不猜 */
+async function atChief(){
+  if(!atSee())return "";
+  const ns=[...new Set((await (await atMod()).chiefs(CFG.firebase)).filter(m=>m.active).map(m=>m.name.trim()).filter(Boolean))];
+  return ns.length===1?ns[0]:"";
 }
 /* 今天那一筆：有就用，沒有就在背後建（名稱固定「點名」）。同時點很多下只建一筆 */
 function atEnsure(){

@@ -85,7 +85,7 @@ if(CFG.meeting)document.addEventListener("visibilitychange",()=>{if(!document.hi
    多人同時編輯（2026-12-16，DievE：我要可以同時編輯的功能）：firestore 模式打開會議資料頁時即時監聽那一天（agWatchSync），別人存的改動逐欄併進畫面；
    存的時候也在交易裡跟伺服器上最新的逐欄合併（agMerge3），兩個人改不同部門、不同欄位都留著，只有同一欄兩人都改才是後存的為準。誰也在編輯寫在狀態列（live 欄位，agLive）。
    資料：agendas[]＝{id,date,title,by,at,prev,items:[{dept,deptName,weekDate,text,auto（文字是自動帶入的週報，會跟著更新）,decision,notes{卡片id:結論},extra[{id,title,note}]}]}。畫面插入的文字一律 esc。 */
-const AG={mode:"agenda",card:"",doc:null,draft:null,mod:false,busy:false,deny:false,t:0,rt:0,wait:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false,moving:null,hold:false,to:"",carry:null,from:null,land:null,sent:null,hitAt:0,seen:"",ahead:"",aheadAt:0,past:[],late:null,asking:false};   /* moving／hold：日期還在換、選完日期直接點的那一下還沒處理；hitAt：最後一次打字；seen／ahead／past／late：監聽跟上了沒有（agRemote） */   /* deny：上一次沒存成是因為沒有權限；rt／wait：沒存成後自己再試的計時器與間隔（秒） */   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
+const AG={mode:"agenda",card:"",doc:null,draft:null,mod:false,busy:false,deny:false,t:0,rt:0,wait:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false,moving:null,hold:false,to:"",carry:null,from:null,land:null,sent:null,hitAt:0,seen:"",ahead:"",aheadAt:0,past:[],late:null,asking:false,boss:"",bossK:"",bossNo:false,bossP:null};   /* boss＝現任會長的姓名（主席沒填過時用，見 agBoss）；bossK＝用誰的帳號讀的；bossNo＝還要讀；bossP＝正在讀 */   /* moving／hold：日期還在換、選完日期直接點的那一下還沒處理；hitAt：最後一次打字；seen／ahead／past／late：監聽跟上了沒有（agRemote） */   /* deny：上一次沒存成是因為沒有權限；rt／wait：沒存成後自己再試的計時器與間隔（秒） */   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
 const wkThisWeek=d=>!!d&&d>=wkStart(today());   /* 這週（週一起）產出的 */
 /* 各部門最新一份週報（有內容的）：fresh＝這週產出的 */
 function agItems(){
@@ -127,7 +127,7 @@ function agWkOrder(text){
 const agLate=it=>!String(it.text||"").trim()&&!agWeekOf(it.dept,AG.doc.date);   /* 這一輪沒交週報，文件上也沒有手動補的文字 */
 async function agPull(){
   if(!(await agLogin()))return;
-  MT.at=0;await busyRun(()=>mtLoadAll(true),"讀取各部門週報…");agFill();
+  agBoss(true);MT.at=0;await busyRun(()=>mtLoadAll(true),"讀取各部門週報…");agFill();
   const date=AG.doc.date,rows=agList(AG.doc).map(it=>{const w=mtLag(it.dept)?null:agWeekOf(it.dept,date);return {it,w,was:it.text,tx:w?agCut(String(w.text),6000):""}});
   const cur=r=>String(r.it.text||"").trim(),diff=rows.filter(r=>r.w&&cur(r)&&r.it.text!==r.tx);   /* 已經有字、跟最新週報不一樣的 */
   let over=false;
@@ -158,9 +158,10 @@ const agMiss=()=>(window.BOARD_DEPTS||[]).filter(d=>(!mnData(d.id)||mtLag(d.id))
 const agMissMsg=(miss,what)=>{const gone=(window.BOARD_DEPTS||[]).filter(d=>miss.includes(d.name)&&!mnData(d.id)).length;
   return gone?`讀不到${miss.join("、")}的資料，現在${what}少掉${miss.length>1?"這些":"這個"}部門${gone<miss.length?"，或是舊的內容":""}。`:`讀不到${miss.join("、")}最新的資料，現在${what}是舊的內容。`};
 const AG_LAG="沒有連上網路，各部門的報告可能不是最新的";
+const agReading=()=>MT.loading||!!AG.bossP&&!AG.boss&&AG.doc.chair==null&&agLive(AG.doc);   /* 紙上要用的還在讀：各部門的資料，或主席還空著、會長的姓名還沒讀到 */
 /* 整份拿出去之前（存到雲端、存成 PDF、複製文字）：各部門還在讀就等它讀完（讀完 mtLoadAll 會重畫、帶入週報），上次沒讀到的再讀一次；回傳還是讀不到的部門 */
 async function agReady(){
-  for(const t=Date.now();MT.loading&&Date.now()-t<6e4;)await new Promise(r=>setTimeout(r,80));   /* 最多等一分鐘，還沒好就當成讀不到 */
+  for(const t=Date.now();agReading()&&Date.now()-t<6e4;)await new Promise(r=>setTimeout(r,80));   /* 最多等一分鐘，還沒好就當成讀不到 */
   if(agMiss().length){MT.at=0;await mtLoadAll(false,agOld())}
   return agMiss();
 }
@@ -174,13 +175,13 @@ async function agWait(title,what,validate){
 }
 /* 複製文字：都讀好了就馬上複製，中間不能等（iPhone 只准在點按的當下寫進剪貼簿）；所以有部門讀不到時在按「確定」的當下複製，等完才複製不進去就請使用者再按一次 */
 async function agCopyAll(){
-  const put=()=>navigator.clipboard.writeText(agDocText(AG.doc)).then(()=>{toast("已複製議程與會議紀錄");return ""},()=>"複製失敗"),wait=MT.loading||agMiss().length>0;
+  const put=()=>navigator.clipboard.writeText(agDocText(AG.doc)).then(()=>{toast("已複製議程與會議紀錄");return ""},()=>"複製失敗"),wait=agReading()||agMiss().length>0;
   if(wait&&await agWait("照樣複製？","複製的話可能",put)!=="ok")return;
   const no=await put();if(no)toast(wait?"都讀好了，再按一次「複製文字」":no);
 }
 /* 存 PDF 前等網頁字型（Noto Sans TC，Google Fonts）都到了才印，不然 PDF 會是別的字型。最多等 8 秒 */
 async function agPrint(){
-  if((MT.loading||agMiss().length)&&!(await agWait("照樣存成 PDF？","存的話 PDF 會")))return;
+  if((agReading()||agMiss().length)&&!(await agWait("照樣存成 PDF？","存的話 PDF 會")))return;
   void $("#agDoc").offsetHeight;   /* 剛補上的部門先排版，瀏覽器才知道還要載哪些字 */
   try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,8000))])}catch(_){}
   printDoc(agFileName(AG.doc));
@@ -232,7 +233,23 @@ const agKeep=i=>agEvs(i.dept).length||agWritten(i);
    存的時候把這個結果記進 pres（agPin；fresh＝這是第一次存），開始改會長室那一段時先記成開（agPresKeep）：不會因為把字清掉就整段不見。 */
 const AG_PRES="president";
 const agPresOn=(a,fresh=!a.id)=>a.pres!=null?!!a.pres:a.items.some(i=>i.dept===AG_PRES&&agWritten(i.auto&&fresh?{...i,text:""}:i));
-const agPin=(a,fresh)=>a.pres==null?{...a,pres:agPresOn(a,fresh)}:a;
+/* 會議主席（2026-12-28，DievE：會議資料主席預設是會長的名字）：議程沒有 chair＝沒填過，用現任會長的姓名（AG.boss，來自點名名冊）；秘書處填過就照填的，清掉＝空字串，就是留白。
+   跟自動帶入的週報同一個範圍（agLive）：還沒存過的、今天或之後的會議。以前開過、當時沒填主席的不補：那時的會長不一定是現在這位。
+   存的時候記進 chair（agPin），之後換會長，存過的會議還是原本那位 */
+const agLive=(d,fresh=!agSaved())=>fresh||d.date>=today();
+const agChair=(d,fresh)=>d.chair!=null?String(d.chair):agLive(d,fresh)?AG.boss:"";
+/* 讀會長的姓名：看得到點名的人（秘書處編輯者、總管理員）打開會議資料時讀，換帳號重讀。again＝重新讀一次（再打開、按「刷新」：名冊可能剛改過），讀到之前先用原本的。
+   沒讀到（斷線、等超過 8 秒）下一次重畫再讀；沒有權限就不再試 */
+function agBoss(again){
+  const k=typeof atSee==="function"&&atSee()?atMe():"";
+  if(k!==AG.bossK)Object.assign(AG,{bossK:k,boss:"",bossNo:!!k,bossP:null});else if(again)AG.bossNo=!!k;
+  if(!AG.bossNo||AG.bossP)return;
+  const p=AG.bossP=Promise.race([atChief(),new Promise((_,no)=>setTimeout(()=>no(new Error("等太久")),8000))]);
+  p.then(n=>{if(AG.bossP!==p)return;AG.bossP=null;AG.bossNo=false;if(n!==AG.boss){AG.boss=n;renderAgenda()}},
+    e=>{if(AG.bossP!==p)return;AG.bossP=null;if(e&&e.code==="permission-denied")AG.bossNo=false;fsReadErr("讀會長的姓名",e)});
+}
+/* 存的時候一起記下來的兩個預設：會長室要不要報告（pres）、主席（chair） */
+const agPin=(a,fresh)=>{const o={...a},c=agChair(a,fresh);if(o.pres==null)o.pres=agPresOn(a,fresh);if(o.chair==null&&c)o.chair=c;return o};
 const agPresKeep=d=>{if(d===AG_PRES&&AG.doc.pres==null)AG.doc.pres=true};
 const agList=a=>agPresOn(a)?a.items:a.items.filter(i=>i.dept!==AG_PRES);
 /* 複製的文字：議程＋會議紀錄（結論、臨時項目、決議） */
@@ -242,7 +259,7 @@ function agDocText(a){
   list.forEach(it=>{   /* 各部門工作報告：週報文字，再接要報告的卡片（編號、名稱、說明）；會議資料有週報文字時不另接卡片（週報已列，跟紙上一樣不重複） */
     const tx=String(it.text||"").trim(),rows=(tx&&AG.mode!=="minutes"?[]:agEvs(it.dept)).map((e,i)=>{const c=agCardView(it,e),meta=[c.par?"母議題："+c.par:"",c.times,c.staff?"專員："+c.staff:"",c.labels?"標籤："+c.labels:"",c.links?"連結："+c.links.replace(/\n/g,"、"):""].filter(Boolean);return `${i+1}. ${c.name}（${c.st}）`+[c.desc,...meta].filter(x=>String(x).trim()).map(x=>"\n   "+String(x).trim().replace(/\n/g,"\n   ")).join("")});
     if(!tx&&!rows.length)return;L.push((tx.includes(it.deptName)?"":it.deptName+"\n")+[tx,...rows].filter(Boolean).join("\n"))});
-  {const h=[a.chair?`會議主席：${a.chair}`:"",a.attend?`出席人員：${a.attend}`:""].filter(Boolean);if(h.length)L.splice(1,0,h.join("\n"))}
+  {const c=agChair(a),h=[c?`會議主席：${c}`:"",a.attend?`出席人員：${a.attend}`:""].filter(Boolean);if(h.length)L.splice(1,0,h.join("\n"))}
   list.forEach(it=>{
     const rows=[],data=mnData(it.dept);
     Object.entries(it.notes||{}).filter(([,v])=>String(v).trim()).forEach(([id,v])=>{const e=data&&data.events.find(x=>x.id===id);rows.push(`    ${e?e.name:"（已刪除的卡片）"}：${String(v).trim()}`)});
@@ -257,7 +274,7 @@ function agDocText(a){
 const agPh=t=>`<span class="md-ph">${t}</span>`;
 /* 文件版面（2026-11-23 起比照行政會議資料範例）：封面、目錄、內文三張紙（.ag-sheet），內文每張有頁首（機密文件章、「單位 學年度 ｜ 會議名稱 會議資料」、日期）與頁尾（標誌、頁碼）；
    內文：會議議程及說明（一段自動產生的說明）、壹 主席致詞（上次決議追蹤）、貳 各部門工作報告（每個部門一段：週報內容照原樣、卡片、紅字「記錄」＝結論／臨時項目／整體決議）。
-   封面欄位 term（學年度學期）、chair（主席）、attend（出席人員）是議程的選填字串（跟 time、place 一樣），舊議程沒有就留白。 */
+   封面欄位 term（學年度學期）、chair（主席，沒填過＝現任會長，見 agChair）、attend（出席人員）是議程的選填字串（跟 time、place 一樣），舊議程沒有就留白。 */
 /* 報告卡片在文件裡的「事項」：文件自己的一份文字（it.cards[卡片id]={name,desc}，選填），沒改過就是部門卡片原本的名稱與說明；不會改到部門的卡片 */
 const AGK=["name","par","desc","times","staff","labels","links"];   /* 一張卡在文件上的文字欄位（都是字串；沒改過就用部門卡片原本的） */
 function agCardView(it,e){
@@ -316,14 +333,14 @@ const AG_TAG={place:{ico:"pin",ph:"加上地點",max:40,l:"地點"},chair:{ico:"
 const agTagHTML=(k,v)=>`<button type="button" class="ag-tag${v?"":" dsh"}" data-agtag="${k}" aria-haspopup="dialog">${ico(AG_TAG[k].ico,"solo")}<span>${v?esc(v):AG_TAG[k].ph}</span></button>`;
 const AG_ORG="南臺科技大學學生會",agHdt=d=>`${AG_ORG}${d.term?" "+d.term:""} | ${agTitle(d)} 會議資料`;   /* 每一頁右上角第一行（紙上、列印、存到雲端的 PDF 都用這一行） */
 function agDocHTML(){
-  const d=AG.doc,its=agItems(),prev=agPrev(d.date),ag=AG.mode!=="minutes",trk=ag?agTrk():"",secs=agList(d).map(i=>its.find(x=>x.dept===i.dept)).filter(Boolean),org=AG_ORG,title=agTitle(d),hdt=agHdt(d);
+  const d=AG.doc,its=agItems(),prev=agPrev(d.date),ag=AG.mode!=="minutes",trk=ag?agTrk():"",secs=agList(d).map(i=>its.find(x=>x.dept===i.dept)).filter(Boolean),chair=agChair(d),org=AG_ORG,title=agTitle(d),hdt=agHdt(d);
   const hd=`<header class="ag-hd"><span class="ag-stamp">機密文件</span><span class="ag-hdt"><b>${esc(hdt)}</b><span class="num">${esc(agRoc(d.date,true))}</span></span></header>`;
   const ft=n=>`<footer class="ag-ft"><span class="ag-pn">- ${n} -</span><span class="ag-logo">${suLogoColor("南臺科大學生會")}</span></footer>`;
   const cover=`<section class="ag-sheet ag-cover"><div class="ag-cv-mid"><p class="ag-cv-org">- ${org} ${agEd("term",d.term,"加上學年度學期")} -</p>
       <h3 class="ag-cv-h"><span class="md-title md-e" data-ed="title" tabindex="0">${esc(title)}</span> <span class="ag-cv-sfx">會議資料</span></h3>
       <p class="ag-cv-f"><b>會議日期／時間</b><span><span class="md-date md-e" data-ed="date" tabindex="0">${esc(agRoc(d.date))}</span>${agTimeHTML(d.time)}</span></p>
       <p class="ag-cv-f"><b>會議地點</b><span>${agTagHTML("place",d.place)}</span></p>
-      <p class="ag-cv-f"><b>會議主席</b><span>${agTagHTML("chair",d.chair)}</span></p>
+      <p class="ag-cv-f"><b>會議主席</b><span>${agTagHTML("chair",chair)}</span></p>
       <p class="ag-cv-f"><b>出席人員</b><span>${agEd("attend",d.attend,"加上出席人員")}</span></p></div>
     <footer class="ag-ft"><span class="ag-logo">${suLogoColor("南臺科大學生會")}</span></footer></section>`;
   const toc=`<section class="ag-sheet ag-toc">${hd}<h3 class="ag-toc-h">- 目錄 -</h3><hr>
@@ -333,7 +350,7 @@ function agDocHTML(){
     ${ag?`<p class="ag-toc-s">（三）專案追蹤</p>`:""}<p class="ag-toc-s">（${ag?"四":"三"}）臨時動議</p>${ft(2)}</section>`;
   const when=[agRoc(d.date),d.time].filter(Boolean).map(esc).join(" ");
   const body=`<section class="ag-sheet ag-body">${hd}<h3 class="ag-h1">會議議程及說明</h3>
-    <p class="ag-intro">本中心於 ${when} 召集本會指定幹部成員，${d.chair?`由學生會${esc(d.chair)}擔任主席，`:""}進行重點議案討論、本會工作進度追蹤報告並執行，以下為本次會議程序及說明摘述：</p>
+    <p class="ag-intro">本中心於 ${when} 召集本會指定幹部成員，${chair?`由學生會${esc(chair)}擔任主席，`:""}進行重點議案討論、本會工作進度追蹤報告並執行，以下為本次會議程序及說明摘述：</p>
     <div class="ag-bar"><h4 class="ag-h2">壹、 主席致詞</h4>
     ${prev&&prev.items.length?`<section class="md-sec"><h5 class="md-h">上次決議追蹤<span class="md-chip">（${esc(agRoc(prev.date))}）</span></h5>${prev.items.map(i=>`<p class="md-trk"><b>${esc(i.deptName)}</b>${esc(i.decision)}</p>`).join("")}</section>`:""}
     <h4 class="ag-h2">貳、 各部門工作報告</h4>
@@ -474,6 +491,7 @@ function renderAgenda(){
   const e=$("#agEntry");if(!e||!$("#agOv"))return;e.hidden=!CFG.meeting;if(!CFG.meeting)return;
   agFresh();
   agFill();
+  agBoss();
   $("#agPeek").innerHTML=agPeekHTML();
   agWatchSync();
   if($("#agOv").hidden)return;   /* 還沒打開文件頁：只更新入口縮圖 */
@@ -498,7 +516,7 @@ function agStatus(){
    還沒存過的草稿、今天或之後的會議，文字是空的或是自動帶入的（it.auto）就換成部門最新那份；秘書處自己打過字的（打字時拿掉 auto）不動，要換按「刷新」。
    只改畫面上這一份，下次儲存（或任何一處修改自動存）才寫回。已經開過的會議（存過、日期在今天以前）照舊不自動改。 */
 function agFill(d=AG.doc){
-  const have=new Set(d.items.map(i=>i.dept)),live=!agSaved()||d.date>=today();
+  const have=new Set(d.items.map(i=>i.dept)),live=agLive(d);
   d.items.forEach(it=>{
     if(!live||!(it.auto||!String(it.text||"").trim()))return;
     const w=agWeekOf(it.dept,d.date);if(!w||mtLag(it.dept)&&String(it.text||"").trim())return;   /* 沒有連上、手上是舊的：不拿來換掉已經有的字 */
@@ -610,7 +628,7 @@ function agTagPopHTML(k,cur){
 }
 async function agTagPop(btn){
   if(AG.ed||!(await agLogin()))return;
-  const k=btn.dataset.agtag,cur=AG.doc[k]||"",ov=$("#agOv");
+  const k=btn.dataset.agtag,cur=(k==="chair"?agChair(AG.doc):AG.doc[k])||"",ov=$("#agOv");
   const pop=document.createElement("div");pop.className="ag-tpop";pop.setAttribute("role","dialog");pop.setAttribute("aria-label",AG_TAG[k].l);
   pop.innerHTML=agTagPopHTML(k,cur);ov.append(pop);btn.classList.add("is-on");
   const r=btn.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
@@ -839,7 +857,7 @@ document.addEventListener("keydown",e=>{const el=e.target;if(e.key==="Enter"&&el
 
 /* 會議資料自己一頁（#agOv，常駐在 body，打開才顯示）：跟編輯紀錄、工作報告同一種全螢幕頁，換頁動畫、返回鍵、Esc 都照那兩個的做法（Back.layers.agenda） */
 function openAgenda(mode){
-  const ov=$("#agOv");if(!ov||!ov.hidden)return;AG.mode=mode==="minutes"?"minutes":"agenda";AG.card="";
+  const ov=$("#agOv");if(!ov||!ov.hidden)return;AG.mode=mode==="minutes"?"minutes":"agenda";AG.card="";agBoss(true);
   const from=pageUnder(ov),show=()=>{ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();renderAgenda();PageFx.swap(from,ov)};
   const sheet=AG.mode==="agenda"&&$("#agPeek .ag-pk-cv");
   if(!sheet||reduceMotion()||!sheet.getClientRects().length)return show();
