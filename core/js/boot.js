@@ -23,14 +23,14 @@
    收場：logo 略放大淡出、白底淡出露出看板；收掉後才開始看板本身的進場動畫 */
 /* 開場畫面收掉（core/js/splash.js）：開始淡出時看板播進場動畫（body.intro） */
 /* 進場動畫只給這一刻已經在畫面上的元素（標 data-intro，board.css「開頁時的進場動畫」段）；之後重畫出來的新元素不再播，不會閃第二下 */
-const INTRO_SEL=".fill,.tk i,.card,.ev,.g-row";
+const INTRO_SEL=".tk i,.card,.g-row";
 const boardSplashOut=()=>splashOut(()=>{document.querySelectorAll(INTRO_SEL).forEach(e=>e.setAttribute("data-intro",""));document.body.classList.add("intro");
   setTimeout(()=>{document.body.classList.remove("intro");document.querySelectorAll("[data-intro]").forEach(e=>e.removeAttribute("data-intro"))},1400)});
 /* 拆檔版：資料放在 data.json（與網頁同一個 repo），開頁時先讀它；
    部門設成 source:"firestore" 時改讀新資料庫（store.js），讀到的就是最新的，不跟本機暫存比 savedAt，也不存進本機暫存 */
 let storeFsErr=null;
 const dataReady=!(SEEDED&&location.protocol!=="file:")?Promise.resolve()
-:storeSource()==="firestore"?storeFsLoad().then(r=>{netFail=false;storeFsUse(r)}).catch(e=>{fsReadErr("看板",e);netFail=!(e&&e.code==="permission-denied");storeFsErr=e})
+:storeSource()==="firestore"?storeFsLoad().then(storeFsUse).catch(e=>{fsReadErr("看板",e);storeFsErr=e;storeLagSet(e&&e.code==="permission-denied"?"":"none")})
 :fetch(CFG.data.path,{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(d=>{
   netFail=false;
   if(d&&(d.savedAt||"")>=(state.savedAt||"")){const keep=state.sync;state=normalize(d);if(!state.sync&&keep)state.sync=keep;try{localStorage.setItem(KEY,JSON.stringify(state))}catch(_){}}
@@ -68,6 +68,7 @@ termNotice();   /* 開學前後的提示（學期資料，termdata.js）：該�
 if(appStartSet)(fsMode()||acctOn()?Promise.race([acctKnown,new Promise(r=>setTimeout(r,5000))]):Promise.resolve()).then(()=>setShared(appStartSet,true));
 {const t0=Date.now();   /* firestore 模式等角色讀到（account.js 的 acctKnown，最多 5 秒）再判斷，有編輯權限的人不提示唯讀 */
   (fsMode()?Promise.race([acctKnown,new Promise(r=>setTimeout(r,5000))]):Promise.resolve()).then(()=>setTimeout(()=>{
-    if(storeLocked()&&(storeSource()!=="firestore"||acct.user))toast(storeFsErr&&storeFsErr.code==="permission-denied"?(inAppBrowser()?"這個部門要登入才能看：請用瀏覽器開啟":"這個部門要登入才能看"):STORE_NOTE[storeSource()])},Math.max(0,1200-(Date.now()-t0))));}   /* LINE 等內建瀏覽器不能用 Google 登入（account.js） */
+    if(storeLag)toast(storeLag==="old"?STORE_OLD:STORE_NONE);
+    else if(storeLocked()&&(storeSource()!=="firestore"||acct.user))toast(storeFsErr&&storeFsErr.code==="permission-denied"?(inAppBrowser()?"這個部門要登入才能看：請用瀏覽器開啟":"這個部門要登入才能看"):storeNote())},Math.max(0,1200-(Date.now()-t0))));}   /* LINE 等內建瀏覽器不能用 Google 登入（account.js） */
 if(MIGRATE_NOTE.staffDropped)setTimeout(()=>toast(`專員改成引用帳號：有 ${MIGRATE_NOTE.staffDropped} 筆專員標記找不到同名帳號，已拿掉（儲存後生效）`),4200);
 });

@@ -22,7 +22,7 @@
    SHOTS=<資料夾> 時另存截圖（412、1300 × 米黃淺色、深色），不 commit。失敗會印 FAIL 並以非 0 結束 */
 const {chromium}=require('playwright');
 const fs=require('fs'),path=require('path'),zlib=require('zlib'),fakeNet=require('./fakenet.js');
-const U='http://127.0.0.1:8300/',PORT=+U.match(/:(\d+)\//)[1],FAV_PORT=PORT+9;
+const U='http://127.0.0.1:8300/';
 const G='https://www.google.com/s2/favicons?domain=';
 const XSS='<img src=x onerror="window.__xss=1">';
 let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(v)passes++;else fails++};
@@ -44,7 +44,7 @@ const LAN=[{u:'http://192.168.1.1/admin',ch:'1'},{u:'http://localhost:3000/',ch:
   /* https 小伺服器：a.example 有 /favicon.ico，tiny.example 回 1×1，slow.example 1.5 秒後才回 404，其他網站 404；
      Google 圖示服務 b.example、tiny.example 有 64×64，其他回 16×16 預設圖＋404 */
   const site=[],g=[];
-  const net=await fakeNet(FAV_PORT,(q,r,{host,url,ref})=>{
+  const net=await fakeNet((q,r,{host,url,ref})=>{
     if(host==='www.google.com'&&url.pathname==='/s2/favicons'){const d=url.searchParams.get('domain');g.push({u:'https://www.google.com'+q.url,d,ref});
       if(d==='b.example'||d==='tiny.example'){r.writeHead(200,{'Content-Type':'image/png'});r.end(G64);return true}
       r.writeHead(404,{'Content-Type':'image/png'});r.end(G16);return true}

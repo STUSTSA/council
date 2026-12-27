@@ -11,7 +11,7 @@
    I. 下排以整個畫面寬置中：412、811、1300 寬，下排膠囊中心與 innerWidth/2 的差在 0.5px 以內（0、3、12 個連結）；左右安全區不一樣時也一樣
    失敗會印 FAIL 並以非 0 結束 */
 const {chromium}=require('playwright');
-const U='http://127.0.0.1:8300/',FAV_PORT=+U.match(/:(\d+)\//)[1]+7;   /* 圖示那一段的假外部網路（fakenet.js）用的埠 */
+const U='http://127.0.0.1:8300/';
 const HOOK=()=>{window.__kp=new Set();const o=Element.prototype.animate;Element.prototype.animate=function(k,t){try{(Array.isArray(k)?k:[k]).forEach(f=>Object.keys(f||{}).forEach(x=>window.__kp.add(x)))}catch(_){}return o.call(this,k,t)}};
 const ALLOWED=new Set(['transform','opacity','offset','easing','composite']);
 const XSS='<img src=x onerror="window.__xss=1">';
@@ -175,7 +175,7 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(v)pass
       const ch=(ty,d)=>{const l=Buffer.alloc(4);l.writeUInt32BE(d.length);const td=Buffer.concat([Buffer.from(ty),d]);const c=Buffer.alloc(4);c.writeUInt32BE(crc(td));return Buffer.concat([l,td,c])};
       const ih=Buffer.alloc(13);ih.writeUInt32BE(16,0);ih.writeUInt32BE(16,4);ih[8]=8;ih[9]=2;const raw=Buffer.alloc(16*49);for(let y=0;y<16;y++)for(let x=0;x<16;x++){raw[y*49+1+x*3]=10;raw[y*49+2+x*3]=91;raw[y*49+3+x*3]=170}
       return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),ch('IHDR',ih),ch('IDAT',zlib.deflateSync(raw)),ch('IEND',Buffer.alloc(0))])})();
-    const seen=[];const net=await fakeNet(FAV_PORT,(q,r,{host,ref})=>{if(host!=='ico.example')return false;seen.push({u:q.url,ref});
+    const seen=[];const net=await fakeNet((q,r,{host,ref})=>{if(host!=='ico.example')return false;seen.push({u:q.url,ref});
       if(q.url==='/favicon.ico'){r.writeHead(200,{'Content-Type':'image/png'});r.end(png)}else{r.writeHead(404);r.end()}return true},/^ico\.example$/);
     const b2=await chromium.launch(net.launch),ctx=await b2.newContext({viewport:{width:1300,height:800},serviceWorkers:'block',reducedMotion:'reduce',ignoreHTTPSErrors:true});
     await ctx.addInitScript(v=>{if(!sessionStorage.getItem('__lk')){sessionStorage.setItem('__lk','1');localStorage.setItem('stustsa-links',JSON.stringify(v))}},[{u:'https://ico.example/some/page',n:'有圖示'}]);

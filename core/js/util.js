@@ -21,17 +21,21 @@ const cssColor=(c,d=COLORS[0])=>typeof c==="string"&&/^#[0-9a-f]{6}$/i.test(c)?c
 const cssNum=(n,d=0)=>{const v=typeof n==="number"?n:typeof n==="string"&&n.trim()?Number(n):NaN;return Number.isFinite(v)?v:d};
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const pad=n=>String(n).padStart(2,"0");
+const WDAY="日一二三四五六";   /* 星期幾的字：WDAY[pd(日期).getDay()] */
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const ym=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
 const pd=s=>{const [y,m,d]=String(s).slice(0,10).split("-").map(Number);return new Date(y,(m||1)-1,d||1)};
 const today=()=>ymd(new Date());
 const addDays=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
-const nowStr=()=>{const d=new Date();return `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const nowStr=(d=new Date())=>`${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 /* 現在的時刻（HH:MM，分鐘取最近的 5 的倍數）：新增時間的預設值。最晚 23:55：進位到 24:00 會變成同一天的 00:00，等於早了一整天 */
 const nowHM=()=>{const d=new Date(),n=Math.min(1435,Math.round((d.getHours()*60+d.getMinutes())/5)*5);return pad(Math.floor(n/60))+":"+pad(n%60)};
 const fmt=s=>s?String(s).slice(0,10).replaceAll("-","/"):"";
 const safeUrl=u=>!u?"#":/^https?:\/\//i.test(u)?u:"https://"+u;
 const clamp=(v,a=0,b=100)=>Math.min(b,Math.max(a,v));
+/* Google 登入失敗的說明（設定頁 account.js、主頁引導 onboard.js 共用）；沒失敗、自己關掉、轉去 Google 登入頁＝空字串 */
+const SIGNIN_ERR={"auth/unauthorized-domain":"這個網址還沒開放登入","auth/network-request-failed":"沒有連上網路，稍後再試","auth/operation-not-allowed":"還沒開放 Google 登入","auth/user-disabled":"這個帳號已停用"};
+const signInMsg=c=>!c||c==="redirect"||/popup-closed-by-user|cancelled-popup-request/.test(c)?"":SIGNIN_ERR[c]||`登入失敗（${c}）`;
 /* 關掉動態（prefers-reduced-motion）時直接跳到結果 */
 const reduceMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* 提示訊息：每次都重新放到最上層（popover；剛打開的對話框、全螢幕頁也蓋不住），淡出後才收起。樣式與位置在 board.css「提示訊息」段 */
@@ -54,7 +58,7 @@ function printDoc(name){
    超過 BUSY_LONG 還沒好：改寫「還在處理…」並出現「先關掉」（只收起這一層，動作繼續；沒連上網路時寫入可能一直等，不能把人鎖死）。
    完成或失敗的回饋由呼叫端照舊用 toast；可以巢狀（計數），最外層結束才收。用 popover 放到最上層（蓋過剛關或還開著的對話框），不支援時靠 z-index。
    樣式在 board.css「處理中」段 */
-const BUSY_SHOW=350,BUSY_LONG=12000,Busy={n:0,el:null,t:0,t2:0};
+const BUSY_SHOW=350,BUSY_LONG=12000,Busy={n:0,run:0,el:null,t:0,t2:0};   /* run＝還在跑的件數（「先關掉」只清 n） */
 function busyKey(e){if(Busy.n&&!(Busy.el&&Busy.el.contains(e.target))){e.preventDefault();e.stopPropagation()}}
 function busyOff(){clearTimeout(Busy.t);clearTimeout(Busy.t2);removeEventListener("keydown",busyKey,true);
   const el=Busy.el;if(!el)return;el.classList.remove("on","show","long");try{el.hidePopover&&el.hidePopover()}catch(_){}}
@@ -75,9 +79,11 @@ function busyOn(label){
   Busy.t2=setTimeout(()=>{t.textContent="還在處理，網路可能比較慢…";el.classList.add("show","long")},BUSY_LONG);
 }
 async function busyRun(fn,label="處理中…"){
-  busyOn(label);
-  try{return await fn()}finally{if(Busy.n>0&&!--Busy.n)busyOff()}
+  busyOn(label);Busy.run++;
+  try{return await fn()}finally{Busy.run--;if(Busy.n>0&&!--Busy.n)busyOff()}
 }
+/* 按過「先關掉」、那件事還在跑，又按了一次要等它的動作（回主頁、換分頁）：再蓋回來，看得到還在等什麼 */
+const busyBack=()=>{if(Busy.run&&!Busy.n)busyOn("儲存中…")};
 const hasDates=i=>!!(i.start&&i.end);
 /* 時程：議題設定的期間（開始日～結束日）到某天為止已經過了幾 %；沒有日期＝null（未排程） */
 const issueSpan=i=>{if(!hasDates(i))return null;let s=i.start,e=i.end;if(e<s)[s,e]=[e,s];return [s,e]};

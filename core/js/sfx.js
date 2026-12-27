@@ -105,8 +105,8 @@ const Sfx=(()=>{
     ["[data-cp],[data-jump],[data-set],[data-hub]","enter"],
     ["#setBtn,.csel-btn,[data-calmon],[data-lcpa],[aria-haspopup],.nd-card.today,summary","open"],   /* 今日卡片：按壓回彈後才打開今日層，音在按下的當下響 */
     ["[data-kpck],[role='checkbox'],[role='switch'],[role='radio'],input[type='checkbox'],input[type='radio'],.fld-check,.chip,[data-evrep],[data-teplc],[data-teiss]","check"],
-    ["[data-evfx='ok'],[data-iffx='ok']","ok"],
-    ["[data-evfx='cancel'],[data-iffx='cancel'],[data-edcancel],[data-evfx='del'],[data-iffx='del'],[data-stgdel],[data-kpdel],[data-kptdel],[data-kplkdel],.danger-btn,.danger-solid","no"],
+    ["[data-iffx='ok']","ok"],
+    ["[data-iffx='cancel'],[data-edcancel],[data-iffx='del'],[data-stgdel],[data-kpdel],[data-kptdel],[data-kplkdel],.danger-btn,.danger-solid","no"],
     ["button,[role='button'],a[href],.csel-opt,[data-calday],[data-calset]","tap"],
   ];
   const clickKind=t=>{if(!t||!t.closest)return "";for(const [s,k] of CLICK)if(t.closest(s))return k;return ""};

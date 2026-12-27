@@ -206,7 +206,7 @@ function renderEvents(){
   /* 原位更新（morph.js）：沒變的膠囊、正在打字的欄位都是同一個節點，焦點、捲動、正在播的動畫都留著。新增鈕是右下角的浮動圓鈕（nav.js 的 fabSync） */
   /* 會長收藏的別的部門的即時回報（收藏那一頁）：名稱右邊寫部門；點了跟自己的卡片一樣打開，但唯讀（lcFavHTML） */
   const fav=favs.map(x=>{const key=fvKey(x),on=key===fvOpen;return `<button type="button" class="cp fav-cp${split&&on?" sel":""}${!wide&&on?" away":""}" data-cp="${esc(key)}" data-st="${esc(evStatus(x.e))}"${split&&on?' aria-current="true"':""}><span class="live-dot" aria-hidden="true"></span><b>${esc(evName(x.e))}</b><span class="cp-d">${esc(deptName(x.dept))}</span></button>`}).join("")+(fvw?favDoneHTML():"");
-  morphTo($("#events"),live.length||fav?`<div class="cps">${rep.map(cp).join("")}${rep.length&&rest.length?'<span class="sepr" aria-hidden="true"></span>':""}${rest.map(cp).join("")}${fav}</div>`:`<p class="empty">${fvw?"目前沒有收藏的即時回報。":"目前沒有即時回報。"}</p>`);
+  morphTo($("#events"),live.length||fav?`<div class="cps">${rep.map(cp).join("")}${rep.length&&rest.length?'<span class="sepr" aria-hidden="true"></span>':""}${rest.map(cp).join("")}${fav}</div>`:`<p class="empty">${fvw?"目前沒有收藏的即時回報。":storeLag==="none"?STORE_NONE:"目前沒有即時回報。"}</p>`);
   if(split){morphTo(pane,fv?lcFavHTML(fv,{ids:fids}):dnOpen?doneCardHTML(dnOpen,false):lcLiveHTML(live.find(e=>e.id===lvOpen),{k:"live",ids}));pane.hidden=false}else{pane.textContent="";pane.hidden=true}
   lvRise();
   document.body.classList.toggle("lc-lock",split&&editing&&!!kp);   /* 寬螢幕編輯中：鎖住整頁捲動（卡片內容自己捲） */
@@ -288,16 +288,16 @@ async function lcBack(){const cur=lcCur();if(!cur){lcGone();return}
 /* 編輯中先存檔並離開編輯：回傳 true＝已經不在編輯（存檔可能還在進行，結果顯示在卡片上）；名稱空白等不合格＝false、留在編輯。
    連按兩下（上一頁、分頁）共用同一次：第二下不會在還沒存好時就先走 */
 let lvEnding=null;const lvMust=()=>editing||!!lvEnding;   /* lvMust：要先等 lvEndEdit（沒在編輯時不用等，換頁照舊馬上） */
-const lvEndEdit=()=>lvEnding||(lvEnding=lvEndRun().finally(()=>{lvEnding=null}));
+const lvEndEdit=()=>{if(lvEnding)busyBack();return lvEnding||(lvEnding=lvEndRun().finally(()=>{lvEnding=null}))};
 async function lvEndRun(){
   if(!editing)return true;
   if(!kp){   /* 完成的卡片、議題、固定的整區（逐欄編輯，沒有 kp）：沒改就直接離開；改過就先存，等它寫完（沒存成時 save.js 的 fsSave 會回到編輯，不能先關掉） */
-    if(inm){await inmCommit("out");while(inmBusy)await new Promise(r=>setTimeout(r,30));if(!editing)await busyRun(()=>fsIdle()||0,"儲存中…");await new Promise(r=>setTimeout(r));return !editing}   /* 只在改議題名稱 */
+    if(inm){await inmCommit("out");while(inmBusy)await new Promise(r=>setTimeout(r,30));if(!editing)await busyRun(()=>fsIdle()||0,"儲存中…");await new Promise(r=>setTimeout(r));return !editing||fsGaveUp()}   /* 只在改議題名稱 */
     if(!fldCommitOpen())return false;
     if(!dirty){cancelEdit();return true}
     await saveFlow();if(editing)return false;
     await busyRun(()=>fsIdle()||0,"儲存中…");await new Promise(r=>setTimeout(r));
-    return !editing;
+    return !editing||fsGaveUp();
   }
   const p=kpCommit();
   for(;;){if(!editing)return true;const r=await Promise.race([p.then(v=>({v})),new Promise(res=>setTimeout(res,30))]);if(r&&"v" in r)return !editing}
@@ -531,7 +531,7 @@ document.addEventListener("change",e=>{
   if(a.name==="kpStaff"){ev.staff=[...box.querySelectorAll('input[name="kpStaff"]:checked')].map(x=>x.value);render()}
 });
 /* 時間頁：滾輪調整（指標在某一段上就選它） */
-/* 時間頁與時間膠囊（dialog.js 的 tsHTML：進度、完成的卡片、秘書處會議卡、對話框的日期時刻）的滾輪與上下滑：同一份。
+/* 時間頁與時間膠囊（dialog.js 的 tsHTML：進度、完成的卡片、對話框的日期時刻）的滾輪與上下滑：同一份。
    sgAt＝事件落在哪一段：卡片時間頁（.lc-ed，原位編輯中）或時間膠囊（.ts-f）；sgStep＝調一格 */
 const sgAt=t=>{const sg=t&&t.closest&&t.closest(".sg[data-sg]");if(!sg)return null;
   const f=sg.closest(".ts-f");if(f)return {sg,f,k:sg.dataset.sg};
@@ -600,13 +600,25 @@ async function kpSave(){
   if(fsMode())Sfx.result(ok);   /* github 模式的 persist 自己會響 */
   kpSaving=false;
   if(ok){const ev=state.events.find(e=>e.id===id);kpSt={id,st:"ok",before:undoable?draft.before:null,after:ev?JSON.stringify(ev):""};render();
-    if(CFG.meeting)mtPushAll();return true}
+    return true}
   /* 失敗：草稿還在 state（firestore 模式的補寫也把畫面資料留著），回到編輯、把那張卡片打開 */
   if(!state.events.some(e=>e.id===id))state=normalize(JSON.parse(snap));
   editing=true;cardEdit=key;snapshot=snap;dirty=true;kp=draft;
+  {const why=fsMode()?fsLastErr:persistErr;kpSt={id,st:"fail",msg:why?`${KP_MSG.fail}：${why}`:KP_MSG.fail}}   /* 兩種模式都接原因（firestore：store.js 的 fsLastErr；GitHub：save.js 的 persistErr） */
+  /* 再存也不會成的（沒有權限、被別人改過或刪掉）、沒有網路第二次：問要不要放棄，不然走不出去；選了放棄＝true，照原本要去的地方走 */
+  const f=fsMode()?fsFail||{m:"儲存失敗"}:null,asks=f&&(!f.net||draft.lost);if(f&&f.net)draft.lost=true;
+  if(asks){render();if(await fsFailSoon(f))return true}
   if(lvOpen!==id){const was=lcCur();lcSet("live",id);if(!lvWide()&&!was)Back.opened("card",lcBack)}
-  {const why=fsMode()?fsLastErr:persistErr;kpSt={id,st:"fail",msg:why?`${KP_MSG.fail}：${why}`:KP_MSG.fail}}render();   /* 兩種模式都接原因（firestore：store.js 的 fsLastErr；GitHub：save.js 的 persistErr） */
+  render();kpReturn();
   return false;
+}
+/* 沒存成時人已經換到別的分頁或通知頁（點分頁時不等，存檔在背景跑）：說一聲，回到那張卡片；不然它在背後還算編輯中，別張都不能改。
+   正在別的地方打字、開著設定或對話框時只說一聲，不搶畫面 */
+function kpReturn(){
+  if(secShown()==="live"&&!setOpen)return;
+  const a=document.activeElement;toast(kpSt.msg);
+  if(setOpen||fsDlgOpen()||a&&a.matches("input,textarea,[contenteditable]"))return;
+  if(notiOpen)closeNoti(false,"live");else setSection("live");
 }
 /* 復原：卡片換回修改前的內容，當成一次編輯儲存（是新的一版、不再提供復原）；這張在那之後被改過（重新讀到別人的修改）就不復原 */
 async function kpUndo(){

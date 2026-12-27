@@ -17,7 +17,7 @@
    失敗會印 FAIL 並以非 0 結束 */
 const {chromium}=require('playwright');
 const zlib=require('zlib'),fakeNet=require('./fakenet.js');
-const U='http://127.0.0.1:8300/',PORT=+U.match(/:(\d+)\//)[1],FAV_PORT=PORT+13;
+const U='http://127.0.0.1:8300/';
 let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(v)passes++;else fails++};
 const png=(W,H,rgb)=>{const crc=b=>{let c,t=[];for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}let x=0xffffffff;for(const v of b)x=t[(x^v)&255]^(x>>>8);return (x^0xffffffff)>>>0};
   const ch=(ty,d)=>{const l=Buffer.alloc(4);l.writeUInt32BE(d.length);const td=Buffer.concat([Buffer.from(ty),d]);const c=Buffer.alloc(4);c.writeUInt32BE(crc(td));return Buffer.concat([l,td,c])};
@@ -29,7 +29,7 @@ const LINKS=[{u:'https://icon.example/',n:'有圖示'},{u:'https://wiki.local/',
 const PHONE0={top:[16,16,380,48],dk:[62.5,782,287,60],pub:[70.5,790,44,44],lk:[[135.5,790,44,44],[189.5,790,44,44],[243.5,790,44,44]],add:[297.5,790,44,44],gap:10,wc:[35,86,342,176.4]};
 const f1=v=>v==null?'—':(Math.round(v*10)/10).toString(),f3=v=>v==null?'—':(Math.round(v*1000)/1000).toString();
 (async()=>{
-  const net=await fakeNet(FAV_PORT,(q,r,{host,url})=>{
+  const net=await fakeNet((q,r,{host,url})=>{
     if(host==='www.google.com'&&url.pathname==='/s2/favicons'){r.writeHead(404,{'Content-Type':'image/png'});r.end(png(16,16,[160,160,160]));return true}
     if(host==='icon.example'&&q.url==='/favicon.ico'){r.writeHead(200,{'Content-Type':'image/png'});r.end(png(64,64,[230,40,40]));return true}
     return false},/^(www\.google\.com|icon\.example)$/);

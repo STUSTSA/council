@@ -58,11 +58,12 @@ const evTimesSorted=ev=>[...(ev.times||[])].sort((a,b)=>a.start.localeCompare(b.
 /* 這一刻生成的報告歸在哪一週（回傳那週的週一）：這一週做的事是下一週開會用的（2026-12-06，DievE），所以週五到週日生成的歸下一週，
    每週報告從週五起就先出現下一週那份（views.js 的 doneWeeks）；週一到週四（補交）歸當週 */
 const WEEK_DUE_DAY=5;
-function repWeek(t=today()){const g=pd(t).getDay(),mon=addDays(t,-((g+6)%7));return g===0||g>=WEEK_DUE_DAY?addDays(mon,7):mon}
+function repWeek(t=today()){const g=pd(t).getDay(),mon=wkStart(t);return g===0||g>=WEEK_DUE_DAY?addDays(mon,7):mon}
 /* 每週報告的紅點（即時回報分頁鈕右上角，每週報告在那一頁）：每週五起亮，直到這一輪的週報產出為止（日期在那個週五以後：提前歸在下一週的、下週一到週四才補的都算）；
    沒產出就一直亮到產出，下個週五再開始新的一輪 */
+const dueFri=t=>addDays(t,-((pd(t).getDay()-WEEK_DUE_DAY+7)%7));   /* 往前最近的週五（當天就是週五＝當天）：會議資料找哪一輪的週報也用這個（meeting.js 的 agCycle） */
 function weekDue(t=today()){
-  const fri=addDays(t,-((pd(t).getDay()-WEEK_DUE_DAY+7)%7));
+  const fri=dueFri(t);
   return !state.weeks.some(w=>w.date&&w.date>=fri);
 }
 function weekDotSync(){
@@ -78,7 +79,7 @@ setInterval(weekTick,6e4);document.addEventListener("visibilitychange",weekTick)
    （一）報告事項：還沒完成、標了「報告」（ev.report）的即時回報標題（照畫面順序）；一筆都沒標就寫一行說明
    （二）完成事項：這一整週（今天往前 7 天）完成、或完成後在這七天內編輯過（touchedAt）的項目標題（議題結案、即時回報結案、完成一段都算；議題沒有編輯時間，只看結案日），由新到舊。
    2026-12-04（DievE）：還沒結案的卡片裡，這七天內勾起來的核取行、時間行也算，只有一項寫成「卡片標題：項目」一行；兩項以上標題一行、下面每項各一行「(1) 項目」（2026-12-06：原本用頓號接成一行，太長換行後頂到最左邊不整齊；純文字沒辦法懸掛縮排，改成分行）。卡片這週已經列在完成事項的不再重複。
-   哪幾行是這七天勾的：base＝weeklyBuild 從版本歷史讀來的 {卡片 ID: {at, checked: [七天前就勾著的行]}}；現在勾著、七天前沒勾著（行 ID 與文字都對不上）的就是。
+   哪幾行是這七天勾的：base＝weekBase 從版本歷史讀來的 {卡片 ID: {at, checked: [七天前就勾著的行]}}；現在勾著、七天前沒勾著（行 ID 與文字都對不上）的就是。
    沒有 base（舊的 GitHub 模式、讀不到版本歷史）＝不列勾選項目，跟以前一樣 */
 /* 自己部門：照即時回報畫面的順序列報告事項。其他部門（秘書處會議資料用，2026-12-07）呼叫 weeklyText(那個部門的資料, 標題)：同一個格式，報告事項照資料順序 */
 function buildWeekly(base){return weeklyText(state,CFG.dept.agenda||CFG.dept.name,base,liveOrder().filter(reportOn))}
@@ -128,7 +129,7 @@ function weekBase(){
       const snap={};(storeFsBase?storeFsBase.state:state).events.forEach(e=>{snap[e.id]=wkCk(e)});   /* 讀之前先記（資料庫裡的樣子，不含正在打的）；讀到有版本的那幾張改用版本的 */
       const b=await storeCheckedBefore(pd(addDays(day,-6)).getTime());for(const k of Object.keys(b))if(b[k])delete snap[k];else delete b[k];
       return {base:b,snap}})
-      .then(r=>{WKB.base=r.base;WKB.snap=r.snap;WKB.day=day}).catch(e=>{console.error(e);WKB.base=null;WKB.bad=Date.now()}).finally(()=>{WKB.busy=false;if(!WKB.base)return;renderWeek();if(WKB.miss&&!editing&&!dirty&&canEdit())fsPersist("",{quiet:true})});
+      .then(r=>{WKB.base=r.base;WKB.snap=r.snap;WKB.day=day}).catch(e=>{console.error(e);WKB.base=null;WKB.bad=Date.now()}).finally(()=>{WKB.busy=false;if(!WKB.base)return;renderWeek();if(WKB.miss&&!editing&&!dirty&&canEdit()&&!PageFx.leaving())fsPersist("",{quiet:true})});
   }
   if(!WKB.base)return;
   const b={...WKB.base},now=Date.now();

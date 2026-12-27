@@ -73,8 +73,10 @@ const PageFx=(()=>{
   /* 疊層的高低（z-index；一般頁面＝0）：用來判斷是「疊層蓋上來」還是「疊層退開」 */
   const zOf=el=>{const z=parseInt(getComputedStyle(el).zIndex,10);return isNaN(z)?0:z};
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
-  /* 擋板：全螢幕、透明，蓋在疊層（z-index 38、39）之上、工具列（45）之下，工具列照常可按 */
-  const shield=()=>{const d=document.createElement("div");d.setAttribute("aria-hidden","true");d.style.cssText="position:fixed;inset:0;z-index:44;background:transparent;touch-action:none";document.body.append(d);return d};
+  /* 擋板：全螢幕、透明，蓋在疊層（z-index 38、39）之上、工具列（45）之下，工具列照常可按。
+     head＝從標題列下緣開始擋：退開之後底下還是一層疊層（設定子頁→設定）時，左上的返回馬上可以再按；退回看板時照舊整片擋（連點兩下才不會跑回主頁） */
+  const shield=head=>{const d=document.createElement("div"),h=head&&document.querySelector(".dhead");d.setAttribute("aria-hidden","true");
+    d.style.cssText=`position:fixed;inset:${h&&h.getClientRects().length?Math.max(0,Math.round(h.getBoundingClientRect().bottom)):0}px 0 0;z-index:44;background:transparent;touch-action:none`;document.body.append(d);return d};
   /* 換頁：from 往後退；退到 OVER 時呼叫 mid()（把新頁顯示出來、換捲動位置等），to 從後面浮上來；全部播完呼叫 done()（藏起舊頁等），再把兩頁的樣式還原。
      from 和 to 是同一個元素（例如每週概述：整個看板退後、換到每週概述、再浮上來）就等它退完才換、再浮上來 */
   async function swap(from,to,{mid,done}={}){
@@ -91,14 +93,14 @@ const PageFx=(()=>{
     }else if(zf>zt){
       /* 疊層退開（關閉，返回）：疊層的區塊朝你翻走、疊層淡掉；播到 BACK_OVER 時底下那頁的區塊從被翻開的位置轉回來（底下那頁本身一直是不透明的） */
       /* 退開的這段時間疊層是 pointer-events:none（run），手指點下去會穿到底下的卡片（即時回報膠囊）：放一層看不見的擋板接住點擊，退完再多留 0.15 秒（手機補送的點擊） */
-      const sh=shield();reset(to);M();await Promise.all([run(from,"out",my,FADE_IN,true),run(to,"in",my,0,true,Math.round(BOUT*BACK_OVER))]);setTimeout(()=>sh.remove(),150);
+      const sh=shield(zt>0);reset(to);M();await Promise.all([run(from,"out",my,FADE_IN,true),run(to,"in",my,0,true,Math.round(BOUT*BACK_OVER))]);setTimeout(()=>sh.remove(),150);
     }else{hold(to);const pOut=run(from,"out",my);await wait(OUT*OVER);M();await Promise.all([pOut,run(to,"in",my)])}
     /* 中途被打斷也一樣把該做的做完（顯示新頁、藏起舊頁），只是還在別次換頁手上的元素不還原樣式 */
     M();done&&done();
     for(const el of new Set([from,to,...stale]))if(owner.get(el)===my){owner.delete(el);live.delete(el);reset(el)}
   }
   /* 立刻停掉這些元素的換頁動畫並還原樣式（例如關閉動畫還沒播完又打開） */
-  function settle(...els){els.forEach(el=>{if(!el)return;owner.delete(el);live.delete(el);reset(el)})}
+  function settle(...els){els.forEach(el=>{if(!el)return;if(el===document.body)going=false;owner.delete(el);live.delete(el);reset(el)})}
 
   /* ---------- 跨頁（總覽 ↔ 看板） ----------
      離開：攔下站內的連結（同網站的 .html 或資料夾），整頁往後退完再換頁。
@@ -106,13 +108,14 @@ const PageFx=(()=>{
      從上一頁快取回來（bfcache）也一樣。重新整理、從外面進來不放（看板有開場動畫）。
      瀏覽器的返回鍵沒辦法在離開前先播動畫，只有新頁浮上來那一半。 */
   /* href 是字串＝換到那個網址；是函式＝播完離開動畫後呼叫它（例如 history.back()）。back＝播「返回」的離開（整頁往下滑並淡掉），看板回主頁用 */
-  let asking=false;
+  let asking=false,going=false;   /* going：離開的動畫開始了（留下來時 settle、從上一頁快取回來時還原） */
   function leave(href,back=false,waited=false){
     const go=()=>{if(typeof href==="function")href();else location.href=href};
+    if(asking){if(typeof busyBack==="function")busyBack();return}   /* 上一次按的還在等存好 */
     const wait=!waited&&typeof leaveWait==="function"&&leaveWait();   /* 部門頁還有沒存好的（編輯到一半、會議資料的草稿、背景儲存）：先存好或先問（events.js），留下來就不走 */
-    if(wait){if(!asking){asking=true;wait.catch(()=>true).then(ok=>{asking=false;if(ok)leave(href,back,true)})}return}
+    if(wait){asking=true;wait.catch(()=>true).then(ok=>{asking=false;if(ok)leave(href,back,true)});return}
     if(RM()){go();return}
-    const my=++tok;owner.set(document.body,my);run(document.body,"out",my,FADE_IN,back).then(()=>{if(owner.get(document.body)===my)go()});
+    going=true;const my=++tok;owner.set(document.body,my);run(document.body,"out",my,FADE_IN,back).then(()=>{if(owner.get(document.body)===my)go()});
   }
   /* 到達：等整頁載入完、再等兩格（看板第一次畫完、字型就位）才開始浮上來，動畫期間主執行緒比較閒，不會一頓一頓；
      區塊由下往上滑入（2026-11-06 第四版） */
@@ -166,9 +169,10 @@ const PageFx=(()=>{
     const u=new URL(a.href,location.href);if(u.pathname===location.pathname&&u.search===location.search)return;
     e.preventDefault();leave(u.href,/\/home\.html$/.test(u.pathname));   /* 往主頁＝返回的離開（整頁往下滑並淡掉） */
   });
-  addEventListener("pageshow",e=>{if(e.persisted){reset(document.body);document.documentElement.classList.add("pfx-arrive");arrive()}});
+  addEventListener("pageshow",e=>{if(e.persisted){going=false;reset(document.body);document.documentElement.classList.add("pfx-arrive");arrive()}});
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",arrive);else arrive();
   /* 跨頁到達開始浮上來的那一刻呼叫 f（沒有要浮上來就馬上呼叫）：主頁從部門回來時，收回色塊的動畫跟著這一刻開始 */
   function onArrive(f){if(document.documentElement.classList.contains("pfx-arrive"))arriveFns.push(f);else f()}
-  return {swap,settle,leave,hold,reset,onArrive,svg,svgNow,gate};
+  const leaving=()=>asking||going;   /* 正在離開這一頁：不要再開始背景儲存，不然瀏覽器會問要不要離開（weekly.js） */
+  return {swap,settle,leave,leaving,hold,reset,onArrive,svg,svgNow,gate};
 })();

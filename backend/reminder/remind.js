@@ -85,7 +85,7 @@ async function main() {
   if (emu) app = initializeApp({ projectId: process.env.GCLOUD_PROJECT || 'demo-stustsa-board' });
   else {
     const raw = process.env.FIREBASE_REMINDER_KEY;
-    if (!raw) { console.error('沒有設定 FIREBASE_REMINDER_KEY（GitHub Environment「reminder」），不送'); process.exitCode = 1; return; }
+    if (!raw) { console.log('::warning::還沒有設定 FIREBASE_REMINDER_KEY（GitHub Environment「reminder」），這次不送'); if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') process.exitCode = 1; return; }   // 還沒開通時每天的排程不算失敗（不然每天寄一封失敗通知）；手動試跑就是在確認鑰匙放對沒有，照樣算失敗
     let key; try { key = JSON.parse(raw); } catch (_) { console.error('FIREBASE_REMINDER_KEY 不是有效的 JSON'); process.exitCode = 1; return; }
     app = initializeApp({ credential: cert(key), projectId: key.project_id });
   }

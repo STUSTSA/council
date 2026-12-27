@@ -24,8 +24,8 @@ const RANK_OPT=[["member","部員"],["deputy","次長"],["minister","部長／�
 const rankT=q=>q.rank==="deputy"?"次長":q.rank==="member"?"部員":roleT(q.role,q.deptId);
 const deptNameOf=id=>(BOARD_DEPTS.find(d=>d.id===id)||{}).name||id;
 const acctDeptOpts=()=>BOARD_DEPTS.map(d=>[d.id,d.name]);
-const hm=ms=>{if(!ms)return "";const d=new Date(ms),p=n=>String(n).padStart(2,"0");return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`};
-const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`};
+const hm=ms=>{if(!ms)return "";const d=new Date(ms);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${pad(Math.floor(s/60))}:${pad(s%60)}`};
 /* 內建瀏覽器（LINE、臉書、IG、微信、Android WebView 與用 Google 搜尋／Lens 開的頁面）：Google 不讓這類環境登入，要先換到瀏覽器 */
 /* 我們自己的安卓 App（tools/android，window.CouncilApp）不算：它的登入由 App 轉去 Chrome 完成（fb-account.js 的 signIn） */
 const inAppBrowser=()=>!window.CouncilApp&&/\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|; wv\)|\bGSA\//i.test(navigator.userAgent);
@@ -51,12 +51,12 @@ function acctChanged(){
   if(w!==acctCanW){acctCanW=w;if(fsMode()&&typeof render==="function")render();}
 }
 /* 登入狀態與第一次的角色都讀到了（boot.js 等它再決定要不要提示唯讀） */
-let acctKnownOk;const acctKnown=new Promise(r=>acctKnownOk=r);
+let acctKnownOk,acctSeen=false;const acctKnown=new Promise(r=>acctKnownOk=r);acctKnown.then(()=>{acctSeen=true});
 /* 開頁時的名稱用這台裝置上存的（半天內；人數 × 1 次讀取，是一次進部門的大半）。要顯示的人有名字不在裡面（剛加入的人）就重讀一次，十分鐘內不再重讀：
    卡片上的專員（名稱讀到時、storeFsUse）、專員名單與編輯紀錄（team.js，帶 ids） */
-const NAMES_MS=12*3600e3;let namesAt=0;   /* namesAt：上次重讀的時間 */
+const NAMES_MS=12*3600e3;let namesAt=0,namesSeen=false;   /* namesAt：上次重讀的時間；namesSeen：這個帳號開頁時那一次讀完了（讀到的可能是空的） */
 async function acctNamesFill(ids){
-  if(Date.now()-namesAt<6e5||!acctMod||!Object.keys(acct.names).length)return;
+  if(Date.now()-namesAt<6e5||!acctMod||!namesSeen||storeLag)return;   /* 還沒連上：讀到的也是裝置上剩的，等連上（storeAgain 會再叫） */
   if(!(ids||(state.events||[]).flatMap(e=>e.staff||[])).some(id=>id&&!String(id).startsWith("legacy:")&&!acct.names[id]&&!state.members.some(x=>x.id===id)))return;
   namesAt=Date.now();const uid=acctUid;
   try{const m=await (await acctMod).profiles();if(acctUid===uid){acct.names=m;acctChanged()}}catch(_){}
@@ -71,7 +71,7 @@ async function acctStart(n=0){   /* 帳號的程式沒載到（開頁時網路�
     if(!u)acctKnownOk();
     if(uid===acctUid){acct.user=u;return}
     const prevUid=acctUid;
-    acctUid=uid;acct.user=u;acct.roles=null;acct.proj=false;acct.ready=true;
+    acctUid=uid;acct.user=u;namesSeen=false;acct.roles=null;acct.proj=false;acct.ready=true;
     if(prevUid&&typeof storeFsGet==="function")storeFsGet().then(fs=>fs.clearCache()).then(w=>{if(w)location.reload()}).catch(()=>{});   /* 登出、換帳號：這台裝置上存的讀取結果（fs-cache.js）清掉，不留給下一個人 */
     if(acctRolesOff){acctRolesOff();acctRolesOff=null}
     if(!first)acctCloseAdmin();   /* 登出、換帳號：已讀到的人員、紀錄這些資料不能留在畫面上 */
@@ -79,7 +79,7 @@ async function acctStart(n=0){   /* 帳號的程式沒載到（開頁時網路�
     /* 先等 users／profiles 補建完（這時 Firestore 已經換成這個帳號的憑證）再監聽角色、讀名稱 */
     if(u)A.ensured().then(()=>{if(acctUid!==uid)return;const offR=A.onRoles(r=>{if(acctUid!==uid)return;const was=acctSuper();acct.roles=r;acctMyDept(r);A.rosterSelf(r).catch(()=>{});if(was&&!acctSuper())acctCloseAdmin();acctChanged();acctKnownOk()}),
       offP=A.onProjectGrant(g=>{if(acctUid!==uid)return;acct.proj=g;acctChanged()});   /* 專案權限：撤銷時畫面立刻變回唯讀 */
-      acctRolesOff=()=>{offR();offP()};return A.profiles(NAMES_MS).then(m=>{if(acctUid!==uid)return;acct.names=m;acctChanged();acctNamesFill()})}).catch(()=>{});
+      acctRolesOff=()=>{offR();offP()};return A.profiles(NAMES_MS).then(m=>{if(acctUid!==uid)return;acct.names=m;namesSeen=true;acctChanged();acctNamesFill()})}).catch(()=>{});
     acctChanged();
     if(!first&&fsMode())acctReload();   /* 登入、登出、換帳號：重新讀這個部門（boot.js 第一次讀之前已經等過登入狀態；凍結中的部門照舊讀資料檔） */
     if(joinToken())joinFlow();   /* 沒登入時 joinFlow 先要求登入 */
@@ -90,15 +90,14 @@ let acctReloadSeq=0;
 function acctReload(){
   const my=++acctReloadSeq;
   storeFsLoad().then(r=>{if(my!==acctReloadSeq)return;storeFsErr=null;storeFsUse(r);render()})
-    .catch(e=>{if(my!==acctReloadSeq)return;storeFsErr=e;storeFsBase=null;state=normalize({});render();toast(e&&e.code==="permission-denied"?"這個部門要登入才能看":"讀取失敗，請到設定按「強制刷新」")});
+    .catch(e=>{if(my!==acctReloadSeq)return;const no=e&&e.code==="permission-denied";storeFsErr=e;storeFsBase=null;state=normalize({});storeLagSet(no?"":"none");render();toast(no?"這個部門要登入才能看":STORE_NONE)});
 }
 /* 收掉帳號與系統管理的面板（登出、換帳號、失去總管理員時） */
 function acctCloseAdmin(){if(typeof setOpen!=="undefined"&&setOpen&&(acctPanels.length||paneKey==="council"||paneKey==="acct"||subOpen))paneClose().catch(()=>{})}
-const SIGNIN_ERR={"auth/unauthorized-domain":"這個網址還沒開放登入","auth/network-request-failed":"沒有連上網路，稍後再試","auth/operation-not-allowed":"還沒開放 Google 登入","auth/user-disabled":"這個帳號已停用"};
 async function acctSignIn(){
   const A=await acctLoad();acct.err="";acctChanged();
   const c=await A.signIn();
-  if(c&&c!=="redirect"&&!/popup-closed-by-user|cancelled-popup-request/.test(c)){acct.err=SIGNIN_ERR[c]||`登入失敗（${c}）`;acctChanged()}
+  if(signInMsg(c)){acct.err=signInMsg(c);acctChanged()}
   return c==="redirect"?"redirect":!c;   /* true＝登入了；"redirect"＝轉去 Google 登入頁；false＝取消或失敗 */
 }
 async function acctSignOut(){
@@ -652,7 +651,7 @@ function auditWhat(l){
     return {act:{invite:"QR 加入",request:"核准申請",manual:"手動調整",revoke:"撤權",bootstrap:"建立總管理員"}[l.action]||l.action,obj:nameOf(l.docId),diff:ch.join("、")};
   }
   if(l.col==="cards"&&l.action==="purge")return {act:"刪除卡片",obj:`${(l.before||{}).title||""}`,diff:deptNameOf((l.before||{}).deptId||"")};
-  if(l.action==="delete"&&{issues:1,weeks:1,labels:1}[l.col])return {act:{issues:"刪除議題",weeks:"刪除週報",labels:"刪除標籤"}[l.col],obj:`${(l.before||{}).title||""}`,diff:deptNameOf((l.before||{}).deptId||"")};   /* 02D D-d */
+  if(l.action==="delete"&&{issues:1,weeks:1,labels:1}[l.col])return {act:{issues:"刪除議題",weeks:"刪除每週報告",labels:"刪除標籤"}[l.col],obj:`${(l.before||{}).title||""}`,diff:deptNameOf((l.before||{}).deptId||"")};   /* 02D D-d */
   if(l.col==="invitations")return {act:l.action==="create"&&l.ref?"重新產生 QR":l.action==="revoke"&&l.ref?"撤銷 QR（重新產生）":{create:"建立 QR",redeem:"QR 加入",revoke:"撤銷 QR"}[l.action]||l.action,obj:`QR #${l.docId.slice(0,6)}`,diff:""};
   if(l.col==="grants")return {act:{open:"開放秘書處會議編輯",close:"關閉秘書處會議編輯",import:"匯入會議授權"}[l.action]||l.action,obj:"會議授權",diff:""};   /* 2026-11-20：會長室的開關（store-write.js 的 setMeetGrant） */
   if(l.col==="roleRequests")return {act:{request:"送出申請",approve:"核准申請",reject:"拒絕申請",cancel:"撤回申請"}[l.action]||l.action,obj:`申請 #${l.docId.slice(0,6)}`,diff:""};

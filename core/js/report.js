@@ -1,5 +1,5 @@
 /* 核心｜工作報告：選期間 → 預覽（文字可直接修改；可加章節、文字／圖片／卡片圖塊）→ 列印成 PDF
-   結構：封面、目錄、各章（預設：本期摘要〔數字＋期間甘特圖〕、議題處理情形〔逐案〕、工作檢討、下期規劃）
+   結構：封面、目錄、各章（預設：本期重點與議題進度、檢討／需要支援與下期規劃、附錄〔期間甘特圖＋逐案處理經過〕）
    預覽裡的字、上傳的圖片只用在這一份報告，不會存進看板、不會上傳。 */
 let rptOpen=false,rptRange=null,rptDoc=null;   /* rptDoc：預覽的不是工作報告時（秘書處的會議紀錄，meeting.js）＝{label,k,file,html} */
 
@@ -49,7 +49,7 @@ function rptGantt(d){
    淡出（data-fade＝none｜all｜l｜r｜t｜b，--f＝淡出範圍佔圖的％）用遮罩把邊緣漸漸透明，圖就融進紙的底色。 */
 const RPT_IMG_W=[33,50,66,100],RPT_IMG_MAXF=.82,RPT_IMG_FADE=[["none","無"],["all","四周"],["l","左"],["r","右"],["t","上"],["b","下"]],RPT_IMG_F=[[12,"柔"],[24,"中"],[40,"強"]];
 const rptBlk=(kind,inner,tools="")=>`<div class="rpt-blk" data-blk="${kind}" tabindex="-1"><div class="rpt-bt" contenteditable="false">${tools}<button type="button" data-bmv="-1" aria-label="上移">${ico("prev","solo")}</button><button type="button" data-bmv="1" aria-label="下移">${ico("next","solo")}</button><button type="button" data-bx aria-label="移除這個圖塊">移除</button></div>${inner}</div>`;
-const rptTextBlk=(ph="在這裡輸入內容…",html="")=>rptBlk("text",`<div class="rpt-text" contenteditable="true" data-ph="${ph}">${html}</div>`);
+const rptTextBlk=(ph="在這裡輸入內容…")=>rptBlk("text",`<div class="rpt-text" contenteditable="true" data-ph="${ph}"></div>`);
 const rptCardHTML=()=>`<div class="rpt-card"><button type="button" class="rpt-card-x" contenteditable="false" data-cx aria-label="移除這張卡片">${ico("close","solo")}</button><b contenteditable="true" data-ph="項目名稱"></b><div class="rpt-card-t" contenteditable="true" data-ph="說明"></div></div>`;
 const rptCardsBlk=()=>rptBlk("cards",`<div class="rpt-cards" data-cols="2">${rptCardHTML()}${rptCardHTML()}</div><button type="button" class="rpt-card-add" contenteditable="false" data-cadd>＋ 卡片</button>`,
   `<button type="button" data-cols="2" class="on">兩欄</button><button type="button" data-cols="3">三欄</button>`);
@@ -259,7 +259,6 @@ function rptFit(){
   fit.classList.toggle("is-fit",k<1);fit.style.setProperty("--rpt-k",k.toFixed(4));fit.style.setProperty("--rpt-fit-h",(p.offsetHeight*k).toFixed(1)+"px");
 }
 /* 手機（640px 以下）：紙張縮小後工具太小，點進去的圖塊把工具列搬到畫面底部（.rpt-bt.is-dock），離開那個圖塊再搬回去 */
-const rptNarrow=()=>matchMedia("(max-width:640px)").matches;
 const rptTools=blk=>blk._bt||blk;   /* 圖塊工具列的按鈕在哪裡找（搬到畫面底部時不在圖塊裡） */
 function rptDock(ov){
   let cur=null;
@@ -268,7 +267,7 @@ function rptDock(ov){
   ov.addEventListener("focusin",e=>{
     const blk=e.target.closest(".rpt-paper .rpt-blk");
     if(cur&&(cur.blk===blk||cur.bt.contains(e.target)))return;
-    undock();if(!blk||!rptNarrow())return;
+    undock();if(!blk||!isPhone())return;
     const bt=blk.querySelector(":scope>.rpt-bt");if(!bt)return;
     cur={blk,bt};blk._bt=bt;bt._blk=blk;bt.classList.add("is-dock");ov.append(bt);
   });
@@ -423,10 +422,10 @@ function rptParaTool(ov){
       const v=(h1?"a":"")+(h2?"b":"");if(v)n.dataset.in=v;else n.removeAttribute("data-in");
     })};
   const blockOf=(box,node)=>{while(node&&node.parentNode!==box)node=node.parentNode;return node&&node.nodeType===1?node:null};
-  const caretIn=()=>{const sel=getSelection();if(!sel.rangeCount)return null;const n=sel.anchorNode,box=n&&(n.nodeType===1?n:n.parentNode).closest(".rpt-text");return box&&ov.contains(box)&&(!rptNarrow()||box.contains(document.activeElement))?{box,sel}:null};   /* 手機：小工具在畫面底部，離開文字（失去焦點）就收起來 */
+  const caretIn=()=>{const sel=getSelection();if(!sel.rangeCount)return null;const n=sel.anchorNode,box=n&&(n.nodeType===1?n:n.parentNode).closest(".rpt-text");return box&&ov.contains(box)&&(!isPhone()||box.contains(document.activeElement))?{box,sel}:null};   /* 手機：小工具在畫面底部，離開文字（失去焦點）就收起來 */
   const place=()=>{
     const c=caretIn();if(!c){pt.hidden=true;return}
-    const sec=c.box.closest(".rpt-sec"),blk=blockOf(c.box,c.sel.anchorNode)||c.box,host=rptNarrow()?ov:sec;   /* 手機：紙張縮小了，小工具放在畫面底部（不跟著縮小） */
+    const sec=c.box.closest(".rpt-sec"),blk=blockOf(c.box,c.sel.anchorNode)||c.box,host=isPhone()?ov:sec;   /* 手機：紙張縮小了，小工具放在畫面底部（不跟著縮小） */
     if(pt.parentNode!==host)host.append(pt);
     const p=sec.closest(".rpt-paper"),k=(p.getBoundingClientRect().width/p.offsetWidth)||1;
     pt.hidden=false;pt.style.setProperty("--y",((blk.getBoundingClientRect().top-sec.getBoundingClientRect().top)/k)+"px");
@@ -480,5 +479,5 @@ function rptPrint(){
   printDoc(rptDoc?rptDoc.file:`${CFG.dept.name||""}工作報告_${r.from.replaceAll("-","")}-${r.to.replaceAll("-","")}`);   /* util.js：瀏覽器列印另存；App 走系統列印 */
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&rptOpen&&!$("#dlg").open)closeReport()});
-/* 報告裡「查看看板即時動態」的網址：目前這個看板（含 ?d=部門），不帶 # 後面的畫面狀態 */
+/* 報告封面「線上即時動態」的網址：目前這個看板（含 ?d=部門），不帶 # 後面的畫面狀態 */
 function boardURL(){return location.href.split("#")[0]}

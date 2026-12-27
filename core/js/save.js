@@ -17,7 +17,7 @@ async function persistTo(msg,o={}){
   if(fsMode())return fsPersist(msg,{block:o.block});   /* 02D：firestore 模式寫進新資料庫（store.js） */
   weekAutoSync();   /* 這一週的每週報告跟著這次儲存重排（weekly.js；firestore 模式在 fsPersist 裡） */
   const fail=m=>{persistErr=m;toast(m);return false};
-  if(storeLocked())return fail(STORE_NOTE[storeSource()]);   /* 搬家中或已搬到新資料庫：不寫資料檔（store.js） */
+  if(storeLocked())return fail(storeNote());   /* 搬家中或已搬到新資料庫：不寫資料檔（store.js） */
   if(artifactNS){
     try{await artifactNS.publish(selfDoc());return done(msg||"已發布，所有人都會看到最新版")}
     catch(e){
@@ -39,14 +39,14 @@ function save(){
   state.savedAt=nowStr();if(meName())state.savedBy=meName();
   if(fsMode())return fsSave();
   editing=false;dirty=false;render();
-  persist().then(()=>{if(CFG.meeting)mtPushAll()});   /* 秘書處：改過的其他部門各自寫回 */
+  persist();
 }
 /* 02D：firestore 模式的儲存。先結束編輯、寫入；失敗時保留畫面上的修改、回到編輯中（取消＝還原到編輯前）。
    編輯中的那張已經不在畫面上（例如永久刪除失敗）就還原成編輯前，卡片照舊在 */
 async function fsSave(){
   const key=editing?cardEdit:"",snap=snapshot;
   editing=false;dirty=false;render();
-  if(await persist()){if(CFG.meeting)mtPushAll();return}   /* 秘書處：改過的其他部門各自寫回（2026-11-20 起 firestore 模式也是） */
+  if(await persist())return;
   if(!key){dirty=true;return}
   const id=key.slice(2),alive=key.startsWith("s:")||(key[0]==="e"?state.events:state.issues).some(x=>x.id===id);
   if(editing){dirty=true;return}   /* 背景儲存途中已經開始編輯別張：不搶回來，沒存進去的修改留在畫面上 */
@@ -95,7 +95,7 @@ async function saveJsonFile(name,doc,label,kind={mime:"application/json",ext:".j
 }
 async function copyText(t){
   try{await navigator.clipboard.writeText(t);toast("已複製")}
-  catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.append(ta);ta.select();try{document.execCommand("copy");toast("已複製")}catch(_){toast("無法複製，請手動選取")}ta.remove()}
+  catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.append(ta);ta.select();try{document.execCommand("copy");toast("已複製")}catch(_){toast("複製失敗，請手動選取文字")}ta.remove()}
 }
 const findIssue=el=>state.issues.find(i=>i.id===el.closest("[data-issue]")?.dataset.issue);
 const changed=()=>{dirty=true;render()};

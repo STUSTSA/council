@@ -207,7 +207,7 @@ const GAPI_JS=GAPI+`;{const m=/[?&]onload=([^&]+)/.exec(document.currentScript.s
   const fresh=async n=>{const d=await pa.evaluate(n=>{const d=addDays(today(),n);AG.doc=agDraftOf(d);renderAgenda();agItemOf('rights').text='權益部';return d},n);pa.toasts.length=0;return d},
     clean=async d=>{const x=await ag(d);await admin(D=>D.doc(`meetingMinutes/${d}`).delete());G.files.delete(x&&x.drive&&x.drive.id);await pa.evaluate(d=>{state.agendas=state.agendas.filter(a=>a.date!==d)},d);await pa.click('[data-md-pick=""]')};
   {await pa.evaluate(()=>{window.__hold={wait:['works']};window.__go=false;MT.at=0;mtLoadAll()});const d=await fresh(28),n=G.calls.length,m=G.files.size;let free;G.hold=new Promise(r=>free=r);
-    const again=async()=>{await until(()=>pa.evaluate(()=>Busy.n===1));pa.toasts.length=0;await pa.evaluate(()=>$('#busy .busy-x').click());await pa.click('#agDrive');await pa.waitForTimeout(400);return [pa.toasts.join(),G.calls.length-n].join('|')};
+    const again=async()=>{await until(()=>pa.evaluate(()=>Busy.n===1));pa.toasts.length=0;await pa.evaluate(()=>$('#busy .busy-x').click());await pa.click('#agDrive');await pa.waitForTimeout(400);return [pa.toasts.slice(-1)[0],G.calls.length-n].join('|')};   /* 只看最後一則：前一則收掉時也會記到 */
     await pa.click('#agDrive');const r1=await again();await pa.evaluate(()=>{window.__go=true});await until(()=>G.calls.length>n);const r2=await again();free();G.hold=null;await idle(pa);await pa.waitForTimeout(300);
     ok(r1==='還在存到雲端，請等一下|0'&&r2==='還在存到雲端，請等一下|1','很慢、按了「先關掉」又再按「存到雲端」：說還在存，不重新開始 '+JSON.stringify([r1,r2]));
     ok(G.calls.length===n+1&&last().m==='POST'&&G.files.size===m+1&&(await ag(d)).drive.id===[...G.files.keys()].pop()&&pa.toasts.some(t=>/^已存到雲端/.test(t)),'前一次照樣跑完：只傳一次、雲端只有一份，也記下來了 '+JSON.stringify([G.calls.length-n,G.files.size-m,pa.toasts]));await clean(d)}
@@ -225,7 +225,7 @@ const GAPI_JS=GAPI+`;{const m=/[?&]onload=([^&]+)/.exec(document.currentScript.s
   ok(/要在 Google 的視窗點選那個資料夾才能存.*加成編輯者/.test(await dlg(pa))&&await pa.evaluate(()=>$('#dlg [data-act=alt]').textContent)==='換資料夾','選取視窗沒點資料夾就關掉：說明原因，可以換資料夾');await shot(pa,'6_none');await act(pa,'cancel');await idle(pa);ok(G.files.size===n8&&(await ag()).drive.folder===FOLDER,'沒有存、原本的記錄不變');
   await pa.click('[data-ag-folder]');await until(()=>dlg(pa));await pa.fill('#dlgForm [name=url]',`https://drive.google.com/open?id=${FOLDER2}`);await pa.evaluate(x=>{window.__pickName='新資料夾'+x},XSS);await pa.click('#dlgForm [data-act=ok]');await pa.waitForSelector('#fakePick');await pa.click('#fpOk');await idle(pa);
   a=await ag();ok(a.drive.folder===FOLDER2&&G.files.get(a.drive.id).folder===FOLDER2,'換資料夾：新的一份存進新資料夾');
-  const next=await pa.evaluate(()=>addDays(today(),7));await pa.evaluate(d=>{AGF.date.set(d);agChanged();renderAgenda()},next);await pa.waitForTimeout(400);s=await btn(pa);
+  const next=await pa.evaluate(()=>addDays(today(),7));await pa.evaluate(d=>agDateTo(d),next);await pa.waitForTimeout(400);s=await btn(pa);
   ok(s.t==='存到雲端'&&/^雲端資料夾 新資料夾/.test(s.st)&&s.links[0]===`https://drive.google.com/drive/folders/${FOLDER2}`,'下一場還沒存過：按鈕是「存到雲端」，狀態列寫會放進哪個資料夾 '+s.st);await shot(pa,'6_next');
   const n9=G.files.size;await pa.click('#agDrive');await idle(pa);const a9=await ag(next);ok(!(await dlg(pa))&&G.files.size===n9+1&&a9&&a9.drive.folder===FOLDER2&&a9.drive.id!==a.drive.id&&(await ag()).drive.id===a.drive.id,'下一場：不用再選資料夾，另存成新的一份，上一場的不動');
   ok((await pa.evaluate(()=>window.__xss))===undefined&&!(await pa.evaluate(()=>!!$('#agDs img'))),'資料夾名稱裡的 HTML 有跳脫');

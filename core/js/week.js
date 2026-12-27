@@ -9,8 +9,8 @@
 let wkSel=null;   /* 選到的那一週（週一）；null＝跟著最新的一週（weekly.js 的 repWeek：週五起就是下一週） */
 const wkCur=()=>wkSel||repWeek();
 const wkTag=w=>{const c=wkStart(today());return w===c?"本週":w===addDays(c,7)?"下週":""};   /* 週次旁邊的小標：以今天算（週五起，這一輪的報告是「下週」的） */
-/* 這一頁有沒有這一欄：會長室的「收藏」沒有；專案頁有完成的卡片才有 */
-const wkHas=()=>!favOn("live")&&(PROJ_ID&&projCur()?doneItems().length>0:secOn("weekly")||secOn("done"));
+/* 這一頁有沒有這一欄：會長室的「收藏」沒有；專案頁有完成的卡片才有；沒有連上、什麼都沒讀到時沒有（不寫成「本週沒有完成項目」） */
+const wkHas=()=>storeLag!=="none"&&!favOn("live")&&(PROJ_ID&&projCur()?doneItems().length>0:secOn("weekly")||secOn("done"));
 const wkPaneOn=()=>lvWide()&&wkHas();
 
 /* ===== 內容 ===== */

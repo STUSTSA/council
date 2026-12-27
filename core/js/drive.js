@@ -97,7 +97,7 @@ async function agCloudSend(t,{drive:d,...f},to,off){
 }
 /* 存完把檔案記回那一場會議資料（等的時候可能已經切到別場） */
 async function agCloudKeep(date,drive){
-  if(AG.doc.date===date){AG.doc.drive=drive;return agSaveNow()}
+  if(AG.doc.date===date){AG.doc.drive=drive;AG.mod=true;return agSaveNow()}
   const a=(state.agendas||[]).find(x=>x.date===date);
   return a&&agSave({...agCopy(a),drive},"","儲存失敗，請稍後再試","沒有權限，沒有儲存",cur=>({...(cur||a),drive}));
 }

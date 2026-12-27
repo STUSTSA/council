@@ -20,13 +20,6 @@ function labelPickerHTML(name,sel){
   return `<div class="lbl-pick">${LABEL_KINDS.map(k=>{const ls=labelsOf(k,use);if(!ls.length)return "";
     return `<div class="lbl-grp" data-k="${k}"><span class="lbl-k">${k}</span><div class="chips">${ls.map(l=>`<label class="chip lbl-opt"><input type="checkbox" name="${name}" value="${esc(l.id)}" ${on.has(l.id)?"checked":""}><span>${esc(l.name)}</span></label>`).join("")}</div></div>`}).join("")}</div>`;
 }
-/* 時間標記的地點：「地」標籤當快速選項 */
-function placeQuickHTML(){
-  const ls=labelsOf("地");
-  return ls.length?`<span class="place-quick">${ls.slice(0,8).map(l=>`<button type="button" class="tag sm" data-place="${esc(l.name)}">${esc(l.name)}</button>`).join("")}</span>`:"";
-}
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-place]");if(!b)return;e.preventDefault();
-  const box=b.closest(".evf-ed,form"),inp=box&&box.querySelector('[data-e="place"],input[name="place"]');if(inp){inp.value=b.dataset.place;inp.focus()}});
 
 /* ---------- 設定頁「標籤」：一類一塊（DESIGN-next 第十二節、模擬頁 TAGS；ui-09） ----------
    每一類一塊平面色塊：標題（人／事／時／地／物）＋這一類有幾個；下面是標籤膠囊，最後一顆虛線「+」。

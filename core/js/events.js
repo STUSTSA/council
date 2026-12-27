@@ -2,7 +2,7 @@
 /* ---------- events ---------- */
 document.addEventListener("click",async e=>{
   const t=e.target;
-  {const pg=t.closest("[data-projgo]");if(pg){if(!(await lvEndEdit()))return;location.href=`index.html?d=events&proj=${encodeURIComponent(pg.dataset.projgo)}`;return}}   /* 活動部「專案」詳情的「進入專案頁」：這個專案自己的一整頁（config.js 的 PROJ_ID） */
+  {const pg=t.closest("[data-projgo]");if(pg){leaveGo(`index.html?d=events&proj=${encodeURIComponent(pg.dataset.projgo)}`);return}}   /* 活動部「專案」詳情的「進入專案頁」：這個專案自己的一整頁（config.js 的 PROJ_ID） */
   const jump=t.closest("[data-jump]");
   /* 進度卡片：點甘特圖的議題列換成該議題詳情，按返回回到甘特圖 */
   if(jump&&!t.closest("[data-marker]")){e.preventDefault();if(!(await lvEndEdit()))return;if(curSec!=="progress")setSection("progress",{instant:true});progShow(jump.dataset.jump);return}
@@ -27,7 +27,7 @@ document.addEventListener("click",async e=>{
   if(fa&&!editing&&canEdit()){const kind=fa.dataset.fabadd;
     if(!lvWide())Back.replace("fab","card",lcBack);fabClose(true);   /* 全螢幕卡片：選單那一筆瀏覽紀錄直接換成卡片的（back.js 的 replace）；先退一筆再推一筆，晚到的那一退會把卡片撤掉，按返回就離開部門頁、剛打的字不見 */
     const ev={id:uid("e"),name:"新的即時回報",desc:"",blocks:[],createdAt:today(),staff:[whoId()].filter(Boolean),links:[],times:[],round:1,touched:[],...(projCur()?{issueId:PROJ_ID}:{})};   /* 專案頁：新卡片掛在這個專案底下；正在只看某個人負責的（live.js 的 whoSel）：直接標他 */
-    if(await startEdit("e:"+ev.id,()=>{evTouch(ev);state.events.push(ev);lcSet("live",ev.id);dirty=true})){lcOpened("live");kpSeed(kind)}else Back.closed("card");return}
+    if(await startEdit("e:"+ev.id,()=>{evTouch(ev);state.events.push(ev);lcSet("live",ev.id);dirty=true})){lcOpened();kpSeed(kind)}else Back.closed("card");return}
   /* 「+ 議題」：加一個議題、換到它的詳情，游標直接在名稱上（整段選取，打字就換掉；沒有對話框）；沒命名就點外面／Esc＝不留（inmCommit） */
   if(t.closest("#addIssue")&&!editing){const it={id:uid("i"),title:"新"+ISS,tags:[...CFG.stageTags],cur:0,start:"",end:"",doneAt:null,markers:[],links:[]};
     if(await startEdit("i:"+it.id,()=>{state.issues.push(it);keepIds.add(it.id);inm={id:it.id,isNew:true};dirty=true}))progShow(it.id,()=>inmFocus(true));return}
@@ -44,15 +44,11 @@ document.addEventListener("click",async e=>{
     else{const n=(ev.times||[]).length;   /* 刪除是永久的（D16）：有時間標記再確認一次，寫出會一起刪掉幾個 */
       const v=await ask((ev.name||"").trim()?`刪除「${ev.name.trim()}」？`:"刪除這張卡片？",[],{danger:"刪除"});if(v!=="delete")return;
       if(n&&await ask(`一起刪掉 ${n} 個時間標記？`,[],{danger:"刪除"})!=="delete")return;
-      {unlinkEv(ev);state.events=state.events.filter(x=>x!==ev);evFld=null;dirty=true;await saveFlow()}}
+      {unlinkEv(ev);state.events=state.events.filter(x=>x!==ev);dirty=true;await saveFlow()}}
     return}
-  /* 逐欄編輯（只在編輯中出現）：點一欄＝原本開著的那欄先存回（填錯就停在原欄），再打開這一欄；data-evfx＝取消／完成／刪除 */
-  const pen=t.closest("[data-evpen]");if(pen){const id=evOf(pen).id,k=pen.dataset.evpen;
-    if(!fldCommitOpen())return;ifFld=null;evFld={ev:id,k};render();evFldFocus();return}
-  const fx=t.closest("[data-evfx]");if(fx){evFldAct(fx);return}
-  /* 進度、完成的卡片的逐欄編輯（跟即時回報同一套；畫面在 views.js 的 issueFieldsHTML／doneFieldsHTML） */
+  /* 進度、完成的卡片的逐欄編輯（只在編輯中出現；畫面在 views.js 的 issueFieldsHTML／doneFieldsHTML）：點一欄＝原本開著的那欄先存回（填錯就停在原欄），再打開這一欄；data-iffx＝取消／完成／刪除 */
   const ipen=t.closest("[data-ifpen]");if(ipen){const r=ipen.closest("[data-ifid]");
-    if(!fldCommitOpen())return;evFld=null;ifFld={t:r.dataset.ift,id:r.dataset.ifid,k:ipen.dataset.ifpen};render();ifFldFocus();return}
+    if(!fldCommitOpen())return;ifFld={t:r.dataset.ift,id:r.dataset.ifid,k:ipen.dataset.ifpen};render();ifFldFocus();return}
   const ifx=t.closest("[data-iffx]");if(ifx){ifFldAct(ifx);return}
 
   /* issues */
@@ -96,42 +92,18 @@ document.addEventListener("pointerdown",()=>{inmDown=performance.now()},true);
 document.addEventListener("click",e=>{const t=e.target;if(inm&&t.closest&&!t.closest("[data-iname],#dlg,.csel-list,#toast"))inmCommit("out")},true);
 document.addEventListener("focusout",e=>{if(inm&&e.target.matches&&e.target.matches("[data-iname]")&&e.relatedTarget&&!e.relatedTarget.closest("#dlg")&&performance.now()-inmDown>600)inmCommit("out")});
 
-const evOf=el=>{const m=mtOf(el);return (m?m.data:state).events.find(x=>x.id===el.closest("[data-ev]").dataset.ev)};   /* 元素所在的即時回報（膠囊、卡片都帶 data-ev）；秘書處面板裡的卡片屬於別的部門（meeting.js） */
-/* ---------- 即時回報的逐欄編輯（畫面在 views.js 的 evFieldsHTML） ----------
+const evOf=el=>state.events.find(x=>x.id===el.closest("[data-ev]").dataset.ev);   /* 元素所在的即時回報（膠囊、卡片都帶 data-ev） */
+/* ---------- 逐欄編輯（進度、完成的卡片；畫面在 views.js 的 issueFieldsHTML／doneFieldsHTML） ----------
    按「完成」（或點別欄、按卡片的「儲存」）寫回 state；按「取消」（或 Esc）放棄這一欄的修改。Enter＝完成，說明欄是 Ctrl／⌘＋Enter（鍵盤處理在本檔後面） */
-function evFldFocus(){fldFocus($("#evDetail .evf.open")||document.querySelector("#events .evf.open"))}
 function ifFldFocus(){fldFocus(document.querySelector(".evf.open[data-iffk]"))}
-/* 點別欄時，先把目前打開的那一欄存回（即時回報或進度／完成的卡片）；填錯回傳 false、停在原欄 */
-function fldCommitOpen(){const cur=document.querySelector(".evf.open");if(!cur)return true;return cur.dataset.iffk!==undefined?ifFldWrite(cur):evFldCommit(cur)}
+/* 點別欄時，先把目前打開的那一欄存回；填錯回傳 false、停在原欄 */
+function fldCommitOpen(){const cur=document.querySelector(".evf.open");return !cur||ifFldWrite(cur)}
 /* 打開的那一欄（或議題名稱）打過字、還沒存回 */
 const fldTyped=()=>[...document.querySelectorAll(".evf.open input,.evf.open textarea,#cardDetail [data-iname]")].some(x=>x.value!==x.defaultValue||x.checked!==x.defaultChecked);
 function fldFocus(box){
   if(!box)return;
   const f=box.querySelector("[data-e],.csel-btn,input[type=checkbox]");if(f){f.focus({preventScroll:true});if(f.select&&f.type!=="date")f.select()}
   box.scrollIntoView({block:"nearest",behavior:reduceMotion()?"auto":"smooth"});
-}
-function evFldAct(fx){
-  const box=fx.closest(".evf"),ev=evOf(box),k=box.dataset.evfk,a=fx.dataset.evfx;
-  if(a==="color"){const c=COLORS[(COLORS.indexOf(fx.dataset.c)+1)%COLORS.length];fx.dataset.c=c;fx.style.background=c;return}
-  if(a==="cancel"){evFld=null;render();return}
-  const tid=k.startsWith("t:")?k.slice(2):null,lid=k.startsWith("l:")?k.slice(2):null;
-  if(a==="ok"){if(evFldCommit(box)){evFld=null;changed()}return}
-  if(a==="del"){
-    if(mtOf(box)&&fsMode())return;   /* 秘書處在 firestore 模式的會議編輯不能刪時間標記、超連結（畫面沒有這個鈕；規則也不允許） */
-    const run=()=>{if(tid)ev.times=ev.times.filter(x=>x.id!==tid);if(lid)ev.links=ev.links.filter(x=>x.id!==lid);evTouch(ev);syncLink(ev)},m=mtOf(box);
-    if(m){withState(m.data,run);m.dirty=true}else run();
-    evFld=null;changed();return}
-}
-/* 把打開的那一欄寫回 state（不重畫；有改才算更新並標 dirty）；填錯回傳 false、停在原欄 */
-function evFldCommit(box){
-  const m=mtOf(box);if(!m)return evFldWrite(box);
-  const r=withState(m.data,()=>evFldWrite(box));if(JSON.stringify(m.data)!==JSON.stringify(m.base))m.dirty=true;return r;   /* 秘書處改別的部門：在那個部門的資料上寫 */
-}
-function evFldWrite(box){
-  const ev=evOf(box),before=JSON.stringify(ev);
-  if(!fldApply(box,ev,box.dataset.evfk))return false;
-  if(JSON.stringify(ev)===before)return true;   /* 沒改東西：不算「更新」，燈號不動 */
-  evTouch(ev);syncLink(ev);dirty=true;return true;
 }
 /* ---------- 進度、完成的卡片的逐欄編輯：按鈕與存回 ----------
    跟即時回報一樣：按「完成」才寫回 state；議題的階段（stg）在打開的欄位裡直接加列、刪列、換「目前」，按完成才一起存 */
@@ -156,13 +128,13 @@ function ifFldWrite(box){
   if(box.dataset.ift==="e")syncLink(o);
   dirty=true;return true;
 }
-/* 逐欄編輯的寫回（即時回報、議題、完成的卡片、秘書處會議卡共用一份）：把打開的那一欄 k 的值寫進 o；填錯回傳 false、停在原欄。
-   k＝name／title／desc／note／dates／stage／icon／staff／labels／done／issue／t:時間標記 id／l:連結 id（t:+、l:+ 是新增） */
+/* 逐欄編輯的寫回（議題、完成的卡片共用一份）：把打開的那一欄 k 的值寫進 o；填錯回傳 false、停在原欄。
+   k＝name／title／desc／note／dates／stage／icon／staff／labels／done／issue／l:連結 id（l:+ 是新增） */
 function fldApply(box,o,k){
   const g=n=>box.querySelector(`[data-e="${n}"]`),bad=n=>{Sfx.play("no");const f=g(n).closest(".ts-f"),el=f?f.querySelector("button"):g(n);(f||el).classList.add("bad");el.focus();return false};   /* 時間膠囊（dialog.js 的 tsHTML）：值在隱藏欄，標紅與游標放在那一組膠囊 */
   if(k==="title"||k==="name"){const v=g(k).value.trim();if(!v){toast("請填名稱");return bad(k)}o[k]=v}
   else if(k==="note")o.note=g(k).value.trim();
-  else if(k==="desc"){const v=g(k).value.trim(),m=descTooBig(v);if(m){toast(m);return bad(k)}evSetDesc(o,v)}   /* 即時回報的說明（會議卡、完成的卡片）：照文字重建逐行內容，沒改的行沿用；超過行數、字數上限給明確訊息（不然存檔時才被規則擋成「沒有權限」；03 審查 P2-2） */
+  else if(k==="desc"){const v=g(k).value.trim(),m=descTooBig(v);if(m){toast(m);return bad(k)}evSetDesc(o,v)}   /* 即時回報的說明（完成的卡片）：照文字重建逐行內容，沒改的行沿用；超過行數、字數上限給明確訊息（不然存檔時才被規則擋成「沒有權限」；03 審查 P2-2） */
   else if(k==="dates"){const a=g("start").value,b=g("end").value;if(a&&b&&b<a){toast("結束日不能早於開始日");return bad("end")}o.start=a;o.end=b}
   else if(k==="stage"){const rows=[...box.querySelectorAll(".stg-row")].map(r=>({n:r.querySelector("input").value.trim(),cur:r.querySelector(".stg-cur").getAttribute("aria-pressed")==="true"})).filter(r=>r.n);
     o.tags=rows.map(r=>r.n);o.cur=Math.max(0,rows.findIndex(r=>r.cur))}
@@ -170,25 +142,20 @@ function fldApply(box,o,k){
   else if(k==="staff")o.staff=[...box.querySelectorAll('input[name="staff"]:checked')].map(x=>x.value);
   else if(k==="labels")o.labels=[...box.querySelectorAll('input[name="labels"]:checked')].map(x=>x.value);
   else if(k==="done"){const v=g("done").value;if(!v){toast("請選完成日期");return bad("done")}o.doneAt=v}
-  else if(k==="issue"){const v=box.querySelector('input[name="evIssue"]').value||null;
-    if(v!==(o.issueId||null)){o.issueId=v;if(box.dataset.evfk)toast(v?`已連結到「${parentOf(o).title}」`:"已取消連結")}}
-  else if(k.startsWith("t:")){const tid=k.slice(2),r=evTimeParts({label:g("label").value.trim(),sd:g("sd").value,st:g("st").value,ed:g("ed").value,et:g("et").value});
-    if(r.msg){toast(r.msg);return false}
-    const v={label:g("label").value.trim(),start:r.start,end:r.end,place:(g("place")?g("place").value.trim():""),toIssue:!!(g("toIssue")&&g("toIssue").checked)};
-    if(tid==="+")o.times.push({id:uid("t"),...v});else Object.assign(o.times.find(x=>x.id===tid),v)}
+  else if(k==="issue")o.issueId=box.querySelector('input[name="evIssue"]').value||null;
   else if(k.startsWith("l:")){const lid=k.slice(2),v={name:g("name").value.trim(),url:g("url").value.trim(),color:box.querySelector("[data-c]").dataset.c};
     if(!v.name){toast("請填按鈕名稱");return bad("name")}
     if(lid==="+")o.links.push({id:uid("l"),...v});else Object.assign(o.links.find(x=>x.id===lid),v)}
   return true;
 }
-/* 說明欄的行數、每行字數上限（逐欄編輯的說明欄、右側詳情「完成這一段」共用；上限跟原位編輯器、資料庫規則同一組 StoreMap.BLK_MAX／TXT_MAX） */
+/* 說明欄的行數、每行字數上限（逐欄編輯的說明欄；上限跟原位編輯器、資料庫規則同一組 StoreMap.BLK_MAX／TXT_MAX） */
 const descTooBig=t=>{const L=String(t||"").split("\n");return L.length>StoreMap.BLK_MAX?`最多 ${StoreMap.BLK_MAX} 行`:L.some(l=>l.length>StoreMap.TXT_MAX)?`每行最多 ${StoreMap.TXT_MAX} 字`:""};
-/* 打開的欄位（秘書處會議卡、進度、完成的卡片）：Esc＝取消；Enter（說明欄 Ctrl／⌘＋Enter）＝完成。
+/* 打開的欄位（進度、完成的卡片）：Esc＝取消；Enter（說明欄 Ctrl／⌘＋Enter）＝完成。
    即時回報卡（檢視中）的一行、名稱可以用鍵盤進入編輯（Enter／空白鍵，跟點一下一樣） */
 document.addEventListener("keydown",e=>{
   const box=e.target.closest&&e.target.closest(".evf.open");if(!box||document.querySelector(".csel.open"))return;
-  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();evFld=null;ifFld=null;render();return}
-  const ok=box.querySelector('[data-evfx="ok"],[data-iffx="ok"]');if(!ok)return;
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();ifFld=null;render();return}
+  const ok=box.querySelector('[data-iffx="ok"]');if(!ok)return;
   if(e.key==="Enter"&&!e.isComposing&&e.target.matches("input[data-e],input[data-stg]")){e.preventDefault();ok.click()}
   if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&e.target.matches("textarea[data-e]")){e.preventDefault();ok.click()}
 },true);
@@ -197,7 +164,7 @@ let drag=null;
 function makePending(tr,pct){
   tr.querySelector(".marker.pending")?.remove();
   const el=document.createElement("div");el.className="marker up pending";el.dataset.marker="__pending";
-  el.style.left=pct+"%";el.style.setProperty("--mc","var(--tone)");
+  el.style.left=pct+"%";
   el.innerHTML='<span class="stem"></span><span class="dot"></span><span class="lbl">拖到位置後放開</span>';
   tr.append(el);layoutTrack(tr);return el;
 }
@@ -254,13 +221,16 @@ $("#importFile").addEventListener("change",async e=>{
   }catch(err){toast("這個檔案讀不到備份資料")}
 });
 /* 關分頁、重新整理前：編輯中有改動就提醒（原位編輯的判斷 kpDirty 在 live.js） */
-window.addEventListener("beforeunload",e=>{if((editing&&(dirty||kpDirty()||fldTyped()))||agAsks()||(fsMode()&&fsIdle())){e.preventDefault();e.returnValue=""}});   /* 編輯到一半、會議資料的草稿還沒存過、或背景儲存還沒寫完（store.js） */
-/* 離開這一頁之前（pagefx.js 的 leave；回主頁、換部門、站內連結）：沒有要存的＝null；有就回 Promise：編輯中的先存好、會議資料沒存過的草稿（或沒存成的）先問、背景儲存等它寫完。true＝可以走 */
+window.addEventListener("beforeunload",e=>{if((editing&&(dirty||kpDirty()||fldTyped()))||agAsks()||(fsMode()&&fsIdle())){e.preventDefault();e.returnValue="";setTimeout(()=>PageFx.settle(document.body),400)}});   /* 編輯到一半、會議資料的草稿還沒存過、或背景儲存還沒寫完（store.js）。選「留下來」時離開的動畫可能已經把整頁淡掉：還原（視窗開著時計時器不會走） */
+/* 離開這一頁之前（pagefx.js 的 leave；回主頁、換部門、站內連結）：沒有要存的＝null；有就回 Promise：編輯中的先存好、會議資料沒存過的草稿（或沒存成的）先問、背景儲存等它寫完。true＝可以走；沒存成＝false，留在這一頁（卡片回到編輯）；跳了「儲存失敗」就等回答，選放棄就走 */
 function leaveWait(){
   if(!lvMust()&&!agAsks()&&!(fsMode()&&fsIdle()))return null;
   return (async()=>{
     if(!(await lvEndEdit())||!(await agLeave("離開這一頁")))return false;
-    await busyRun(()=>fsIdle()||0,"儲存中…").catch(()=>{});return true;   /* 只等一次：不管成不成功就走 */
+    const ok=await busyRun(()=>fsIdle()||0,"儲存中…").catch(()=>0);await new Promise(r=>setTimeout(r));   /* 讓一輪：沒存成的卡片這時才回到編輯（live.js 的 kpSave、save.js 的 fsSave） */
+    return ok!==false&&!editing||fsGaveUp();
   })();
 }
+/* 不播離開動畫、直接換網址的（進入專案頁、會長室收藏的卡片）：一樣先等 leaveWait */
+async function leaveGo(url){const w=leaveWait();if(w&&!(await w))return;location.href=url}
 

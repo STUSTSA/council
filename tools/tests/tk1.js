@@ -29,7 +29,7 @@ let fails=0;const ok=(c,m)=>{console.log((c?'通過 ':'失敗 ')+m);if(!c)fails+
   let remote,sha='s0';const log={puts:[],msgs:[]};
   const b=await chromium.launch();
   const open=async(prep)=>{
-    const ctx=await b.newContext({viewport:{width:1200,height:850},serviceWorkers:'block'});
+    const ctx=await b.newContext({viewport:{width:1200,height:850},serviceWorkers:'block'});await require('./common').github(ctx);
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
     await ctx.route(`http://127.0.0.1:${PORT}/data.json*`,r=>r.fulfill({contentType:'application/json',body:JSON.stringify(remote)}));
     await ctx.route('https://api.github.com/**',async r=>{const q=r.request(),u=q.url();
