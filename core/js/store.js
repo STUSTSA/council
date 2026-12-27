@@ -174,8 +174,8 @@ let fsMixed=new Set(),fsTwin=0,fsBack=[];   /* fsMixed＝跟別人的修改併�
 const fsKeyOf=key=>key[0]==="s"?"settings/":(key[0]==="e"?"events/":"issues/")+key.slice(2);   /* 正在編輯的（render.js 的 cardEdit）是資料的哪一項 */
 const fsEditKey=()=>editing?fsKeyOf(cardEdit):"";
 const fsLock=k=>fsDlgOpen()||editing&&(cardEdit.startsWith("s:")||k===fsEditKey());
-/* 還有併不起來、留在畫面上沒存進去的（問過、選了「取消」） */
-const fsHeld=()=>!!storeFsBase&&[...storeFsBase.told.keys()].some(k=>storeFsBase.late.has(k));
+/* 還有併不起來、留在畫面上沒存進去的（問過、選了「取消」）；給 key＝那一項是不是 */
+const fsHeld=key=>!!storeFsBase&&[...storeFsBase.told.keys()].some(k=>(!key||k===key)&&storeFsBase.late.has(k));
 /* 「取消」要回到的樣子不只一份：正在編輯的（snapshot），還有已經送出、還沒存完的議題（save.js 的 fsSave 記在 fsSnaps，{s}；存的時候可以去編輯別張，snapshot 會換掉）。每一份都要跟著接 */
 const fsSnaps=new Set();
 const fsSnapEach=fn=>{const on=j=>{const s=JSON.parse(j);return JSON.stringify(fn(s)||s)};if(snapshot)snapshot=on(snapshot);fsSnaps.forEach(h=>{h.s=on(h.s)})};

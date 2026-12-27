@@ -138,9 +138,9 @@ function lcPlaceHTML(ev){const ps=labelsOf("地").slice(0,12);
   return lvTimes(ev).map(([t,b])=>`<div class="te" data-te="${esc(t.id)}">${teName(t,b)}<input class="te-plc" data-tepl="${esc(t.id)}" value="${esc(t.place||"")}" maxlength="100" placeholder="地點" aria-label="地點">
     ${ps.length?`<div class="chips">${ps.map(l=>`<button type="button" class="te-chip" data-teplc="${esc(t.id)}" data-v="${esc(l.name)}" aria-pressed="${t.place===l.name}">${esc(l.name)}</button>`).join("")}</div>`:""}</div>`).join("");
 }
-/* 儲存回饋（卡片最下面，role=status）：儲存中… → 已儲存＋復原；失敗＝紅字「儲存失敗：原因」；編輯中只顯示要修正的（請填名稱…） */
+/* 儲存回饋（卡片最下面，role=status）：儲存中… → 已儲存＋復原；失敗＝紅字「儲存失敗：原因」；編輯中只顯示要修正的（請填名稱…）。跟別人的修改併不起來、還留著沒存的（store.js 的 fsHeld）：收合、改過別張再回來都照樣標著 */
 const KP_MSG={saving:"儲存中…",ok:"已儲存",fail:"儲存失敗",bad:""};
-function lcSaveHTML(ev){const s=kpSt&&kpSt.id===ev.id&&(!editing||["bad","fail"].includes(kpSt.st))?kpSt:null;
+function lcSaveHTML(ev){const held=!editing&&fsMode()&&fsHeld("events/"+ev.id),s=kpSt&&kpSt.id===ev.id&&(!editing||["bad","fail"].includes(kpSt.st))&&!(held&&kpSt.st==="ok")?kpSt:held?{st:"fail",msg:"還沒儲存：跟別人的修改不一樣"}:null;
   return `<span class="kp-st" role="status"${s?` data-st="${s.st}"`:""}>${s?esc(s.msg||KP_MSG[s.st]||""):""}</span>${s&&!editing&&s.st==="ok"&&s.before?`<button type="button" class="lc-undo" data-kpundo>復原</button>`:""}`}
 /* 底部工具列：左邊母議題膠囊（點開自製選單），右邊文字、人、時間、地點、核取、超連結；人、時間、地點那一頁打開時那顆放大、其他變淡 */
 function lcToolsHTML(ev,ed){const par=parentOf(ev),pane=ed&&lvPane;

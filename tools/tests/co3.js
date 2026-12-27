@@ -11,7 +11,7 @@
    癸 活動專案頁存檔：整個部門的每週報告不會只剩這個專案
    子 背景還在存的時候改議題、換分頁：有存進去
    丑 名稱撞到的那張還在存，就把別張拖去完成：撞到的問一次，別張照存，選「重新載入」也不會把別張退掉
-   寅 名稱撞到、按「取消」之後：兩邊的名稱後來一樣了就自己接上；強制刷新不會丟掉；再改它時斷線、選「放棄修改」，不會把別人的寫回舊的
+   寅 名稱撞到、按「取消」之後：看過別張再回來，還標著沒存；兩邊的名稱後來一樣了就自己接上；強制刷新不會丟掉；再改它時斷線、選「放棄修改」，不會把別人的寫回舊的
    執行：node tools/tests/run.js --emu co3 */
 const {start,score,sleep,until}=require('./emu.js');
 const {ok,done}=score(),ONLY=process.env.CO3||'甲乙丙丁戊己庚辛壬癸子丑寅',LAT=350;
@@ -102,9 +102,11 @@ const mkI=()=>{state.issues.push({id:'q1',title:'母議題',tags:['一','二'],c
      const x=await go('u1','u2','取消'),y=await go('u3','u4','重新載入');ok(x.join()==='true,true,乙取的名'&&y.join()==='true,true,乙取的名',`丑：撞名那張在存的時候完成別張，別張有存進去、沒有被退掉（取消 ${x}；重新載入 ${y}）`)},
    寅:async()=>{const D='marketing',a=await open(D,'x');await put(a,[['y1','原名一'],['y2','原名二'],['y3','別張']]);const b=await open(D,'y');
      const clash=async(id,add)=>{await name(a,id,'甲取的名');await a.click('.lc-ed .lns .ln:nth-child(1) textarea.tx');await a.keyboard.press('End');await a.keyboard.type('甲寫的',{delay:12});await b.evaluate(()=>storeFsLoad(true).then(storeFsUse));await rename(b,id,'乙取的名',add);await out(a);await dlg(a);await press(a,'取消');await sleep(600)};
-     await clash('y1');await a.click('#setBtn');await sleep(1200);await a.locator('#setOv [data-fb-refresh]').click();await sleep(2500);const kept=await a.evaluate(()=>state.events.find(e=>e.id==='y1').blocks[0].text);await a.keyboard.press('Escape');await sleep(800);
+     const mark=()=>a.evaluate(()=>{const x=document.querySelector('.lc[data-ev="y1"] .kp-st');return x?`${x.dataset.st||''} ${x.textContent}`:''});
+     await clash('y1');await show(a,'y3');await show(a,'y1');const m1=await mark();await a.click('#setBtn');await sleep(1200);await a.locator('#setOv [data-fb-refresh]').click();await sleep(2500);const kept=await a.evaluate(()=>state.events.find(e=>e.id==='y1').blocks[0].text);await a.keyboard.press('Escape');await sleep(800);
      await b.evaluate(()=>storeFsLoad(true).then(storeFsUse));await rename(b,'y1','甲取的名');await type(a,'y3',1,'一');const n=await leave(a);await idle(a);await type(a,'y3',1,'二');const m=await leave(a);await idle(a);
      ok(kept==='第一行甲寫的'&&!n&&!m&&await lines(D,'y1')==='第一行甲寫的｜第二行',`寅：強制刷新字還在；名稱後來一樣了就接上、存進去（${kept}；${await lines(D,'y1')}；又問 ${n+m} 次）`);
+     await show(a,'y1');const m2=await mark();ok(/^fail 還沒儲存/.test(m1)&&!/fail/.test(m2),`寅：看過別張再回來還標著沒存，接上之後就不標了（${m1}／${m2.trim()||'沒有'}）`);
      await clash('y2','乙補的');await name(a,'y2','原名二');await net(a,0,true);await out(a);await until(async()=>/fail/.test((await st(a)).msg),40000);if(!(await st(a)).dlg){await out(a);await dlg(a)}await press(a,'放棄修改');await sleep(600);
      await net(a,0);await sleep(1500);await type(a,'y3',2,'三');await leave(a);await idle(a);const c=await C(D,'y2');ok(c.title==='乙取的名'&&c.blocks.text.includes('乙補的')&&await lines(D,'y3')==='第一行一二｜第二行三',`寅：放棄修改之後存別張，乙寫的還在（${c.title}；${c.blocks.text}；${await lines(D,'y3')}）`)},
   };
