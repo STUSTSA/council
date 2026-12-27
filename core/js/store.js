@@ -273,7 +273,7 @@ async function fsPersistRun(msg,o={}){
       }
     }
   }catch(e){err=e}
-  if(storeFsBase===base&&mine!==sent){fsCarry(mine,sent);mine=sent}   /* 中間沒有重讀過：程式重算的每週報告、處理紀錄也放上畫面。不然存完剛好讀不到新的，畫面上少那一份，下一次會被當成使用者刪掉的 */
+  if((!err||part)&&storeFsBase===base&&mine!==sent){fsCarry(mine,sent);mine=sent}   /* 有寫進去、中間沒有重讀過：程式重算的每週報告、處理紀錄也放上畫面（完全沒寫進去的不放，不然選「放棄修改」時每週報告還是沒存成的名稱）。不然存完剛好讀不到新的，畫面上少那一份，下一次會被當成使用者刪掉的 */
   fsLateSoon();
   const say=(code,text)=>{const m=part?FS_PART[code]||"部分修改已寫入；其餘沒有儲存（還在畫面上）":FS_ERR[code]||"儲存失敗";
     fsLastErr=part?"部分修改已寫入":text||"";fsFail={m,net:code==="unavailable",part}};
@@ -332,6 +332,6 @@ const fsGaveUp=async()=>(fsAsking||!!fsAsk&&!fsDlgOpen())&&await fsAsk&&!editing
 const fsLost=(f,k)=>!f||!f.keys||f.keys.has(k);
 /* 正在編輯的卡片（key＝cardEdit）併不起來、使用者選了「取消」：寫的字留在畫面上、離開編輯。原位編輯器沒有「取消」鈕，不這樣就會鎖在這一張 */
 function fsLetGo(f,key){
-  if(!f||!f.keys||!f.keep||!editing||cardEdit!==key)return false;
-  morph(()=>{editing=false;cardEdit="";dirty=false;ifFld=null;kp=null;f.keep();render()});return true;
+  if(!f||!f.keys||!f.keep||!editing||cardEdit!==key)return;
+  morph(()=>{editing=false;cardEdit="";dirty=false;ifFld=null;kp=null;f.keep();render()});
 }

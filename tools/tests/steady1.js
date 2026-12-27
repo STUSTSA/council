@@ -258,8 +258,8 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
     /* 電腦 */
     const p=await s.open({dept,sub:'xin-1',role:'editor',w:1440,h:900}),click=l=>l.click();let native=0;p.on('dialog',d=>{native++;d.dismiss().catch(()=>{})});await sleep(2600);const tab=k=>p.locator(`#tabbar .tab[data-tab="${k}"]`).click();
     await write(p,'xin0','被刪掉',click);await s.admin(d=>d.doc('cards/affairs__xin0').delete());await tab('progress');ok(await asked(p,/已經被別人刪掉.*還沒存進去的修改會不見.*重新載入/),'卡片被別人刪掉、換分頁：問要不要重新載入（'+await dlg(p)+'）');
-    await press(p,'取消');await sleep(700);let v=await see(p);ok(v.ed&&v.sec==='live'&&v.card==='xin0'&&v.names.includes('辛卡0被刪掉'),'……按「取消」：回到那張卡片，字還在');
-    await tab('progress');await asked(p,/重新載入/);await press(p,'重新載入');await calm(p);v=await see(p);ok(!v.ed&&v.sec==='progress'&&!v.names.some(n=>/辛卡0/.test(n))&&v.same,'……選「重新載入」：留在要去的那一頁，那張不在了');
+    await press(p,'取消');await sleep(700);let v=await see(p);ok(!v.ed&&v.sec==='live'&&v.card==='xin0'&&v.names.includes('辛卡0被刪掉')&&await p.evaluate(()=>document.querySelector('.lc[data-ev="xin0"] .kp-st').dataset.st==='fail'),'……按「取消」：回到那張卡片，字還在、標著沒存成（'+JSON.stringify(v)+'）');
+    await p.locator('.lc:not(.lc-ghost) [data-kpgo]').first().click();await p.waitForFunction(()=>editing&&kp);await p.keyboard.press('End');await p.keyboard.type('又改');await tab('progress');await asked(p,/重新載入/);await press(p,'重新載入');await calm(p);v=await see(p);ok(!v.ed&&v.sec==='progress'&&!v.names.some(n=>/辛卡0/.test(n))&&v.same,'……選「重新載入」：留在要去的那一頁，那張不在了');
     await tab('live');await sleep(600);await write(p,'xin1','沒網路',click);await p.ctx.setOffline(true);await tab('progress');await until(()=>p.evaluate(()=>editing&&curSec==='live'&&!fsRun),25000);v=await see(p);ok(v.ed&&!v.dlg&&v.card==='xin1','沒有網路第一次：回到那張卡片，不跳視窗');
     await p.locator('#events .cp[data-cp="xin2"]').first().click();ok(await asked(p,/沒有連上網路.*放棄修改/),'……第二次（點別張）：問要不要放棄（'+await dlg(p)+'）');await press(p,'放棄');await calm(p);await sleep(500);v=await see(p);
     ok(!v.ed&&v.card==='xin2'&&v.names.includes('辛卡1')&&v.same,'……選「放棄修改」：沒有網路也回到改之前的樣子，並打開剛才點的那一張');

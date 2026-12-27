@@ -610,7 +610,7 @@ async function kpSave(){
   {const why=fsMode()?fsLastErr:persistErr;kpSt={id,st:"fail",msg:why?`${KP_MSG.fail}：${why}`:KP_MSG.fail}}   /* 兩種模式都接原因（firestore：store.js 的 fsLastErr；GitHub：save.js 的 persistErr） */
   /* 再存也不會成的（沒有權限、被別人改過或刪掉）、沒有網路第二次：問要不要放棄，不然走不出去；選了放棄＝true，照原本要去的地方走 */
   const f=fsMode()?fsFail||{m:"儲存失敗"}:null,asks=f&&(!f.net||draft.lost);if(f&&f.net)draft.lost=true;
-  if(asks){render();if(await fsFailSoon(f))return true;if(fsLetGo(f,key))return false}
+  if(asks){render();if(await fsFailSoon(f))return true;fsLetGo(f,key)}
   if(lvOpen!==id){const was=lcCur();lcSet("live",id);if(!lvWide()&&!was)Back.opened("card",lcBack)}
   render();kpReturn();
   return false;
