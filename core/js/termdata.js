@@ -72,7 +72,7 @@ async function tdSave(batch){
     if(b&&b.src.from&&list.some(f=>f.d<b.src.from)){
       if(editing||dirty||fsNext||fsRun)toast("已儲存，重新整理後看得到");
       else{const n=await storeFsLoad(true);if(editing||dirty){toast("已儲存，重新整理後看得到");tdDraw();return}
-        storeFsUse(n);render();toast(list.every(f=>f.on)?"已放回原本的畫面":list.some(f=>f.on)?"已更新":"已收回學期資料")}
+        storeFsTake(n);render();toast(list.every(f=>f.on)?"已放回原本的畫面":list.some(f=>f.on)?"已更新":"已收回學期資料")}
     }
   }catch(e){
     batch.forEach(([key,f])=>{if(!TD.queue.has(key))f.on?TD.keep.delete(key):TD.keep.add(key)});

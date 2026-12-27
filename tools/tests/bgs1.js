@@ -1,9 +1,9 @@
-/* bgs1：firestore 模式的背景儲存（store.js 的 fsQueue／fsRebase，2026-11-30）。Auth＋Firestore 模擬器、正式規則（鷹架同 tl1.js）。
+/* bgs1：firestore 模式的背景儲存（store.js 的 fsQueue／fsCarry，2026-11-30）。Auth＋Firestore 模擬器、正式規則（鷹架同 tl1.js）。
    1. 一般修改不蓋「處理中」；寫到一半再改兩次（別張卡片、週報）都寫得進去，先寫的那張不會被再寫一次（結案時間是伺服器時間，不當成新的修改）
    2. 寫到一半手上拿著的物件，寫完後還是畫面資料裡的同一個
    3. 寫到一半開始編輯：寫完後還在編輯；取消後畫面跟新資料庫一致（再存一次不寫任何東西）
    4. 刪除卡片：照舊蓋「處理中」等寫完
-   5. 失敗（別人剛改過）：跳「儲存失敗」、修改留在畫面上；排隊中的那一輪不寫
+   5. 失敗（同一欄別人剛改過）：跳「儲存失敗」、修改留在畫面上；排在後面、不相干的照存
    6. 寫到一半離開這一頁：等寫完才走
    7. 別人改過乙（這一頁還是舊的）、我寫甲寫到一半又改乙：第二輪被擋下，不蓋掉別人的
    8. 儲存程式自己出錯：回 false、排隊狀態清掉，離開頁面不會卡住
@@ -172,21 +172,21 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
     const evA=state.events.find(e=>e.id===A),evD=state.events.find(e=>e.id===D);
     const p1=settingSave(()=>{evA.report=!evA.report;evTouch(evA)},'已標記');
     await new Promise(r=>setTimeout(r,60));
-    const p2=settingSave(()=>{evD.report=!evD.report;evTouch(evD)},'已標記');
+    const p2=settingSave(()=>{evD.name='我改丁';evTouch(evD)},'已改名');
     return {ok:await Promise.all([p1,p2])}},[A,D]);
   {const d7=await read(C(D));
-    ok(r7.ok[0]===true&&r7.ok[1]===false&&d7.title==='別人改丁'&&d7.version===d0.version+1,`別人改過的卡片：第二輪被擋下、沒有蓋掉（${JSON.stringify(r7)}、「${d7.title}」v${d7.version}）`);}
+    ok(r7.ok[0]===true&&r7.ok[1]===false&&d7.title==='別人改丁'&&d7.version===d0.version+1,`別人也改了同一張的名稱：第二輪被擋下、沒有蓋掉（${JSON.stringify(r7)}、「${d7.title}」v${d7.version}）`);}
   ok(await dlg(ed)==='儲存失敗','別人改過的卡片：跳出「儲存失敗」');
   await dlgAct(ed,'delete');await settled(ed);
   ok(await until(()=>ed.evaluate(D=>state.events.find(e=>e.id===D).name==='別人改丁',D)),'重新載入後看到別人改的');
 
   /* ---------- 8 ---------- */
   const r8=await ed.evaluate(async A=>{
-    const evA=state.events.find(e=>e.id===A),o=fsRebase;fsRebase=()=>{throw new Error('測試用')};
+    const evA=state.events.find(e=>e.id===A),o=fsCarry;fsCarry=()=>{throw new Error('測試用')};
     const p1=settingSave(()=>{evA.report=!evA.report;evTouch(evA)},'已標記');
     await new Promise(r=>setTimeout(r,30));
     const p2=settingSave(()=>{evA.report=!evA.report;evTouch(evA)},'已標記');
-    const okv=await Promise.all([p1,p2]);fsRebase=o;
+    const okv=await Promise.all([p1,p2]);fsCarry=o;
     window.__left=0;PageFx.leave(()=>{window.__left++});await new Promise(r=>setTimeout(r,1500));
     return {okv,idle:!fsIdle(),left:window.__left}},A);
   ok(r8.idle&&r8.left===1,`儲存程式出錯：排隊狀態清掉、離開頁面不會卡住（${JSON.stringify(r8)}）`);
@@ -201,12 +201,12 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
     await new Promise(r=>setTimeout(r,30));
     const p2=settingSave(()=>{state.weeks.push({id:uid('w'),date:today(),text:'排隊的週報'})},'已新增');
     return {ok:await Promise.all([p1,p2]),name:evB.name}},B);
-  ok(r5.ok[0]===false&&r5.ok[1]===false&&r5.name==='我也改',`衝突：沒有儲存、修改留在畫面上、排隊的那一輪不寫（${JSON.stringify(r5)}）`);
+  ok(r5.ok[0]===false&&r5.ok[1]===true&&r5.name==='我也改',`衝突：撞到的那一張沒有儲存、修改留在畫面上；排在後面、不相干的照存（${JSON.stringify(r5)}）`);
   ok(await dlg(ed)==='儲存失敗','衝突：跳出「儲存失敗」');
   ok((await read(C(B))).title==='別人改的','衝突：沒有蓋掉別人的');
-  {let n=0;await admin(async d=>{n=(await d.collection('weeks').where('deptId','==',DEPT).get()).docs.filter(s=>s.data().text==='排隊的週報').length});ok(n===0,'排隊的週報沒有寫進去');}
+  {let n=0;await admin(async d=>{n=(await d.collection('weeks').where('deptId','==',DEPT).get()).docs.filter(s=>s.data().text==='排隊的週報').length});ok(n===1,`排隊的週報寫進去了（${n} 份）`);}
   await dlgAct(ed,'delete');await settled(ed);
-  ok(await until(()=>ed.evaluate(B=>state.events.find(e=>e.id===B).name==='別人改的'&&!state.weeks.some(w=>w.text==='排隊的週報'),B)),'按「重新載入」：畫面換成最新的內容');
+  ok(await until(()=>ed.evaluate(B=>state.events.find(e=>e.id===B).name==='別人改的'&&state.weeks.some(w=>w.text==='排隊的週報'),B)),'按「重新載入」：畫面換成最新的內容，存好的週報還在');
 
   const errs=pages.flatMap(p=>p.errs).filter(x=>!x.includes("測試用"));ok(!errs.length,`沒有頁面錯誤 ${errs.join(' | ')}`);
   for(const p of pages)await p.ctx.close().catch(()=>{});

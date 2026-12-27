@@ -8,10 +8,10 @@
    - 議題、週報、標籤的刪除：部門管理員或總管理員，同一批寫刪除紀錄 auditLogs/{集合}_{ID}_delete_{被刪那一版 updatedAt 的毫秒}（02D D-d）。
    - 部門設定：rev +1＋同一批稽核紀錄 auditLogs/deptSettings_{部門}_{rev}；只有部門管理員與總管理員寫（週報基準 reportBase 只留著讀舊資料，2026-12-19 起畫面不再寫）。
    - 上次中斷的永久刪除（卡片停在 purging）：先查哪些時間標記與版本還在，用自己的一輪寫入接著清（失敗不擋這次的儲存）。
-   - 前面的批已寫入、後面失敗：e.committed＞0，並帶 e.draft（換過 ID 的畫面資料）與 e.intended（這次要寫的文件）。store.js 重新讀一次後，
-     用 opt.only＝e.intended、opt.prev＝上次讀到的原始文件再呼叫一次，只補寫還沒寫進去的；期間被別人改過的文件不寫（e.blocked）。
+   - 前面的批已寫入、後面失敗：e.committed＞0，並帶 e.draft（換過 ID 的畫面資料）；已經寫進去的那幾份就地換進比對基準（base），store.js 重新讀、
+     把別人改的併進來之後再呼叫一次，只會寫還沒寫進去的（store.js 的「多人同時改」段）。
    - 每一批規則讀取不超過 20 次（照 permissions.md 的算法、不依賴快取），用交易：先讀要改的文件，版本號（version、rev、updatedAt）
-     跟上次讀到的不同就整批不寫（conflict），不會蓋掉別人剛存的內容。
+     跟上次讀到的不同就整批不寫（conflict），不會蓋掉別人剛存的內容；怎麼併、怎麼再存一次在 store.js。
    - 送出後斷線、收不到回覆的那一批：先讀伺服器上現在的內容，認出是自己剛寫的就算寫好（run 的重送、settle），不會被當成別人改的。
    錯誤一律丟出帶 code 的 Error（conflict、permission-denied、unavailable、badtime…）；e.committed＝失敗前已經寫入的批數。 */
 import { fb, authReady } from "./fb-app.js";
@@ -67,7 +67,7 @@ const unit = (cost, writes, checks = []) => ({ cost, writes, checks, paths: writ
    送出一批之後斷線，收不到回覆就不知道寫進去了沒有；照原樣重送，版本檢查會當成「別人改過」、新建的會被規則當成「沒有權限」，其實是自己剛寫的。
    所以每一批送出時記下寫完後每一份文件該是什麼內容（sentOf：跟著那一份比對基準的 src，重新讀過部門就是新的一份，舊紀錄跟著丟掉），
    重送之前（run）與下一次存檔一開始（settle）先讀伺服器上現在的內容來認：版本號、updatedBy、每一個欄位都跟送出的一模一樣才算自己寫的；
-   只要有一點不同（別人改過、別人剛好也寫到同一個版本號、同一個帳號在另一台裝置改的）就不算，照舊由版本檢查擋下。 */
+   只要有一點不同（別人改過、別人剛好也寫到同一個版本號、同一個帳號在另一台裝置改的）就不算，照舊由版本檢查擋下、重讀、併起來。 */
 const SENT = new WeakMap(), NOW = serverTimestamp();
 /* 路徑 → 伺服器上可能的樣子（最後一次確定寫進去的，加上之後沒收到回覆的；null＝刪掉） */
 const sentOf = src => SENT.get(src) || SENT.set(src, new Map()).get(src);
@@ -82,6 +82,8 @@ function isMine(want, got) {
 }
 /* 在交易裡讀伺服器上現在的內容（照 paths 的順序）。沒有這份＝null：不存在的卡片與版本，規則回的是沒有權限 */
 const readIn = (tx, paths) => Promise.all(paths.map(p => tx.get(doc(db, p)).then(s => s.exists() ? s.data() : null, e => { if (e.code === "permission-denied") return null; throw e; })));
+/* 送出的內容換成比對基準裡的樣子（伺服器時間用現在的：版本檢查不看它，只有議題、週報、標籤的 updatedAt 對不上，下次會重讀一次） */
+const landed = x => x && Object.fromEntries(Object.entries(x).map(([k, v]) => [k, NOW.isEqual(v) ? Timestamp.now() : v]));
 /* 用交易讀：一定連到伺服器。一般的讀取在斷線、剛連回來時會拿這台裝置存著的；正被監聽的那一份，連 getDocFromServer 給的都是監聽手上的（可能是更早的一版）。只讀不寫，讀完就丟出來結束。tries＝沒連上時最多試幾次（一次馬上知道，三次約兩三秒） */
 async function readSrv(paths, tries = 3) {
   let got = null;
@@ -90,18 +92,17 @@ async function readSrv(paths, tries = 3) {
 }
 const docAt = (src, path) => { const [col, id] = path.split("/"); return col === "deptSettings" ? src.settings : (src[col] || []).find(d => d.id === id); };
 /* 存檔一開始：這份比對基準之後送出過的文件，是自己寫的就換進 base（就地換，store.js 手上的是同一份），之後的修改才接得上。
-   新建的那一份已經在、但不是自己寫的樣子（別人接著改過）：擋下（conflict），不能再當成新的寫一次。讀不到（還在斷線）就丟 unavailable，紀錄留著下次再認 */
+   新建的那一份已經在、但不是自己寫的樣子（別人接著改過）：當成送出的那個樣子已經寫進去了，接下來的版本檢查會發現別人改過，不會再當成新的寫一次。
+   讀不到（還在斷線）就丟 unavailable，紀錄留著下次再認 */
 async function settle(dept, base) {
   const sent = sentOf(base.src), paths = [...sent.keys()], mine = [];
   if (!paths.length) return;
   const got = await readSrv(paths);
-  let taken = false;
   paths.forEach((p, i) => {
     if (sent.get(p).some(x => isMine(x, got[i]))) mine.push([p, got[i]]);
-    else if (got[i] && !docAt(base.src, p)) taken = true;
+    else if (got[i] && !docAt(base.src, p)) mine.push([p, landed(sent.get(p).find(x => x))]);
   });
   if (mine.length) window.fsBaseSet(dept, base, mine);
-  if (taken) throw fail("conflict");
 }
 
 /* 永久刪除（permissions.md 第 5.1 節，順序同 backend/tests/helpers.js 的 purgeCard）。versions＝現存的版本號（由新往舊刪） */
@@ -161,32 +162,20 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
   const f = fb(cfg);
   db = f.db; me = f.auth.currentUser && f.auth.currentUser.uid;
   if (!me) throw fail("permission-denied");
-  const src = base.src, orig = base.orig, P = opt.prev || null;
-  if (P) SENT.set(src, sentOf(P)); else await settle(dept, base);   /* 補寫（opt.prev）：剛重新讀過，不用再認；送出紀錄接著用前面那幾批的同一份 */
+  const kept = ["weeks", ...(opt.admin ? [] : ["issues", "labels"])], had = kept.map(k => new Set(base.state[k].map(x => x.id)));
+  await settle(dept, base);
+  const src = base.src, orig = base.orig;
   const draft = JSON.parse(JSON.stringify(next));
+  /* 剛剛才認出來是自己寫進去了的（回覆掉了，使用者又放棄修改）：畫面上沒有，不是使用者刪掉的。每週報告是程式建的；議題、標籤這個身分本來就不能刪 */
+  kept.forEach((k, i) => base.state[k].forEach(x => { if (!had[i].has(x.id) && !draft[k].some(y => y.id === x.id)) draft[k].push(JSON.parse(JSON.stringify(x))); }));
   movedTimes(dept, draft, src);
   const B = M().desired(dept, base.state, src, me), N = M().desired(dept, draft, src, me);
   const rawOf = k => new Map((src[k] || []).map(d => [d.id, d]));
   const R = { cards: rawOf("cards"), issues: rawOf("issues"), weeks: rawOf("weeks"), labels: rawOf("labels"), events: rawOf("events") };
   const units = [];
   const ts = t => { if (!t.start || !t.end) throw fail("badtime"); return t; };
-  /* 這次要寫哪些文件（失敗時給 store.js 補寫用）。補寫（opt.only）時只寫清單上的；上次讀到之後變了、而且不是前面幾批自己寫的（別人改過或刪掉）不寫，記進 blocked */
-  const want = new Set(), blocked = [];
-  const stampOf = d => stable([d.version, d.rev, d.updatedAt, d.state]);
-  const pick = (kind, id, inN = true) => {
-    const key = kind === "deptSettings" ? `deptSettings/${dept}` : `${kind}/${id}`;
-    if (opt.only) {
-      if (!opt.only.has(key)) return false;
-      const was = docAt(P, key), now = docAt(src, key);
-      if (was && !now) { if (inN) blocked.push(key); return false; }
-      const raw = kind === "deptSettings" ? orig.settings[dept] : orig[kind][id];
-      if (now && !(was && stampOf(was) === stampOf(now)) && !(sentOf(src).get(key) || []).some(x => isMine(x, raw))) { blocked.push(key); return false; }
-    }
-    want.add(key); return true;
-  };
-
   /* ---- 部門設定（管理員以上；稽核鏈） ---- */
-  if (stable(B.settings) !== stable(N.settings) && opt.admin && pick("deptSettings", dept)) {
+  if (stable(B.settings) !== stable(N.settings) && opt.admin) {
     const r = src.settings, o = orig.settings[dept];
     if (!r && !opt.super) throw fail("permission-denied");
     const rev = r ? r.rev + 1 : 1, keys = Object.keys({ ...B.settings, ...N.settings }).filter(k => stable(B.settings[k]) !== stable(N.settings[k]));
@@ -203,13 +192,12 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
     for (const [id, d] of Object.entries(N[kind])) {
       const b = B[kind][id], p = `${kind}/${id}`, r = R[kind].get(id), o = orig[kind][id];
       if (b && stable(b) === stable(d)) continue;
-      if (!pick(kind, id)) continue;
-      if (!b) units.push(unit(COST.simple, [{ path: p, op: "set", data: { ...typed(d), ...(rev ? { rev: 1 } : {}), ...stamp() } }]));
+      if (!b) units.push(unit(COST.simple, [{ path: p, op: "set", data: { ...typed(d), ...(rev ? { rev: 1 } : {}), ...stamp() } }],
+        kind === "weeks" ? [{ path: p, ok: s => !s }] : []));   /* 自動的每週報告 ID 是固定的（weekly.js）：別人剛建了同一週那一份＝conflict，併過再存 */
       else units.push(unit(COST.simple, [{ path: p, op: "set", data: { ...finalize(d, o), ...(rev ? { rev: r.rev + 1 } : {}), ...stamp() } }],
         [{ path: p, ok: s => s && (rev ? s.rev === r.rev : sameTs(s.updatedAt, o && o.updatedAt)) }]));
     }
     for (const id of Object.keys(B[kind])) if (!N[kind][id]) {
-      if (!pick(kind, id, false)) continue;
       if (!opt.admin) throw fail("permission-denied");
       const r = R[kind].get(id), o = orig[kind][id];
       if (!o || !o.updatedAt || typeof o.updatedAt.toMillis !== "function") throw fail("conflict");
@@ -233,7 +221,6 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
       if (e.cardId !== id) continue;
       const b = B.events[eid], r = R.events.get(eid);
       if (b && stable(b) === stable(e)) continue;
-      if (!pick("events", eid)) continue;
       if (!b) out.push(unit(COST.ev, [{ path: `events/${eid}`, op: "set", data: { ...typed(ts(e)), rev: 1, ...stamp() } }]));
       else out.push(unit(COST.ev, [{ path: `events/${eid}`, op: "set", data: { ...finalize(ts(e), orig.events[eid]), rev: r.rev + 1, ...stamp() } }],
         [{ path: `events/${eid}`, ok: s => s && s.rev === r.rev }]));
@@ -244,7 +231,6 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
   const cardOrder = Object.entries(N.cards).sort(([a], [b]) => (B.cards[a] ? 1 : 0) - (B.cards[b] ? 1 : 0));
   for (const [id, d] of cardOrder) {
     const b = B.cards[id], cp = `cards/${id}`;
-    if ((!b || stable(b) !== stable(d)) && !pick("cards", id)) continue;   /* 補寫時被別人改過的卡片：連它的時間標記都不寫 */
     if (!b) {   /* 新增：卡片＋第 1 版（一定是進行中）；時間標記接在後面；完成這一段產生的完成紀錄再結案（第 2 版） */
       const c1 = { ...d, state: "open", doneAt: null };
       units.push(unit(COST.cardNew + COST.ver, [{ path: cp, op: "set", data: { ...typed(c1), version: 1, ...stamp() } }, verDoc(id, c1, 1, timesOf(N, id, d))]));
@@ -258,6 +244,7 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
     }
     const r = R.cards.get(id), o = orig.cards[id];
     const content = stable(omit(b, ["order"])) !== stable(omit(d, ["order"]));
+    const at = s => s && s.order === r.order && (s.state === "open" || s.state === "done");   /* 排序也要是上次讀到的：只換順序不會動版本號，照舊的寫會把別人剛換的順序改回去 */
     let v = r.version;
     if (content) {
       /* 從 timeIds 拿掉的時間標記同一批刪掉，一批最多 3 個；超過就先分批只拿掉時間標記（每批也是一個新版本），最後一批再寫全部內容 */
@@ -267,22 +254,21 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
       parts.forEach((part, k) => {
         const last = k === parts.length - 1, dels = part.filter(e => R.events.has(e));
         left = left.filter(e => !part.includes(e));
-        const c = last ? d : { ...b, timeIds: left.slice() }, want = v;
+        const c = last ? d : { ...b, timeIds: left.slice(), blocks: { ...b.blocks, time: b.blocks.time.map(x => left.includes(x) ? x : null) } }, want = v;
         v++;
         units.push(unit(COST.cardEdit + part.length + COST.ver + COST.ev * dels.length,
           [{ path: cp, op: "set", data: { ...finalize(c, o), version: v, ...stamp() } }, verDoc(id, c, v, timesOf(last ? N : B, id, c)),
            ...dels.map(e => ({ path: `events/${e}`, op: "delete" }))],
-          [{ path: cp, ok: s => s && s.version === want && (s.state === "open" || s.state === "done") }]));
+          [{ path: cp, ok: s => at(s) && s.version === want }]));
       });
     } else if (b.order !== d.order) {
       units.push(unit(COST.reorder, [{ path: cp, op: "update", data: { order: d.order, ...stamp() } }],
-        [{ path: cp, ok: s => s && s.version === v && (s.state === "open" || s.state === "done") }]));
+        [{ path: cp, ok: s => at(s) && s.version === v }]));
     }
     units.push(...evWrites(id));
   }
   /* 畫面上刪掉的卡片：永久刪除（版本是連續的 1～version） */
   for (const id of Object.keys(B.cards)) if (!N.cards[id]) {
-    if (!pick("cards", id, false)) continue;
     const r = R.cards.get(id);
     units.push(...purgeUnits(dept, id, r, Array.from({ length: r.version }, (_, i) => i + 1), { start: true, srcEvents: R.events }));
   }
@@ -293,10 +279,10 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
   try {
     done = await run(units, sentOf(src));
   } catch (e) {
-    throw Object.assign(e, { draft, intended: opt.only || want, blocked });
+    if (e.wrote && e.wrote.length) window.fsBaseSet(dept, base, e.wrote.map(([p, x]) => [p, landed(x)]));
+    throw Object.assign(e, { draft });
   }
-  if (blocked.length) throw Object.assign(fail("conflict"), { committed: done.batches, draft, intended: opt.only || want, blocked });
-  done.wrote = opt.only || want;   /* 這次寫了哪些文件（store.js 的 fsHoldForeign 用來分辨「自己剛寫的」與「別人改的」） */
+  done.landed = done.wrote.map(([p, x]) => [p, landed(x)]);   /* 寫進去的那幾份，換成比對基準裡的樣子（存完讀不到新的時用） */
   done.draft = draft;   /* 實際寫進去的那一份（換過 ID 的時間標記）：store.js 把同樣的 ID 套回畫面 */
   return done;
 }
@@ -482,37 +468,39 @@ async function run(units, sent = new Map()) {
     cur.cost += u.cost; u.paths.forEach(p => cur.paths.add(p)); cur.units.push(u);
   }
   let committed = 0;
+  const wrote = [];   /* 已經確定寫進去的 [[路徑, 內容]…]，失敗時帶在 e.wrote */
   for (const b of batches) {
     const checks = b.units.flatMap(u => u.checks), writes = b.units.flatMap(u => u.writes);
     let last = null;   /* 這一批上一次送出的內容 */
-    const note = keep => last.forEach(([p, x]) => { if (p.split("/").length === 2) sent.set(p, (keep && sent.get(p) || []).concat([x])); });
+    const docsOf = l => l.filter(([p]) => p.split("/").length === 2), note = keep => docsOf(last).forEach(([p, x]) => sent.set(p, (keep && sent.get(p) || []).concat([x])));
     try {
       await runTransaction(db, async tx => {
         if (last) {   /* 重送：上一次可能已經寫進去了，只是沒收到回覆 */
           const got = await readIn(tx, last.map(([p]) => p));
           if (last.length && last.every(([, x], i) => isMine(x, got[i]))) throw fail("landed");
-          if (last.some(([p, x], i) => x && got[i] && !checks.some(c => c.path === p))) throw fail("conflict");   /* 新建的那一份已經在、但不是剛送出的樣子：別人接著改過 */
+          if (last.some(([p, x], i) => x && got[i] && !checks.some(c => c.path === p))) { wrote.push(...docsOf(last)); throw fail("conflict"); }   /* 新建的那一份已經在、但不是剛送出的樣子：這一批寫進去了，別人接著改過 */
         }
-        const snaps = await Promise.all(checks.map(c => tx.get(doc(db, c.path))));
-        snaps.forEach((s, i) => { if (!checks[i].ok(s.exists() ? s.data() : null)) throw fail("conflict"); });
+        const now = await readIn(tx, checks.map(c => c.path));
+        now.forEach((s, i) => { if (!checks[i].ok(s)) throw fail("conflict"); });
         for (const w of writes) {
           const ref = doc(db, w.path);
           if (w.op === "delete") tx.delete(ref); else if (w.op === "update") tx.update(ref, w.data); else tx.set(ref, w.data);
         }
-        last = outcome(writes, new Map(checks.map((c, i) => [c.path, snaps[i].data()])));
+        last = outcome(writes, new Map(checks.map((c, i) => [c.path, now[i]])));
         note(true);
       }, { maxAttempts: 3 });
     } catch (e) {
       if (!e || e.code !== "landed") {
         const err = e && e.code ? e : fail("error");
-        err.committed = committed;
+        Object.assign(err, { committed, wrote });
         throw err;
       }
     }
     note(false);   /* 確定寫進去了：之前的樣子不用再認 */
+    wrote.push(...docsOf(last));
     committed++;
   }
-  return { batches: committed };
+  return { batches: committed, wrote };
 }
 
 window.BoardStoreWrite = { saveDept, saveMeeting, setMeetGrant, setFavorite, setKeep, setTermDays, saveMinutes, saveAgenda, readAgenda, watchAgenda, setAgendaLive };

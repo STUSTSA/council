@@ -65,7 +65,7 @@ async function fsGrantSet(want){
     await busyRun(async()=>{
       const W=await storeWriteGet();
       await W.setMeetGrant(CFG.firebase,want?StoreMap.parseTaipei(today()).ms+864e5:null,mtWho()||"會長室");
-      try{const r=await storeFsLoad(true);if(!editing&&!dirty)storeFsUse(r)}catch(e){fsReadErr("會長室看板",e)}
+      try{const r=await storeFsLoad(true);if(!editing&&!dirty)storeFsTake(r)}catch(e){fsReadErr("會長室看板",e)}
     });
     toast(want?"已開放秘書處今天的會議編輯":"已關閉秘書處的會議編輯");
   }catch(e){console.error(e);toast(e&&e.code==="permission-denied"?"沒有權限，沒有切換":"切換失敗，請稍後再試")}

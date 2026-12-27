@@ -138,9 +138,9 @@ function lcPlaceHTML(ev){const ps=labelsOf("地").slice(0,12);
   return lvTimes(ev).map(([t,b])=>`<div class="te" data-te="${esc(t.id)}">${teName(t,b)}<input class="te-plc" data-tepl="${esc(t.id)}" value="${esc(t.place||"")}" maxlength="100" placeholder="地點" aria-label="地點">
     ${ps.length?`<div class="chips">${ps.map(l=>`<button type="button" class="te-chip" data-teplc="${esc(t.id)}" data-v="${esc(l.name)}" aria-pressed="${t.place===l.name}">${esc(l.name)}</button>`).join("")}</div>`:""}</div>`).join("");
 }
-/* 儲存回饋（卡片最下面，role=status）：儲存中… → 已儲存＋復原；失敗＝紅字「儲存失敗：原因」；編輯中只顯示要修正的（請填名稱…） */
+/* 儲存回饋（卡片最下面，role=status）：儲存中… → 已儲存＋復原；失敗＝紅字「儲存失敗：原因」；編輯中只顯示要修正的（請填名稱…）。跟別人的修改併不起來、還留著沒存的（store.js 的 fsHeld）：收合、改過別張再回來都照樣標著 */
 const KP_MSG={saving:"儲存中…",ok:"已儲存",fail:"儲存失敗",bad:""};
-function lcSaveHTML(ev){const s=kpSt&&kpSt.id===ev.id&&(!editing||["bad","fail"].includes(kpSt.st))?kpSt:null;
+function lcSaveHTML(ev){const held=!editing&&fsMode()&&fsHeld("events/"+ev.id),s=kpSt&&kpSt.id===ev.id&&(!editing||["bad","fail"].includes(kpSt.st))&&!(held&&kpSt.st==="ok")?kpSt:held?{st:"fail",msg:"還沒儲存：跟別人的修改不一樣"}:null;
   return `<span class="kp-st" role="status"${s?` data-st="${s.st}"`:""}>${s?esc(s.msg||KP_MSG[s.st]||""):""}</span>${s&&!editing&&s.st==="ok"&&s.before?`<button type="button" class="lc-undo" data-kpundo>復原</button>`:""}`}
 /* 底部工具列：左邊母議題膠囊（點開自製選單），右邊文字、人、時間、地點、核取、超連結；人、時間、地點那一頁打開時那顆放大、其他變淡 */
 function lcToolsHTML(ev,ed){const par=parentOf(ev),pane=ed&&lvPane;
@@ -591,23 +591,26 @@ async function kpCommit(){
 const dirtyOthers=()=>{const a=JSON.parse(snapshot);a.events=a.events.filter(e=>e.id!==kp.id);const b={...state,events:state.events.filter(e=>e.id!==kp.id)};return JSON.stringify(a)!==JSON.stringify(JSON.parse(JSON.stringify(b)))};
 /* 離開編輯並儲存；失敗時回到編輯（卡片打開）、保留草稿 */
 async function kpSave(){
-  const id=kp.id,key=cardEdit,snap=snapshot,draft=kp,undoable=!!kp.before&&!kp.noUndo&&!dirtyOthers();
+  const id=kp.id,key=cardEdit,draft=kp,undoable=!!kp.before&&!kp.noUndo&&!dirtyOthers();
   if(!fsMode()&&!(await prepareSave())){kpSay("fail",`${KP_MSG.fail}：這台裝置沒有連上雲端`);return false}
-  kpSaving=true;
+  kpSaving=true;fsMixed.delete("events/"+id);
   morph(()=>{editing=false;cardEdit="";dirty=false;kp=null;kpSt={id,st:"saving"};state.savedAt=nowStr();if(meName())state.savedBy=meName();render()});
   let ok=false;
   try{ok=fsMode()?await fsPersist("",{quiet:true}):await persist("",{quiet:true})}catch(_){ok=false}   /* 成功不跳提示（卡片上有「已儲存」） */
+  if(!ok&&fsMode()&&!fsLost(fsFail,"events/"+id)){if(fsFail.keep)fsFailSoon(fsFail);ok=true}   /* 沒存進去的是別的項目（問一次），這一張存好了 */
   if(fsMode())Sfx.result(ok);   /* github 模式的 persist 自己會響 */
   kpSaving=false;
-  if(ok){const ev=state.events.find(e=>e.id===id);kpSt={id,st:"ok",before:undoable?draft.before:null,after:ev?JSON.stringify(ev):""};render();
+  if(ok){const ev=state.events.find(e=>e.id===id);kpSt={id,st:"ok",before:undoable&&!fsMixed.has("events/"+id)?draft.before:null,after:ev?JSON.stringify(ev):""};render();
     return true}
   /* 失敗：草稿還在 state（firestore 模式的補寫也把畫面資料留著），回到編輯、把那張卡片打開 */
-  if(!state.events.some(e=>e.id===id))state=normalize(JSON.parse(snap));
-  editing=true;cardEdit=key;snapshot=snap;dirty=true;kp=draft;
+  if(fsMode()&&fsFail&&fsFail.keys)snapshot=fsBefore(snapshot,key);
+  if(!state.events.some(e=>e.id===id))state=normalize(JSON.parse(snapshot));
+  {const was=JSON.parse(snapshot).events.find(e=>e.id===id);if(draft.before)draft.before=was?JSON.stringify(was):null}   /* 存的時候重讀過：「編輯前」也換成併進別人修改的那一份（store.js 的 fsCarry） */
+  editing=true;cardEdit=key;dirty=true;kp=draft;
   {const why=fsMode()?fsLastErr:persistErr;kpSt={id,st:"fail",msg:why?`${KP_MSG.fail}：${why}`:KP_MSG.fail}}   /* 兩種模式都接原因（firestore：store.js 的 fsLastErr；GitHub：save.js 的 persistErr） */
   /* 再存也不會成的（沒有權限、被別人改過或刪掉）、沒有網路第二次：問要不要放棄，不然走不出去；選了放棄＝true，照原本要去的地方走 */
   const f=fsMode()?fsFail||{m:"儲存失敗"}:null,asks=f&&(!f.net||draft.lost);if(f&&f.net)draft.lost=true;
-  if(asks){render();if(await fsFailSoon(f))return true}
+  if(asks){render();if(await fsFailSoon(f))return true;fsLetGo(f,key)}
   if(lvOpen!==id){const was=lcCur();lcSet("live",id);if(!lvWide()&&!was)Back.opened("card",lcBack)}
   render();kpReturn();
   return false;

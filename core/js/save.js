@@ -44,14 +44,15 @@ function save(){
 /* 02D：firestore 模式的儲存。先結束編輯、寫入；失敗時保留畫面上的修改、回到編輯中（取消＝還原到編輯前）。
    編輯中的那張已經不在畫面上（例如永久刪除失敗）就還原成編輯前，卡片照舊在 */
 async function fsSave(){
-  const key=editing?cardEdit:"",snap=snapshot;
+  const key=editing?cardEdit:"",was={s:snapshot};   /* was：編輯前的樣子。存的途中去編輯別張，snapshot 會換掉；重讀過的話，別人改的也會併進來（store.js 的 fsSnaps） */
   editing=false;dirty=false;render();
-  if(await persist())return;
+  if(key)fsSnaps.add(was);const ok=await persist();fsSnaps.delete(was);
+  if(ok||key&&!fsLost(fsFail,fsKeyOf(key)))return;   /* 沒存進去的是別的項目：這一張存好了 */
   if(!key){dirty=true;return}
   const id=key.slice(2),alive=key.startsWith("s:")||(key[0]==="e"?state.events:state.issues).some(x=>x.id===id);
   if(editing){dirty=true;return}   /* 背景儲存途中已經開始編輯別張：不搶回來，沒存進去的修改留在畫面上 */
-  if(!alive){state=normalize(JSON.parse(snap));render();return}
-  editing=true;cardEdit=key;snapshot=snap;dirty=true;render();
+  snapshot=fsFail&&fsFail.keys?fsBefore(was.s,key):was.s;if(!alive){state=normalize(JSON.parse(snapshot));render();return}
+  editing=true;cardEdit=key;dirty=true;render();   /* 卡片下面有「取消｜儲存」：併不起來時由使用者決定要不要放棄 */
 }
 /* 匯出備份：JSON（只有資料，用「匯入備份」還原） */
 async function exportBackup(){
@@ -162,5 +163,5 @@ async function settingSave(apply,msg){
   const p=await prepareSave();if(!p)return false;
   if(apply()===false)return false;
   state.savedAt=nowStr();if(meName())state.savedBy=meName();
-  render();const ok=await persist(msg);dirty=false;return ok;
+  render();const ok=await persist(msg);if(!editing)dirty=false;return ok;   /* 背景存的時候已經開始編輯別張：那一張「改過」的記號留著，離開時才會存 */
 }

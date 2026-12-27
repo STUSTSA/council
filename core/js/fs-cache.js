@@ -2,7 +2,7 @@
    Spark 免費方案每天只有 5 萬次讀取，而「重新整理、進出部門」每次都會把整個部門重讀一遍。這裡把讀到的結果存在這台裝置
    （IndexedDB，不能用時退回記憶體），在有效期限內直接用、不再連線讀取。只存這個登入身分自己讀得到的內容（key 帶 uid），登出時清空。
    Timestamp 轉成 {__fts:[秒,奈秒]} 存、讀出時還原（寫入時要沿用原始時間戳記的微秒，store-write.js）。
-   不碰權限：快取只是這個人剛讀到的東西；寫入前的衝突檢查（store.js fsFinish）一律強制重讀最新的。 */
+   不碰權限：快取只是這個人剛讀到的東西；寫入前的衝突檢查（store.js 的 fsPersistRun）一律強制重讀最新的。 */
 const DB = "board-fs-cache", ST = "c", VER = "1";   /* VER：資料轉換格式（store-map.js）改了就跳一號，舊快取自動作廢 */
 const mem = new Map();
 let off = false;
