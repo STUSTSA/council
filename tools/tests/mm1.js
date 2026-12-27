@@ -1,4 +1,5 @@
-/* 行銷部插件「合併列印」：現做一份一頁四格的卡片 PDF，照使用者的步驟走一遍（開檔 → 反白 → 名單 → 預覽 → 單獨調整 → 產生），再打開輸出檔檢查。
+/* 行銷部插件「合併列印」：現做一份一頁四格的卡片 PDF，照使用者的步驟走一遍（開檔 → 反白 → 名單 → 預覽 → 單獨調整 → 產生），再打開輸出檔檢查；
+   另外走一遍「用示範名牌試試」（一按就到預覽 → 產生 → 換成自己的 PDF，示範名單要清掉）。
    本機 8300 開著網站就能跑：node mm1.js。pdf.js、pdf-lib、內建字型從 CDN 抓；連不到 CDN 時把檔案放在一個資料夾，用 MMLIB=資料夾 指過去（照網址最後的檔名找）。
    做出來的 PDF 放在系統的暫存資料夾。只測一條主線；各種 PDF、名單、字型的大量測試不在 repo（見 交接說明「行銷部插件」） */
 const {chromium,devices}=require('playwright');const fs=require('fs'),path=require('path'),os=require('os');
@@ -47,6 +48,15 @@ for(const [dev,opt] of [['電腦',{viewport:{width:1366,height:768}}],['手機',
   const d=Object.fromEntries(got.map(q=>{const o=old.find(z=>Math.abs(z.c-q.c)<60&&Math.abs(z.y-q.y)<30),m=MID.find(m=>Math.abs(m-q.c)<60);return [q.s,o&&m?[+(q.c-m).toFixed(2),+(q.y-o.y).toFixed(2)]:[99,99]]}));   // 左右跟膠囊正中間比、上下跟原本的字比
   ok(Object.keys(d).length===4&&[NAMES[0],NAMES[2],NAMES[3]].every(k=>Math.abs(d[k][0])<.6&&Math.abs(d[k][1])<1),dev+'：沒調整的三格在膠囊正中間，高低跟原本一樣（字型不同，基線差 1pt 以內） '+JSON.stringify(d));
   ok((d[NAMES[1]]||[0])[0]>.8,dev+'：調整過的那一格往右移了');
+  /* 示範名牌：重新打開網頁，一按就到預覽 */
+  await p.reload();await p.waitForTimeout(1200);await p.click('#mmDemo');
+  await p.waitForFunction(()=>MM.mode==='preview'&&MM.seen&&!document.querySelector('.mm-stage.wait')&&document.querySelectorAll('.hot').length===12,null,{timeout:60000});await idle();await p.waitForTimeout(500);
+  ok(await p.evaluate(()=>MM.fields.map(f=>f.spots.map(s=>s.g.map(i=>MM.pages[0].G[i].u).join('')).join()).join())==='名字,綽號,職稱'&&!await p.evaluate(()=>document.querySelector('#mmFix').classList.contains('on')),dev+'：示範名牌一按就到預覽，三個欄位都對到，沒有要修的地方');
+  const [dl2]=await Promise.all([p.waitForEvent('download',{timeout:60000}),p.click('#mmGo')]),out2=path.join(tmp,(touch?'m':'d')+'-demo.pdf');await dl2.saveAs(out2);await idle();
+  const demo=await p.evaluate(readPdf,[...fs.readFileSync(out2)]),want=await p.evaluate(()=>DEMO_LIST.split('\n').flatMap(r=>r.split(','))),has=demo.flat().map(q=>q.s);
+  ok(demo.length===2&&want.length===24&&want.every(w=>has.includes(w))&&!has.some(w=>/名字|綽號|職稱/.test(w)),dev+'：示範名牌印出 2 頁，八個人的名字、綽號、職稱都在，範本的字拿掉了');
+  const [fc2]=await Promise.all([p.waitForEvent('filechooser'),p.click('#mmRepick')]);await fc2.setFiles(src);await p.waitForFunction(()=>/\.pdf$/.test(MM.name),null,{timeout:60000});await idle();await p.waitForTimeout(300);
+  ok(await p.evaluate(()=>document.querySelector('#mmList').value===''&&!MM.rows.length&&MM.mode==='pick'),dev+'：換成自己的 PDF，示範名單清掉');
   await p.click('#tabbar .tab[data-k="cm"]');await p.waitForTimeout(500);ok(await p.evaluate(()=>document.querySelector('.sgroup.cur').dataset.sec)==='cm',dev+'：委託單打得開');
   ok(!errs.length,dev+'：沒有程式錯誤 '+errs.join('；'));await ctx.close()}
 await b.close();console.log(bad?`${bad} 項沒過`:'全部通過');process.exit(bad?1:0)})().catch(e=>{console.error('FATAL',e);process.exit(1)});

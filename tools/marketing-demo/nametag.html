@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>示範名牌</title>
+<!-- 行銷部插件「合併列印」的示範名牌原稿：A4 一頁四張，每張 90×130 mm，座標單位都是 mm。
+     改完執行 node tools/marketing-demo/build.js，印成 PDF、放進 marketing/index.html 的 MM_DEMO。
+     名字、綽號、職稱三個詞就是欄位 1、2、3（marketing/index.html 的 mmDemo 照這三個詞找位置），改字要兩邊一起改。
+     字的 y 是基線：LINE Seed 中文的筆畫中心在基線上方 0.382 個字高，膠囊裡的字 y＝膠囊中線＋0.382×字級。
+     x：三個欄位放在卡片中線 45（換上去的字會照這個位置置中），固定的字有字距，照筆畫中心補到 45 -->
+<style>
+@font-face{font-family:Seed;font-weight:400;src:url(https://cdn.jsdelivr.net/npm/@fontpkg/line-seed-tw-ttf@1.400.0/LINESeedTW_TTF_Rg.ttf)}
+@font-face{font-family:Seed;font-weight:700;src:url(https://cdn.jsdelivr.net/npm/@fontpkg/line-seed-tw-ttf@1.400.0/LINESeedTW_TTF_Bd.ttf)}
+@page{size:210mm 297mm;margin:0}
+body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+svg{display:block;width:210mm;height:297mm}
+text{font-family:Seed;text-anchor:middle}
+</style></head><body><svg viewBox="0 0 210 297"><g id="tag">
+<path fill="#fffdf6" stroke="#d9cfb2" stroke-width=".2" d="M0 0h90v130H0z"/>
+<g transform="translate(6 6) scale(9.75)"><rect width="8" height="4" rx=".5" fill="#0a2a4d"/>
+<path fill="#0a5baa" d="M4 0h2v2a2 2 0 0 1-2-2zM0 2h2v2H.5a.5.5 0 0 1-.5-.5z"/>
+<path fill="#f0bc23" d="M0 2a2 2 0 0 1 2-2v2zM6 1a1 1 0 0 1 2 0zM6 2a1 1 0 0 1 2 0zM.5 3a.5.5 0 0 1 1 0a.5.5 0 0 1-1 0zM4 3a1 1 0 0 1 2 0a1 1 0 0 1-2 0z"/>
+<path fill="#ebe2c8" d="M2 1a1 1 0 0 1 2 0a1 1 0 0 1-2 0zM2 2h2v2a2 2 0 0 1-2-2zM6 2h2a2 2 0 0 1-2 2z"/></g>
+<rect x="28" y="51" width="34" height="9" rx="4.5" fill="#f0bc23"/>
+<text x="45.214" y="57.257" font-size="4.6" font-weight="700" letter-spacing=".46" fill="#0a2a4d">迎新茶會</text>
+<text x="45" y="80.9" font-size="16" font-weight="700" fill="#0a2a4d">名字</text>
+<text x="45" y="92.7" font-size="6" font-weight="700" fill="#0a5baa">綽號</text>
+<rect x="18" y="99.5" width="54" height="11" rx="5.5" fill="#ebe2c8"/>
+<text x="45" y="107.139" font-size="5.6" font-weight="700" fill="#0a2a4d">職稱</text>
+<text x="45.081" y="120.2" font-size="3.3" letter-spacing=".198" fill="#6d6a5c">南臺科技大學學生會</text></g></svg>
+<script>const s=document.querySelector("svg"),g=document.querySelector("#tag");g.remove();for(const [x,y] of [[15,18.5],[105,18.5],[15,148.5],[105,148.5]]){const c=g.cloneNode(true);c.removeAttribute("id");c.setAttribute("transform",`translate(${x} ${y})`);s.append(c)}</script></body></html>
