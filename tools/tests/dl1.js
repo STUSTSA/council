@@ -6,7 +6,7 @@ const URL='http://127.0.0.1:'+(process.env.PORT||8300)+'/index.html';
 let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;process.exitCode=1}console.log((c?'通過 ':'失敗 ')+m)};
 (async()=>{const b=await chromium.launch();
 let remote=JSON.parse(fs.readFileSync(__dirname+'/data_test.json','utf8')),sha='s0';const commits=[];
-const ctx=await b.newContext({viewport:{width:1300,height:900},serviceWorkers:'block'});
+const ctx=await b.newContext({viewport:{width:1300,height:900},serviceWorkers:'block'});await require('./common').github(ctx);
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
 await ctx.route('https://api.github.com/**',async r=>{const q=r.request(),u=q.url();
   if(u.includes('/commits?'))return r.fulfill({status:200,contentType:'application/json',body:'[]'});

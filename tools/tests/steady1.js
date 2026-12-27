@@ -7,6 +7,7 @@
    己 打到一半離開：議題（上一頁、換分頁、搜尋、返回鍵、斷線）、已完成的卡片回主頁都先存好；手機帳號頁點名字改名
    庚 存不成時的離開：即時回報卡片換分頁、回主頁都回到那張、頁面不空白；進入專案頁先等存好；「先關掉」後再按有反應；會議資料馬上按儲存不再問、沒斷線的失敗自己再存
    辛 怎麼存都不會成：沒有權限、那張被刪掉、一直沒有網路，問一次就放得掉、照原本要去的地方走；正在離開時每週報告不再自己存
+   改到這些檔要跑：core/js/live.js、events.js、store.js、meeting.js、attendance.js、account.js
    執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/steady1.js"（單跑幾組：STEADY1=甲乙） */
 const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=process.env.STEADY1||'甲乙丙丁戊己庚辛';
 const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);

@@ -40,7 +40,7 @@ exports.start=async({port=0,project=process.env.EMU_PROJECT||'demo-stustsa-board
     await p.goto(`${BASE}/${o.page||'index.html'}${o.dept?'?d='+o.dept:''}`);await p.ready();
     if(o.role||o.sub||o.depts){const sub=o.sub||`u-${o.role}-${o.dept||'x'}`;
       p.uid=await p.evaluate(async([sub,v])=>{const m=await import(v+'firebase-auth.js');if(typeof storeFsGet==='function')await storeFsGet();(await import('/core/js/fb-app.js')).fb(CFG.firebase);
-        return (await m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential(JSON.stringify({sub,email:`${sub}@example.test`,email_verified:true,name:sub})))).user.uid},[sub,VENDOR]);
+        return (await m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential(JSON.stringify({sub:'emu-'+sub,email:`emu-${sub}@example.test`,email_verified:true,name:sub})))).user.uid},[sub,VENDOR]);   /* 登入模擬器不分專案、帳號會留著：跟自己寫登入的那幾支（fw1、acc1…）分開，名字才不會互相影響 */
       if(o.role||o.depts)await admin(d=>d.doc(`roles/${p.uid}`).set({super:o.role==='super',depts:o.depts||(o.role==='super'?{}:{[o.dept||'rights']:o.role}),rev:1,lastVia:'manual',lastRef:'bootstrap',updatedAt:TS.now(),updatedBy:'su'}));
       await p.reload();await (o.role||o.depts?p.mine():p.ready())}
     return p};

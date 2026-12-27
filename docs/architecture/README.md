@@ -1,5 +1,7 @@
 # 後端資料架構（階段 01A）
 
+> **現況**（2026-12-27）：十個部門都是 `source:"firestore"`，正式專案 `stustsa-council`。誰看得到什麼以 [permissions.md](permissions.md) 為準（未登入也看得到看板內容）；欄位以 [data-model.md](data-model.md) 為準；讀取量見 [讀取量.md](讀取量.md)。下面是 2026-11-11 起的設計經過與決策，沒有劃掉的待辦仍有效。
+
 - 產出日期：2026-11-11。分支 `claude/cool-ramanujan-qg4y8o`，疊在階段 00（[#52](https://github.com/LinkMasterKing/-/pull/52)，`docs/upgrade-plan.md`）之上。
 - **01A-R（架構驗收修正）**：同日依審查意見補強，修改內容與待驗證項目見 [review-01A-R.md](review-01A-R.md)。
 - 本階段只有設計文件：沒有改網站功能、沒有碰 `data*.json`、沒有建立 Firebase 專案、沒有開始 01B。

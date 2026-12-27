@@ -51,8 +51,9 @@ const { initializeTestEnvironment } = await import('@firebase/rules-unit-testing
 const { default: firebase } = await import('firebase/compat/app');
 await import('firebase/compat/firestore');
 const { readFileSync } = await import('node:fs');
-const [h, port] = host.split(':');
-const t = await initializeTestEnvironment({ projectId: 'demo-stustsa-board', firestore: { host: h, port: +port, rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') } });
+const [h, port] = host.split(':'), project = process.env.EMU_PROJECT || 'demo-stustsa-board';
+if (!/^demo-/.test(project)) fail('EMU_PROJECT 要以 demo- 開頭（只准用模擬器）');
+const t = await initializeTestEnvironment({ projectId: project, firestore: { host: h, port: +port, rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') } });
 const uid = 'emulator-super';
 await t.withSecurityRulesDisabled(async c => {            // 等同主控台建立第一位總管理員（invitations-roles-audit.md 第 7 節）
   await c.firestore().doc(`roles/${uid}`).set({ super: true, depts: {}, rev: 1, lastVia: 'manual', lastRef: 'bootstrap', updatedBy: uid, updatedAt: firebase.firestore.Timestamp.now() });

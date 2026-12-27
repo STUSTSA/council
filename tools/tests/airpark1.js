@@ -154,9 +154,9 @@ const byId=(docs,id)=>(docs.find(d=>d.name.endsWith('/'+id))||{}).fields||{};
    T(n2.r>=4.5&&n2.lines===2&&!n2.cut&&n2.cue<=n2.H,'票根：外籍生的長名字換兩行，字不會縮到看不見（字級是票寬的 '+n2.r.toFixed(1)+'％），第一屏照樣放得下');
    T(n3.r>=4.5&&n3.lines===3&&!n3.cut&&n3.room>=4&&n3.cue<=n3.H,'票根：更長的名字換三行、全名都看得到，入場碼還在條碼上面（離條碼 '+Math.round(n3.room)+'px）');
    const sn=await ps.evaluate(async()=>{const rec=[],f=CanvasRenderingContext2D.prototype.fillText;
-     CanvasRenderingContext2D.prototype.fillText=function(t,x,y,...r){if(this.font.startsWith('900'))rec.push([String(t),Math.round(y),x+this.measureText(t).width]);return f.call(this,t,x,y,...r)};
+     CanvasRenderingContext2D.prototype.fillText=function(t,x,y,...r){if(this.font.startsWith('900')&&!rec.some(r=>r[0]===String(t)&&r[1]===Math.round(y)&&r[3]===x))rec.push([String(t),Math.round(y),x+this.measureText(t).width,x]);return f.call(this,t,x,y,...r)};
      try{await TkImg.blob({name:'Maria Angelica Bernadette Santos Dela Cruz',at:Date.now(),code:'AB12CD'})}finally{CanvasRenderingContext2D.prototype.fillText=f}
-     const rows={};rec.forEach(([t,y,r])=>{const o=rows[y]=rows[y]||{s:'',r:0};o.s+=t;o.r=Math.max(o.r,r)});
+     const rows={};/* 同一個位置畫兩次的（頁面自己也在準備同一張圖）只算一次 */rec.forEach(([t,y,r])=>{const o=rows[y]=rows[y]||{s:'',r:0};o.s+=t;o.r=Math.max(o.r,r)});
      const nm=Object.values(rows).filter(o=>/Maria|Angelica|Bernadette|Santos|Dela|Cruz/.test(o.s));return {n:nm.length,txt:nm.map(o=>o.s).join(' '),right:Math.max(...nm.map(o=>o.r))}});
    T(sn.n===3&&sn.txt==='Maria Angelica Bernadette Santos Dela Cruz'&&sn.right<=710,'限動圖：長名字跟票根一樣換三行，全名都畫出來、沒有超出副券（'+sn.n+' 行：'+sn.txt+'）');
    await cs.close()}

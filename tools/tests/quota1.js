@@ -1,6 +1,7 @@
 /* quota1：少讀、少重畫（2026-12-26 整體優化）。Firestore＋Auth 模擬器（emu.js），裝置快取開著。
    甲 秘書處、點名：進到那一頁才讀別的部門與名冊   乙 每週報告：版本歷史一天讀一次，剛勾的照樣算、從學期資料放回來的不算；往前翻週只補讀那一段，結果跟整段讀一樣
    丙 名稱：開頁用這台裝置上存的；自己在別台改的、剛加入的人馬上看得到   丁 畫面：甘特圖進來才畫、存一次只畫一次、比對的捷徑跟逐一比對結果相同
+   改到這些檔要跑：core/js/store-firestore.js、store.js、morph.js、render.js
    執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/quota1.js"（單跑幾組：QUOTA1=甲乙） */
 const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=process.env.QUOTA1||'甲乙丙丁';
 (async()=>{

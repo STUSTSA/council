@@ -11,7 +11,7 @@
      讓 PageFx.svg 讀表裡的路徑時改讀 data: 網址（file:// 不能 fetch 檔案），解析仍走 PageFx.svg 原本那一套。網址加 ?d=代號 換部門，標誌跟著換
    - 頁面上不加任何說明文字
    - 產生的檔案不進 repo（.gitignore；2026-11-20 從 main 拿掉）：repo 的內容會被 GitHub Pages 發布，這個檔案只給自己的電腦用 file:// 打開
-   產生後會檢查：不能有 http(s):// 的資源載入（src／href／@import／url()）、不能出現權杖、密碼、Firebase 設定的字樣，不合格就不寫檔、以非 0 結束。 */
+   產生後會檢查：不能有 http(s):// 的資源載入（src、href、@import、url()；給人點的 <a> 連結不算）、不能出現權杖、密碼、Firebase 設定的字樣，不合格就不寫檔、以非 0 結束。 */
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 /* 輸出位置：預設 docs/預覽/03-即時回報.html（.gitignore，不進 repo）；也可以給一個路徑（測試用：node tools/build-preview.js 暫存資料夾/檔名.html） */
 const ROOT = path.resolve(__dirname, ".."), OUT = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ROOT, "docs", "預覽", "03-即時回報.html");
@@ -56,7 +56,7 @@ out = out.replace("<title>", "<title>03 即時回報預覽｜");
 
 /* 檢查 */
 if (/<script src=|<link [^>]*href=/.test(out)) fail("還有外部的 script 或 link");
-const ext = out.match(/(?:src|href)\s*=\s*["']https?:\/\/[^"']+|@import\s+url\(\s*["']?https?:|url\(\s*["']?https?:\/\/[^)]+\)/gi);
+const ext = out.replace(/<a\b[^>]*>/gi, "").match(/(?:src|href)\s*=\s*["']https?:\/\/[^"']+|@import\s+url\(\s*["']?https?:|url\(\s*["']?https?:\/\/[^)]+\)/gi);
 if (ext) fail("還有外部資源：" + ext.slice(0, 3).join("、"));
 for (const bad of [/AIza[0-9A-Za-z_-]{20,}/, /stustsa-council/, /firebaseapp\.com/, /ghp_[0-9A-Za-z]{20,}/, /github_pat_/])
   if (bad.test(out)) fail("出現不該內嵌的字樣：" + bad);   /* 整份檔案：權杖、Firebase 設定 */

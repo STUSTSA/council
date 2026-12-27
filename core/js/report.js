@@ -1,5 +1,5 @@
 /* 核心｜工作報告：選期間 → 預覽（文字可直接修改；可加章節、文字／圖片／卡片圖塊）→ 列印成 PDF
-   結構：封面、目錄、各章（預設：本期摘要〔數字＋期間甘特圖〕、議題處理情形〔逐案〕、工作檢討、下期規劃）
+   結構：封面、目錄、各章（預設：本期重點與議題進度、檢討／需要支援與下期規劃、附錄〔期間甘特圖＋逐案處理經過〕）
    預覽裡的字、上傳的圖片只用在這一份報告，不會存進看板、不會上傳。 */
 let rptOpen=false,rptRange=null,rptDoc=null;   /* rptDoc：預覽的不是工作報告時（秘書處的會議紀錄，meeting.js）＝{label,k,file,html} */
 
@@ -479,5 +479,5 @@ function rptPrint(){
   printDoc(rptDoc?rptDoc.file:`${CFG.dept.name||""}工作報告_${r.from.replaceAll("-","")}-${r.to.replaceAll("-","")}`);   /* util.js：瀏覽器列印另存；App 走系統列印 */
 }
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&rptOpen&&!$("#dlg").open)closeReport()});
-/* 報告裡「查看看板即時動態」的網址：目前這個看板（含 ?d=部門），不帶 # 後面的畫面狀態 */
+/* 報告封面「線上即時動態」的網址：目前這個看板（含 ?d=部門），不帶 # 後面的畫面狀態 */
 function boardURL(){return location.href.split("#")[0]}
