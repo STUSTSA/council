@@ -3,7 +3,7 @@
    手打的不會被自動文字或別人舊的蓋掉、剛打的存得進去、收到別人的時候自己正在打的還在、部門後來才交的週報存得進去、刷新換掉的存得進去、新週報不會換回舊的。
    第二段直接跑 meeting.js 的 agSaveDoc、agSave、agRemote、agCatch、agMeet：一次存檔拆成送出、伺服器寫好、收到回覆（或斷線），監聽可以晚到、可以跳過中間幾版。
    檢查：不是自己動手的時候，畫面上人打的字只能換成伺服器上更新的，不會退回舊的；每一台最後打的都寫進過伺服器；全部跑完後三台的畫面跟伺服器一樣。
-   換一組亂數：SEED=7。不過時印出最短的一串操作（type 打字、clear 清空、week 部門更新、load 重讀、save 儲存、snap 收到別人的、pull 刷新；第二段：timer 自動存、net 伺服器做好、reply 收到回覆、lost 斷線、skip 監聽跳過中間幾版；數字是哪一台、字母是哪個部門、t 是會議名稱） */
+   換一組亂數：SEED=7。不過時印出最短的一串操作（type 打字、clear 清空、week 部門更新、load 重讀、save 儲存、snap 收到別人的、pull 刷新；第二段：timer 自動存、net 伺服器做好、reply 收到回覆、lost 斷線、skip 監聽跳過中間幾版；數字是哪一台、字母是哪個部門、t 是會議名稱、m 是主席） */
 const fs=require('fs'),src=fs.readFileSync(require('path').join(__dirname,'../../core/js/meeting.js'),'utf8');
 const fn=(n,pre='')=>{const i=src.indexOf(`\n${pre}function ${n}(`);let k=src.indexOf('{',src.indexOf(')',i)),d=0;for(;;k++){if(src[k]==='{')d++;if(src[k]==='}'&&!--d)return src.slice(i,k+1)}};
 const M=new Function(`const sortKeys=v=>v&&typeof v==="object"?Array.isArray(v)?v.map(sortKeys):Object.keys(v).sort().reduce((o,k)=>(o[k]=sortKeys(v[k]),o),{}):v,
@@ -38,12 +38,12 @@ for(let run=0;run<4000;run++){
     if(rnd()<.5)C.forEach(x=>x!==c&&snap(x))}
 }
 /* 第二段：拿 meeting.js 真的存檔與監聽那幾支函式來跑，每台各一份狀態；伺服器寫好、收到回覆、監聽送到、計時器到了都由這裡一步一步放行 */
-const line=n=>src.match(new RegExp(`\\nconst ${n}=.*`))[0],DAY='2026-12-30',tick=()=>new Promise(r=>setImmediate(r)),DT=[...D,'t'],tx=(o,d)=>(d==='t'?o&&o.title:(at(o,d)||{}).text)||'';   /* t＝會議名稱 */
+const line=n=>src.match(new RegExp(`\\nconst ${n}=.*`))[0],DAY='2026-12-30',tick=()=>new Promise(r=>setImmediate(r)),DT=[...D,'t','m'],tx=(o,d)=>(d==='t'?o&&o.title:d==='m'?o&&o.chair:(at(o,d)||{}).text)||'';   /* t＝會議名稱；m＝主席（沒填過的存檔時記成會長，AG.boss） */
 const mk=new Function('H',`const {D,AG,state}=H,sortKeys=v=>v&&typeof v==="object"?Array.isArray(v)?v.map(sortKeys):Object.keys(v).sort().reduce((o,k)=>(o[k]=sortKeys(v[k]),o),{}):v,
   fsMode=()=>true,ensureLogin=async()=>true,mtWho=()=>H.name,uid=()=>H.name,agPrev=()=>null,nowStr=H.now,busyRun=f=>f(),CFG={},MT=H.mt,agEvs=()=>[],mtLag=()=>false,agWeekOf=d=>H.mt.w[d]?{text:"W"+d+H.mt.w[d],date:"${DAY}"}:null,
   agItems=()=>D.map(d=>({dept:d,name:d})),today=()=>H.live?"${DAY}":"2027-01-09",performance={now:()=>H.clock},console={error(){}},setTimeout=H.timer,clearTimeout=H.clear,storeFsGet=async()=>({dropDept(){}}),storeWriteGet=async()=>H;
   function toast(){} function render(){} function agStatus(){} function agAgain(){} function agLand(){} function renderAgenda(){agFill()}
-  ${['agSaved','AG_PRES','agWritten','agKeep','agPresOn','agPin','agCut','agCopy','agJ','agPut','agHand','agLanded','agAhead'].map(line).join('')}
+  ${['agSaved','AG_PRES','agWritten','agKeep','agPresOn','agLive','agChair','agPin','agCut','agCopy','agJ','agPut','agHand','agLanded','agAhead'].map(line).join('')}
   ${['agFill','agChanged','agDone','agRemote','agMeet','agMerge3','agBase'].map(n=>fn(n)).join('')}${['agSaveDoc','agSave','agCatch'].map(n=>fn(n,'async ')).join('')}
   return {agSaveDoc,agRemote,agChanged,agFill}`);
 (async()=>{
@@ -51,7 +51,7 @@ for(let run=0;run<8000;run++){
   let t=6e7,S=null,n=0,seq=0,lost=false;const live=rnd()<.6,W={a:0,b:0,c:0},log=['真的函式',live?'今天':'過去'],seen={},over=(k,x)=>(bad[k]=bad[k]||[]).push(log.join(' ')+'：'+x);   /* seen：每段字第一次、最後一次是第幾次寫進伺服器的 */
   if(rnd()<.8)S={date:DAY,id:'s',title:'行政會議',at:nowS(0),items:D.filter(()=>rnd()<.7).map(d=>({dept:d,text:rnd()<.4?'H'+(++n):''}))};
   (S?S.items:[]).forEach(i=>i.text&&(seen[i.dept+i.text]=[0,0]));
-  const C=[0,1,2].map(i=>{const c={i,clock:0,q:[],tm:null,net:[],last:{},typed:{},sent:{},D,name:'台'+i,live,mt:{at:t,w:rnd()<.7?{...W}:{}},state:{agendas:S?[cp(S)]:[]},AG:{doc:S?cp(S):{date:DAY,title:'行政會議',items:[]},past:[],seen:'',ahead:'',t:0},now:d=>nowS(d?+d:t+=6e4),
+  const C=[0,1,2].map(i=>{const c={i,clock:0,q:[],tm:null,net:[],last:{},typed:{},sent:{},D,name:'台'+i,live,mt:{at:t,w:rnd()<.7?{...W}:{}},state:{agendas:S?[cp(S)]:[]},AG:{doc:S?cp(S):{date:DAY,title:'行政會議',items:[]},past:[],seen:'',ahead:'',t:0,boss:rnd()<.8?'會長':''},now:d=>nowS(d?+d:t+=6e4),
       timer:(f,ms)=>ms?(c.tm=f,++seq):(c.zero=f,0),clear:()=>{c.tm=null},
       saveAgenda:(_,d,a,merge)=>new Promise((ok,no)=>{c.sent={...c.typed};c.typed={};c.net.push({k:'save',go:()=>{const p=S;S=cp(S?merge(cp(S)):a);const m=++seq;DT.forEach(d=>{const q=tx(S,d),o=tx(p,d);if(q===o)return;if(o[0]==='H'&&!c.sent[d])over('伺服器上別人寫的不見',`第 ${i} 台 ${d} ${o}→${q||'空'}`);if(q)seen[d+q]=[(seen[d+q]||[m])[0],m]});C.forEach(x=>x.q.push(cp(S)));return cp(S)},ok,no})}),
       readAgenda:()=>new Promise((ok,no)=>c.net.push({k:'read',go:()=>cp(S),ok,no}))};
@@ -68,10 +68,11 @@ for(let run=0;run<8000;run++){
   const can=c=>[...!c.tm&&c.AG.mod&&!c.AG.busy&&(c.AG.doc.id||look(c).slice(0,3).some(Boolean))?['save']:[],...c.tm?['timer','timer']:[],...c.net.length?c.net[0].r!==undefined?['reply','reply','reply','lost']:['net','net','net','lost']:[],...c.q.length?['snap','snap',...c.q.length>1?['skip']:[]]:[]];
   for(let k=0;k<22;k++){const c=pick(C),op=pick(['type','type','week','load','clear',...can(c),...can(c)]),d=pick(op==='type'?DT:D),x=at(c.AG.doc,d);t+=pick([1000,5000,40000,200000]);
     if(op==='week')W[d]++;else if(op==='load')c.mt.at=t,c.mt.w={...W},c.f.agFill();
-    else if(op==='type'||op==='clear'){const v=op==='type'?'H'+(++n):'';if(d==='t')c.AG.doc.title=v;else{x.text=v;delete x.auto}c.last[d]=v;c.typed[d]=1;c.f.agChanged()}
+    else if(op==='type'||op==='clear'){const v=op==='type'?'H'+(++n):'';if(d==='t')c.AG.doc.title=v;else if(d==='m')c.AG.doc.chair=v;else{x.text=v;delete x.auto}c.last[d]=v;c.typed[d]=1;c.f.agChanged()}
     else{await act(op,c);continue}
     log.push(op+c.i+(op==='load'?'':d))}
   for(let z=0;z<2;z++){log.push('｜');for(let k=0;k<200;k++){const c=pick(C.filter(c=>can(c).length));if(!c)break;await act(pick(can(c).filter(x=>x!=='lost'&&x!=='skip')),c)}if(!z&&S)C.forEach(c=>{if(!lost)fit(c,'一直沒斷過線，畫面卻跟伺服器不一樣');c.clock=6e4;c.q.push(cp(S))})}   /* 最後都連得上：全部跑完；中途斷過線的，等每分鐘一次的「誰在編輯」帶來的那一次才跟上 */
+  if(S&&S.chair==='會長'&&C.some(c=>c.last.m))over('填過的主席被會長蓋掉',J(C.map(c=>c.last.m)));   /* 有人填過，最後不會是預設的 */
   if(!S)continue;   /* 每一段都清空、沒有存過：沒有東西可以存 */
   C.forEach(c=>{fit(c,'最後畫面跟伺服器不一樣');DT.forEach(d=>{const w=c.last[d];
       if(w&&!(d+w in seen))over('打的字沒有存進去',`第 ${c.i} 台 ${d} ${w}`);});

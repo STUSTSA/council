@@ -20,9 +20,15 @@ const online = async q => { const s = await getDocs(q); if (s.metadata.fromCache
 /* 上次沒讀到、要再讀一次之前：馬上重連（SDK 自己隔 1～60 秒才再試，這之前再讀還是不行）。跟 store-firestore.js 的 wake 一樣；不共用，是因為發布新版時還開著的頁面手上是舊的那個模組 */
 const wake = async cfg => { const { db } = await ctx(cfg); await disableNetwork(db); await enableNetwork(db); };
 
+const member = s => { const m = s.data(); return { id: s.id, name: m.name || "", dept: m.dept || "", role: m.role || "", active: m.active !== false }; };
 async function members(cfg) {
   const { db } = await ctx(cfg);
-  return (await online(collection(db, "attendanceMembers"))).docs.map(s => { const m = s.data(); return { id: s.id, name: m.name || "", dept: m.dept || "", role: m.role || "", active: m.active !== false }; });
+  return (await online(collection(db, "attendanceMembers"))).docs.map(member);
+}
+/* 名冊裡職稱是會長的人（會議資料的主席預設用）：只問這一種職稱，一次讀一兩筆，不讀整份名冊。職稱的寫法跟 attendance.js 的 atRank 一樣（前面的「學生會」不算） */
+async function chiefs(cfg) {
+  const { db } = await ctx(cfg);
+  return (await online(query(collection(db, "attendanceMembers"), where("role", "in", ["會長", "學生會會長"])))).docs.map(member);
 }
 /* 匯入名冊（rows＝[{name,dept,role}]，去重在畫面端做）：一次最多 400 筆一批 */
 async function addMembers(cfg, rows) {
@@ -80,5 +86,5 @@ async function markMany(cfg, session, mids, status) {
   }
 }
 
-window.BoardAttendance = { wake, members, addMembers, updateMember, sessions, addSession, records, recordsFor, mark, markMany };
+window.BoardAttendance = { wake, members, chiefs, addMembers, updateMember, sessions, addSession, records, recordsFor, mark, markMany };
 dispatchEvent(new Event("board-attendance-ready"));
