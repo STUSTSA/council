@@ -15,7 +15,7 @@
    - 送出後斷線、收不到回覆的那一批：先讀伺服器上現在的內容，認出是自己剛寫的就算寫好（run 的重送、settle），不會被當成別人改的。
    錯誤一律丟出帶 code 的 Error（conflict、permission-denied、unavailable、badtime…）；e.committed＝失敗前已經寫入的批數。 */
 import { fb, authReady } from "./fb-app.js";
-import { doc, collection, query, where, getDoc, getDocFromServer, getDocs, runTransaction, serverTimestamp, Timestamp, onSnapshot, setDoc, deleteField }
+import { doc, collection, query, where, getDoc, getDocs, runTransaction, serverTimestamp, Timestamp, onSnapshot, setDoc, deleteField }
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const MAX_READS = 20;
@@ -82,15 +82,20 @@ function isMine(want, got) {
 }
 /* 在交易裡讀伺服器上現在的內容（照 paths 的順序）。沒有這份＝null：不存在的卡片與版本，規則回的是沒有權限 */
 const readIn = (tx, paths) => Promise.all(paths.map(p => tx.get(doc(db, p)).then(s => s.exists() ? s.data() : null, e => { if (e.code === "permission-denied") return null; throw e; })));
+/* 用交易讀：一定連到伺服器。一般的讀取在斷線、剛連回來時會拿這台裝置存著的；正被監聽的那一份，連 getDocFromServer 給的都是監聽手上的（可能是更早的一版）。只讀不寫，讀完就丟出來結束。tries＝沒連上時最多試幾次（一次馬上知道，三次約兩三秒） */
+async function readSrv(paths, tries = 3) {
+  let got = null;
+  await runTransaction(db, async tx => { got = await readIn(tx, paths); throw fail("read"); }, { maxAttempts: tries }).catch(e => { if (e.code !== "read") throw e; });
+  return got;
+}
 const docAt = (src, path) => { const [col, id] = path.split("/"); return col === "deptSettings" ? src.settings : (src[col] || []).find(d => d.id === id); };
 /* 存檔一開始：這份比對基準之後送出過的文件，是自己寫的就換進 base（就地換，store.js 手上的是同一份），之後的修改才接得上。
    新建的那一份已經在、但不是自己寫的樣子（別人接著改過）：擋下（conflict），不能再當成新的寫一次。讀不到（還在斷線）就丟 unavailable，紀錄留著下次再認 */
 async function settle(dept, base) {
   const sent = sentOf(base.src), paths = [...sent.keys()], mine = [];
   if (!paths.length) return;
-  let got = null, taken = false;
-  /* 用交易讀：一定連到伺服器（一般的讀取在斷線、剛連回來時會拿這台裝置存著的）。只讀不寫，讀完就丟出來結束 */
-  await runTransaction(db, async tx => { got = await readIn(tx, paths); throw fail("read"); }, { maxAttempts: 3 }).catch(e => { if (e.code !== "read") throw e; });
+  const got = await readSrv(paths);
+  let taken = false;
   paths.forEach((p, i) => {
     if (sent.get(p).some(x => isMine(x, got[i]))) mine.push([p, got[i]]);
     else if (got[i] && !docAt(base.src, p)) taken = true;
@@ -431,10 +436,11 @@ async function saveAgenda(cfg, date, agenda, merge) {
     });
   } catch (e) { throw e && e.code ? e : fail("error"); }
 }
-/* 伺服器上某一天的議程（沒有＝null）；連不上就丟錯誤，不用這台裝置上剩的 */
-async function readAgenda(cfg, date) {
+/* 伺服器上某一天的議程（沒有、沒有權限＝null）；連不上就丟錯誤，不用這台裝置上剩的 */
+async function readAgenda(cfg, date, tries) {
   await authReady(cfg);
-  const s = await getDocFromServer(doc(fb(cfg).db, "meetingMinutes", date)), a = s.exists() ? s.data().agenda : null;
+  db = fb(cfg).db;
+  const a = ((await readSrv(["meetingMinutes/" + date], tries))[0] || {}).agenda;
   return a && Array.isArray(a.items) ? a : null;
 }
 /* 即時監聽一天的議程（2026-12-16 多人同時編輯）：別人存了就 cb({agenda,live,me})；自己還沒送到伺服器的寫入（hasPendingWrites）不回報，

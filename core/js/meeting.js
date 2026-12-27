@@ -128,14 +128,14 @@ const agLate=it=>!String(it.text||"").trim()&&!agWeekOf(it.dept,AG.doc.date);   
 async function agPull(){
   if(!(await agLogin()))return;
   MT.at=0;await busyRun(()=>mtLoadAll(true),"讀取各部門週報…");agFill();
-  const date=AG.doc.date,rows=agList(AG.doc).map(it=>{const w=mtLag(it.dept)?null:agWeekOf(it.dept,date);return {it,w,tx:w?agCut(String(w.text),6000):""}});
+  const date=AG.doc.date,rows=agList(AG.doc).map(it=>{const w=mtLag(it.dept)?null:agWeekOf(it.dept,date);return {it,w,was:it.text,tx:w?agCut(String(w.text),6000):""}});
   const cur=r=>String(r.it.text||"").trim(),diff=rows.filter(r=>r.w&&cur(r)&&r.it.text!==r.tx);   /* 已經有字、跟最新週報不一樣的 */
   let over=false;
   if(diff.length){const v=await ask("換成最新週報？",[],{note:`${diff.map(r=>r.it.deptName).join("、")}文件上的文字跟部門最新的週報不一樣（可能是你改過，或部門重新生成）。\n確定＝換成最新週報；取消＝這幾個部門保留現在的文字。`});over=!!v&&v!=="alt"}
   const had=agSaved()&&AG.base?new Map(AG.base.items.map(i=>[i.dept,i.text])):null;
   let n=had?agList(AG.doc).filter(i=>i.auto&&had.get(i.dept)!==i.text).length:0;   /* 存過的會議：畫面上已經自動換成最新的（agFill）、還沒寫回去的，按了「刷新」就一起存 */
-  rows.forEach(r=>{const it=agItemOf(r.it.dept);   /* 問的時候別人存了、自動存完：AG.doc 換成新的一份，要重新拿那一段 */
-    if(!it||!r.w||it.text===r.tx||(String(it.text||"").trim()&&!(over&&diff.includes(r))))return;it.text=r.tx;it.weekDate=r.w.date;it.auto=true;n++});
+  rows.forEach(r=>{const it=agItemOf(r.it.dept);   /* 問的時候別人存了、自動存完：AG.doc 換成新的一份，要重新拿那一段；那一段的字已經不是問的時候那樣（同事剛改過）就不換 */
+    if(!it||!r.w||it.text===r.tx||(String(it.text||"").trim()&&!(over&&diff.includes(r)&&it.text===r.was)))return;it.text=r.tx;it.weekDate=r.w.date;it.auto=true;n++});
   const miss=rows.filter(r=>agLate(agItemOf(r.it.dept)||r.it)).map(r=>r.it.deptName);
   if(n){agChanged();renderAgenda()}
   if(!AG.doc.attend&&typeof atSummary==="function")try{const a=await atSummary(date);if(a&&a.line&&AG.doc.date===date&&!AG.doc.attend){AG.doc.attend=agCut(a.line,200);agChanged()}}catch(_){}   /* 封面「出席人員」還空著：帶入當天點名的統計（attendance.js；沒有點名就不動）。讀的時候換到別天就不寫 */
@@ -546,7 +546,7 @@ async function agDateTo(v){
   const gone=()=>AG.doc.date!==was||AG.to!==v;   /* 等的時候換到別天、又改了一次。同一天的內容換成新的（自動存完、別人存的）照樣往下走 */
   if(!has()&&fsMode()){
     const a=await busyRun(async()=>{while(AG.busy)await new Promise(r=>setTimeout(r,80));
-      try{return await Promise.race([(await storeWriteGet()).readAgenda(CFG.firebase,v),new Promise((_,no)=>setTimeout(()=>no(new Error("等太久")),5000))])}catch(e){fsReadErr("讀 "+v+" 的會議資料",e);return null}},"讀取中…");
+      try{return await Promise.race([(await storeWriteGet()).readAgenda(CFG.firebase,v,1),new Promise((_,no)=>setTimeout(()=>no(new Error("等太久")),5000))])}catch(e){fsReadErr("讀 "+v+" 的會議資料",e);return null}},"讀取中…");
     if(gone())return renderAgenda();
     if(a&&!has())agPut(a)}
   if(has()){const had=agAsks();if(await agLeave()&&!gone())agTake(v);renderAgenda();return !had}
@@ -652,7 +652,7 @@ async function agSaveDoc(quiet,retry){   /* quiet＝自動存（不跳「已儲�
   if(!(await ensureLogin())){if(fsMode())toast("需要秘書處的編輯權限才能儲存");return false}
   clearTimeout(AG.t);AG.t=0;   /* 到這一刻為止改的都在這次裡，等著的自動存不用了 */
   const had=(state.agendas||[]).find(a=>a.date===d.date);
-  const a={...d,id:d.id||(had&&had.id)||(AG.sent&&AG.sent.date===d.date?AG.sent:AG.sent={date:d.date,id:uid("ag")}).id,title:d.title||"行政會議",by:mtWho()||"",at:nowStr(),items:items.map(i=>({...i}))},pv=agPrev(a.date);
+  const a={...agCopy(d),id:d.id||(had&&had.id)||(AG.sent&&AG.sent.date===d.date?AG.sent:AG.sent={date:d.date,id:uid("ag")}).id,title:d.title||"行政會議",by:mtWho()||"",at:nowStr()},pv=agPrev(a.date);
   if(pv)a.prev=pv;else delete a.prev;
   let hit=null,old=null;const pin=x=>agPin(x,!d.id),base=AG.base;
   const fin=await agSave(pin(a),quiet?"":"已儲存",retry?"":"儲存失敗，請稍後再試","沒有權限，沒有儲存",cur=>{
@@ -766,7 +766,8 @@ async function agCatch(){
   AG.asking=false;
   if(!a||AG.wDate!==date||AG.busy||AG.ahead!==was)return;   /* 等的時候換到別天、監聽跟上了、又存了一次（那一次已經併進來） */
   const j=agJ(a),now=AG.seen,more=now!==seen&&now!==j;   /* more：問的時候監聽又送來別的 */
-  if(j===was)AG.past.push(seen);else{agAhead(j);if(j!==agJ(AG.base))agMeet(a)}
+  AG.past.push(was,seen);   /* 問之前就有的，監聽再送來不用再問 */
+  if(j!==was){agAhead(j);if(j!==agJ(AG.base))agMeet(a)}
   if(more&&!AG.past.includes(now))agCatch();
 }
 /* 別人存的那一版跟畫面上的逐欄合併，畫面上還沒存的改動留著 */
