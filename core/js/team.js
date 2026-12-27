@@ -333,7 +333,7 @@ function logItemHTML(x){
 function renderLog(msg){
   const list=$("#logList");if(!list)return;
   const groups=[];logState.items.forEach(x=>{const k=ymd(x.date);let g=groups.find(y=>y.k===k);if(!g)groups.push(g={k,items:[]});g.items.push(x)});
-  list.innerHTML=groups.map(g=>`<li class="lg-day"><div class="lg-date"><span class="num">${fmt(g.k)}</span><span class="sub">${"日一二三四五六"[pd(g.k).getDay()]}</span></div><ol>${g.items.map(logItemHTML).join("")}</ol></li>`).join("")
+  list.innerHTML=groups.map(g=>`<li class="lg-day"><div class="lg-date"><span class="num">${fmt(g.k)}</span><span class="sub">${WDAY[pd(g.k).getDay()]}</span></div><ol>${g.items.map(logItemHTML).join("")}</ol></li>`).join("")
     ||(msg?"":`<li class="sub lg-empty">${logState.busy?"讀取中…":"還沒有紀錄"}</li>`);
   $("#logMsg").textContent=msg||"";
   const more=$("#logMore");more.hidden=logState.done||!!msg&&!logState.items.length;more.disabled=logState.busy;more.textContent=logState.busy?"讀取中…":"載入更早的紀錄";

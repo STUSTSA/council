@@ -34,13 +34,12 @@ module.exports=async({mk,measure,login,tap,W,w,h,scheme,tag,U,ok})=>{
     await p.evaluate(()=>{editBoardInfo('year')});await W(1100);await measure(p,'對話框',tag);await p.keyboard.press('Escape');await W(600);
     /* 點名、預約、會議的元件：這三個畫面要 Firestore 才出得來，這裡用同樣的標記塞進頁面，吃同一份 board.css（點名 attendance.js、預約 booking.js、會議 meeting.js 產生的標記） */
     await p.evaluate(()=>{const d=document.createElement('div');d.id='__syn';d.style.cssText='position:fixed;inset:0;z-index:99999;background:var(--bg);overflow:auto;padding:24px 16px';
-      d.innerHTML=`<div class="wk-depts at-pick" role="tablist"><button type="button" role="tab" class="wk-d" aria-selected="true">第十一次行政會議<span class="num">11/18</span></button><button type="button" role="tab" class="wk-d" aria-selected="false">第十次<span class="num">11/04</span></button><button type="button" class="wk-d none">權益部<span class="num">3</span></button></div>
+      d.innerHTML=`<div class="wk-depts at-pick" role="tablist"><button type="button" role="tab" class="wk-d" aria-selected="true">第十一次行政會議<span class="num">11/18</span></button><button type="button" role="tab" class="wk-d" aria-selected="false">第十次<span class="num">11/04</span></button></div>
       <div class="at-grid" style="max-width:360px"><button type="button" class="at-m on"><span class="nm">林昱辰<small>部長</small></span><i>出席</i></button><button type="button" class="at-m lv"><span class="nm">黃柏叡<small>部員</small></span><i>請假</i></button></div>
       <div class="bk-row"><div class="bk-t"><b class="num">11/22 10:00–11:00</b><span class="sub bk-st">申請人</span></div><div class="bk-b"><button type="button" class="icon">拒絕</button><button type="button" class="primary">核准</button></div></div>
       <div style="margin:14px 0"><button type="button" class="tmc num">11/22 10:30</button> <button type="button" class="tmc num late">11/18 09:00</button></div>
-      <div class="mt-foot"><button type="button" class="primary">匯出會議紀錄</button><button type="button" class="icon">上一個</button><button type="button">下一個</button></div>
       <div class="acct-chips" style="margin:14px 0"><span class="acct-chip on">總管理員</span><span class="acct-chip">秘書處・處長</span><span class="acct-chip">唯讀</span></div>
-      <div style="margin:14px 0"><a class="doc-pill" href="#"><b>會議文件</b></a> <span class="grant-st"><span class="grant-on">開放修改中</span></span></div>
+      <div style="margin:14px 0"><a class="doc-pill" href="#"><b>會議文件</b></a></div>
       <div style="margin:14px 0"><button type="button" class="tl-btn pri">完成</button><button type="button" class="tl-btn">改期</button></div>
       <ol class="lg-day" style="list-style:none;padding:0;margin:14px 0"><li class="lg-item"><span class="lg-time num">07:52</span><div class="lg-main"><span class="lg-who">DievE Dai</span><ul class="lg-lines"><li><span class="lg-cat">即時回報</span><span>修改｜社群內容排程</span></li></ul></div></li></ol>
       <div class="at-tools" style="margin-top:14px"><button type="button" class="icon">匯入名冊</button><button type="button" class="icon">+ 場次</button></div>`;document.body.appendChild(d)});

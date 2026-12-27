@@ -177,7 +177,7 @@ function tbMenuItems(k){
   return out;
 }
 const tbm={on:false,k:"",items:[]};let tbNoClick=0;
-function tbMenuOpen(k,kbd){
+function tbMenuOpen(k){
   if(tbm.on)tbMenuClose(true);
   const items=tbMenuItems(k),tab=$(`#tabbar .tab[data-tab="${k}"]`);if(!items.length||!tab)return;
   if(fabOn)fabClose(true);tabTip();
@@ -250,7 +250,7 @@ function extSegSync(){
 }
 async function tabGo(k){Sfx.play("tab");if(setOpen)closeSettings();if(notiOpen){closeNoti(false,k);return}if(lvMust()&&!(await lvEndEdit()))return;setSection(k)}   /* 編輯到一半先存好，存不成就留在原地。 通知那一頁：按任一分頁＝離開這一頁、到那個分頁（notify.js） */
 function setupTabbar(tb){
-  const main=tb.querySelector(".tb-main"),gear=tb.querySelector(".tb-gear"),lensEl=tb.querySelector(".tb-lens");
+  const main=tb.querySelector(".tb-main"),gear=tb.querySelector(".tb-gear");
   /* 毛玻璃：分頁列、設定鍵各一塊（桌面也一樣，分頁列直立） */
   glassify(main);glassify(gear);
   let suppress=false,lastX=0,lastT=0,lastV=0;
@@ -307,7 +307,7 @@ function setupTabbar(tb){
   main.addEventListener("contextmenu",e=>{const b=e.target.closest(".tab");if(!b||!tbMenuItems(b.dataset.tab).length)return;e.preventDefault();holdOff();if(!tbm.on)tbMenuOpen(b.dataset.tab)});
   /* 鍵盤：分頁上按 ContextMenu、Shift+F10，或往列外的方向鍵（手機橫排往上、桌面直排往右） */
   main.addEventListener("keydown",e=>{const b=e.target.closest&&e.target.closest(".tab");if(!b||!tbMenuItems(b.dataset.tab).length)return;
-    if(e.key==="ContextMenu"||e.key==="F10"&&e.shiftKey||e.key===(isRail()?"ArrowRight":"ArrowUp")){e.preventDefault();tbMenuOpen(b.dataset.tab,true)}});
+    if(e.key==="ContextMenu"||e.key==="F10"&&e.shiftKey||e.key===(isRail()?"ArrowRight":"ArrowUp")){e.preventDefault();tbMenuOpen(b.dataset.tab)}});
   /* 設定鍵：LiquidButton */
   gear.addEventListener("pointerdown",e=>{
     if(e.button>0||reduceMotion())return;const g=gearSt;
@@ -415,7 +415,7 @@ function closeSettings(instant){
    paneKey＝目前選到的項目；paneJob＝正在右側進行的流程（對話框或編輯紀錄），流程結束就收起面板。
    換選另一項時先把目前的流程當成「取消」結束，再開新的。 */
 let paneKey="",paneSeq=0,paneJob=null;
-const PANE_MQ=matchMedia("(min-width:900px)");
+const PANE_MQ=RAIL_MQ;
 const setEls=()=>{const b=$("#setOv .set-body");return b&&{body:b,sc:b.querySelector(".set-scroll"),pane:b.querySelector(".set-pane")}};
 function setPaneHost(){
   if(subOpen)return $("#setSub .set-sub-body");const e=setEls();return setOpen&&paneKey&&e&&!e.pane.hidden?e.pane:null}

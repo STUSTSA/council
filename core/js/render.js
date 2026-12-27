@@ -21,13 +21,12 @@ function months(){const r=viewRange(),out=[],d=pd(r.start+"-01"),end=pd(r.end+"-
 
 /* 單卡編輯（2026-11-06 使用者：頁首的大「編輯」拿掉，全部改成卡片自己的小「編輯」鈕；登入狀態才看得到，即時回報要展開才看得到）
    cardEdit＝正在編輯的那一張，一次只能一張：
-     "e:id" 即時回報（含完成的）、"i:id" 議題（含結案的）、"s:區名" 整區（follow 會長室追蹤、meetedit 秘書處會議編輯、gantt 甘特圖時間軸）。
+     "e:id" 即時回報（含完成的）、"i:id" 議題（含結案的）、"s:區名" 整區（follow 會長室追蹤、gantt 甘特圖時間軸）。
    editing＝有一張在編輯。那張卡片（或那一區）加 .sec-edit，裡面的 .edit-only 工具才出現（board.css 開頭），最下面一條「取消｜儲存」（editBarHTML）。
    「儲存」＝saveFlow（存整份資料、寫一筆編輯紀錄），「取消」＝還原到開始編輯前（snapshot）。
    編輯鈕（.card-edit-btn）一律畫出來，登入（body.authed）而且沒有別張在編輯時才顯示（board.css「單卡編輯」段）。 */
 let cardEdit="";
 const cardEd=(t,id)=>editing&&cardEdit===`${t}:${id}`;
-const secEd=k=>editing&&cardEdit==="s:"+k;
 /* 唯讀檢視（DESIGN-next 第十四節）：可編輯的單位按標題列的眼睛鈕，看沒有權限的人看到的樣子。只是這個畫面的切換（不存、不影響資料與權限）；
    開著的時候 canEdit 為假（編輯鈕、新增、拖曳、勾選都沒有），標「唯讀」，通知鈕與設定鍵不出現。
    deptCan＝可編輯的單位（登入、看板沒有被鎖、不是不能寫的託管版；離線暫時不能存不算）；deptRO＝要標「唯讀」：沒有編輯權限的單位（boardLocked）或唯讀檢視中。
@@ -44,14 +43,13 @@ addEventListener("pageshow",e=>{if(e.persisted&&roView){roView=false;render()}})
 const editBtnHTML=key=>boardLocked()?"":`<button type="button" class="icon card-edit-btn" data-edit="${esc(key)}">${ico("edit")}編輯</button>`;
 const editBarHTML=()=>`<div class="card-edbar"><button type="button" data-edcancel>取消</button><button type="button" class="primary" data-edsave>${cloudOn()?"儲存並同步":"儲存"}</button></div>`;
 /* 開始編輯 key 那一張：then＝開始後馬上要做的事（例如新增一筆空白的、打開名稱欄） */
-/* 02D：firestore 模式整區編輯的限制——甘特圖時間軸、會長室追蹤、文件連結寫的是部門設定（部門管理員以上）；
-   秘書處會議編輯（2026-11-20 起 firestore 模式也開放）：秘書處的編輯者以上（會長室有沒有開放、能改哪些由 meeting.js 與規則判斷） */
-const fsSecOk=key=>!fsMode()||!/^s:/.test(key)||(key==="s:meetedit"?fsWriter():fsAdmin());
+/* 02D：firestore 模式整區編輯的限制——甘特圖時間軸、會長室追蹤、文件連結寫的是部門設定（部門管理員以上） */
+const fsSecOk=key=>!fsMode()||!/^s:/.test(key)||fsAdmin();
 async function startEdit(key,then){
   if(roView)return false;   /* 唯讀檢視中不開始編輯（圓鈕、編輯鈕正在消失的途中也一樣） */
   if(editing||kpBusy()||!fsSecOk(key)||!(await ensureLogin()))return false;
-  morph(()=>{editing=true;cardEdit=key;dirty=false;evFld=null;ifFld=null;kpSt=null;snapshot=JSON.stringify(state);keepIds=new Set(state.issues.filter(i=>!i.doneAt).map(i=>i.id));if(then)then();
-    /* 即時回報卡（進行中、不是秘書處的會議卡）：原位編輯器，記下開始前的內容（新增的卡片＝null） */
+  morph(()=>{editing=true;cardEdit=key;dirty=false;ifFld=null;kpSt=null;snapshot=JSON.stringify(state);keepIds=new Set(state.issues.filter(i=>!i.doneAt).map(i=>i.id));if(then)then();
+    /* 即時回報卡（進行中）：原位編輯器，記下開始前的內容（新增的卡片＝null） */
     const ev=key[0]==="e"&&state.events.find(e=>e.id===key.slice(2)),was=ev&&JSON.parse(snapshot).events.find(e=>e.id===ev.id);
     kp=ev&&!ev.doneAt?{id:ev.id,before:was?JSON.stringify(was):null}:null;render()});
   if(kp)staffPplLoad();   /* 專員欄的選項（firestore 模式；team.js） */
@@ -59,7 +57,7 @@ async function startEdit(key,then){
   if(box&&!reduceMotion()){box.classList.remove("sec-anim");void box.offsetWidth;box.classList.add("sec-anim");clearTimeout(box._sa);box._sa=setTimeout(()=>box.classList.remove("sec-anim"),900)}
   return true;
 }
-function cancelEdit(){morph(()=>{if(CFG.meeting)mtDiscard();if(dirty)state=normalize(JSON.parse(snapshot));editing=false;cardEdit="";dirty=false;evFld=null;ifFld=null;kp=null;render()})}
+function cancelEdit(){morph(()=>{if(dirty)state=normalize(JSON.parse(snapshot));editing=false;cardEdit="";dirty=false;ifFld=null;kp=null;render()})}
 /* 編輯中按卡片上的按鈕不讓輸入欄失焦（DESIGN-next 第五節）：游標在編輯中卡片（.sec-edit）的文字欄時，按下同一張卡片上的按鈕、核取框、勾選膠囊，
    那一下不搶焦點（擋 mousedown 的預設動作；觸控時瀏覽器補發的 mousedown 也一樣），點擊照常觸發，手機鍵盤不會收起再彈出。
    label（專員、標籤的勾選膠囊，核取框外面那一圈）：mousedown 擋得住，但放開後 label 的 click 會把焦點移到它的核取框，所以按下時記下那一欄（keepFld），
@@ -120,7 +118,7 @@ const SECS=["live","progress","cal",...EXT_SECS.map(t=>t[0])].filter(k=>secTab(k
    ?tab=done（完成紀錄，2026-12-25 併進即時回報）＝即時回報 */
 const SEC_OLD={ext:CFG.follow?"cal":EXT_SECS.length?EXT_SECS[0][0]:"",book:"cal",fav:"live",done:"live"};
 let curSec=[appStartSec,SEC_OLD[appStartSec]].find(k=>k&&SECS.includes(k))||SECS[0]||"live",secTok=0;
-const isPhone=()=>matchMedia("(max-width:640px)").matches;
+const isPhone=()=>PHONE_MQ.matches;
 /* 畫面上那一區：通知（notify.js 的 notiOpen）開著時是它，不然是工具列選到的分頁 */
 const secShown=()=>notiOpen?"noti":curSec;
 function renderSections(){const k=secShown();document.querySelectorAll(".layout>.sgroup").forEach(g=>g.classList.toggle("cur",g.dataset.sec===k))}
