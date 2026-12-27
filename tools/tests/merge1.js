@@ -47,6 +47,23 @@ const set=(id,i,o)=>s=>{Object.assign(ev(s,id).blocks[i],o);fix(ev(s,id))};
 {const r=go(A,s=>{s.docs=[{id:'d1',name:'文件',url:'u'}]},s=>{s.title='新標題'});ok(r.state.docs.length===1&&r.state.title==='新標題','部門設定改不同欄：都在')}
 {const r=go(A,s=>{s.title='我'},s=>{s.title='他'});ok(r.clash.has('settings/')&&r.state.title==='他','部門標題兩邊都改：問人')}
 
+/* 比較少見的（2026-12-27 補） */
+{const tm=(o={})=>({id:'t1',label:'場勘',start:'2026-12-30T10:00',end:'',place:'學務處',toIssue:false,...o}),row=(o={})=>({id:'bt',text:'場勘',check:false,timeId:'t1',...o}),T=(b,t)=>st([card('a',{blocks:b,times:t})]),a=r=>ev(r.state,'a'),ids=e=>e.blocks.filter(b=>b.timeId).length;
+  let r=go(T([row()],[tm()]),s=>{const e=ev(s,'a');e.blocks=[{id:'n1',text:'場勘（補充）',check:true,timeId:null}];fix(e)},s=>{ev(s,'a').name='乙名'});ok(a(r).times.length===1&&a(r).name==='乙名'&&a(r).blocks[0].text==='場勘（補充）','完成的卡片整段重寫說明、別人改名稱：時間還在');
+  r=go(T([],[tm()]),s=>{ev(s,'a').blocks.push(row({check:true}));fix(ev(s,'a'))},s=>{ev(s,'a').times[0].start='2027-01-04T10:00'});ok(a(r).times[0].start.startsWith('2027-01-04')&&a(r).blocks[0].check===true&&!r.clash.size,'舊的時間標記（沒有掛在哪一行）：一人勾、一人改期，都在');
+  r=go(T([],[tm()]),s=>{ev(s,'a').blocks.push(row({id:'x1',check:true}));fix(ev(s,'a'))},s=>{ev(s,'a').blocks.push(row({id:'x2',check:true}));fix(ev(s,'a'))});ok(a(r).blocks.length===1&&ids(a(r))===1,'同一個時間兩邊各補一行：留一行');
+  const ed=x=>s=>{const e=ev(s,'a');e.blocks[0].text=e.times[0].label=x;fix(e)};r=go(T([row()],[tm()]),ed('場勘甲'),ed('場勘乙'));
+  ok(!r.clash.size&&a(r).blocks.map(b=>b.text).sort().join()==='場勘乙,場勘甲'&&ids(a(r))===1&&a(r).times[0].label===a(r).blocks.find(b=>b.timeId).text,'時間行的字兩邊都改：兩行都留著、時間只掛一行、名稱跟著那一行')}
+{const r=go(st([card('a',{blocks:[{id:'L0',text:'預算 1000',check:false,timeId:null}]})]),set('a',0,{text:'預算 100'}),set('a',0,{text:'預算 1000 元'}));ok(txt(r.state,'a')==='預算 1000 元□/預算 100□'&&r.twin===1,'一邊把字刪短、另一邊接著打：不是「包含」就算數，兩行都留著（'+txt(r.state,'a')+'）')}
+{const B1=cp(A);set('a',0,{text:'乙寫的'})(B1);const r=go(A,set('a',0,{text:'甲寫的'}),set('a',0,{text:'乙寫的'})),e=ev(r.state,'a');ok(M.merge(B1,r.state,r.state).state.events[0].blocks.length===e.blocks.length&&new Set(e.blocks.map(b=>b.id)).size===e.blocks.length,'多出來的那一行：伺服器已經有同一行就不再加');
+  const A6=cp(A),x=e.blocks.find(b=>b.text==='甲寫的');ev(A6,'a').blocks.push({...x,text:'別的內容'});fix(ev(A6,'a'));const q=ev(go(A6,set('a',0,{text:'甲寫的'}),set('a',0,{text:'乙寫的'})).state,'a');ok(new Set(q.blocks.map(b=>b.id)).size===q.blocks.length&&['乙寫的','甲寫的','別的內容'].every(t=>q.blocks.some(b=>b.text===t)),'多出來的那一行跟原本的行剛好同一個 ID：換一個，三行都在')}
+{const i={id:'i1',title:'專案',tags:['籌備','宣傳','執行'],cur:1,start:'',end:'',note:'',staff:[],labels:[],links:[],markers:[],doneAt:null},A7=st([card('a')],{issues:[i]}),A8=st([card('a')],{issues:[{...i,doneAt:'2026-12-26'}]}),I=r=>r.state.issues[0];
+  let r=go(A7,s=>{s.issues[0].tags=['宣傳','執行'];s.issues[0].cur=1},s=>{s.issues[0].note='乙'});ok(I(r).tags[I(r).cur]==='執行'&&I(r).note==='乙','刪掉前面一段、同時換到下一段（位置的數字沒變）：還是換到的那一段');
+  r=go(A8,s=>{s.issues[0].doneAt='2026-12-23'},set('a',0,{text:'乙'}));ok(I(r).doneAt==='2026-12-23'&&!r.clash.size,'改議題的完成日期、別人改卡片：日期有存');
+  r=go(A8,s=>{s.issues[0].note='甲'},s=>{s.issues[0].doneAt='2026-12-24'});ok(I(r).doneAt==='2026-12-24'&&I(r).note==='甲','別人改完成日期、我改說明：都在');
+  r=go(A8,s=>{s.issues[0].doneAt='2026-12-23'},s=>{s.issues[0].doneAt='2026-12-24'});ok(r.clash.has('issues/i1'),'完成日期兩邊改成不一樣：問人');
+  r=go(A7,s=>{s.issues[0].doneAt='2026-12-26'},s=>{s.issues[0].doneAt='2026-12-27'});ok(!r.clash.size&&I(r).doneAt,'兩邊都按結案：不用問')}
+
 /* ---- 亂數：每一輪兩邊各做幾個動作，併起來之後檢查 ---- */
 let seed=+process.env.SEED||20261227;const rnd=n=>{let t=seed=seed+0x6D2B79F5|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return Math.floor(((t^t>>>14)>>>0)/4294967296*n)};
 let no=0;const N=()=>'x'+(++no).toString(36);

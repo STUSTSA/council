@@ -2,7 +2,7 @@
    甲 電腦：各開一張、同時打字、同時點外面；兩邊都存進去、都看得到對方的、都還能「復原」
    乙 手機＋電腦：一邊打字一邊別人存了別張；游標與打到一半的字不動，之後各自再存
    丙 同一張卡、不同行：兩邊都留著；正在編輯的人手底下不換內容，存完才併進來
-   丁 同一張卡、名稱兩邊都改：只問一次；取消＝字留著、別張照樣能存；重新載入＝換成最新的
+   丁 同一張卡、名稱兩邊都改：只問一次；取消＝字留著、離開編輯、別張照樣能存；又改那一張才再問；重新載入＝換成最新的
    戊 網路不穩：回覆掉了、存到一半斷線，中間別人又存了別張
    己 開很久的分頁、這台裝置上存的舊內容：不會把別人的蓋回舊的
    庚 存檔途中又去改別張、又改同一張；別人這時也在存
@@ -73,11 +73,11 @@ const mk=([id,name,o={}])=>{const ev={id,name,desc:'',blocks:(o.lines||['第一�
      await show(a,'c1');await hit(a,`${box('c1')} [data-kpgo="title"], ${box('c1')} .lc-title`);await sleep(400);await a.waitForSelector('.lc-ed [data-kptitle]');await a.fill('.lc-ed [data-kptitle]','甲取的名');
      await save(b,()=>{const e=state.events.find(x=>x.id==='c1');e.name='乙取的名';evTouch(e)});await out(a);
      await until(async()=>(await st(a)).dlg);let x=await st(a);ok(/重新載入/.test(x.dlg)&&(await C(D,'c1')).title==='乙取的名',`丁：名稱兩邊都改，問一次、沒有默默蓋掉（${x.dlg.slice(0,60)}）`);
-     await press(a,'取消');await sleep(800);x=await st(a);ok(x.editing&&(await see(a,'c1')).startsWith('甲取的名'),`丁：按取消，打的字留著、還在編輯（${await see(a,'c1')}）`);
-     /* 不改了：重新載入 */
-     await out(a);await until(async()=>(await st(a)).dlg);await press(a,'重新載入');await until(async()=>!(await st(a)).editing);await sleep(700);
-     ok((await see(a,'c1')).startsWith('乙取的名')&&!(await st(a)).dlg,`丁：重新載入，換成最新的（${await see(a,'c1')}）`);
-     await type(a,'c2',1,'甲');await out(a);await idle(a);ok(await lines(D,'c2')==='第一行甲｜第二行'&&!(await st(a)).dlg,'丁：之後改別張照樣存得進去');
+     await press(a,'取消');await sleep(800);x=await st(a);ok(!x.editing&&/^fail/.test(x.msg)&&(await see(a,'c1')).startsWith('甲取的名'),`丁：按取消，打的字留在畫面上、標著沒存成、離開編輯（${await see(a,'c1')}；${x.msg}）`);
+     await type(a,'c2',1,'甲');await out(a);await idle(a);await sleep(600);ok(await lines(D,'c2')==='第一行甲｜第二行'&&!(await st(a)).dlg&&(await see(a,'c1')).startsWith('甲取的名'),'丁：接著改別張，存得進去、不再問');
+     /* 又改了那一張才會再問；不改了：重新載入 */
+     await type(a,'c1',1,'又改');await out(a);await until(async()=>(await st(a)).dlg);await press(a,'重新載入');await until(async()=>!(await st(a)).editing);await sleep(700);
+     ok((await see(a,'c1')).startsWith('乙取的名')&&!(await st(a)).dlg,`丁：又改了那一張才再問，選重新載入就換成最新的（${await see(a,'c1')}）`);
      /* 兩邊改同一行：兩行都留著 */
      await type(a,'c2',2,'甲寫');await save(b,()=>storeFsLoad(true).then(storeFsUse));await b.evaluate(()=>storeFsLoad(true).then(storeFsUse));await save(b,()=>{const e=state.events.find(x=>x.id==='c2');e.blocks[1].text='第二行乙寫';kpSync(e);evTouch(e)});await out(a);await idle(a);
      const l=(await lines(D,'c2')).split('｜');ok(l.length===3&&l.includes('第二行甲寫')&&l.includes('第二行乙寫')&&(await a.toasts()).some(t=>/兩邊寫的都留著/.test(t)),`丁：同一行兩邊都改，兩行都留著、說一聲（${l}）`)},
