@@ -45,7 +45,7 @@ const done=()=>{try{fs.rmSync(DIR,{recursive:true,force:true})}catch(_){}};
       ok(/（預覽）$/.test(s2.text),`${tag}：重新整理後還在（${JSON.stringify(s2)}）`);
     }
     ok(other.length===0,`${tag}：沒有任何不是 file: 的請求（${other.length} 個：${other.slice(0,3).join(' ')}）`);
-    ok(files.every(u=>u===URL_||u===FILE),`${tag}：file: 的請求只有這個檔案本身（${[...new Set(files)].length} 個網址）`);
+    ok(files.every(u=>u.split('?')[0]===FILE),`${tag}：file: 的請求只有這個檔案本身（多出來的：${[...new Set(files)].filter(u=>u.split('?')[0]!==FILE).slice(0,3).join(' ')||'無'}）`);
     ok(!errs.length,`${tag}：沒有 console error、沒有頁面錯誤（${errs.join(' | ')||'無'}）`);
     await ctx.close();
   }

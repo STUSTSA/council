@@ -30,7 +30,7 @@ await p.screenshot({path:'lv_edit.png'});
 /* 名稱、逐行內容、時間、母議題、連結都在原位（ui-05：時間用底部工具列的「時間」加一個時間行，在時間頁調時刻） */
 await p.fill('#evDetail [data-kptitle]','改名測試');await p.waitForTimeout(200);
 while(await p.$('#evDetail .lns [data-kpdel]')){await p.click('#evDetail .lns [data-kpdel]');await p.waitForTimeout(150)}
-await p.click('#evDetail [data-lctool="text"]');await p.waitForTimeout(200);await p.keyboard.type('新的說明');
+await p.click('#evDetail [data-lctool="text"]');await p.waitForTimeout(200);await p.keyboard.press('Control+A');await p.keyboard.type('新的說明');   /* 文字行是一整個大輸入框，沒有 ×：全選換掉 */
 await p.click('#evDetail [data-lctool="time"]');await p.waitForTimeout(400);
 await p.fill('#evDetail .te:last-of-type .te-nm','開會');
 const tid=await p.evaluate(()=>document.querySelector('#evDetail .te:last-of-type').dataset.te);
@@ -48,7 +48,7 @@ console.log('edited',JSON.stringify(ev));
 ok(ev.name==='改名測試'&&ev.desc==='新的說明\n☐ 開會'&&!!ev.issue&&ev.times.some(t=>/^開會 .*T14:00~.*T15:30$/.test(t))&&ev.links.includes('公文 https://example.com'),'名稱、說明（逐行）、母議題、時間、連結都寫回');
 await p.screenshot({path:'lv_edit2.png'});
 /* 儲存：點卡片外面 */
-await p.mouse.click(60,860);await p.waitForTimeout(3200);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});await p.waitForTimeout(300);
+await p.mouse.click(60,860);await p.waitForTimeout(3200);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});await p.waitForTimeout(300);
 console.log('commit',(st.commits[0]||'').split('\n').slice(0,6).join(' | '));
 ok(!(await p.evaluate(()=>editing))&&/改名/.test(st.commits[0]||''),'點外面儲存：結束編輯、寫一筆 commit');
 ok(!p.errs.length,'沒有錯誤 '+p.errs.join(' | '));

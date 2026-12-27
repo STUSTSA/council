@@ -52,7 +52,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
 
   const b=await chromium.launch();const cfgSrc=fs.readFileSync(path.join(ROOT,'dept/config.js'),'utf8').replace(/(\{ id: "[a-z]+",[^\n]*?), source: "[a-z]+"/g,'$1');   /* 每個部門先回到預設的 github，下面再照這支測試要的切換（不依賴正式網站目前哪些部門已切換，例如水果部實測時是 firestore） */
   const open=async(o)=>{
-    const ctx=await b.newContext({viewport:{width:o.w,height:o.h},colorScheme:o.sc,hasTouch:!!o.touch,isMobile:!!o.touch,serviceWorkers:'block'});await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},o.sc);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
+    const ctx=await b.newContext({viewport:{width:o.w,height:o.h},colorScheme:o.sc,hasTouch:!!o.touch,isMobile:!!o.touch,serviceWorkers:'block'});await require('./common').noPicker(ctx);await ctx.addInitScript(sc=>{try{if(sc==='dark'&&!localStorage.getItem('stustsa-ui'))localStorage.setItem('stustsa-ui','{"pal":"fin","mode":"dark"}')}catch(_){}},o.sc);   /* 沒選過深淺色一律淺色（2026-11-29）：要測深色就先選好 */
     await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
     await ctx.route('https://www.gstatic.com/firebasejs/**',r=>{const f=path.join(ROOT,'backend/node_modules/firebase',r.request().url().split('/').pop());r.fulfill({contentType:'text/javascript',body:fs.readFileSync(f,'utf8')})});
     await ctx.route('https://api.github.com/**',r=>r.fulfill({status:404,body:'{}'}));
@@ -113,7 +113,9 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
 
   const ed0=await open({w:1300,h:900,sc:'light'});const edUid=await signIn(ed0,'kp3ed');await setRole(edUid,{[DEPT]:'editor'});await ed0.context().close();
 
-  for(const o of [{tag:'桌面 1300',w:1300,h:900,sc:'light'},{tag:'手機 412',w:412,h:860,sc:'light',touch:true},{tag:'深色',w:1300,h:900,sc:'dark'}]){
+  /* 每一段各自跑：前面有一段停下來，後面的（尤其是跳脫攻擊）照樣要跑完 */
+  const part=async(name,fn)=>{try{await fn()}catch(e){ok(false,`${name}：跑到一半停下來（${String(e.message||e).split('\n')[0]}）`)}};
+  for(const o of [{tag:'桌面 1300',w:1300,h:900,sc:'light'},{tag:'手機 412',w:412,h:860,sc:'light',touch:true},{tag:'深色',w:1300,h:900,sc:'dark'}])await part(o.tag,async()=>{
     const T=o.tag;console.log(`---------- ${T} ----------`);
     const p=await open(o);await signIn(p,'kp3ed');
     await until(()=>p.evaluate(()=>!boardLocked()&&document.body.classList.contains('authed')));
@@ -137,8 +139,8 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
 
     /* 2. 核取（勾）、純文字、時間＋核取 */
     const k2=await newCard(p,`KP3 三種 ${T}`);
-    await p.click(`${S(p,k2)} [data-lctool="check"]`);await p.waitForTimeout(500);await p.keyboard.type('要勾的');await p.click(`${line(p,k2,1)} [data-kpck]`);await p.waitForTimeout(200);
-    await p.click(`${S(p,k2)} [data-lctool="text"]`);await p.waitForTimeout(300);await p.keyboard.type('文字一行');
+    await typeLines(p,k2,['文字一行']);
+    await p.click(`${S(p,k2)} [data-lctool="check"]`);await p.waitForTimeout(500);await p.keyboard.type('要勾的');await p.click(`${line(p,k2,2)} [data-kpck]`);await p.waitForTimeout(200);
     await p.click(`${S(p,k2)} [data-lctool="time"]`);await p.waitForTimeout(400);
     ok(await p.evaluate(()=>!!document.querySelector('.lc-ed .te .sg')&&!document.querySelector('.lc-ed input[type=date],.lc-ed input[type=time]')),`${T} 2：時間頁是自製分段（沒有原生日期、時間欄）`);
     const month=await p.evaluate(()=>today().slice(0,7)),tidN=await p.evaluate(()=>document.querySelector('.lc-ed .te:last-of-type').dataset.te);
@@ -147,18 +149,19 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
     await outside(p);await reload(p);await show(p,k2);
     r=await evOf(p,k2);const tid2=r.blocks[2]&&r.blocks[2].timeId,ev2=tid2&&await read(`events/${DEPT}__${tid2}`);
     const v2=await p.evaluate(s=>[...document.querySelectorAll(`${s} .ln`)].map(li=>[li.dataset.k,!!(li.querySelector('input')||{}).checked,!!li.querySelector('.tmc')]),S(p,k2));
-    ok(JSON.stringify(r.blocks.map(x=>[x.text,x.check,!!x.timeId]))===JSON.stringify([['要勾的',true,false],['文字一行',null,false],['開會',false,true]])
-      &&JSON.stringify(v2)===JSON.stringify([['check',true,false],['text',false,false],['time',false,true]]),`${T} 2：重新載入後核取（勾）、純文字、時間＋核取各自正確（${JSON.stringify(v2)}）`);
+    ok(JSON.stringify(r.blocks.map(x=>[x.text,x.check,!!x.timeId]))===JSON.stringify([['文字一行',null,false],['要勾的',true,false],['開會',false,true]])
+      &&JSON.stringify(v2)===JSON.stringify([['text',false,false],['check',true,false],['time',false,true]]),`${T} 2：重新載入後核取（勾）、純文字、時間＋核取各自正確（${JSON.stringify(v2)}）`);
     ok(ev2&&ev2.blockId===r.blocks[2].id&&ev2.label==='開會'&&ev2.startRaw===`${month}-20T14:00`&&ev2.endRaw===`${month}-20T15:30`,`${T} 2：時間標記 blockId、名稱、時間正確`);
 
     /* 3. 儲存失敗保留草稿 */
     const v3=(await read(C(k1))).version;
     await goLine(p,k1,(await evOf(p,k1)).blocks[1].id);await p.keyboard.type('（草稿）');
     await setRole(edUid,{});await until(()=>p.evaluate(()=>boardLocked()));
-    await outside(p);
+    await outside(p);await until(()=>p.evaluate(()=>!!document.querySelector('#dlg[open]')));
     const f3=await p.evaluate(()=>({editing,kp:!!document.querySelector('.lc-ed'),st:(document.querySelector('.lc-ed .lc-save .kp-st')||{dataset:{}}).dataset.st,txt:(document.querySelector('.lc-ed .lc-save .kp-st')||{}).textContent,
       draft:[...document.querySelectorAll('.lc-ed [data-kptx],.lc-ed [data-kpgrp]')].flatMap(x=>x.dataset.kpgrp!==undefined?x.value.split('\n'):[x.value]),dlg:!!document.querySelector('#dlg[open]')}));
-    ok(f3.editing&&f3.kp&&f3.st==='fail'&&/儲存失敗/.test(f3.txt)&&f3.draft.includes('乙（草稿）')&&!f3.dlg,`${T} 3：儲存失敗不收合、保留草稿、顯示「${f3.txt}」、不跳對話框`);
+    ok(f3.editing&&f3.kp&&f3.st==='fail'&&/儲存失敗/.test(f3.txt)&&f3.draft.includes('乙（草稿）')&&f3.dlg,`${T} 3：儲存失敗不收合、保留草稿、顯示「${f3.txt}」，沒有權限的馬上問要不要重新載入（2026-12-27 起）`);
+    await p.click('#dlg [data-act="cancel"]');await until(()=>p.evaluate(()=>!document.querySelector('dialog[open]')));
     ok((await read(C(k1))).version===v3,`${T} 3：規則擋下、沒有寫入`);
     await setRole(edUid,{[DEPT]:'editor'});await until(()=>p.evaluate(()=>!boardLocked()));
     await outside(p);   /* 沒有「儲存」鈕：再點一次外面重試 */
@@ -176,7 +179,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
     c=await read(C(k1));ok(c.version===v4+2&&c.blocks.text[2]==='丙'&&!await p.evaluate(s=>!!document.querySelector(`${s} [data-kpundo]`),S(p,k1)),`${T} 4：復原存回修改前（第 ${c.version} 版）、復原鈕消失`);
 
     /* 5. 母議題、專員、標籤、超連結在原位 */
-    await show(p,k2);await goLine(p,k2,(await evOf(p,k2)).blocks[1].id);
+    await show(p,k2);await goLine(p,k2,(await evOf(p,k2)).blocks[0].id);
     const sc=S(p,k2);
     ok(await p.evaluate(s=>{const q=x=>document.querySelector(`${s} ${x}`);return !!q('[data-lcpa]')&&!!q('[data-lctool=staff]')&&!!q('[data-lctool=link]')&&!q('[data-evpen],[data-evfx]')},sc),`${T} 5：母議題、負責人、超連結直接在卡片上（底部工具列，沒有一欄一欄的取消／完成）`);
     await p.click(`${sc} [data-lcpa]`);await p.waitForTimeout(300);await p.click(`${sc} .lc-pop [role=option]:nth-child(2)`);await p.waitForTimeout(400);
@@ -192,7 +195,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
     const v5=await p.evaluate(s=>{const q=x=>[...document.querySelectorAll(`${s} ${x}`)].map(e=>e.textContent);return {par:(document.querySelector(`${s} .lc-pa span,${s} .lc-par`)||{}).textContent,staff:q('.lc-tag'),links:q('.lnks a')}},S(p,k2));
     ok(!!v5.par&&v5.par!=='母議題'&&v5.staff.length>0&&v5.links.includes('公文'),`${T} 5：重新載入後畫面有母議題、負責人、超連結（${JSON.stringify(v5)}）`);
     /* 超連結有網址沒名稱：不離開編輯 */
-    await goLine(p,k2,(await evOf(p,k2)).blocks[1].id);await p.click(`${sc} [data-lctool=link]`);await p.waitForTimeout(300);
+    await goLine(p,k2,(await evOf(p,k2)).blocks[0].id);await p.click(`${sc} [data-lctool=link]`);await p.waitForTimeout(300);
     await p.fill(`${sc} .kp-lk:last-of-type [data-e=url]`,'https://example.com/b');if(md(p))await p.click('#evH',{position:{x:20,y:12}});else await p.keyboard.press('Escape');await p.waitForTimeout(500);
     ok(await p.evaluate(()=>editing&&/請填按鈕名稱/.test((document.querySelector('.lc-ed .lc-save .kp-st')||{}).textContent||'')),`${T} 5：超連結沒有名稱＝「請填按鈕名稱」、不離開編輯`);
     await p.click(`${sc} .kp-lk:last-of-type [data-kplkdel]`);await p.waitForTimeout(300);await outside(p);
@@ -203,7 +206,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
       const K=['.lc-title','.ln .tx','.lc-meta .ev-st','.lc-tag','.lc-meta .num'];
       const KE=['.lc-title','.lc-ed [data-kptx],.lc-ed [data-kpgrp]','.lc-meta .ev-st','.lc-pa span','.lc-tl button','.lk input','.lc-rep','.lc-tri'];
       let cs=await contrast(p,K,S(p,k2));ok(cs.length>=4&&!low(cs).length,`深色 檢視（右側詳情）對比都夠（一般 ≥ 4.5、重點紅 ≥ 3；${cs.length} 個，不夠的：${JSON.stringify(low(cs))}）`);
-      await goLine(p,k2,(await evOf(p,k2)).blocks[1].id);
+      await goLine(p,k2,(await evOf(p,k2)).blocks[0].id);
       cs=await contrast(p,KE,S(p,k2));ok(cs.length>=8&&!low(cs).length,`深色 編輯中對比都夠（${cs.length} 個，不夠的：${JSON.stringify(low(cs))}）`);
       let wl=await whiteLeft(p);ok(!wl.length,`深色 卡片以外沒有白底殘留（${wl.join(' ')}）`);
       ok(await p.evaluate(()=>getComputedStyle(document.body).backgroundColor==='rgb(0, 0, 0)'&&getComputedStyle(document.querySelector('#evDetail .lc')).backgroundColor==='rgb(21, 21, 23)'),'深色 頁面黑底、卡片是主題的色塊 --blk');
@@ -215,7 +218,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
       cs=await contrast(p,K.slice(1),S(p,k2));ok(cs.length>=3&&!low(cs).length,`深色 412 全螢幕卡片對比都夠（${cs.length} 個，不夠的：${JSON.stringify(low(cs))}）`);
       const hair2=await p.evaluate(id=>getComputedStyle(document.querySelector(`.lc[data-ev="${id}"]`)).getPropertyValue('--hair').trim(),k2);
       ok(hair2==='#2c2c34',`深色 全螢幕卡片用主題的 --hair（${hair2}）`);
-      await goLine(p,k2,(await evOf(p,k2)).blocks[1].id);
+      await goLine(p,k2,(await evOf(p,k2)).blocks[0].id);
       cs=await contrast(p,KE,S(p,k2));ok(cs.length>=8&&!low(cs).length,`深色 412 編輯中對比都夠（${cs.length} 個，不夠的：${JSON.stringify(low(cs))}）`);
       wl=await whiteLeft(p);ok(!wl.length,`深色 412 卡片以外沒有白底殘留（${wl.join(' ')}）`);
       await outside(p);
@@ -228,7 +231,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
       ok(!n.length,`${T}：畫面上沒有 title 屬性（瀏覽器內建提示）${n.length?'：'+n.join(' | '):''}`);}
     ok(!p.errs.length,`${T}：沒有頁面錯誤（${p.errs.join(' | ')}）`);
     await p.context().close();
-  }
+  });
 
   /* ---------- 跳脫攻擊 ---------- */
   console.log('---------- 跳脫攻擊 ----------');
@@ -260,7 +263,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
   const css=async(p,sc)=>p.evaluate(sc=>[...document.querySelectorAll(`${sc} .lnks a,${sc} .kp-lk`)].map(a=>{const c=getComputedStyle(a);return {pos:c.position,bg:c.backgroundImage,st:a.getAttribute('style')}}),sc);
   const cssOk=l=>l.length>0&&l.every(x=>x.pos!=='fixed'&&!/url\(/.test(x.bg)&&!/attacker|position|;/.test(x.st||''));
   const hoverAll=async(p,sc)=>{for(const el of (await p.$$(`${sc} *`)).slice(0,120)){try{const bb=await el.boundingBox();if(bb&&bb.width>0&&bb.height>0&&bb.y>0&&bb.y<800)await p.mouse.move(bb.x+bb.width/2,bb.y+bb.height/2)}catch(_){}}};
-  for(const o of [{tag:'桌面 1300',w:1300,h:900,sc:'light'},{tag:'手機 412',w:412,h:860,sc:'light',touch:true}]){
+  for(const o of [{tag:'桌面 1300',w:1300,h:900,sc:'light'},{tag:'手機 412',w:412,h:860,sc:'light',touch:true}])await part(o.tag+' 跳脫',async()=>{
     const T=o.tag;const p=await open(o);await signIn(p,'kp3ed');await setRole(edUid,{[DEPT]:'editor'});await until(()=>p.evaluate(()=>!boardLocked()&&state.events.some(e=>e.id==='kpxss')));
     await p.evaluate(()=>setSection('live',{instant:true}));await p.waitForTimeout(400);
     ok(await p.evaluate(()=>!state.events.some(e=>e.name==='不合格 ID 的卡片')&&!document.querySelector('[data-ev^="<img"]')),`${T}：卡片 ID 是惡意字串的文件整份略過（02D 防護）`);
@@ -313,7 +316,7 @@ const XC='red;position:fixed;inset:0;z-index:99;background:url(https://attacker.
     x=await xs(p,'Esc 之後');ok(x.x===undefined&&!x.extra.length&&!x.onAttr.length,`${T}：Esc（儲存）之後仍沒有執行、沒有多出元素（${JSON.stringify(x)}）`);
     ok(!p.errs.length,`${T} 跳脫：沒有頁面錯誤（${p.errs.join(' | ')}）`);
     await p.context().close();
-  }
+  });
   /* 信箱：只有總管理員看得到；沒有名稱的負責人顯示信箱 */
   {const p=await open({w:412,h:860,sc:'light',touch:true});const suUid=await signIn(p,'kp3su');   /* 模擬器的 uid 不是 sub：拿到 uid 再給總管理員 */
     await admin(d=>d.doc(`roles/${suUid}`).set({super:true,depts:{},rev:1,lastVia:'manual',lastRef:'bootstrap',updatedBy:'su',updatedAt:TS.now()}));

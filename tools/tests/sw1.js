@@ -183,7 +183,7 @@ const t0=Date.now();
     /* 手冊第 4 節第 5 步的主控台指令（總管理員在同一個瀏覽器用 Google 登入過；這裡先登入同一個帳號） */
     const check=()=>g.evaluate(async([D,since,sub])=>{const F=await storeFsGet();
       if(!window.__signed){try{await F.versionsSince(CFG.firebase,D,0)}catch(_){}const m=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
-        await m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential(JSON.stringify({sub,email:`${sub}@example.test`,email_verified:true,name:'x'})));window.__signed=true}
+        await m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential(JSON.stringify({sub,email:`${sub}@example.test`,email_verified:true,name:`${sub} 同學`})));window.__signed=true}
       return [(await F.versionsSince(CFG.firebase,D,since)).length,(await F.auditSince(CFG.firebase,since)).filter(a=>fsAuditDept(a)===D).length]},[D,since,`su-${D}`]);
     const c0=await check();
     await admin(d=>d.doc(`cards/${D}__ctl/versions/1`).set({cardId:`${D}__ctl`,deptId:D,version:1,title:'x',blocks:[],times:[],state:'open',by:'x',at:TS.now(),imported:false}));

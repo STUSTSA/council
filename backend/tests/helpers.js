@@ -10,7 +10,8 @@ import { setLogLevel } from 'firebase/firestore';
 setLogLevel('silent');
 
 export { assertSucceeds, assertFails };
-export const PROJECT = 'demo-stustsa-board';
+export const PROJECT = process.env.EMU_PROJECT || 'demo-stustsa-board'; // EMU_PROJECT：同時跑好幾支網頁測試時各用各的（tools/tests/run.js）
+if (!/^demo-/.test(PROJECT)) throw new Error('EMU_PROJECT 要以 demo- 開頭（只准用模擬器）');
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const RULES = readFileSync(path.join(here, '..', 'firestore.rules'), 'utf8');
 export const FV = firebase.firestore.FieldValue;

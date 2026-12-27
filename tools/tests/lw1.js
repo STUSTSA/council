@@ -60,7 +60,7 @@ const desk=async([w,h])=>{
     ok(!(await rows(p)).includes('期末禮盒訂購（加訂）'),g+'取消「報告」：報告那一行當下拿掉');
     await p.click('#evDetail [data-evrep]');await T(300);
     ok((await rows(p)).includes('期末禮盒訂購（加訂）'),g+'再按「報告」：回來了');
-    await p.keyboard.press('Escape');await T(2600);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});
+    await p.keyboard.press('Escape');await T(2600);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});
     ok(S.st.commits.length>n0&&S.remote().weeks.some(x=>x.date==='2026-12-28'&&x.auto&&x.text.includes('期末禮盒訂購（加訂）')),g+'存檔後，這一輪的報告也一起存起來');
     ok(await p.evaluate(()=>!editing&&!lcCur()||(document.activeElement.blur(),true)),g+'Esc 收起');
     if(await p.evaluate(()=>!!lcCur())){await p.keyboard.press('Escape');await T(700)}
@@ -82,11 +82,11 @@ const desk=async([w,h])=>{
     /* 看以前的週時改到這一輪：自動換回來、亮那一行 */
     await p.click('#events .cp[data-cp="b1"]');await T(800);await p.click('#evDetail [data-evrep]');await T(500);
     ok(await label(p)==='第 17 週'&&(await rows(p)).includes('倉庫盤點')&&await hit(p,'倉庫盤點'),g+'看以前的週時按了一張的「報告」：右邊自動換回這一輪、亮那一行');
-    await T(2600);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});
+    await T(2600);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});
     /* HTML 照字面 */
     await p.click('#events .cp[data-cp="x1"]');await T(800);await p.click('#evDetail [data-evrep]');await T(600);
     ok((await rows(p)).includes(X)&&!(await p.evaluate(()=>window.__x))&&!(await p.$('#wkPane img,#evDetail img')),g+'名稱裡的 HTML 在報告裡照字面顯示');
-    await T(2400);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});
+    await T(2400);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});
     /* 複製文字 */
     ok(await p.evaluate(()=>{const d=wkDocs(wkCur())[0];return d.text===weekLive().text&&d.text===d.rows.map(r=>r.ind+r.no+r.t).join('\n')}),g+'複製的文字＝報告的純文字格式');
     /* 視窗變窄：卡片變全螢幕、右欄收掉；收起卡片後底部那一條出來 */
@@ -126,7 +126,7 @@ const phone=async sc=>{
   await p.tap('#lcFull [data-evrep]');await T(500);ok(/還沒列入/.test(await p.$eval('#lcFull .lc-wkt',e=>e.textContent)),g+'取消「報告」：那一條當下變成「還沒列入」');
   await p.tap('#lcFull [data-evrep]');await T(500);await p.tap('#lcFull [data-lcwk]');await T(700);
   const wd=await R(p,'#lcFull .lc-wkd'),tl=await R(p,'#lcFull .lc-tools');ok(wd&&wd.h>120&&wd.b<=tl.t+1&&!!(await p.$('#lcFull .lc-wki .wr-l.on')),`${g}點那一條：下半部是整份報告、這張的那一行有底色、不蓋住工具列（高 ${Math.round(wd.h)}）`);await shot(p,'m_'+sc+'_strip');
-  await p.tap('#lcFull [data-lcback]');await T(2600);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});await T(400);
+  await p.tap('#lcFull [data-lcback]');await T(2600);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});await T(400);
   ok(await p.evaluate(()=>wsOn&&!lcCur()),g+'左上返回：回到報告');
   /* 以前的週 → 收起 → 底部那一條還是這一輪 */
   await p.tap('#wkSheet [data-wrstep="1"]');await T(700);ok(await label(p,'#wkSheet')==='第 16 週',g+'報告裡換到前一週');
@@ -164,7 +164,7 @@ const small=async()=>{
     await p.tap('#lcFull [data-lcwk]');await T(800);m=await M();ok(m.body>=160&&m.line&&await p.evaluate(()=>document.activeElement.tagName==='TEXTAREA'),`${g}收起報告：編輯區 ${m.body}，游標還在`);
     await p.tap('#lcFull [data-lcwk]');await T(800);m=await M();ok(m.body>=112&&m.line,g+'再展開：游標那一行還看得到');
     await kb(0);ok(await p.evaluate(()=>['.lc-meta','.lc-pa'].every(q=>document.querySelector('#lcFull '+q).checkVisibility())),g+'鍵盤收起：專員與母議題那兩排回來');
-    await p.keyboard.press('Escape');await T(2400);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});if(await p.evaluate(()=>!lvOpen)){await p.evaluate(()=>lcShow('live','a1'));await T(800)}
+    await p.keyboard.press('Escape');await T(2400);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});if(await p.evaluate(()=>!lvOpen)){await p.evaluate(()=>lcShow('live','a1'));await T(800)}
   }
   ok(!p.errs.filter(e=>!/404/.test(e)).length,g+'沒有錯誤 '+p.errs.join('|'));await S.b.close();
 };

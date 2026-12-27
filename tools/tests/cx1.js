@@ -59,7 +59,7 @@ const file=f=>JSON.parse(fs.readFileSync(path.join(ROOT,f),'utf8'));
     if(signin){
       /* github 模式的看板沒有 Google 登入入口：用同一個網站在別的分頁登入過（登入狀態存在這個網站），這裡模擬成直接登入後重新整理 */
       await p.evaluate(async sub=>{const A=await import(location.origin+'/core/js/fb-app.js');A.fb(CFG.firebase);const m=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
-        await m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential(JSON.stringify({sub,email:`${sub}@example.test`,email_verified:true,name:sub})))},signin);
+        await m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential(JSON.stringify({sub,email:`${sub}@example.test`,email_verified:true,name:`${sub} 同學`})))},signin);
       await go();
     }
     p.ctx=ctx;return p};

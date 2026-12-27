@@ -79,7 +79,7 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
   /* 登入並給角色；重新載入後等角色讀到 */
   const login=async(p,sub,role)=>{
     const uid=await p.evaluate(async sub=>{const m=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
-      const r=await m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential(JSON.stringify({sub,email:`${sub}@example.test`,email_verified:true,name:sub})));return r.user.uid},sub);
+      const r=await m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential(JSON.stringify({sub,email:`${sub}@example.test`,email_verified:true,name:`${sub} 同學`})));return r.user.uid},sub);
     if(role)await admin(d=>d.doc(`roles/${uid}`).set({super:!!role.super,depts:role.depts||{},rev:1,lastVia:'manual',lastRef:'bootstrap',updatedAt:TS.now(),updatedBy:'su'}));
     await p.reload();await p.ready();await p.waitForFunction(r=>acct.ready&&acct.user&&(!r||acctSuper()||Object.keys(acctDepts()).length),!!role);return uid};
   const names=p=>p.evaluate(()=>({open:state.events.filter(e=>!e.doneAt).map(e=>e.id).sort().join(),done:state.events.filter(e=>e.doneAt).map(e=>e.id).sort().join(),weeks:state.weeks.map(w=>w.id).sort().join(),issues:state.issues.map(i=>i.id).sort().join()}));

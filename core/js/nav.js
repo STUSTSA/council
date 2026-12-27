@@ -1,4 +1,4 @@
-/* 核心｜底部工具列、設定頁、拉到底回彈、工具列依背景反轉 */
+/* 核心｜底部工具列、設定頁、拉到底回彈 */
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 /* ---------- 底部工具列（手機）／左側細欄（桌面 900px 以上） ----------
    材質：平面色塊 .glass（util.js 的 glassify；board.css「平面色塊」「底部工具列」段）；選取鏡片是主要動作的實心膠囊（--pri），鏡片底下的圖示用 --pri-ink。

@@ -1,5 +1,7 @@
 # Repository 移轉到學生會 GitHub Organization
 
+> **已完成**：repo 已移轉到 `STUSTSA/council`（2026-11）。以下是移轉前的規劃。
+
 - 產出日期：2026-11-11。只有規劃：沒有移轉 repo、沒有部署、沒有改任何正式設定。
 - 狀態標記沿用 [README.md](README.md)：〔已確認〕＝從本 repo 程式碼或資料檔讀到；〔文件〕＝GitHub／Firebase 官方文件；〔次級來源〕＝社群文件或討論，官方文件沒有直接寫；〔推論〕＝依經驗判斷；〔待演練〕＝第 1 節演練要確認。
 - 文中用 `<org>` 代表 Organization 名稱（還沒決定，見第 8 節 G1）。

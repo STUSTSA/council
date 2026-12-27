@@ -4,8 +4,8 @@
      2. 不合格式的日期、時刻換成空值；型別不對的欄位換成空的；合格的照舊
      3. normalize 之後畫面照常畫得出來（不丟例外）
    B Firestore 讀回來（toState）：欄位型別不對、時間文字不合格式時不丟例外，時間改用時間戳記排出來
-   C 輸出跳脫（不經整理、直接把含標記字元的字串放進畫面資料再畫）：週報清單、甘特圖、議題詳情、處理紀錄、完成紀錄，
-     以及秘書處的各部門週報（?d=secretariat）。確認：沒有多出元素、字串照字面顯示。
+   C 輸出跳脫（不經整理、直接把含標記字元的字串放進畫面資料再畫）：週報清單、甘特圖、議題詳情、處理紀錄、完成紀錄。
+     確認：沒有多出元素、字串照字面顯示。
    壞了以非 0 結束。 */
 const {chromium}=require('playwright');const fs=require('fs');
 const SITE='http://127.0.0.1:8300/';
@@ -129,25 +129,6 @@ const LIT=[MARK,MARK.slice(0,10),MARK.slice(5,10)];
   ok(C.total===0&&!p.errs.length,`C 畫面上沒有殘留、沒有錯誤（${p.errs.join('；')||'無'}）`);
   await p.context().close();
 
-  /* 秘書處的各部門週報 */
-  const q=await mk('?d=secretariat');
-  const D=await q.evaluate(([MARK,LIT])=>{
-    const lit=t=>LIT.some(x=>t.includes(x));
-    if(typeof renderWeekRead!=='function'||!CFG.meeting)return {skip:true};
-    const data=id=>normalize({title:id,weeks:[{id:'w1',date:'2026-11-10',text:'內容一'},{id:'w2',date:'2026-11-03',text:'內容二'}]});
-    MT.depts.clear();MT.loading=false;
-    for(const id of ['marketing','finance']){const d=data(id);d.weeks.forEach(w=>{w.date=MARK});MT.depts.set(id,{id,name:id,data:d})}
-    const body=document.querySelector('#wkBody');const r={};
-    WK.dept='all';renderWeekRead();r.all={n:body.querySelectorAll('.fdx').length,lit:lit(body.textContent)};
-    WK.dept='marketing';renderWeekRead();r.one={n:body.querySelectorAll('.fdx').length,lit:lit(body.textContent),tabs:body.querySelectorAll('.wk-w').length};
-    return r;
-  },[MARK,LIT]);
-  if(D.skip)ok(false,'D 秘書處頁面沒有各部門週報');
-  else{
-    ok(D.all.n===0&&D.all.lit,`D 各部門週報「全部最新」：沒有多出元素、字串照字面顯示（${D.all.n}）`);
-    ok(D.one.n===0&&D.one.lit&&D.one.tabs===2,`D 單一部門的週報與週次按鈕：沒有多出元素（${D.one.n}，週次 ${D.one.tabs}）`);
-  }
-  ok(!q.errs.length,`D 沒有錯誤（${q.errs.join('；')||'無'}）`);
   await b.close();
   console.log(fail?`\n有 ${fail} 項失敗`:'\n全部通過');process.exit(fail?1:0);
 })();

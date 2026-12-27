@@ -1,6 +1,7 @@
 /* look1：看得清楚、對得齊、按得到（2026-12-26 整體優化）。Firestore＋Auth 模擬器（emu.js）。
    甲 十三組主題 × 深淺色：連結與日期時間膠囊的字 ≥ 4.5（還沒填的灰字 ≥ 4）、「拖到完成」綠角落的字 ≥ 4.5   乙 手機：進度沒有議題時整句看得到、卡片上的按鈕按得到的範圍、專案頁看得到倒數、點名進度條貼齊
    丙 設定：1920 清單跟標題列對齊、手機子頁連按兩次返回兩次都有退   丁 沒有編輯權限時的提示不再提搬資料庫
+   改到這些檔要跑：core/board.css、core/js/pagefx.js、nav.js
    執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/look1.js"（單跑幾組：LOOK1=甲乙） */
 const E=require('./emu.js');const {ok,done}=E.score(),{sleep,until}=E,ONLY=process.env.LOOK1||'甲乙丙丁';
 (async()=>{

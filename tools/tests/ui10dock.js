@@ -20,7 +20,7 @@
    SHOTS=<資料夾> 時另存截圖（整頁＋下排特寫，編輯前；1300 深色另存滑過前、中、移開後），不 commit。失敗會印 FAIL 並以非 0 結束 */
 const {chromium}=require('playwright');
 const fs=require('fs'),path=require('path'),zlib=require('zlib'),fakeNet=require('./fakenet.js');
-const U='http://127.0.0.1:8300/',PORT=+U.match(/:(\d+)\//)[1],FAV_PORT=PORT+11;
+const U='http://127.0.0.1:8300/';
 let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'OK ':'FAIL ')+m);if(v)passes++;else fails++};
 /* 單色 PNG（寬 W、高 H） */
 const png=(W,H,rgb)=>{const crc=b=>{let c,t=[];for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}let x=0xffffffff;for(const v of b)x=t[(x^v)&255]^(x>>>8);return (x^0xffffffff)>>>0};
@@ -34,7 +34,7 @@ const ICO=Object.fromEntries(Object.entries(COL).map(([h,c])=>[h,png(64,64,c)]))
 const LINKS=[{u:'https://drive.example/',n:'雲端硬碟'},{u:'https://none.example/',n:''},{u:'https://threads.example/',n:'Threads'}];
 
 (async()=>{
-  const net=await fakeNet(FAV_PORT,(q,r,{host,url})=>{
+  const net=await fakeNet((q,r,{host,url})=>{
     if(host==='www.google.com'&&url.pathname==='/s2/favicons'){r.writeHead(404,{'Content-Type':'image/png'});r.end(png(16,16,[160,160,160]));return true}
     if(!/\.example$/.test(host)||q.url!=='/favicon.ico')return false;
     if(host==='slow.example'){setTimeout(()=>{try{r.writeHead(200,{'Content-Type':'image/png'});r.end(ICO[host])}catch(_){}},2500)}

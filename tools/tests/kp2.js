@@ -36,7 +36,7 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'通過 ':'失敗 ')+m);if(
   const ln=`${C} .lns .ln:nth-child(2)`;
   await p.click(`${ln} [data-kpck]`);await p.waitForTimeout(200);
   await p.click('#evH',{position:{x:20,y:12}});await p.waitForTimeout(2500);
-  await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});await p.waitForTimeout(300);
+  await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});await p.waitForTimeout(300);
   const r=remote(),e=r.events.find(x=>x.id===src.id);
   ok(await p.evaluate(()=>!editing&&kpSt&&kpSt.st==='ok'),'點外面：收合、已儲存');
   ok(r.schemaVersion===14&&e&&e.desc===src.desc+'\n☑ github 模式加的一行'&&Array.isArray(e.blocks)&&e.blocks.length===2&&e.blocks[1].check===true,
@@ -46,7 +46,7 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'通過 ':'失敗 ')+m);if(
   const back=await p.evaluate(j=>normalize(JSON.parse(j)).events.find(x=>x.id===JSON.parse(j).events[0].id)&&normalize(JSON.parse(j)),JSON.stringify(r));
   ok(JSON.stringify(back.events.find(x=>x.id===src.id).blocks)===JSON.stringify(e.blocks),'重新讀回來 blocks 不變（行 ID、勾選）');
   await p.click(`${C} [data-kpundo]`);await p.waitForTimeout(2500);
-  await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});
+  await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});
   const e2=remote().events.find(x=>x.id===src.id);
   ok(e2&&e2.desc===src.desc,'復原這次修改：資料檔存回原本的 desc');
   /* 5. 母議題、超連結在原位（沒有各欄的取消／完成） */
@@ -56,7 +56,7 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'通過 ':'失敗 ')+m);if(
   ok(await p.evaluate(s=>!document.querySelector(`${s} [data-evpen],${s} [data-evfx]`)&&!!document.querySelector(`${s} [data-lcpa]`),S5),'母議題、超連結在原位（沒有各欄的取消／完成）');
   await p.click(`${S5} [data-lcpa]`);await p.waitForTimeout(250);await p.click(`${S5} .lc-pop [role=option]:nth-child(2)`);await p.waitForTimeout(300);
   await p.click(`${S5} [data-lctool="link"]`);await p.waitForTimeout(300);await p.keyboard.type('github 連結');await p.fill(`${S5} .kp-lk:last-of-type [data-e=url]`,'https://example.com/gh');
-  await p.click('#evH',{position:{x:20,y:12}});await p.waitForTimeout(2500);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});await p.waitForTimeout(300);
+  await p.click('#evH',{position:{x:20,y:12}});await p.waitForTimeout(2500);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});await p.waitForTimeout(300);
   const e5=remote().events.find(x=>x.id===src.id),iss=orig.issues[0].id;
   ok(e5&&e5.issueId===iss&&e5.links.some(l=>l.name==='github 連結'&&l.url==='https://example.com/gh'),`點外面：母議題、超連結寫回資料檔（${JSON.stringify(e5&&[e5.issueId,e5.links.map(l=>l.name)])}）`);
   /* 7. 03 審查 P0-1：編輯器裡以 blocks 為準（勾選、行首尾空白、時間行勾選存回後，種類、行 ID、timeId、時間標記都不變） */
@@ -64,8 +64,8 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'通過 ':'失敗 ')+m);if(
     const id=src.id;
     await p.evaluate(async id=>{const ev=state.events.find(e=>e.id===id);ev.times=[{id:'tq',label:'開會',start:'2026-11-20T14:00',end:'',place:'',toIssue:false}];
       ev.blocks=[{id:'a1',text:'買水',check:false,timeId:null},{id:'a2',text:'開會',check:false,timeId:'tq'},{id:'a3',text:'純文字',check:null,timeId:null}];ev.desc=StoreMap.descOf(ev.blocks);
-      await persist('x')},id);await p.waitForTimeout(1500);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});
-    const sv=async()=>{await p.click('#evH',{position:{x:20,y:12}});await p.waitForTimeout(2500);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});await p.waitForTimeout(300)};
+      await persist('x')},id);await p.waitForTimeout(1500);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});
+    const sv=async()=>{await p.click('#evH',{position:{x:20,y:12}});await p.waitForTimeout(2500);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});await p.waitForTimeout(300)};
     /* 存回的資料檔與重新讀回來（normalize）的那一張 */
     const got=async()=>{const r=remote(),e=r.events.find(x=>x.id===id),n=await p.evaluate(([j,id])=>normalize(JSON.parse(j)).events.find(x=>x.id===id),[JSON.stringify(r),id]);return {e,n}};
     const want=(x,checks,texts)=>x&&JSON.stringify(x.blocks.map(b=>[b.id,b.text,b.check,b.timeId]))===JSON.stringify([['a1',texts[0],checks[0],null],['a2',texts[1],checks[1],'tq'],['a3',texts[2],null,null]])
@@ -132,10 +132,10 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'通過 ':'失敗 ')+m);if(
     ok(await p.evaluate(()=>editing)&&await st()==='請填按鈕名稱','P2-6 超連結沒填名稱點外面：不存、提示「請填按鈕名稱」');
     await p.fill(`${S} .kp-lk:last-of-type [data-e=name]`,'有名稱了');
     await p.evaluate(()=>kpFocus('a1'));await p.keyboard.type('  ');
-    await out();await p.waitForTimeout(2000);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});await p.waitForTimeout(300);
+    await out();await p.waitForTimeout(2000);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});await p.waitForTimeout(300);
     await out();
     ok(await p.evaluate(()=>!editing&&!lvOpen),'P2-6 填好後點外面：存好、再點一次外面收回');
-    await drag(id,1290,10);await p.waitForTimeout(2500);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});await p.waitForTimeout(300);
+    await drag(id,1290,10);await p.waitForTimeout(2500);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});await p.waitForTimeout(300);
     const e=remote().events.find(x=>x.id===id);
     ok(e&&e.doneAt&&e.blocks.find(b=>b.id==='a1').check===true&&e.blocks.find(b=>b.id==='a1').text===e.blocks.find(b=>b.id==='a1').text.trim()&&e.blocks.some(b=>b.timeId==='tq')&&e.desc===e.blocks.map(b=>(typeof b.check==='boolean'?(b.check?'☑ ':'☐ '):'')+b.text).join('\n')&&e.links.some(l=>l.name==='有名稱了'),
       `P2-6 拖到右上角完成：存回資料檔、核取行與時間行不變、行尾空白去掉、desc 跟 blocks 同步（${JSON.stringify(e&&e.blocks.map(b=>[b.id,b.text,b.check,b.timeId]))}）`);
@@ -143,12 +143,12 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'通過 ':'失敗 ')+m);if(
     {const id2=await p.evaluate(i=>{const e=state.events.find(x=>!x.doneAt&&x.id!==i);return e&&e.id},id);
       if(id2){await drag(id2,20,20);await p.click('#dlg[open] [data-act=delete]');await p.waitForTimeout(400);
         if(await p.$('#dlg[open]'))await p.click('#dlg[open] [data-act=delete]');
-        await p.waitForTimeout(2500);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});await p.waitForTimeout(300);
+        await p.waitForTimeout(2500);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});await p.waitForTimeout(300);
         ok(await p.evaluate(i=>!editing&&!state.events.some(e=>e.id===i),id2)&&!remote().events.some(x=>x.id===id2),'拖到左上角＋確認：刪掉並存回（資料檔裡沒有它）');}
       else ok(false,'找不到第二張進行中的卡片');}
     /* 移回即時回報（完成的卡片的「編輯」裡，位置不變），供後面的步驟使用 */
     await p.evaluate(i=>{setSection('live',{instant:true});lcShow('done',i)},id);await p.waitForTimeout(500);
-    await p.click(`#evDetail [data-edit]`);await p.waitForTimeout(400);await p.click(`#evDetail [data-evundo]`);await p.waitForTimeout(2500);await p.click('#dlg[open] [data-act=cancel]').catch(()=>{});
+    await p.click(`#evDetail [data-edit]`);await p.waitForTimeout(400);await p.click(`#evDetail [data-evundo]`);await p.waitForTimeout(2500);await p.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});
     await p.evaluate(()=>{lcShow('done',null);setSection('live',{instant:true});render()});await p.waitForTimeout(400);
     ok(await p.evaluate(i=>!editing&&!state.events.find(e=>e.id===i).doneAt,id),'P2-6 移回即時回報');
   }
@@ -238,7 +238,7 @@ let fails=0,passes=0;const ok=(v,m)=>{console.log((v?'通過 ':'失敗 ')+m);if(
     await g.click(`${sc} [data-lctool="place"]`);await g.waitForTimeout(400);x=await xs(g);
     ok(x.x===undefined&&!x.extra.length&&await g.evaluate(([sc,t])=>(document.querySelector(`${sc} [data-tepl="${CSS.escape(t)}"]`)||{}).value,[sc,TID])===X2,`${tag} 編輯：地點頁的地點原樣、沒有執行`);
     await g.click(`${sc} [data-lctool="place"]`);await g.waitForTimeout(300);
-    await g.click(w>=1000?'#evH':`${sc} [data-lcback]`,w>=1000?{position:{x:20,y:12}}:{});await g.waitForTimeout(2500);await g.click('#dlg[open] [data-act=cancel]').catch(()=>{});await g.waitForTimeout(300);
+    await g.click(w>=1000?'#evH':`${sc} [data-lcback]`,w>=1000?{position:{x:20,y:12}}:{});await g.waitForTimeout(2500);await g.click('#dlg[open] [data-act=cancel]',{timeout:800}).catch(()=>{});await g.waitForTimeout(300);
     x=await xs(g);const saved=rem2().events.find(z=>z.id===EID);
     ok(x.x===undefined&&!x.extra.length&&await g.evaluate(()=>!editing)&&saved&&saved.name===X1+X2+X3&&saved.blocks.map(z=>z.text).join('|')===[X1,X2,X3,'時間行'].join('|'),`${tag}：點外面存回資料檔、文字照原樣、沒有執行`);
     const ge=g.errs.filter(m=>!/Failed to load resource/.test(m));ok(!ge.length,`${tag}：沒有頁面錯誤（${ge.join(' | ')}；模擬的 GitHub API 對其他檔案回 404 不算）`);
