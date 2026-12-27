@@ -3,7 +3,7 @@
    甲 載入：能編輯的人一開頁就先載好寫入的程式、沒登入的不載；程式載不到時存檔失敗，連回來再存就好（打的字還在）；讀取的程式載不到也一樣能再載
    乙 回覆掉了（伺服器收下了、回覆在路上不見）：每一種寫入都算存好，而且只寫一次——新卡片、改內容、時間標記、結案、排序、議題、週報、標籤、部門設定、刪除
    丙 斷線更久：回覆掉了又接著斷線、一直沒送到、存到一半才斷：連回來再存一次就好，不多寫、不重複
-   丁 別人真的改過：照樣擋下——接在自己剛寫的後面改、剛好寫到同一個版本號（下次存檔時、同一次的重送途中）、同一個帳號在另一台裝置改、沒有版本號的標籤與週報、部門設定
+   丁 別人真的改過（兩邊改了同一欄）：照樣擋下；改的是不同的欄位就併起來、兩邊都在（多人同時改：co1.js、co2.js）——接在自己剛寫的後面改、剛好寫到同一個版本號（下次存檔時、同一次的重送途中）、同一個帳號在另一台裝置改、沒有版本號的標籤與週報、部門設定
    戊 存好了、重新讀時才斷線：畫面不跳回舊的、還能繼續改；沒存成時按「取消」修改留著、連上後「重新載入」換成最新的；離線開頁照舊看得到上次的內容
    己 秘書處的會議編輯（saveMeeting）：回覆掉了、又接著斷線
    執行：cd backend && npx firebase emulators:exec --only firestore,auth --project demo-stustsa-board "node ../tools/tests/net1.js"（要單跑幾組：NET1=甲丁） */
@@ -170,18 +170,18 @@ const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x
       state.labels.push({id:'ld1',kind:'人',name:'丁標籤'});state.weeks.push({id:'wd1',date:'2026-12-07',text:'丁週報'})})==='ok','丁：先建好六張卡片');
     const fresh=async()=>{await p.off(false);p.net.mode='';p.net.plan=[];await p.evaluate(async()=>{storeFsUse(await storeFsLoad(true));render()})};
     /* 寫一次（how）→ 斷線時別人動手 → 連回來再存兩次：兩次都要擋下、別人的還在 */
-    const blocked=async(what,how,edit,arg,other,left)=>{p.net.plan=[how];const r0=await save(p,edit,arg);await other();await p.off(false);p.net.plan=[];const r1=await save(p),r2=await save(p);ok(r0==='沒有連上網路'&&r1===WHY&&r2===WHY&&await left(),`丁：${what}（${r0}、${r1}、${r2}）`);await fresh()};
+    const blocked=async(what,how,edit,arg,other,left,want=WHY)=>{p.net.plan=[how];const r0=await save(p,edit,arg);await other();await p.off(false);p.net.plan=[];const r1=await save(p),r2=await save(p);ok(r0==='沒有連上網路'&&r1===want&&r2===want&&await left(),`丁：${what}（${r0}、${r1}、${r2}）`);await fresh()};
     const is=(path,k,v)=>async()=>(await read(path))[k]===v;
     await blocked('自己的寫進去之後，別人又接著改：擋下、別人的還在','lost+off',rename,['nd1','我改一'],()=>otherCard(C('nd1'),'別人改一'),is(C('nd1'),'title','別人改一'));
     await blocked('自己的沒送到，別人剛好寫到同一個版本號：不會當成自己的','dead+off',rename,['nd2','我改二'],()=>otherCard(C('nd2'),'別人改二'),is(C('nd2'),'title','別人改二'));
     await blocked('同一個帳號在另一台裝置寫到同一個版本號：內容不同就擋下','dead+off',rename,['nd3','我改三'],()=>otherCard(C('nd3'),'另一台改三',me),is(C('nd3'),'title','另一台改三'));
-    await blocked('新標籤寫進去之後，別人改了名字：不會蓋回去','lost+off',()=>{state.labels.push({id:'ld2',kind:'人',name:'我的新標籤'})},0,()=>otherDoc('labels/'+N('ld2'),{name:'別人改標籤'}),is('labels/'+N('ld2'),'name','別人改標籤'));
+    await blocked('新標籤寫進去之後，別人改了名字：不會蓋回去','lost+off',()=>{state.labels.push({id:'ld2',kind:'人',name:'我的新標籤'})},0,()=>otherDoc('labels/'+N('ld2'),{name:'別人改標籤'}),is('labels/'+N('ld2'),'name','別人改標籤'),'ok');
     await blocked('週報沒送到，別人先改了：擋下','dead+off',()=>{state.weeks.find(w=>w.id==='wd1').text='我改週報'},0,()=>otherDoc('weeks/'+N('wd1'),{text:'別人改週報'}),is('weeks/'+N('wd1'),'text','別人改週報'));
     const rev=(await read('deptSettings/'+D)).rev;
-    await blocked('部門設定沒送到，別人剛好寫到同一個版本號：擋下','dead+off',()=>{state.docs=[{id:'dd1',name:'我的文件',url:'https://example.test/'}]},0,()=>otherDoc('deptSettings/'+D,{rev:rev+1,title:'別人改標題'}),is('deptSettings/'+D,'title','別人改標題'));
+    await blocked('部門設定沒送到，別人剛好寫到同一個版本號、改的是別的設定：兩邊的都在','dead+off',()=>{state.docs=[{id:'dd1',name:'我的文件',url:'https://example.test/'}]},0,()=>otherDoc('deptSettings/'+D,{rev:rev+1,title:'別人改標題'}),async()=>{const x=await read('deptSettings/'+D);return x.title==='別人改標題'&&x.rev===rev+2&&JSON.stringify(x).includes('我的文件')},'ok');
     /* 沒有斷線、只有這一次沒送到：SDK 自己重送之前別人剛好寫到同一個版本號 */
     p.net.plan=['dead'];p.net.before=()=>otherCard(C('nd4'),'別人改四');const r4=await save(p,rename,['nd4','我改四']),c4=await read(C('nd4'));ok(r4===WHY&&c4.title==='別人改四'&&c4.version===2,`丁：重送途中別人寫到同一個版本號，擋下（${r4}、「${c4.title}」）`);await fresh();
-    p.net.plan=['lost'];p.net.before=()=>otherDoc('labels/'+N('ld3'),{name:'別人改標籤三'});const r5=await save(p,()=>{state.labels.push({id:'ld3',kind:'人',name:'我的標籤三'})});ok(r5===WHY&&(await read('labels/'+N('ld3'))).name==='別人改標籤三',`丁：新標籤的回覆掉了、重送之前別人改了名字，不會蓋回去（${r5}）`);await fresh();
+    p.net.plan=['lost'];p.net.before=()=>otherDoc('labels/'+N('ld3'),{name:'別人改標籤三'});const r5=await save(p,()=>{state.labels.push({id:'ld3',kind:'人',name:'我的標籤三'})});ok(r5==='ok'&&(await read('labels/'+N('ld3'))).name==='別人改標籤三',`丁：新標籤的回覆掉了、重送之前別人改了名字，不會蓋回去（${r5}）`);await fresh();
     /* 別人改的是另一張：不受影響，存完看得到 */
     p.net.plan=['lost+off'];const r6=await save(p,rename,['nd5','我改五']);await otherCard(C('nd6'),'別人改六');await p.off(false);const r7=await save(p);
     ok(r6==='沒有連上網路'&&r7==='ok'&&(await read(C('nd5'))).version===2&&(await read(C('nd6'))).title==='別人改六'&&await p.evaluate(()=>state.events.find(e=>e.id==='nd6').name==='別人改六'),`丁：別人改的是另一張，自己的存好、別人的也看得到（${r6}、${r7}）`);
@@ -189,7 +189,7 @@ const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x
     p.net.before=()=>otherCard(C('nd6'),'另一台改六',me);const r8=await save(p,()=>{for(const id of ['nd1','nd2','nd3','nd5','nd6']){const ev=state.events.find(e=>e.id===id);ev.name='我改・'+id;evTouch(ev)}});
     ok(r8==='部分修改已寫入'&&(await read(C('nd6'))).title==='另一台改六'&&(await read(C('nd5'))).title==='我改・nd5',`丁：存到一半時同一個帳號的另一台裝置改了一張，那張不蓋掉、其他照寫（${r8}）`);await fresh();
     p.net.before=()=>otherCard(C('nd7'),'別人改七');const r9=await save(p,()=>{const ev={id:'nd7',name:'我的新卡七',desc:'',blocks:[],createdAt:today(),staff:[],links:[],times:[],round:1,touched:[],doneAt:today()};evTouch(ev);state.events.push(ev)}),r10=await save(p);
-    ok(r9==='部分修改已寫入'&&r10===WHY&&(await read(C('nd7'))).title==='別人改七',`丁：剛新增、還沒存完的卡片被別人接著改，補寫與再存都不蓋掉（${r9}、${r10}）`);await fresh();
+    ok(r9==='ok'&&r10==='ok'&&(await read(C('nd7'))).title==='別人改七'&&(await read(C('nd7'))).state==='done',`丁：剛新增、還沒存完的卡片被別人接著改名稱，剩下的（結案）補完、名稱不蓋掉（${r9}、${r10}）`);await fresh();
     await sound(D,'丁');await p.ctx.close()};
 
   /* ---------- 戊：存好了，重新讀的時候才斷線 ---------- */

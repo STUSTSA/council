@@ -65,7 +65,9 @@ async function deptLists(d, dept, from, c) {
       q("weeks", ...(from ? [where("date", ">=", from), orderBy("date", "desc")] : [])),
       q("events", ...(from ? [where("start", ">=", dayTs(from)), orderBy("start")] : [])).catch(e => { if (e.code !== "permission-denied") throw e;return null; }),   /* 06：時間事件（行事曆）要登入才讀得到；沒登入（null）時卡片沒有時間、看板其餘照常。其他原因讀不到就整份失敗：放一份缺時間的進畫面，改卡片存檔時那些時間會不見 */
     ]);
-    return { from, cards: open.concat(done), weeks, events, orig };
+    /* 進行中、已完成是兩次查詢：中間剛好有人把一張結案（或移回來），兩邊都會有它，留版本新的那一份 */
+    const cards = new Map();for (const x of open.concat(done)) if (!(cards.get(x.id) && cards.get(x.id).version > x.version)) cards.set(x.id, x);
+    return { from, cards: [...cards.values()], weeks, events, orig };
   } catch (e) {
     if (!from || e.code !== "failed-precondition") throw e;
     console.error("缺索引，改成全部讀", e);return deptLists(d, dept, "", c);
@@ -90,22 +92,30 @@ async function loadDeptNet(cfg, dept, from, c) {
   Object.assign(orig, list.orig);
   /* from：這一份從哪一天開始讀的（空的＝全部） */
   const src = { from: list.from, settings, org, grant, cards: list.cards, issues, weeks: list.weeks, labels, events: list.events || [], legacy, minutes };
-  if (src.from) await keepOld(d, dept, src, orig, !!list.events, c);
+  if (src.from) await keepOld(d, dept, src, orig, c);
+  if (list.events) await fillTimes(d, src, orig, c);
   return { data: window.StoreMap.toState(dept, src), src, orig, stale: !!c.old };
 }
 /* 只讀這學期時要補回來、收起來的：
    1. 部門勾了留下的舊卡片、舊週報（deptSettings 的 follows 裡部門自己的項目，termdata.js）：一份一份讀。
    2. 結案的議題：這學期結案的、勾了留下的、讀到的卡片還掛著的（卡片的母議題要對得到）留著，其他不放進畫面。議題一學期只有幾件，照舊整份讀、在這裡篩。
-   3. 讀到的卡片早於 from 的時間標記照 ID 補讀（times＝這個人讀得到時間事件）：一張卡片的時間要是完整的，少了存檔時會被當成刪掉。補讀失敗就整份失敗，不放一份缺時間的進畫面。 */
-async function keepOld(d, dept, src, orig, times, c) {
+   卡片早於 from 的時間標記由下面的 fillTimes 補。 */
+async function keepOld(d, dept, src, orig, c) {
   const st = src.settings, kept = kind => (Array.isArray(st && st.follows) ? st.follows : []).filter(f => f && f.dept === dept && f.kind === kind && SAFE(f.ref)).map(f => f.ref);
-  const lack = (ids, list) => { const has = new Set(list.map(x => x.id));return [...new Set(ids)].filter(id => SAFE(id) && !has.has(id)); };
   const more = (col, ids) => Promise.all(lack(ids, src[col]).map(id => one(doc(d, col, id), orig[col], c).catch(e => { if (e.code !== "permission-denied") throw e;return null; })))
     .then(a => src[col].push(...a.filter(x => x && x.deptId === dept && (col !== "cards" || x.state === "open" || x.state === "done"))));   /* 已經刪掉的文件讀起來是 permission-denied：略過 */
   await Promise.all([more("cards", kept("done")), more("weeks", kept("week"))]);
   const on = new Set([...kept("issue"), ...src.cards.map(x => x.issueId)]);
   src.issues = src.issues.filter(i => !i.doneAt || String(i.doneAt) >= src.from || on.has(i.id));
-  if (times) src.events.push(...await timesOf(d, lack(src.cards.flatMap(x => Array.isArray(x.timeIds) ? x.timeIds : []), src.events), orig.events, c));
+}
+const lack = (ids, list) => { const has = new Set(list.map(x => x.id));return [...new Set(ids)].filter(id => SAFE(id) && !has.has(id)); };
+/* 卡片上列了、這次沒讀到的時間標記照 ID 補讀：早於 from 的，還有別人剛好在這時候新增的（卡片跟時間是分開查的）。一張卡片的時間要是完整的，少了存檔時會被當成刪掉。
+   還是沒有、卡片又是一分鐘內改的：時間可能在對方的下一批才寫進去（store-write.js），等一下再補一次。補讀失敗就整份失敗，不放一份缺時間的進畫面 */
+async function fillTimes(d, src, orig, c) {
+  const miss = cards => lack(cards.flatMap(x => Array.isArray(x.timeIds) ? x.timeIds : []), src.events), more = async ids => ids.length && src.events.push(...await timesOf(d, ids, orig.events, c));
+  await more(miss(src.cards));
+  const late = miss(src.cards.filter(x => { const t = orig.cards[x.id] && orig.cards[x.id].updatedAt;return t && t.toMillis && Math.abs(Date.now() - t.toMillis()) < 6e4; }));
+  if (late.length && !c.old) { await new Promise(r => setTimeout(r, 900));await more(late); }
 }
 /* 照 ID 讀時間標記（一次查詢最多 30 個 ID） */
 async function timesOf(d, ids, o, c) {

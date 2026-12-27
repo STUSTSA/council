@@ -591,7 +591,7 @@ async function kpCommit(){
 const dirtyOthers=()=>{const a=JSON.parse(snapshot);a.events=a.events.filter(e=>e.id!==kp.id);const b={...state,events:state.events.filter(e=>e.id!==kp.id)};return JSON.stringify(a)!==JSON.stringify(JSON.parse(JSON.stringify(b)))};
 /* 離開編輯並儲存；失敗時回到編輯（卡片打開）、保留草稿 */
 async function kpSave(){
-  const id=kp.id,key=cardEdit,snap=snapshot,draft=kp,undoable=!!kp.before&&!kp.noUndo&&!dirtyOthers();
+  const id=kp.id,key=cardEdit,draft=kp,undoable=!!kp.before&&!kp.noUndo&&!dirtyOthers();
   if(!fsMode()&&!(await prepareSave())){kpSay("fail",`${KP_MSG.fail}：這台裝置沒有連上雲端`);return false}
   kpSaving=true;
   morph(()=>{editing=false;cardEdit="";dirty=false;kp=null;kpSt={id,st:"saving"};state.savedAt=nowStr();if(meName())state.savedBy=meName();render()});
@@ -599,11 +599,12 @@ async function kpSave(){
   try{ok=fsMode()?await fsPersist("",{quiet:true}):await persist("",{quiet:true})}catch(_){ok=false}   /* 成功不跳提示（卡片上有「已儲存」） */
   if(fsMode())Sfx.result(ok);   /* github 模式的 persist 自己會響 */
   kpSaving=false;
-  if(ok){const ev=state.events.find(e=>e.id===id);kpSt={id,st:"ok",before:undoable?draft.before:null,after:ev?JSON.stringify(ev):""};render();
+  if(ok){const ev=state.events.find(e=>e.id===id);kpSt={id,st:"ok",before:undoable&&!fsMixed.has("events/"+id)?draft.before:null,after:ev?JSON.stringify(ev):""};render();
     if(CFG.meeting)mtPushAll();return true}
   /* 失敗：草稿還在 state（firestore 模式的補寫也把畫面資料留著），回到編輯、把那張卡片打開 */
-  if(!state.events.some(e=>e.id===id))state=normalize(JSON.parse(snap));
-  editing=true;cardEdit=key;snapshot=snap;dirty=true;kp=draft;
+  if(!state.events.some(e=>e.id===id))state=normalize(JSON.parse(snapshot));
+  {const was=JSON.parse(snapshot).events.find(e=>e.id===id);if(draft.before)draft.before=was?JSON.stringify(was):null}   /* 存的時候重讀過：「編輯前」也換成併進別人修改的那一份（store.js 的 fsCarry） */
+  editing=true;cardEdit=key;dirty=true;kp=draft;
   {const why=fsMode()?fsLastErr:persistErr;kpSt={id,st:"fail",msg:why?`${KP_MSG.fail}：${why}`:KP_MSG.fail}}   /* 兩種模式都接原因（firestore：store.js 的 fsLastErr；GitHub：save.js 的 persistErr） */
   /* 再存也不會成的（沒有權限、被別人改過或刪掉）、沒有網路第二次：問要不要放棄，不然走不出去；選了放棄＝true，照原本要去的地方走 */
   const f=fsMode()?fsFail||{m:"儲存失敗"}:null,asks=f&&(!f.net||draft.lost);if(f&&f.net)draft.lost=true;

@@ -144,7 +144,7 @@ function weekAutoSync(){
   if(rs.length>live.length)return;
   const r=weekLive();
   WKB.miss=!!live.length&&fsMode()&&!WKB.base;if(WKB.miss)return;   /* 七天前勾著哪些還沒讀到：先不改寫已經存著的那一份，不然這週勾起來的項目會不見；讀到就補存一次（weekBase） */
-  if(!live.length){if(r.n)state.weeks.push({id:uid("wauto"),date:mon,text:r.text,auto:true});return}
+  if(!live.length){if(r.n)state.weeks.push({id:"wauto"+mon.replace(/-/g,""),date:mon,text:r.text,auto:true});return}
   live.forEach(w=>{w.text=r.text});
 }
 

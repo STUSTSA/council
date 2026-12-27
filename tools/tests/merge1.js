@@ -1,0 +1,89 @@
+/* merge1：多人同時改的合併（core/js/store-merge.js，純函式，不用模擬器）。node tools/tests/merge1.js
+   前面是一條一條講得出來的情況；後面用亂數各改各的跑幾千次，看有沒有哪邊的字、哪一行、哪個時間不見。 */
+const path=require('path'),SM=require(path.join(__dirname,'../../core/js/store-map.js')),M=require(path.join(__dirname,'../../core/js/store-merge.js'));
+let good=0,fail=0;const ok=(c,m)=>{console.log((c?'通過 ':'失敗 ')+m);c?good++:fail++};
+const cp=v=>JSON.parse(JSON.stringify(v)),J=JSON.stringify;
+const fix=e=>{e.desc=SM.descOf(e.blocks);return e};
+const card=(id,o={})=>fix({id,name:'卡'+id,desc:'',blocks:[{id:'L0',text:'第一行',check:null,timeId:null},{id:'L1',text:'第二行',check:false,timeId:null}],issueId:null,staff:[],labels:[],links:[],report:false,times:[],createdAt:'2026-12-01 10:00',doneAt:null,round:1,touched:['2026-12-01'],touchedAt:'2026-12-01T10:00',...o});
+const st=(events,o={})=>({id:'b',schemaVersion:14,title:'部',range:{start:'2026-08',end:'2027-07'},reportBase:null,docs:[],follows:[],members:[],labels:[],issues:[],weeks:[],events,...o});
+/* A 改成 L、B 之後併起來 */
+const go=(A,l,b)=>{const L=cp(A),B=cp(A);l(L);b(B);const k=[J(A),J(L),J(B)],r=M.merge(A,L,B);if(J([J(A),J(L),J(B)])!==J(k))ok(false,'併的時候動到原本的資料');return r};
+const ev=(s,id)=>s.events.find(e=>e.id===id),txt=(s,id)=>ev(s,id).blocks.map(b=>b.text+(b.check===true?'✓':b.check===false?'□':'')).join('/');
+const A=st([card('a'),card('b'),card('c')]);
+const set=(id,i,o)=>s=>{Object.assign(ev(s,id).blocks[i],o);fix(ev(s,id))};
+
+{const r=go(A,set('a',0,{text:'甲'}),set('b',0,{text:'乙'}));ok(txt(r.state,'a')==='甲/第二行□'&&txt(r.state,'b')==='乙/第二行□'&&!r.clash.size&&!r.both.length,'各改一張：兩邊都在')}
+{const r=go(A,set('a',0,{text:'甲'}),set('a',1,{check:true}));ok(txt(r.state,'a')==='甲/第二行✓'&&r.both[0]==='events/a','同一張、不同行：兩邊都在')}
+{const r=go(A,set('a',0,{text:'第一行甲'}),set('a',0,{text:'乙寫的'}));ok(txt(r.state,'a')==='乙寫的/第一行甲/第二行□'&&r.twin===1,'同一行兩邊都改：兩行都留著（'+txt(r.state,'a')+'）');
+  const r2=M.merge(A,r.state,(()=>{const b=cp(A);set('a',0,{text:'乙寫的'})(b);return b})());ok(txt(r2.state,'a')===txt(r.state,'a'),'同一次修改再併一次：不會再多一行')}
+{const r=go(A,set('a',0,{text:'第一行，加長'}),set('a',0,{text:'第一行，加長了'}));ok(txt(r.state,'a')==='第一行，加長了/第二行□'&&!r.twin,'一邊的字包含另一邊：留長的那個')}
+{const r=go(A,s=>{ev(s,'a').name='甲名'},s=>{ev(s,'a').name='乙名'});ok(r.clash.has('events/a')&&ev(r.state,'a').name==='乙名','名稱兩邊改成不一樣：併不起來，問人')}
+{const r=go(A,s=>{ev(s,'a').name='甲名'},s=>{s.events=s.events.filter(e=>e.id!=='a')});ok(r.clash.get('events/a').gone&&!ev(r.state,'a'),'我在改、別人刪掉：問人')}
+{const r=go(A,s=>{s.events=s.events.filter(e=>e.id!=='a')},set('a',0,{text:'乙'}));ok(r.back[0]==='events/a'&&txt(r.state,'a').startsWith('乙'),'我刪掉、別人剛改過：放回來')}
+{const r=go(A,s=>{s.events=s.events.filter(e=>e.id!=='a')},set('b',0,{text:'乙'}));ok(!ev(r.state,'a')&&!r.back.length,'我刪掉、別人改別張：照刪')}
+{const r=go(A,s=>{ev(s,'a').doneAt='2026-12-27'},set('a',0,{text:'乙'}));ok(ev(r.state,'a').doneAt&&txt(r.state,'a').startsWith('乙'),'我完成、別人改內容：完成了、內容也在')}
+{const r=go(A,s=>{s.events.push(card('n1'))},s=>{s.events.push(card('n2'))});ok(r.state.events.map(e=>e.id).join()==='a,b,c,n2,n1','各新增一張：都在，先存的在前')}
+{const r=go(A,s=>{s.events.unshift(s.events.pop())},s=>{s.events.push(card('n2'));set('a',0,{text:'乙'})(s)});ok(r.state.events.map(e=>e.id).join()==='c,a,b,n2'&&txt(r.state,'a').startsWith('乙'),'我換順序、別人新增與修改：都在')}
+{const T=(id,t,o)=>s=>{const e=ev(s,id);e.times.push({id:t,label:t,start:'2026-12-30',end:'',place:'',toIssue:false,...o});e.blocks.push({id:'b'+t,text:'',check:false,timeId:t});fix(e)};
+  let r=go(A,T('a','t1'),T('a','t2'));ok(ev(r.state,'a').times.length===2&&ev(r.state,'a').blocks.filter(b=>b.timeId).length===2,'同一張各加一個時間：兩個都在');
+  const A2=cp(A);T('a','t1')(A2);r=go(A2,s=>{const e=ev(s,'a');e.times=[];e.blocks.pop();fix(e)},s=>{ev(s,'a').times[0].place='會議室'});ok(ev(r.state,'a').times.length===1&&ev(r.state,'a').blocks.some(b=>b.timeId==='t1'),'我刪掉時間、別人剛改了地點：留著，而且還掛在那一行');
+  r=go(A2,s=>{const e=ev(s,'a');e.times=[];e.blocks.pop();fix(e)},set('a',0,{text:'乙'}));ok(!ev(r.state,'a').times.length&&ev(r.state,'a').blocks.length===2,'我刪掉時間、別人改別行：時間刪掉');
+  r=go(A2,s=>{ev(s,'a').times[0].start='2026-12-31'},s=>{ev(s,'a').times[0].place='會議室'});ok(ev(r.state,'a').times[0].start==='2026-12-31'&&ev(r.state,'a').times[0].place==='會議室','同一個時間，一邊改日期一邊改地點：都在');
+  r=go(A2,s=>{ev(s,'a').times[0].start='2026-12-31'},s=>{ev(s,'a').times[0].start='2027-01-02'});ok(r.clash.has('events/a'),'同一個時間改成不同日期：問人')}
+{const r=go(A,set('a',0,{check:false}),set('a',0,{text:'乙'}));ok(txt(r.state,'a')==='乙□/第二行□','一邊改成核取行、一邊改字：都在')}
+{const r=go(A,s=>{ev(s,'a').staff=['x'];ev(s,'a').labels=['p']},s=>{ev(s,'a').staff=['y']});ok(ev(r.state,'a').staff.join()==='y,x'&&ev(r.state,'a').labels.join()==='p','專員各加一個：都在')}
+{const w={id:'wauto20261228',date:'2026-12-28',auto:true,text:'舊'},A3=st([card('a')],{weeks:[w]});
+  let r=go(A3,s=>{s.weeks[0].text='我'},s=>{s.weeks[0].text='他'});ok(!r.clash.size&&r.state.weeks[0].text==='他','自動的每週報告兩邊都重排：不算衝突');
+  r=go(st([]),s=>{s.weeks.push({...w,id:'wautoABC'})},s=>{s.weeks.push(w)});ok(r.state.weeks.length===1&&r.state.weeks[0].id===w.id,'同一週兩邊都建了報告：只留一份');
+  r=go(st([],{weeks:[{id:'w1',date:'2026-12-21',text:'手寫'}]}),s=>{s.weeks[0].text='我'},s=>{s.weeks[0].text='他'});ok(r.clash.has('weeks/w1'),'手寫的週報兩邊都改：問人')}
+{const i={id:'i1',title:'專案',tags:['一','二','三'],cur:0,start:'',end:'',note:'',staff:[],labels:[],links:[],markers:[],doneAt:null},A4=st([card('a'),card('b')],{issues:[i]}),mk=(id,e,t)=>({id,evId:e,tmId:t,text:id,date:'2026-12-30',at:50,pos:'down',stage:'一'}),I=r=>r.state.issues[0];
+  let r=go(A4,s=>{s.issues[0].markers.push(mk('m1','a','t1'))},s=>{s.issues[0].markers.push(mk('m2','b','t2'))});ok(I(r).markers.length===2&&!r.clash.size,'兩張卡片寫進同一個議題：兩筆都在');
+  r=go(A4,s=>{s.issues[0].cur=1},s=>{s.issues[0].tags=['零','一','二','三'];s.issues[0].cur=1});ok(I(r).tags[I(r).cur]==='二'&&!r.clash.size,'一邊往下一段、一邊前面插一段：段名對得上');
+  r=go(A4,s=>{s.issues[0].cur=1},s=>{s.issues[0].cur=2});ok(r.clash.has('issues/i1'),'兩邊換到不同段：問人');
+  r=go(A4,s=>{s.issues[0].tags[0]='起頭'},s=>{s.issues[0].note='備註'});ok(I(r).tags[0]==='起頭'&&I(r).note==='備註'&&I(r).cur===0,'一邊改段名、一邊寫備註：都在');
+  const A5=cp(A4);A5.issues[0].markers.push(mk('m1','a','t1'));
+  r=go(A5,s=>{s.events=s.events.filter(e=>e.id!=='a');delete s.issues[0].markers[0].evId;delete s.issues[0].markers[0].tmId},set('a',0,{text:'乙'}));ok(ev(r.state,'a')&&I(r).markers[0].evId==='a','刪不掉放回來的卡片：議題的紀錄還連著它');
+  r=go(A5,s=>{s.issues=[]},s=>{s.issues[0].markers.push(mk('m2','b','t2'))});ok(!r.state.issues.length,'我刪議題、別人的卡片剛寫一筆進去：照刪')}
+{const r=go(A,s=>{s.docs=[{id:'d1',name:'文件',url:'u'}]},s=>{s.title='新標題'});ok(r.state.docs.length===1&&r.state.title==='新標題','部門設定改不同欄：都在')}
+{const r=go(A,s=>{s.title='我'},s=>{s.title='他'});ok(r.clash.has('settings/')&&r.state.title==='他','部門標題兩邊都改：問人')}
+
+/* ---- 亂數：每一輪兩邊各做幾個動作，併起來之後檢查 ---- */
+let seed=+process.env.SEED||20261227;const rnd=n=>{let t=seed=seed+0x6D2B79F5|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return Math.floor(((t^t>>>14)>>>0)/4294967296*n)};
+let no=0;const N=()=>'x'+(++no).toString(36);
+const pick=a=>a[rnd(a.length)];
+const ACT=[
+ (s,w)=>{const e=pick(s.events);if(!e||!e.blocks.length)return;pick(e.blocks).text=w+N()},
+ (s,w)=>{const e=pick(s.events);if(!e)return;e.blocks.splice(rnd(e.blocks.length+1),0,{id:N(),text:w+N(),check:pick([null,false,true]),timeId:null})},
+ s=>{const e=pick(s.events);if(!e||!e.blocks.length)return;const b=e.blocks.splice(rnd(e.blocks.length),1)[0];e.times=e.times.filter(t=>t.id!==b.timeId)},
+ s=>{const e=pick(s.events);if(!e||!e.blocks.length)return;const b=pick(e.blocks);b.check=!b.check},
+ (s,w)=>{const e=pick(s.events);if(!e)return;const t={id:N(),label:w+N(),start:'2026-12-'+(10+rnd(19)),end:'',place:'',toIssue:false};e.times.push(t);e.blocks.push({id:N(),text:'',check:false,timeId:t.id})},
+ (s,w)=>{const e=pick(s.events),t=e&&pick(e.times);if(t)pick([()=>t.place=w+N(),()=>t.label=w+N(),()=>t.start='2027-01-'+(10+rnd(19))])()},
+ (s,w)=>{s.events.splice(rnd(s.events.length+1),0,card(N(),{name:w+N()}))},
+ s=>{if(s.events.length>2)s.events.splice(rnd(s.events.length),1)},
+ s=>{const [e]=s.events.splice(rnd(s.events.length),1);if(e)s.events.splice(rnd(s.events.length+1),0,e)},
+ s=>{const e=pick(s.events);if(e)e.doneAt=e.doneAt?null:'2026-12-27'},
+ s=>{const e=pick(s.events);if(e)e.staff=e.staff.includes('p1')?e.staff.filter(x=>x!=='p1'):[...e.staff,pick(['p1','p2','p3'])].filter((x,i,a)=>a.indexOf(x)===i)},
+ (s,w)=>{const e=pick(s.events);if(e)e.name=w+N()},
+];
+ACT.push(ACT[0],ACT[0],ACT[0],ACT[1]);   /* 打字最常見 */
+const texts=s=>new Set(s.events.flatMap(e=>[...e.blocks.map(b=>b.text),...e.times.map(t=>t.label)]).filter(Boolean));
+let lost=0,shape=0,again=0,side=0,mean='',clash=0,twin=0;const R=+process.env.N||6000;
+for(let n=0;n<R;n++){
+  const a=st([card('a'),card('b'),card('c',{times:[{id:'t0',label:'原時間',start:'2026-12-20',end:'',place:'',toIssue:false}],blocks:[{id:'q',text:'',check:false,timeId:'t0'}]})]);for(let i=rnd(6);i--;)pick(ACT)(a,'原');a.events.forEach(fix);
+  const l=cp(a),b=cp(a);for(let i=1+rnd(4);i--;)pick(ACT)(l,'我');for(let i=rnd(5);i--;)pick(ACT)(b,'他');l.events.forEach(fix);b.events.forEach(fix);
+  const r=M.merge(a,l,b),s=r.state,say=(k,x)=>{if(!mean)mean=`${k} seed 第 ${n} 輪：${x}`};clash+=r.clash.size;twin+=r.twin;
+  /* 兩邊新寫的字都還在（併不起來的那幾張另外問人，不算） */
+  const have=[...texts(s)].join('\n'),bad=new Set([...r.clash.keys()].map(k=>k.slice(7))),old=texts(a);
+  for(const [who,x] of [['我',l],['他',b]])for(const e of x.events){if(bad.has(e.id)&&who==='我')continue;const m=ev(s,e.id);if(!m){const o=ev(a,e.id),y=who==='我'?ev(b,e.id):ev(l,e.id);if(!o||y||!M.same('events/'+e.id,o,e)){lost++;say('不見了',who+e.id)}continue}
+    [...e.blocks.map(b=>b.text),...e.times.map(t=>t.label)].filter(t=>t&&!old.has(t)).forEach(t=>{if(!have.includes(t)&&!bad.has(e.id)){lost++;say('字不見',`${who} ${e.id} ${t}`)}})}
+  /* 形狀：ID 不重複、時間都掛得到行、desc 對得上 */
+  for(const e of s.events){const ids=e.blocks.map(b=>b.id),t=new Set(e.times.map(t=>t.id));if(new Set(ids).size!==ids.length||t.size!==e.times.length||e.blocks.some(b=>b.timeId&&!t.has(b.timeId))||e.times.some(t=>!e.blocks.some(b=>b.timeId===t.id))||e.desc!==SM.descOf(e.blocks)||e.blocks.some(b=>!SM.SAFE_ID.test(b.id))){shape++;say('形狀',J(e))}}
+  if(new Set(s.events.map(e=>e.id)).size!==s.events.length)shape++;
+  /* 併好的再跟伺服器那份併一次＝不變 */
+  const r2=M.merge(b,s,b),flat=x=>x.events.map(e=>e.id).join();if(flat(r2.state)!==flat(s)||s.events.some(e=>!M.same('events/x',e,ev(r2.state,e.id)))){again++;say('再併一次變了',J(s.events)+J(r2.state.events))}
+  /* 只有一邊改＝就是那一邊 */
+  const only=M.merge(a,l,a);if(J(only.state.events.map(e=>e.blocks))!==J(l.events.map(e=>e.blocks))||only.clash.size){side++;say('只有我改',J(only.state.events)+J(l.events))}
+  const him=M.merge(a,a,b);if(J(him.state.events)!==J(b.events)){side++;say('只有他改','')}
+}
+ok(!lost&&!shape&&!again&&!side,`亂數 ${R} 輪：字與行都在、形狀正確（不見 ${lost}、形狀 ${shape}、再併會變 ${again}、只有一邊改卻不同 ${side}；問人 ${clash} 張、兩行都留 ${twin} 次）${mean}`);
+console.log(`\n${good} 通過，${fail} 失敗`);if(fail)process.exitCode=1;

@@ -4,7 +4,7 @@
    2. 編輯者（角色即時生效）：新增卡片、改內容、加／拿掉時間標記、結案、完成這一段（時間標記換卡片）、新增議題／週報／標籤、
       永久刪除有時間標記的卡片（兩次確認、刪除紀錄有標題）；看不到管理員與總管理員才有的項目
    3. 管理員：設定頁沒有看板名稱（標題固定用部門名稱，不寫 deptSettings）
-   4. 衝突（別人剛存過）：不寫入、畫面上的修改留著、可以重新載入
+   4. 衝突（別人剛改了同一欄）：不寫入、畫面上的修改留著、可以重新載入
    5. 撤權：畫面即時變回唯讀；編輯中按儲存被規則擋下、修改留著；直接呼叫寫入也被拒
    6. 其他部門的 Firestore 文件前後完全相同；沒有頁面錯誤
    7. 編輯紀錄（版本歷史；總管理員加上稽核紀錄）、會長室在 firestore 模式的各部門編輯量（讀不到的部門顯示「—」）（02D D3，跑在第 6 段之前）；讀取失敗時畫面只寫「讀取失敗」、原始錯誤進 console（2026-11-20）
@@ -237,24 +237,24 @@ const until=async(fn,ms=10000)=>{const t0=Date.now();for(;;){const v=await fn();
     ok(r==='permission-denied'&&!!(await read(`labels/${tmp}`)),`編輯者直接寫刪除＋紀錄：規則拒絕（${r}）`);
     await admin(d=>d.doc(`labels/${tmp}`).delete());}
 
-  /* ---------- 4. 衝突：別人剛存過 ---------- */
+  /* ---------- 4. 衝突：別人剛改了同一張卡片的名稱（改別的欄位、別張會併起來：co1.js、co2.js） ---------- */
   await ed.evaluate(async()=>{await new Promise(r=>setTimeout(r,200));});
   const cf=await ed.evaluate(()=>state.events.find(e=>!e.doneAt&&e.name!=='FW 新卡片').id);
-  await ed.evaluate(async id=>{await startEdit('e:'+id);state.events.find(e=>e.id===id).desc='衝突的草稿';dirty=true},cf);
-  const cv=await read(C(cf));await admin(d=>d.doc(C(cf)).update({version:cv.version+1}));   /* 模擬別人剛存過一版 */
+  await ed.evaluate(async id=>{await startEdit('e:'+id);state.events.find(e=>e.id===id).name='衝突的草稿';dirty=true},cf);
+  const cv=await read(C(cf));await admin(d=>d.doc(C(cf)).update({version:cv.version+1,title:'別人改的名稱'}));   /* 模擬別人剛存過一版 */
   ed.toasts.length=0;
   await ed.evaluate(async()=>{if(fldCommitOpen())await saveFlow()});
   ok(await toastHas(ed,'資料剛被別人改過'),'衝突：提示資料剛被別人改過');
   ok((await dlg(ed))==='儲存失敗','衝突：可以重新載入');
-  ok(await ed.evaluate(id=>editing&&cardEdit==='e:'+id&&state.events.find(e=>e.id===id).desc==='衝突的草稿',cf),'衝突：畫面上的修改留著、仍在編輯中');
-  ok(!txt(await read(C(cf))).includes('衝突的草稿'),'衝突：沒有寫入');
-  await dlgAct(ed,'cancel');ok(await ed.evaluate(id=>editing&&state.events.find(e=>e.id===id).desc==='衝突的草稿',cf),'衝突：取消重新載入後修改還在');
+  ok(await ed.evaluate(id=>editing&&cardEdit==='e:'+id&&state.events.find(e=>e.id===id).name==='衝突的草稿',cf),'衝突：畫面上的修改留著、仍在編輯中');
+  ok((await read(C(cf))).title==='別人改的名稱','衝突：沒有寫入');
+  await dlgAct(ed,'cancel');ok(await ed.evaluate(id=>editing&&state.events.find(e=>e.id===id).name==='衝突的草稿',cf),'衝突：取消重新載入後修改還在');
   await ed.evaluate(()=>cancelEdit());await ed.waitForTimeout(400);
   /* 重新載入：放棄草稿、讀最新 */
-  await ed.evaluate(async id=>{await startEdit('e:'+id);state.events.find(e=>e.id===id).desc='第二次草稿';dirty=true},cf);
-  await admin(d=>d.doc(C(cf)).update({version:cv.version+2}));
+  await ed.evaluate(async id=>{await startEdit('e:'+id);state.events.find(e=>e.id===id).name='第二次草稿';dirty=true},cf);
+  await admin(d=>d.doc(C(cf)).update({version:cv.version+2,title:'別人再改'}));
   await ed.evaluate(async()=>{if(fldCommitOpen())await saveFlow()});await dlg(ed);await dlgAct(ed,'delete');await settled(ed);
-  ok(await ed.evaluate(id=>!editing&&state.events.find(e=>e.id===id).desc!=='第二次草稿',cf),'衝突：重新載入後放棄草稿、結束編輯');
+  ok(await ed.evaluate(id=>!editing&&state.events.find(e=>e.id===id).name==='別人再改',cf),'衝突：重新載入後放棄草稿、結束編輯');
 
   /* ---------- 5. 撤權 ---------- */
   const rv=await ed.evaluate(()=>state.events.find(e=>!e.doneAt).id);

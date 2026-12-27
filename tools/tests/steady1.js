@@ -263,7 +263,7 @@ const day=n=>new Date(Date.now()+8*36e5+n*864e5).toISOString().slice(0,10);
     await p.locator('#events .cp[data-cp="xin2"]').first().click();ok(await asked(p,/沒有連上網路.*放棄修改/),'……第二次（點別張）：問要不要放棄（'+await dlg(p)+'）');await press(p,'放棄');await calm(p);await sleep(500);v=await see(p);
     ok(!v.ed&&v.card==='xin2'&&v.names.includes('辛卡1')&&v.same,'……選「放棄修改」：沒有網路也回到改之前的樣子，並打開剛才點的那一張');
     /* 沒在編輯時改的（報告標記）：一樣放得掉 */
-    await p.evaluate(()=>{const e=state.events.find(e=>e.id==='xin2');settingSave(()=>{e.report=true},'x')});await asked(p,/放棄修改/);await press(p,'放棄');await calm(p);ok((await see(p)).same,'報告標記沒存成、選「放棄修改」：回到上次讀到的樣子');
+    await p.evaluate(()=>{const e=state.events.find(e=>e.id==='xin2');settingSave(()=>{e.report=!e.report},'x')});await asked(p,/放棄修改/);await press(p,'放棄');await calm(p);ok((await see(p)).same,'報告標記沒存成、選「放棄修改」：回到上次讀到的樣子');
     await p.evaluate(()=>{const e=state.events.find(e=>e.id==='xin2');settingSave(()=>{e.report=!e.report},'x')});await p.locator('.dhead .dh-home').click();await asked(p,/放棄修改/);await press(p,'取消');await sleep(1200);v=await see(p);ok(/index/.test(p.url())&&!v.same&&!native,'……還在存就按首頁、選「取消」：留在這一頁，修改還在');
     await p.evaluate(()=>{fsPersist('')});await asked(p,/放棄修改/);await press(p,'放棄');await calm(p);await p.ctx.setOffline(false);await until(()=>p.evaluate(()=>canEdit()));
     /* 議題 */

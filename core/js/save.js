@@ -44,14 +44,14 @@ function save(){
 /* 02D：firestore 模式的儲存。先結束編輯、寫入；失敗時保留畫面上的修改、回到編輯中（取消＝還原到編輯前）。
    編輯中的那張已經不在畫面上（例如永久刪除失敗）就還原成編輯前，卡片照舊在 */
 async function fsSave(){
-  const key=editing?cardEdit:"",snap=snapshot;
+  const key=editing?cardEdit:"";   /* 編輯前的樣子一直在 snapshot：存的時候重讀過，別人改的也會併進去（store.js 的 fsCarry） */
   editing=false;dirty=false;render();
   if(await persist()){if(CFG.meeting)mtPushAll();return}   /* 秘書處：改過的其他部門各自寫回（2026-11-20 起 firestore 模式也是） */
   if(!key){dirty=true;return}
   const id=key.slice(2),alive=key.startsWith("s:")||(key[0]==="e"?state.events:state.issues).some(x=>x.id===id);
   if(editing){dirty=true;return}   /* 背景儲存途中已經開始編輯別張：不搶回來，沒存進去的修改留在畫面上 */
-  if(!alive){state=normalize(JSON.parse(snap));render();return}
-  editing=true;cardEdit=key;snapshot=snap;dirty=true;render();
+  if(!alive){state=normalize(JSON.parse(snapshot));render();return}
+  editing=true;cardEdit=key;dirty=true;render();
 }
 /* 匯出備份：JSON（只有資料，用「匯入備份」還原） */
 async function exportBackup(){
