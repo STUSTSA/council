@@ -166,7 +166,7 @@ function fsSync(a,b){
    以前一撞到就整批不存、之後也一直存不進去。最常撞的不是卡片，是大家共用的那幾份：每次存檔都會重排的每週報告、寫進母議題的處理紀錄。
    - 存檔時撞到別人剛存的（conflict）：重讀，把三份併起來（store-merge.js：上次讀到的、這台改的、伺服器最新的），再存一次，最多 FS_TRY 次；平常沒撞到不會多讀。
    - 併好的馬上接回畫面（fsMove）：別人改的看得到，這台還沒存的留著。
-   - 正在編輯的那張、對話框開著的時候不在使用者手底下換內容：那幾項記在 storeFsBase.late（key → [[從哪一份, 換成哪一份]…]），編輯完或下一次存檔時再接（fsLate）。
+   - 正在編輯的那張、對話框開著的時候不在使用者手底下換內容：那幾項記在 storeFsBase.late（key → [原本接在哪一份, 伺服器最新的]），編輯完或下一次存檔時再接（fsLate）。
    - 真的併不起來的（同一張卡片的名稱、時間兩邊改成不一樣，或別人刪掉了）：只有那一張不存，其他照存；問一次要不要重新載入。
      選「取消」＝留在畫面上，記在 told，那一張沒有再改就不重複問（離開這一頁之前再問一次，fsHeld）。它也記在 late，下一次存檔會再試一次。 */
 const FS_TRY=8;
@@ -181,13 +181,15 @@ const fsSnaps=new Set();
 const fsSnapEach=fn=>{const on=j=>{const s=JSON.parse(j);return JSON.stringify(fn(s)||s)};if(snapshot)snapshot=on(snapshot);fsSnaps.forEach(h=>{h.s=on(h.s)})};
 /* s 裡的這幾項（keys）換成 from 的 */
 const fsKeep=(s,from,keys)=>{for(const k of keys){const v=StoreMerge.get(from,k);StoreMerge.put(s,k,v&&fsCopy(v),from)}return s};
+/* 只有這一項（key＝cardEdit）沒存進去、要回到編輯：「取消」要回到的樣子＝現在的畫面，這一項換回編輯前（was）。這段時間按過儲存、還在排隊的別項不能跟著退掉 */
+const fsBefore=(was,key)=>{const k=fsKeyOf(key),s=fsKeep(fsCopy(state),JSON.parse(was),[k]);fsLinks(s,fsEvIds([k]));return JSON.stringify(s)};
 /* 併過的資料裡，程式自己寫的那兩種照合起來的內容重算：卡片（ids）寫進母議題的處理紀錄、這一週的每週報告（weekly.js） */
 const fsLinks=(s,ids)=>withState(s,()=>ids.forEach(id=>{const e=state.events.find(x=>x.id===id);if(e)syncLink(e);else state.issues.forEach(i=>{i.markers=i.markers.filter(m=>m.evId!==id)})}));
 const fsDerive=(s,ids)=>{fsLinks(s,ids);withState(s,weekAutoSync)};
 const fsEvIds=keys=>[...keys].filter(k=>k.startsWith("events/")).map(k=>k.slice(7));
 /* 把畫面（與「取消」要回到的）從 from 改接到 to；clash＝這一次併不起來的（key → [上次讀到的, 伺服器的]） */
 function fsCarry(from,to,clash=new Map()){
-  const S=StoreMerge,late=storeFsBase.late,step=(k,x,y)=>late.set(k,(late.get(k)||[]).concat([[x,y]])),m=S.merge(from,fsCopy(state),to);
+  const S=StoreMerge,late=storeFsBase.late,step=(k,x,y)=>late.set(k,[late.has(k)?late.get(k)[0]:x,y]),m=S.merge(from,fsCopy(state),to);
   clash.forEach(([x,y],k)=>step(k,x,y));
   for(const k of S.keysOf(from,to)){const x=S.get(from,k),y=S.get(to,k);
     if(!clash.has(k)&&JSON.stringify(x)!==JSON.stringify(y)&&(late.has(k)||fsLock(k)||m.clash.has(k)))step(k,x,y)}
@@ -200,17 +202,19 @@ function fsMove(r,from){
   try{const b=fsBaseOf(r),old=storeFsBase;b.late=old.late;b.told=old.told;storeFsBase=b;storeLagSet("");fsCarry(from,fsCopy(b.state));fsLateSoon()}
   catch(e){console.error("併入重新讀到的內容",e);storeFsBase=null}   /* 併到一半出錯：畫面不能再存回去，先唯讀，重新整理後再編輯 */
 }
+/* 手動重新讀到的（強制刷新、放回學期資料）換上畫面：有併不起來、留著還沒存的就接過去，不丟掉 */
+const storeFsTake=r=>{if(!fsHeld())return storeFsUse(r);fsMove(r,storeFsBase.state);acctNamesFill()};
 /* late 裡已經可以接的（不在編輯、沒有對話框）接上最新的；併不起來的留著 */
 function fsLate(){
   const S=StoreMerge,{late,told,state:near}=storeFsBase,s=fsCopy(state),done=new Map(),back=[];
-  const on=(s,k,steps)=>{let v=S.get(s,k);const o={twin:0};for(const [x,y] of steps){const r=S.item(k,x,v,y);if(r.bad.length)return null;v=r.v;o.twin+=r.twin;o.both=o.both||r.both;o.back=r.back}S.put(s,k,v,near);return o};
-  for(const [k,steps] of [...late]){if(fsLock(k))continue;
-    const o=on(s,k,steps);if(!o)continue;
-    late.delete(k);told.delete(k);done.set(k,steps);fsTwin+=o.twin;if(o.both)fsMixed.add(k);if(o.back)back.push(k)}
+  const on=(s,k,[x,y])=>{const r=S.item(k,x,S.get(s,k),y);if(r.bad.length)return null;S.put(s,k,r.v,near);return r};
+  for(const [k,xy] of [...late]){if(fsLock(k))continue;
+    const o=on(s,k,xy);if(!o)continue;
+    late.delete(k);told.delete(k);done.set(k,xy);fsTwin+=o.twin;if(o.both)fsMixed.add(k);if(o.back)back.push(k)}
   if(!done.size)return 0;
   back.forEach(k=>near.issues.forEach(b=>b.markers.filter(m=>m.evId===k.slice(7)).forEach(m=>{const i=S.get(s,"issues/"+b.id);if(!i)return;const j=i.markers.findIndex(x=>x.id===m.id);i.markers.splice(j<0?i.markers.length:j,j<0?0:1,fsCopy(m))})));   /* 刪不掉、放回來的卡片：刪的時候拿掉的連結（unlinkEv）也接回去 */
   fsBack.push(...back);fsLinks(s,fsEvIds(done.keys()));   /* 打字時寫進母議題的是舊的那張，照合起來的重寫 */
-  fsSync(state,s);fsSnapEach(p=>done.forEach((steps,k)=>on(p,k,steps)));
+  fsSync(state,s);fsSnapEach(p=>done.forEach((xy,k)=>on(p,k,xy)||S.put(p,k,xy[1]&&fsCopy(xy[1]),near)));   /* 編輯前的那份接不起來（之前問過、留著沒存的）：取消就回到伺服器最新的 */
   return done.size;
 }
 /* 編輯完但沒有要存的（沒改、按取消）：不用等下一次存檔，過一下就接上 */

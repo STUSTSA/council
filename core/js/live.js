@@ -603,6 +603,7 @@ async function kpSave(){
   if(ok){const ev=state.events.find(e=>e.id===id);kpSt={id,st:"ok",before:undoable&&!fsMixed.has("events/"+id)?draft.before:null,after:ev?JSON.stringify(ev):""};render();
     return true}
   /* 失敗：草稿還在 state（firestore 模式的補寫也把畫面資料留著），回到編輯、把那張卡片打開 */
+  if(fsMode()&&fsFail&&fsFail.keys)snapshot=fsBefore(snapshot,key);
   if(!state.events.some(e=>e.id===id))state=normalize(JSON.parse(snapshot));
   {const was=JSON.parse(snapshot).events.find(e=>e.id===id);if(draft.before)draft.before=was?JSON.stringify(was):null}   /* 存的時候重讀過：「編輯前」也換成併進別人修改的那一份（store.js 的 fsCarry） */
   editing=true;cardEdit=key;dirty=true;kp=draft;

@@ -51,7 +51,7 @@ async function fsSave(){
   if(!key){dirty=true;return}
   const id=key.slice(2),alive=key.startsWith("s:")||(key[0]==="e"?state.events:state.issues).some(x=>x.id===id);
   if(editing){dirty=true;return}   /* 背景儲存途中已經開始編輯別張：不搶回來，沒存進去的修改留在畫面上 */
-  snapshot=was.s;if(!alive){state=normalize(JSON.parse(snapshot));render();return}
+  snapshot=fsFail&&fsFail.keys?fsBefore(was.s,key):was.s;if(!alive){state=normalize(JSON.parse(snapshot));render();return}
   editing=true;cardEdit=key;dirty=true;render();   /* 卡片下面有「取消｜儲存」：併不起來時由使用者決定要不要放棄 */
 }
 /* 匯出備份：JSON（只有資料，用「匯入備份」還原） */

@@ -139,7 +139,7 @@ async function acctFresh(){   /* 強制刷新、改了開學日之後（termdata
   const fs=await storeFsGet();await fs.dropCache();
   if(typeof fwCache!=="undefined")fwCache.clear();if(typeof MT!=="undefined")MT.at=0;
   const r=await storeFsLoad(true);if(editing||dirty)return false;
-  storeFsErr=null;storeFsUse(r);render();return true;
+  storeFsErr=null;storeFsTake(r);render();return true;
 }
 const refreshSec=()=>setSec(`<button type="button" class="set-row" data-fb-refresh><span class="sr-ico">${ico("refresh","solo sr-spin")}</span><b class="sr-t">強制刷新</b></button>`);
 let acctRefreshing=false;

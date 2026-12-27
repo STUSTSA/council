@@ -10,9 +10,11 @@
    壬 一次刪四個時間行
    癸 活動專案頁存檔：整個部門的每週報告不會只剩這個專案
    子 背景還在存的時候改議題、換分頁：有存進去
+   丑 名稱撞到的那張還在存，就把別張拖去完成：撞到的問一次，別張照存，選「重新載入」也不會把別張退掉
+   寅 名稱撞到、按「取消」之後：兩邊的名稱後來一樣了就自己接上；強制刷新不會丟掉；再改它時斷線、選「放棄修改」，不會把別人的寫回舊的
    執行：node tools/tests/run.js --emu co3 */
 const {start,score,sleep,until}=require('./emu.js');
-const {ok,done}=score(),ONLY=process.env.CO3||'甲乙丙丁戊己庚辛壬癸子',LAT=350;
+const {ok,done}=score(),ONLY=process.env.CO3||'甲乙丙丁戊己庚辛壬癸子丑寅',LAT=350;
 const mk=([id,name,o={}])=>{const ev={id,name,desc:'',blocks:['第一行','第二行'].map((x,i)=>({id:'L'+i,text:x,check:o.check?false:null,timeId:null})),createdAt:today(),staff:[],links:[],times:[],round:1,touched:[],issueId:o.issue||null};
   (o.times||[]).forEach((x,i)=>{const t={id:id+'t'+i,label:'開會'+i,start:x,end:'',place:'',toIssue:!!o.issue};ev.times.push(t);ev.blocks.push({id:'T'+i,text:t.label,check:false,timeId:t.id})});
   ev.desc=StoreMap.descOf(ev.blocks);if(!o.plain){ev.report=true;ev.reportAt=nowTaipei()}evTouch(ev);state.events.push(ev);syncLink(ev)};
@@ -40,6 +42,10 @@ const mkI=()=>{state.issues.push({id:'q1',title:'母議題',tags:['一','二'],c
     await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+4,y+8,{steps:3});await p.mouse.move(t[0],t[1],{steps:8});await sleep(60);await p.mouse.up();await sleep(50)};
   /* 進度分頁開著的議題：改備註（不存） */
   const note=async(p,text)=>{const F='#cardDetail .evf.open textarea[data-e]';await p.locator('#cardDetail [data-edit^="i:"]').first().click();await p.waitForFunction(()=>editing);await p.locator('#cardDetail [data-iffk="note"] button').first().click();await p.waitForSelector(F);await p.fill(F,text)};
+  /* 打開名稱那一格、改成 t（不存） */
+  const name=async(p,id,t)=>{await show(p,id);await p.click(`${box(id)} [data-kpgo="title"]`);await p.waitForSelector('.lc-ed [data-kptitle]');await p.fill('.lc-ed [data-kptitle]',t)};
+  /* 另一台改好名稱（可以多加一行）、存好 */
+  const rename=async(p,id,t,add)=>{const r=await p.evaluate(async([id,t,add])=>{const e=state.events.find(x=>x.id===id);e.name=t;if(add)e.blocks.push({id:uid('b'),text:add,check:null,timeId:null});kpSync(e);evTouch(e);return await fsPersist('',{quiet:true})||fsLastErr},[id,t,add]);if(r!==true)throw new Error('另一台沒存成 '+r)};
   const K3=[['c1','甲卡'],['c2','乙卡'],['c3','丙卡']],B3=b=>[['f1','墊著的一'],['f2','墊著的二'],['f3','墊著的三'],...b];   /* 膠囊多幾個，拖的時候位置才像平常 */
   const G={
    甲:async()=>{const D='marketing',a=await open(D,'a');await put(a,B3([['c1','甲卡',{check:true}],['c2','乙卡'],['c3','丙卡']]));const b=await open(D,'b');await show(a,'c1');
@@ -90,9 +96,20 @@ const mkI=()=>{state.issues.push({id:'q1',title:'母議題',tags:['一','二'],c
    子:async()=>{const D='works',a=await open(D,'s');if(!await I(D))await save(a,mkI);await put(a,[['s1','換位置一'],['s2','換位置二']]);
      await tab(a,'progress');await a.evaluate(()=>progShow('q1'));await sleep(300);await tab(a,'live');await net(a,1200);await drag(a,'s2','s1');await a.click('#tabbar [data-tab="progress"]');await sleep(250);await note(a,'新的備註');await a.locator('#cardDetail .evf.open [data-iffx="ok"]').click();
      const busy=(await st(a)).busy;await until(async()=>!(await st(a)).busy,30000);await sleep(300);await net(a,0);await tab(a,'live');await idle(a);ok(busy&&(await I(D)).note==='新的備註',`子：背景存完，正在改的議題離開時照樣存（${(await I(D)).note}）`)},
+   丑:async()=>{const D='rights',a=await open(D,'x');await put(a,[['u1','原名一'],['u2','完成一'],['u3','原名二'],['u4','完成二']]);const b=await open(D,'y');
+     const go=async(id,other,key)=>{await name(a,id,'甲取的名');await b.evaluate(()=>storeFsLoad(true).then(storeFsUse));await rename(b,id,'乙取的名');await net(a,LAT);await out(a);await sleep(150);await drag(a,other,'ok');await dlg(a);await sleep(2500);await press(a,key);await sleep(500);await net(a,0);await idle(a);await sleep(1500);
+       return [!!(await C(D,other)).doneAt,await a.evaluate(id=>!!state.events.find(e=>e.id===id).doneAt,other),(await C(D,id)).title]};
+     const x=await go('u1','u2','取消'),y=await go('u3','u4','重新載入');ok(x.join()==='true,true,乙取的名'&&y.join()==='true,true,乙取的名',`丑：撞名那張在存的時候完成別張，別張有存進去、沒有被退掉（取消 ${x}；重新載入 ${y}）`)},
+   寅:async()=>{const D='marketing',a=await open(D,'x');await put(a,[['y1','原名一'],['y2','原名二'],['y3','別張']]);const b=await open(D,'y');
+     const clash=async(id,add)=>{await name(a,id,'甲取的名');await a.click('.lc-ed .lns .ln:nth-child(1) textarea.tx');await a.keyboard.press('End');await a.keyboard.type('甲寫的',{delay:12});await b.evaluate(()=>storeFsLoad(true).then(storeFsUse));await rename(b,id,'乙取的名',add);await out(a);await dlg(a);await press(a,'取消');await sleep(600)};
+     await clash('y1');await a.click('#setBtn');await sleep(1200);await a.locator('#setOv [data-fb-refresh]').click();await sleep(2500);const kept=await a.evaluate(()=>state.events.find(e=>e.id==='y1').blocks[0].text);await a.keyboard.press('Escape');await sleep(800);
+     await b.evaluate(()=>storeFsLoad(true).then(storeFsUse));await rename(b,'y1','甲取的名');await type(a,'y3',1,'一');const n=await leave(a);await idle(a);await type(a,'y3',1,'二');const m=await leave(a);await idle(a);
+     ok(kept==='第一行甲寫的'&&!n&&!m&&await lines(D,'y1')==='第一行甲寫的｜第二行',`寅：強制刷新字還在；名稱後來一樣了就接上、存進去（${kept}；${await lines(D,'y1')}；又問 ${n+m} 次）`);
+     await clash('y2','乙補的');await name(a,'y2','原名二');await net(a,0,true);await out(a);await until(async()=>/fail/.test((await st(a)).msg),40000);if(!(await st(a)).dlg){await out(a);await dlg(a)}await press(a,'放棄修改');await sleep(600);
+     await net(a,0);await sleep(1500);await type(a,'y3',2,'三');await leave(a);await idle(a);const c=await C(D,'y2');ok(c.title==='乙取的名'&&c.blocks.text.includes('乙補的')&&await lines(D,'y3')==='第一行一二｜第二行三',`寅：放棄修改之後存別張，乙寫的還在（${c.title}；${c.blocks.text}；${await lines(D,'y3')}）`)},
   };
-  /* 同一個部門的（戊壬、己子）排前後，其他三組三組一起跑 */
-  const run=async k=>{if(ONLY.includes(k))try{await G[k]()}catch(e){ok(false,`${k}：${e.message.split('\n').slice(0,4).join(' ')}`)}},Q=[['戊','壬'],['己','子'],['甲'],['乙'],['丙'],['丁'],['庚'],['辛'],['癸']];
+  /* 同一個部門的排前後，其他三組三組一起跑 */
+  const run=async k=>{if(ONLY.includes(k))try{await G[k]()}catch(e){ok(false,`${k}：${e.message.split('\n').slice(0,4).join(' ')}`)}},Q=[['戊','壬'],['己','子'],['甲','寅'],['庚','丑'],['乙'],['丙'],['丁'],['辛'],['癸']];
   await Promise.all([0,1,2].map(async()=>{for(let q;q=Q.shift();)for(const k of q)await run(k)}));
   const errs=pages.flatMap(p=>p.errs.map(e=>`${p.D} ${e}`));ok(!errs.length,`沒有程式錯誤${errs.length?'：'+[...new Set(errs)].slice(0,4):''}`);
   await s.close();done();process.exit();
