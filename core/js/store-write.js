@@ -162,9 +162,12 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
   const f = fb(cfg);
   db = f.db; me = f.auth.currentUser && f.auth.currentUser.uid;
   if (!me) throw fail("permission-denied");
+  const kept = ["weeks", ...(opt.admin ? [] : ["issues", "labels"])], had = kept.map(k => new Set(base.state[k].map(x => x.id)));
   await settle(dept, base);
   const src = base.src, orig = base.orig;
   const draft = JSON.parse(JSON.stringify(next));
+  /* 剛剛才認出來是自己寫進去了的（回覆掉了，使用者又放棄修改）：畫面上沒有，不是使用者刪掉的。每週報告是程式建的；議題、標籤這個身分本來就不能刪 */
+  kept.forEach((k, i) => base.state[k].forEach(x => { if (!had[i].has(x.id) && !draft[k].some(y => y.id === x.id)) draft[k].push(JSON.parse(JSON.stringify(x))); }));
   movedTimes(dept, draft, src);
   const B = M().desired(dept, base.state, src, me), N = M().desired(dept, draft, src, me);
   const rawOf = k => new Map((src[k] || []).map(d => [d.id, d]));
@@ -251,7 +254,7 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
       parts.forEach((part, k) => {
         const last = k === parts.length - 1, dels = part.filter(e => R.events.has(e));
         left = left.filter(e => !part.includes(e));
-        const c = last ? d : { ...b, timeIds: left.slice() }, want = v;
+        const c = last ? d : { ...b, timeIds: left.slice(), blocks: { ...b.blocks, time: b.blocks.time.map(x => left.includes(x) ? x : null) } }, want = v;
         v++;
         units.push(unit(COST.cardEdit + part.length + COST.ver + COST.ev * dels.length,
           [{ path: cp, op: "set", data: { ...finalize(c, o), version: v, ...stamp() } }, verDoc(id, c, v, timesOf(last ? N : B, id, c)),
@@ -279,6 +282,7 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
     if (e.wrote && e.wrote.length) window.fsBaseSet(dept, base, e.wrote.map(([p, x]) => [p, landed(x)]));
     throw Object.assign(e, { draft });
   }
+  done.landed = done.wrote.map(([p, x]) => [p, landed(x)]);   /* 寫進去的那幾份，換成比對基準裡的樣子（存完讀不到新的時用） */
   done.draft = draft;   /* 實際寫進去的那一份（換過 ID 的時間標記）：store.js 把同樣的 ID 套回畫面 */
   return done;
 }

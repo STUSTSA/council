@@ -221,14 +221,15 @@ $("#importFile").addEventListener("change",async e=>{
   }catch(err){toast("這個檔案讀不到備份資料")}
 });
 /* 關分頁、重新整理前：編輯中有改動就提醒（原位編輯的判斷 kpDirty 在 live.js） */
-window.addEventListener("beforeunload",e=>{if((editing&&(dirty||kpDirty()||fldTyped()))||agAsks()||(fsMode()&&fsIdle())){e.preventDefault();e.returnValue="";setTimeout(()=>PageFx.settle(document.body),400)}});   /* 編輯到一半、會議資料的草稿還沒存過、或背景儲存還沒寫完（store.js）。選「留下來」時離開的動畫可能已經把整頁淡掉：還原（視窗開著時計時器不會走） */
-/* 離開這一頁之前（pagefx.js 的 leave；回主頁、換部門、站內連結）：沒有要存的＝null；有就回 Promise：編輯中的先存好、會議資料沒存過的草稿（或沒存成的）先問、背景儲存等它寫完。true＝可以走；沒存成＝false，留在這一頁（卡片回到編輯）；跳了「儲存失敗」就等回答，選放棄就走 */
+window.addEventListener("beforeunload",e=>{if((editing&&(dirty||kpDirty()||fldTyped()))||agAsks()||(fsMode()&&(fsIdle()||fsHeld()))){e.preventDefault();e.returnValue="";setTimeout(()=>PageFx.settle(document.body),400)}});   /* 編輯到一半、會議資料的草稿還沒存過、或背景儲存還沒寫完（store.js）。選「留下來」時離開的動畫可能已經把整頁淡掉：還原（視窗開著時計時器不會走） */
+/* 離開這一頁之前（pagefx.js 的 leave；回主頁、換部門、站內連結）：沒有要存的＝null；有就回 Promise：編輯中的先存好、會議資料沒存過的草稿（或沒存成的）先問、背景儲存等它寫完、跟別人改的併不起來而留在畫面上的再問一次。true＝可以走；沒存成＝false，留在這一頁（卡片回到編輯）；跳了「儲存失敗」就等回答，選放棄就走 */
 function leaveWait(){
-  if(!lvMust()&&!agAsks()&&!(fsMode()&&fsIdle()))return null;
+  if(!lvMust()&&!agAsks()&&!(fsMode()&&(fsIdle()||fsHeld())))return null;
   return (async()=>{
     if(!(await lvEndEdit())||!(await agLeave("離開這一頁")))return false;
     const ok=await busyRun(()=>fsIdle()||0,"儲存中…").catch(()=>0);await new Promise(r=>setTimeout(r));   /* 讓一輪：沒存成的卡片這時才回到編輯（live.js 的 kpSave、save.js 的 fsSave） */
-    return ok!==false&&!editing||fsGaveUp();
+    if(ok===false||editing)return fsGaveUp();
+    return !(fsMode()&&fsHeld())||fsFailAsk({m:"有一項跟別人的修改併不起來，還沒有儲存"});
   })();
 }
 /* 不播離開動畫、直接換網址的（進入專案頁、會長室收藏的卡片）：一樣先等 leaveWait */

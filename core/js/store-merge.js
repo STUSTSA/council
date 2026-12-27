@@ -24,6 +24,7 @@
   const mine = (a, l, b) => eq(l, a) ? b : l;                                   /* 兩邊都改＝用這台的（不是人打的字） */
   const later = (a, l, b) => String(l || "") > String(b || "") ? l : b;
   const done = (a, l, b) => !!l === !!a || !!l === !!b ? b : l;                 /* 完成時間：只看有沒有完成，都完成就用伺服器的時間 */
+  const day = (a, l, b, bad, k) => a && l && b ? one(a, l, b, bad, k) : done(a, l, b);   /* 議題的完成日期：人可以改的欄位 */
   const many = (a, l, b) => { if (eq(l, a)) return b; if (eq(b, a)) return l;
     const x = new Set(a || []), y = new Set(l || []), z = new Set(b || []); return [...z].filter(v => y.has(v) || !x.has(v)).concat([...y].filter(v => !x.has(v) && !z.has(v))); };
   const fields = (rule, a, l, b, bad, skip = []) => { const o = {};
@@ -64,26 +65,26 @@
     touched: (a, l, b) => [...new Set([...(l || []), ...(b || [])])].sort().slice(-8) };
   /* 時間行跟它的時間標記當成同一筆（t）：刪掉一行＝連時間一起刪；別人只改了時間，那一行也算改過 */
   const linesOf = e => { const t = new Map((e.times || []).map(x => [x.id, x])); return (e.blocks || []).map(x => ({ ...x, t: x.timeId && t.get(x.timeId) || null })); };
+  const timesOf = e => { const m = new Map((e.blocks || []).filter(x => x.timeId).map(x => [x.timeId, [x.id, x.text, x.check]])); return (e.times || []).map(x => ({ ...x, ln: m.get(x.id) || null })); };
   const hash = s => { let h = 5381; for (const c of s) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
   function card(a, l, b, r) {
     const o = fields(CARD, a, l, b, r.bad, ["desc", "blocks", "times", "report", "reportAt"]), extra = new Map();
     const line = (x = {}, y, z) => {
-      const v = { id: z.id, check: y.check === x.check ? z.check : z.check === x.check ? y.check : [y.check, z.check].includes(true) ? true : [y.check, z.check].includes(false) ? false : null };
-      const has = p => str([p.timeId, p.t]);
-      if (has(y) === has(x)) Object.assign(v, { timeId: z.timeId, t: z.t }); else if (has(z) === has(x) || has(z) === has(y)) Object.assign(v, { timeId: y.timeId, t: y.t });
-      else if (y.t && z.t && y.timeId === z.timeId) Object.assign(v, { timeId: z.timeId, t: fields({}, x.timeId === z.timeId && x.t || {}, y.t, z.t, r.bad) });
-      else { r.bad.push("time"); Object.assign(v, { timeId: y.timeId, t: y.t }); }
-      v.text = eq(y.text, x.text) || z.text.includes(y.text) && !eq(z.text, x.text) ? z.text : eq(z.text, x.text) || y.text.includes(z.text) ? y.text : z.text;
-      if (!v.text.includes(y.text) && !eq(y.text, x.text)) { r.twin++; extra.set(z.id, { id: `${z.id.slice(0, 100)}_${hash(y.text)}`, text: y.text, check: v.check, timeId: null, t: null }); }
+      const v = { id: z.id, check: y.check === x.check ? z.check : z.check === x.check ? y.check : [y.check, z.check].includes(true) ? true : [y.check, z.check].includes(false) ? false : null, timeId: one(x.timeId, y.timeId, z.timeId, r.bad, "time") };
+      /* more＝p 是接著 q 打的（q 裡原本的字都還在） */
+      const mineTx = !eq(y.text, x.text), hisTx = !eq(z.text, x.text), more = (p, q) => p.includes(q) && q.includes(x.text || "");
+      v.text = mineTx && (!hisTx || !z.text || more(y.text, z.text)) ? y.text : z.text;
+      if (mineTx && y.text && v.text !== y.text && !more(z.text, y.text)) { r.twin++; extra.set(z.id, { id: `${z.id.slice(0, 100)}_${hash(y.text)}`, text: y.text, check: v.check, timeId: null }); }
       return v;
     };
-    const ls = rows(linesOf(a), linesOf(l), linesOf(b), line).flatMap(x => extra.has(x.id) ? [x, extra.get(x.id)] : [x]);
-    /* 沒有掛在哪一行上的時間標記（舊資料）另外併；曾經掛在某一行、那一行刪掉的，時間跟著刪 */
-    const tied = new Set([a, l, b].flatMap(e => (e.blocks || []).map(x => x.timeId).filter(Boolean))), free = e => (e.times || []).filter(t => !tied.has(t.id));
-    const at = new Map([...(l.times || []), ...(b.times || [])].map(t => [t.id, 0]));
-    [...(b.times || []), ...(l.times || [])].forEach((t, i) => { if (!at.get(t.id)) at.set(t.id, i + 1); });
-    o.times = [...ls.map(x => x.t).filter(Boolean), ...rows(free(a), free(l), free(b), (x, y, z) => fields({}, x || {}, y, z, r.bad))].sort((x, y) => at.get(x.id) - at.get(y.id));
-    o.blocks = ls.map(({ id, text, check, timeId, t }) => ({ id, text, check: check === undefined ? null : check, timeId: t ? timeId : null }));
+    const tied = new Map(), ls = rows(linesOf(a), linesOf(l), linesOf(b), line).flatMap((x, i, all) => { const e = extra.get(x.id); if (!e || all.some(y => y.id === e.id && y.text === e.text)) return [x]; while (all.some(y => y.id === e.id)) e.id += "x"; return [x, e]; }).filter(x => {
+      const p = x.timeId && tied.get(x.timeId); if (!p) { if (x.timeId) tied.set(x.timeId, x); return true; }
+      if (x.check) p.check = true; if (x.text === p.text) return false; x.timeId = null; return true; });   /* 兩邊都替同一個時間補了一行：留一行 */
+    /* 時間照 ID 併，行只記 ID；兩邊都改了那一行的字時，時間的名稱跟著併好的那一行 */
+    const line2 = t => !!t.ln && t.ln[1] === t.label;
+    o.times = rows(timesOf(a), timesOf(l), timesOf(b), (x = {}, y, z) => fields({ label: (p, q, t, bad, k) => !eq(q, p) && !eq(t, p) && line2(y) && line2(z) && tied.has(z.id) ? tied.get(z.id).text : one(p, q, t, bad, k) }, x, y, z, r.bad, ["ln"])).map(({ ln, ...t }) => t);
+    const has = new Set(o.times.map(t => t.id));
+    o.blocks = ls.map(({ id, text, check, timeId }) => ({ id, text, check: check === undefined ? null : check, timeId: has.has(timeId) ? timeId : null }));
     o.desc = SM.descOf(o.blocks);
     const [ra, rl, rb] = [a, l, b].map(rOn), from = rl === ra ? b : rl === rb ? ((l.reportAt || "") > (b.reportAt || "") ? l : b) : l;
     o.report = !!from.report; if (from.report && from.reportAt) o.reportAt = from.reportAt;
@@ -101,13 +102,13 @@
     return rows(A, L, B, (a, l, b) => fields(MARK, a || {}, l, b, tied(l, b) ? [] : r.bad), (a, x) => !!a.evId || eq(a, x))
       .filter(m => { const k = m.evId ? m.evId + "\n" + (m.tmId || "") : ""; if (k && seen.has(k)) return false; if (k) seen.add(k); return true; });
   }
-  const ISSUE = { staff: many, labels: many, links: list({}), doneAt: done };
+  const ISSUE = { staff: many, labels: many, links: list({}), doneAt: day };
   function issue(a, l, b, r) {
     const o = fields(ISSUE, a, l, b, r.bad, ["markers", "tags", "cur"]);
     o.markers = marks(a.markers, l.markers, b.markers, r);
     /* 進行到第幾段（cur）是 tags 裡的位置：一邊改段名、一邊換段時照段名對。位置跟段名都變了才算換段 */
     o.tags = one(a.tags, l.tags, b.tags, r.bad, "tags") || [];
-    const name = x => (x.tags || [])[+x.cur || 0], went = x => !eq(x.cur, a.cur) && name(x) !== name(a), p = went(l) ? l : b, at = o.tags.indexOf(name(p));
+    const name = x => (x.tags || [])[+x.cur || 0], went = x => name(x) !== name(a) && (!eq(x.cur, a.cur) || (x.tags || []).includes(name(a))), p = went(l) ? l : b, at = o.tags.indexOf(name(p));
     if (went(l) && went(b) && name(l) !== name(b)) r.bad.push("cur");
     o.cur = eq(p.tags, o.tags) || at < 0 ? Math.min(+p.cur || 0, Math.max(0, o.tags.length - 1)) : at;
     return o;
@@ -117,7 +118,7 @@
   const live = w => !!w && w.auto === true && String(w.id).startsWith("wauto");   /* 自動產生的每週報告（weekly.js 的 wkLive） */
   const KIND = {
     events: { join: card, view: cardView },
-    issues: { join: issue, view: i => str({ ...i, doneAt: !!i.doneAt }), bare: i => str({ ...i, doneAt: !!i.doneAt, markers: (i.markers || []).filter(m => !m.evId) }) },
+    issues: { join: issue, view: str, bare: i => str({ ...i, markers: (i.markers || []).filter(m => !m.evId) }) },
     weeks: { join: (a, l, b, r) => live(l) || live(b) ? b : fields({}, a, l, b, r.bad), view: str, bare: w => live(w) ? "" : str(w) },
     labels: { join: (a, l, b, r) => fields({}, a, l, b, r.bad), view: str },
     settings: { join: (a, l, b, r) => fields({ docs: list({}), follows: list({}), reportBase: mine }, a, l, b, r.bad), view: str }

@@ -9,7 +9,7 @@ function syncLink(ev){
   state.issues.forEach(i=>{i.markers=i.markers.filter(m=>m.evId!==ev.id||(i.id===ev.issueId&&(m.tmId?keepTm.has(m.tmId):!!ev.doneAt)))});
   const it=parentOf(ev);if(!it)return;
   const put=(find,make,text,date)=>{let m=it.markers.find(find);if(!m){m={id:uid("m"),evId:ev.id,at:schedPct(it,date)??50,stage:it.tags[it.cur]||"",pos:"up",...make};it.markers.push(m)}m.text=text;m.date=date};
-  if(ev.doneAt)put(x=>x.evId===ev.id&&!x.tmId,{},evName(ev),ev.doneAt);
+  if(ev.doneAt)put(x=>x.evId===ev.id&&!x.tmId,{},evName(ev),ev.doneAt.slice(0,10));   /* 完成時間讀回來帶時刻，處理紀錄只收日期 */
   (ev.times||[]).filter(t=>keepTm.has(t.id)).forEach(t=>put(x=>x.evId===ev.id&&x.tmId===t.id,{tmId:t.id,pos:"down"},`${ev.name.replace(/[：:\s]+$/,"")}：${t.label}`,t.start.slice(0,10)));
 }
 /* 刪除即時回報時：母議題裡由它寫入的處理紀錄保留下來，只拿掉連結 */
@@ -81,13 +81,13 @@ setInterval(weekTick,6e4);document.addEventListener("visibilitychange",weekTick)
    2026-12-04（DievE）：還沒結案的卡片裡，這七天內勾起來的核取行、時間行也算，只有一項寫成「卡片標題：項目」一行；兩項以上標題一行、下面每項各一行「(1) 項目」（2026-12-06：原本用頓號接成一行，太長換行後頂到最左邊不整齊；純文字沒辦法懸掛縮排，改成分行）。卡片這週已經列在完成事項的不再重複。
    哪幾行是這七天勾的：base＝weekBase 從版本歷史讀來的 {卡片 ID: {at, checked: [七天前就勾著的行]}}；現在勾著、七天前沒勾著（行 ID 與文字都對不上）的就是。
    沒有 base（舊的 GitHub 模式、讀不到版本歷史）＝不列勾選項目，跟以前一樣 */
-/* 自己部門：照即時回報畫面的順序列報告事項。其他部門（秘書處會議資料用，2026-12-07）呼叫 weeklyText(那個部門的資料, 標題)：同一個格式，報告事項照資料順序 */
-function buildWeekly(base){return weeklyText(state,CFG.dept.agenda||CFG.dept.name,base,liveOrder().filter(reportOn))}
-function weeklyText(d,title,base,rep){
+/* d＝那個部門的資料，報告事項照資料順序（自己部門就是即時回報畫面上的順序）。一定是整個部門的：在活動部的專案頁存檔，也不能只剩那個專案的卡片 */
+function buildWeekly(base){return weeklyText(state,CFG.dept.agenda||CFG.dept.name,base)}
+function weeklyText(d,title,base){
   const end=today(),start=addDays(end,-7);   /* 一整週：start 之後到今天（含），共 7 天 */
   const inP=d=>!!d&&d.slice(0,10)>start&&d.slice(0,10)<=end;   /* 完成時間可能帶時間（2026-11-21 07:54）：只比日期，否則最後一天的不算 */
   const issues=d.issues||[],events=d.events||[];
-  rep=rep||events.filter(e=>!e.doneAt&&reportOn(e));
+  const rep=events.filter(e=>!e.doneAt&&reportOn(e));
   /* 完成事項：每張卡只列一次、只寫標題（分段完成的紀錄 fromEv 與最後結案的那張算同一張，不帶「第 N 段」「結案」）。src＝這一行來自哪一筆（畫面上點了打開它；不影響文字） */
   const dm=new Map(),add=(k,d,t,src,sub)=>{const o=dm.get(k);if(!o)dm.set(k,{k,d,t,src,sub:sub||[]});else if(d>o.d)o.d=d};
   issues.filter(i=>inP(i.doneAt)).forEach(i=>add("i:"+i.id,i.doneAt,i.title,i));
