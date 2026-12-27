@@ -3116,7 +3116,7 @@ async function mmView(){
   const K=mmSets(),rs=$("#mmRecStep");rs.hidden=MM.mode!=="preview"||!MM.rows.length;rs.querySelector("span").textContent=`${MM.rec+1} / ${K} ${mmPer()>1?"張":"份"}`;
   rs.querySelector('[data-d="-1"]').disabled=MM.rec<=0;rs.querySelector('[data-d="1"]').disabled=MM.rec>=K-1;
   if(MM.mode!=="preview"){MM.ed=null;$("#mmFix").classList.remove("on")}
-  if(!MM.bytes){mmEdUI();if(!$("#mmDrop",v))v.innerHTML=`<button class="mm-drop" id="mmDrop" data-sfx="open">${ICO.file}<span>上傳 PDF</span></button>`;return}
+  if(!MM.bytes){mmEdUI();return}
   let pg;try{pg=await mmPage(MM.page)}catch(e){console.error(e);toast("這一頁無法讀取");return}if(tok!==mmViewT)return;
   let st=$(".mm-stage",v);
   if(!st){v.innerHTML=`<div class="mm-stage"><canvas id="mmCv"></canvas><svg class="mm-ov" id="mmOv" preserveAspectRatio="none"></svg><div class="mm-nos" id="mmNos"></div><div class="mm-wait" aria-hidden="true"><i class="busy-spin"></i>準備中…</div></div>`;st=$(".mm-stage",v);mmBind(st)}
