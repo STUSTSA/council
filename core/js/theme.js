@@ -57,21 +57,23 @@ const UI=(()=>{
   /* 裝置只決定「哪個色相」，鮮不鮮豔、亮不亮照內建主題的水準（DievE 2026-12-28：直接用系統的色階又灰又髒，「抓色方式有點醜」）。
      這張表是把十三組主題的顏色照色相排開，中間的色相取兩邊的比例：
      [裝置的色相, 重點色的色相, 淺色重點的明度、濃度, 深色重點的明度、濃度, 淺色底的濃度, 深色底的濃度、色相, 淺色字的濃度]
-     依序照櫻花、海洋的橘、米黃與暖陽、（偏綠的黃，拉回黃，不然會變土色）、灰綠、（草綠，灰綠到森林的中間，直接取比例會悶）、森林、海洋、白藍、紫藤，最後一列＝櫻花再繞一圈 */
-  const HUES=[[4,4,66,.125,74,.115,.012,.021,-3,.052],[64,64,73,.14,75,.135,.012,.005,68,.012],[87,87,79,.16,80,.16,.016,.003,75,.008],[108,95,79,.16,82,.16,.015,.004,100,.008],[122,122,79,.18,88,.18,.014,.008,150,.01],[140,142,64,.18,82,.16,.016,.014,152,.03],
-    [154,154,46,.106,73,.12,.018,.021,153,.044],[228,228,46,.108,74,.121,.017,.032,238,.056],[254,254,39,.145,63,.139,.012,.031,257,.06],[291,291,43,.188,66,.159,.018,.042,292,.07],[364,364,66,.125,74,.115,.012,.021,357,.052]];
+     依序照櫻花、海洋的橘、米黃與暖陽、（橄欖色，115 以前拉回黃、117 起當成黃綠，中間那一段會變土色）、灰綠、（草綠，灰綠到森林的中間，直接取比例會悶）、森林、海洋、白藍、紫藤，最後一列＝櫻花再繞一圈 */
+  const HUES=[[4,4,66,.125,74,.115,.012,.021,-3,.052],[64,64,73,.14,75,.135,.012,.005,68,.012],[87,87,79,.16,80,.16,.016,.003,75,.008],[115,95,79,.16,82,.16,.015,.004,100,.008],[117,120,79,.18,88,.18,.014,.008,145,.01],[122,122,79,.18,88,.18,.014,.008,150,.01],[140,142,64,.18,82,.16,.016,.014,152,.03],
+    [154,154,46,.106,73,.12,.018,.021,153,.044],[228,228,46,.108,74,.121,.017,.032,238,.056],[254,254,39,.145,66,.139,.012,.031,257,.06],[291,291,43,.188,68,.159,.018,.042,292,.07],[364,364,66,.125,74,.115,.012,.021,357,.052]];
   /* 一整組顏色（淺色或深色一份），名稱＝theme.css 的變數名稱 */
   function colors(s,dark){
     const D=Math.PI/180,own=s.find(c=>c[0]>=.012);   /* 主色沒有顏色就看下一個；全部沒有顏色（手機選了黑白配色）＝黑白灰 */
     const h=own?((own[1]/D-4)%360+360)%360+4:4,i=HUES.findIndex((r,n)=>n&&h<=r[0]),a=HUES[i-1],b=HUES[i];
     const [,ah,lt,lc,dt,dc,lb,db,dh,li]=a.map((v,n)=>v+(b[n]-v)*(h-a[0])/(b[0]-a[0])),on=own?1:0;
-    const g=(c,t,hue=dark?dh:ah)=>tone([c*on,hue*D],t),soft=dark&&own?1-Math.min(1,own[0]/.07):0;   /* soft：手機的配色本來就淡，深色時重點色柔和一點（濃度最多降兩成五、再亮一點）；淺色不降，淺底上一降就變土 */
+    const g=(c,t,hue=dark?dh:ah)=>tone([c*on,hue*D],t),soft=dark&&own?1-Math.min(1,own[0]/.07):0;   /* soft：手機的配色本來就淡，深色時重點色柔和一點（濃度最多降兩成五、不低於 0.1，再亮一點）；淺色不降，淺底上一降就變土 */
     const base=dark?{bg:g(db*.75,4),blk:g(db,8.5),blk2:g(db*1.4,16),hair:g(db*1.45,19),muted:g(Math.max(.012,db*1.2),65),ink:g(db*.45,95),"ok-ink":g(db*.75,4)}
       :{bg:g(lb,94.5),blk:g(lb*.4,99),blk2:g(lb*1.9,88.5),hair:g(lb*1.8,87),muted:g(Math.max(.016,li*.8),41),ink:g(li,15),"ok-ink":g(li,10)};
-    /* 重點色上的字：深色一律用底色；淺色時重點色夠深用白字、夠亮用深字，中間那一段（46～58）兩種字都看不清楚，往近的一邊移。深色最亮到 88，再亮就跟文字分不開 */
-    const deep=!dark&&lt<53,t=dark?Math.min(dt+5*soft,88):deep?Math.min(lt,45):Math.max(lt,59),acc=own?g((dark?dc:lc)*(1-.25*soft),t,ah):base.ink,ai=!own?base.blk:dark?base.bg:deep?"#ffffff":base.ink;
+    /* 重點色上的字：深色一律用底色；淺色時重點色要夠深（40 以下）用白字，或夠亮（70 以上）用深字：上面還有更淡的小字（今日卡片的星期、說明），中間那一段會看不清楚，往近的一邊移。
+       深色最亮到 88，再亮就跟文字分不開 */
+    const deep=!dark&&lt<57,t=dark?Math.min(dt+5*soft,88):deep?Math.min(lt,40):Math.max(lt,70),acc=own?g(Math.max(.1,(dark?dc:lc)*(1-.25*soft)),t,ah):base.ink,ai=!own?base.blk:dark?base.bg:deep?"#ffffff":base.ink;
+    /* mk-mix：行銷部標誌的第三色混什麼，空的＝照其他主題混逾期紅；黑白配色時混灰 */
     const strong=dark||deep||!own;   /* 重點色在底色上看得清楚，可以當焦點與標誌的字；不行就用文字色 */
-    return {...base,acc,"acc-ink":ai,acc2:strong?acc:base.ink,"acc2-ink":strong?ai:base.blk,"mk-b":own?base.ink:g(0,55),"mk-t":dark||!strong?base.ink:acc};
+    return {...base,acc,"acc-ink":ai,acc2:strong?acc:base.ink,"acc2-ink":strong?ai:base.blk,"mk-b":own?base.ink:g(0,55),"mk-mix":own?"":g(0,55),"mk-t":dark||!strong?base.ink:acc};
   }
   let dvKey="";
   /* 讀一次裝置的顏色、寫成 <html> 上的 --dl-*（淺色）與 --dd-*（深色）；跟上次一樣就不動，回傳有沒有變 */
@@ -136,9 +138,9 @@ function lookHTML(head){
     <div class="look-row"><span id="lookSndL">音效</span><button type="button" class="sw${u.sound?" on":""}" data-look-snd role="switch" aria-checked="${u.sound}" aria-labelledby="lookSndL"><i aria-hidden="true"></i></button></div></section>`;
 }
 /* 點到現在就是那一邊的「淺色／深色」：分段切換不當成換邊，但「配合裝置」時那一下是要固定下來，所以下面的點擊也處理（按住鏡片時點擊落在整排上，用座標找是哪一格）。
-   剛剛才換過邊（拖鏡片放開）時不處理：很慢地拖過半、指標還在原來那一半，緊接著的這一下點擊會把它改回去 */
-let lookAt=0;
-function lookMount(box){const sg=box.querySelector(".look-mode");if(sg&&!sg._seg)sg._seg=new LiquidSeg(sg,{onPick:k=>{lookAt=performance.now();UI.set({mode:k})}})}
+   剛剛才換過邊（拖鏡片放開）時不處理：很慢地拖過半、指標還在原來那一半，緊接著的這一下點擊會把它改回去。放開與點擊是同一批事件，排在後面的計時器一定比點擊晚 */
+let lookPicked=false;
+function lookMount(box){const sg=box.querySelector(".look-mode");if(sg&&!sg._seg)sg._seg=new LiquidSeg(sg,{onPick:k=>{lookPicked=true;setTimeout(()=>{lookPicked=false});UI.set({mode:k})}})}
 /* 設定一變（這裡點的、系統深淺色換了、別的分頁改的）：畫面上的外觀區原地更新，不重畫（分段切換的鏡片才滑得過去） */
 function lookSync(){const u=UI.get();document.querySelectorAll(".look").forEach(el=>{
   const sg=el.querySelector(".look-mode");if(sg&&sg._seg)sg._seg.set(u.mode);
@@ -147,7 +149,7 @@ function lookSync(){const u=UI.get();document.querySelectorAll(".look").forEach(
 document.addEventListener("uichange",lookSync);
 document.addEventListener("click",e=>{
   if(!e.target.closest)return;
-  if(e.target.closest(".look-mode")){if(lookAt&&performance.now()-lookAt<80)return;const m=e.target.closest("[data-k]")||document.elementFromPoint(e.clientX,e.clientY)?.closest(".look-mode [data-k]");if(m)UI.set({mode:m.dataset.k});return}
+  if(e.target.closest(".look-mode")){if(lookPicked)return;const m=e.target.closest("[data-k]")||document.elementFromPoint(e.clientX,e.clientY)?.closest(".look-mode [data-k]");if(m)UI.set({mode:m.dataset.k});return}
   const p=e.target.closest("[data-look-pal]");if(p){const k=p.dataset.lookPal;UI.set(k==="device"?{pal:k,mode:""}:{pal:k});return}
   if(e.target.closest("[data-look-snd]"))UI.set({sound:!UI.get().sound});
 });
