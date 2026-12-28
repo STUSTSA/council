@@ -42,7 +42,7 @@ async function mpMerge(id){
       if(!ev||ev.doneAt)toast("找不到這張卡片（已完成或刪除），可以按「略過」");
       else if(ev.blocks.length>=StoreMap.BLK_MAX)toast(`這張卡片已經有 ${StoreMap.BLK_MAX} 行，請先整理再合併`);
       else ok=await settingSave(()=>{ev.blocks.push(line());evTouch(ev);kpSync(ev)},"已合併到卡片");
-    }else ok=await settingSave(()=>{const ev={id:uid("e"),name:(p.title||"臨時項目").slice(0,100),desc:"",blocks:[line()],createdAt:today(),staff:[],links:[],times:[],round:1,touched:[]};evTouch(ev);kpSync(ev);state.events.push(ev)},"已建成新卡片");
+    }else ok=await settingSave(()=>{const ev=evNew({name:(p.title||"臨時項目").slice(0,100),blocks:[line()]});evTouch(ev);kpSync(ev);state.events.push(ev)},"已建成新卡片");
     if(ok){try{await (await mpMod()).resolve(CFG.firebase,id,"merged")}catch(e){console.error(e);toast("卡片已更新，但提案沒有標成已合併，請按「略過」收起")}MP.list=MP.list.filter(x=>x.id!==id)}
   }catch(e){console.error(e);toast(mpErr(e))}
   MP.busy=false;renderProposals(true);

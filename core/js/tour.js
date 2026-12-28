@@ -46,7 +46,7 @@ const TOUR_STEPS=[
    at:()=>lvOpen&&tourPhone()?$(".lc [data-lcback]"):tourPill(TR.mine),
    done:()=>{const ev=tourEv(TR.mine);return !!ev&&!!ev.doneAt}},
   {txt:()=>`這張「練習刪除」不要了：點開它按「刪除」，或${tourCoarse()?"長按":"按住"}拖到左上角`,
-   in:()=>{if(TR.del)return;const ev={id:uid("e"),name:"練習刪除",desc:"",blocks:[],createdAt:today(),staff:[],links:[],times:[],round:1,touched:[],...(projCur()?{issueId:PROJ_ID}:{})};
+   in:()=>{if(TR.del)return;const ev=evNew({name:"練習刪除",...(projCur()?{issueId:PROJ_ID}:{})});
      evTouch(ev);state.events.push(ev);TR.del=ev.id;render()},
    at:()=>lvOpen===TR.del?$("[data-lcdel]")||tourPill(TR.del):tourPill(TR.del),
    done:()=>!!TR.del&&!tourEv(TR.del)},

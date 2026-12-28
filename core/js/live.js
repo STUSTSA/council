@@ -337,7 +337,7 @@ const doneIds=()=>doneItems().map(x=>x.id);
    - 新卡片的名稱欄一開始是空的（只有提示字），還沒填、填了又清掉都當成預設名稱 LV_NEW：資料裡一直有名稱，不會卡在「請填名稱」離不開
      （以前是把預設名稱整段選取等人打字換掉，按一下刪除鍵就變空白、返回鍵走不出去）。 */
 const LV_NEW="新的即時回報";
-const evNew=o=>({id:uid("e"),name:LV_NEW,desc:"",blocks:[],createdAt:today(),staff:[],links:[],times:[],round:1,touched:[],...o});   /* 一張新的卡片 */
+const evNew=o=>({id:uid("e"),name:LV_NEW,desc:"",blocks:[],createdAt:today(),staff:[],links:[],times:[],round:1,touched:[],...o});   /* 一張新的卡片，o＝要先填好的欄位（＋鈕、在每週報告裡打字、行事曆新增時間、提案變成新卡片、新手練習都用它） */
 const kpNew=ev=>!!kp&&kp.id===ev.id&&!kp.before;   /* 正在編輯的這張是剛新增、還沒存過的 */
 let kpSaving=false;
 const kpBusy=()=>kpSaving;   /* 這張原位編輯器自己的儲存還沒回來；看板其他修改的背景儲存（store.js）不擋 */

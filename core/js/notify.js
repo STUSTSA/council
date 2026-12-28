@@ -280,7 +280,7 @@ async function calAdd(c){
   const ok=await settingSave(()=>{
     let ev=v.to!=="new"&&state.events.find(e=>e.id===v.to&&!e.doneAt);
     if(v.to!=="new"&&!ev)return false;
-    if(!ev){ev={id:uid("e"),name:v.label,desc:"",blocks:[],createdAt:today(),staff:[],links:[],times:[],round:1,touched:[],...(projCur()?{issueId:PROJ_ID}:{})};state.events.push(ev)}
+    if(!ev){ev=evNew({name:v.label,...(projCur()?{issueId:PROJ_ID}:{})});state.events.push(ev)}
     if(ev.blocks.length>=StoreMap.BLK_MAX)return false;
     const t={id:uid("t"),label:v.label,start:r.start,end:r.end,place:"",toIssue:false};
     (ev.times=ev.times||[]).push(t);ev.blocks.push({id:uid("b"),text:"",check:false,timeId:t.id});evTouch(ev);kpSync(ev)},"已新增行程");
