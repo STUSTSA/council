@@ -8,13 +8,14 @@ function selfDoc(){
 /* persistErr：GitHub 模式最後一次儲存失敗的原因（跟提示訊息同一句；不含權杖等機密）。即時回報卡的儲存回饋接在「儲存失敗：」後面（live.js 的 kpSave）；firestore 模式的原因在 store.js 的 fsLastErr */
 let persistErr="";
 /* 儲存的結果也決定音效（sfx.js 的 Sfx.result：成功＝確認，失敗＝否定） */
-/* o.quiet（即時回報卡片的原位編輯器，ui-09）：成功時不跳提示（卡片上自己有「已儲存」，跟 firestore 模式的 fsPersist quiet 同義）；失敗照舊提示 */
+/* o.quiet（即時回報卡片的原位編輯器，ui-09）：成功時不跳提示（卡片上自己有「已儲存」，跟 firestore 模式的 fsPersist quiet 同義）；失敗照舊提示。
+   o.hush（在每週報告裡打字，week.js）：成功不跳提示（那一行自己會亮；提示會蓋住正在打的下一行），失敗照舊提示、照舊問 */
 async function persist(msg,o={}){const ok=await persistTo(msg,o);Sfx.result(ok);return ok}
 async function persistTo(msg,o={}){
-  const done=t=>{if(!o.quiet)toast(t);return true};
+  const done=t=>{if(!o.quiet&&!o.hush)toast(t);return true};
   persistErr="";
   if(typeof tourSand==="function"&&tourSand())return done(msg||"已儲存");   /* 新手引導的練習模式（tour.js）：什麼都不寫，結束時整份換回開始時那一份 */
-  if(fsMode())return fsPersist(msg,{block:o.block});   /* 02D：firestore 模式寫進新資料庫（store.js） */
+  if(fsMode())return fsPersist(msg,{block:o.block,hush:o.hush});   /* 02D：firestore 模式寫進新資料庫（store.js） */
   weekAutoSync();   /* 這一週的每週報告跟著這次儲存重排（weekly.js；firestore 模式在 fsPersist 裡） */
   const fail=m=>{persistErr=m;toast(m);return false};
   if(storeLocked())return fail(storeNote());   /* 搬家中或已搬到新資料庫：不寫資料檔（store.js） */
@@ -157,11 +158,11 @@ async function saveFlow(){
   if(p.weak&&isAdmin())setTimeout(()=>sharedPwFix(),2600);   /* 共用密碼太短：直接請管理員換一組（team.js） */
   else if(p.weak)setTimeout(()=>toast("提醒：部門共用密碼太短，新成員建立身分時拿不到上傳權限；請管理員到「身分與專員」把共用密碼改成 12 碼以上"),2600);
 }
-/* 設定頁的變更：編輯中就併入這次編輯（按儲存才上傳）；沒在編輯就直接儲存並同步 */
-async function settingSave(apply,msg){
+/* 設定頁的變更：編輯中就併入這次編輯（按儲存才上傳）；沒在編輯就直接儲存並同步。o＝給 persist 的（hush） */
+async function settingSave(apply,msg,o){
   if(editing){if(apply()===false)return false;dirty=true;render();toast(msg+"（按編輯中那張卡片的「儲存」後才會上傳）");return true}
   const p=await prepareSave();if(!p)return false;
   if(apply()===false)return false;
   state.savedAt=nowStr();if(meName())state.savedBy=meName();
-  render();const ok=await persist(msg);if(!editing)dirty=false;return ok;   /* 背景存的時候已經開始編輯別張：那一張「改過」的記號留著，離開時才會存 */
+  render();const ok=await persist(msg,o);if(!editing)dirty=false;return ok;   /* 背景存的時候已經開始編輯別張：那一張「改過」的記號留著，離開時才會存 */
 }

@@ -134,7 +134,7 @@ const FS_PART={conflict:"部分修改已寫入；有的資料剛被別人改過�
    寫完重新讀回來的內容用 fsMove 併回畫面：原地更新（還開著的對話框手上拿的物件照樣有效），送出後才改的留著等下一輪。
    仍然蓋「處理中」等寫完的：這次修改有刪掉東西（卡片、議題、週報、標籤；永久刪除分好幾批寫，不能中途再改）、o.block（匯入備份）。
    離開這一頁（回主頁、換部門）時還沒寫完：pagefx.js 的 leave 等 fsIdle() 再走；直接關分頁由 events.js 的 beforeunload 提醒。
-   o.quiet（03 原位編輯器）：成功、失敗都不跳提示，失敗原因放在 fsLastErr（畫面在卡片上顯示儲存回饋）；要不要跳視窗由卡片決定（live.js 的 kpSave，用 fsFail） */
+   o.quiet（03 原位編輯器）：成功、失敗都不跳提示，失敗原因放在 fsLastErr（畫面在卡片上顯示儲存回饋）；要不要跳視窗由卡片決定（live.js 的 kpSave，用 fsFail）。o.hush：只有成功不跳提示（在每週報告裡打字，week.js） */
 let fsRun=null,fsNext=null,fsNextArg=null;
 const fsBusy=()=>fsNext||fsRun||(typeof termBusy==="function"?termBusy():null);
 const fsIdle=()=>fsBusy()||(typeof agIdle==="function"?agIdle():null);   /* 還在寫（或排隊中；學期資料勾的保留、會議資料的自動存也算，termdata.js、meeting.js）＝等它的 Promise；都寫完＝null。
@@ -143,11 +143,11 @@ const FS_LISTS=["events","issues","weeks","labels"];
 const fsRemoves=()=>!!storeFsBase&&FS_LISTS.some(k=>{const now=new Set((state[k]||[]).map(x=>x.id));return (storeFsBase.state[k]||[]).some(x=>!now.has(x.id))});
 function fsQueue(msg,o){
   if(!fsRun){const p=fsRun=fsPersistRun(msg,o).catch(e=>{console.error("背景儲存",e);fsLastErr="";return false}).finally(()=>{if(fsRun===p)fsRun=null});return p}   /* 一定回 true／false，不丟例外（排隊與 fsIdle 才不會卡住） */
-  fsNextArg={msg:msg||(fsNextArg&&fsNextArg.msg)||"",o:{quiet:!!o.quiet&&(!fsNextArg||!!fsNextArg.o.quiet)}};   /* 排隊中有一個要提示就提示 */
+  const a0=fsNextArg&&fsNextArg.o;fsNextArg={msg:msg||(fsNextArg&&fsNextArg.msg)||"",o:{quiet:!!o.quiet&&(!a0||a0.quiet),hush:!!(o.quiet||o.hush)&&(!a0||a0.quiet||a0.hush)}};   /* 排隊中有一個要提示就提示 */
   return fsNext||(fsNext=fsRun.then(async ok=>{const go=ok||!!fsFail&&!!fsFail.keys;if(go&&!ok)await new Promise(r=>setTimeout(r));   /* 讓前一輪的人先看完 fsFail 再接著寫 */
     const a=fsNextArg;fsNext=fsNextArg=null;return go?fsQueue(a.msg,a.o):false}));
 }
-const fsPersist=(msg,o={})=>{if(typeof tourSand==="function"&&tourSand()){if(!o.quiet)toast(msg||"已儲存");return Promise.resolve(true)}   /* 新手引導的練習模式（tour.js）：不寫入 */
+const fsPersist=(msg,o={})=>{if(typeof tourSand==="function"&&tourSand()){if(!o.quiet&&!o.hush)toast(msg||"已儲存");return Promise.resolve(true)}   /* 新手引導的練習模式（tour.js）：不寫入 */
   return !o.quiet&&(o.block||fsRemoves())?busyRun(()=>fsQueue(msg,o),"儲存中…"):fsQueue(msg,o)};
 /* a 原地改成跟 b 一樣（物件、陣列本身不換；陣列裡有 id 的項目照 id 對）。回傳 a（型別不同時回傳 b） */
 function fsSync(a,b){
@@ -294,7 +294,7 @@ async function fsPersistRun(msg,o={}){
     return false;
   }
   if(back.length){const x=back[0],m=`「${x.name||x.title||(x.date?"每週報告":"這一項")}」剛被別人改過，沒有刪除`;fsLastErr="剛被別人改過";fsFail={m,keys:new Set()};toast(m);return false}
-  if(!o.quiet)toast(msg||"已儲存");
+  if(!o.quiet&&!o.hush)toast(msg||"已儲存");
   if(fsTwin)toast("有人同時改了同一行，兩邊寫的都留著");
   return true;
 }

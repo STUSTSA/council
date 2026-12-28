@@ -109,7 +109,7 @@ function lcLinesHTML(ev,ed,ro){
   const tm=new Map((ev.times||[]).map(t=>[t.id,t])),out=[];let g=[];const flush=()=>{if(g.length)out.push(kpGrpHTML(g));g=[]};
   lnOrder(ev).forEach(b=>{if(ed&&kpType(b)==="text")g.push(b);else{flush();out.push(lnHTML(b,tm.get(b.timeId),ed,ro))}});flush();
   const rows=out.join("")+evFreeTimes(ev).map(t=>freeHTML(t,ed)).join("");
-  const empty=rows?"":ed?"":ro?`<p class="ln-empty">沒有說明</p>`:`<button type="button" class="ln-empty" data-kpgo="">沒有說明</button>`;
+  const empty=rows||ed?"":ro&&!(ev.doneAt&&canEdit())?`<p class="ln-empty">沒有說明</p>`:`<button type="button" class="ln-empty" ${ro?`data-dngo="${esc(ev.id)}"`:'data-kpgo=""'}>沒有說明</button>`;   /* 完成的卡片（ro）：點了直接打開「說明」那一欄（events.js） */
   const links=ed?(ev.links||[]).map(l=>`<div class="lk kp-lk" data-lk="${esc(l.id)}"><input data-e="name" value="${esc(l.name)}" maxlength="60" placeholder="按鈕名稱" aria-label="按鈕名稱"><input data-e="url" value="${esc(l.url)}" maxlength="2000" placeholder="https://" aria-label="網址" inputmode="url"><button type="button" class="ln-x" data-kplkdel aria-label="刪除這個超連結">${ico("close","solo")}</button></div>`).join("")
     :(ev.links||[]).length?`<div class="lnks">${ev.links.map(l=>`<a class="lnk" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">${esc(l.name)}</a>`).join("")}</div>`:"";
   return `<div class="lns" data-flip="lns">${rows}${empty}</div>${links}`;
@@ -287,9 +287,10 @@ async function lcBack(){const cur=lcCur();if(!cur){lcGone();return}
 }
 /* 編輯中先存檔並離開編輯：回傳 true＝已經不在編輯（存檔可能還在進行，結果顯示在卡片上）；名稱空白等不合格＝false、留在編輯。
    連按兩下（上一頁、分頁）共用同一次：第二下不會在還沒存好時就先走 */
-let lvEnding=null;const lvMust=()=>editing||!!lvEnding;   /* lvMust：要先等 lvEndEdit（沒在編輯時不用等，換頁照舊馬上） */
+let lvEnding=null;const lvMust=()=>editing||!!lvEnding||wrPend();   /* lvMust：要先等 lvEndEdit（沒在編輯時不用等，換頁照舊馬上）；wrPend＝每週報告裡打到一半的字（week.js） */
 const lvEndEdit=()=>{if(lvEnding)busyBack();return lvEnding||(lvEnding=lvEndRun().finally(()=>{lvEnding=null}))};
-async function lvEndRun(){
+async function lvEndRun(){return await lvEndCard()&&await wrSave()}   /* 卡片先存好，再存每週報告裡打到一半的字 */
+async function lvEndCard(){
   if(!editing)return true;
   if(!kp){   /* 完成的卡片、議題、固定的整區（逐欄編輯，沒有 kp）：沒改就直接離開；改過就先存，等它寫完（沒存成時 save.js 的 fsSave 會回到編輯，不能先關掉） */
     if(inm){await inmCommit("out");while(inmBusy)await new Promise(r=>setTimeout(r,30));if(!editing)await busyRun(()=>fsIdle()||0,"儲存中…");await new Promise(r=>setTimeout(r));return !editing||fsGaveUp()}   /* 只在改議題名稱 */
@@ -665,7 +666,7 @@ document.addEventListener("click",async e=>{
   const card=t.closest(".lc:not(.lc-ghost)"),who=t.closest("[data-who]");
   if(who&&!(editing&&card)){e.preventDefault();whoPick(who.dataset.who,!!card);return}
   if(!card){
-    if(lvJust===e||editing||!lcCur()||!lvWide())return;
+    if(lvJust===e||editing||!lcCur()||!lvWide()||!t.isConnected)return;   /* 點的東西已經被重畫換掉（完成的卡片按「儲存」「取消」）：不是點外面 */
     if(t.closest("#dlg,.csel-list,#toast,#logOv,#setOv,#notiPage,#calPage,#todayOv,#tabbar,.dhead,#dSearch,#boardRes,#addEvent,#wkPane,a,input,textarea"))return;
     const c=lcCur();lcShow(c[0],null);return}
   if(t.closest("[data-lcback]")){e.preventDefault();lcBack();return}
@@ -689,6 +690,7 @@ document.addEventListener("click",async e=>{
 });
 /* 鍵盤：名稱、一行可以用 Enter／空白鍵進入編輯；編輯中的按鍵（kpKey）；沒在編輯時 Esc＝卡片收回、左右鍵＝上一張／下一張 */
 document.addEventListener("keydown",e=>{
+  if(e.target.matches&&e.target.matches(".wr-e")&&(e.key!=="Escape"||wrD.size))return;   /* 游標在每週報告裡：按鍵歸 week.js 的「在報告裡打字」；沒打字時的 Esc 照舊＝卡片收回 */
   if(!editing&&(e.key==="Enter"||e.key===" ")&&!e.isComposing&&e.target.matches&&e.target.matches(".lc [data-kpgo][role=button]")){e.preventDefault();e.target.click();return}
   if(kp&&e.target.closest&&e.target.closest(".lc-ed")&&kpKey(e))return;
   if(kp&&editing&&e.key==="Escape"&&!$("#dlg").open&&!document.querySelector(".csel.open")&&kpKey(e))return;   /* 焦點不在卡片上（換頁後輸入欄被拿掉）時 Esc 一樣＝存檔並離開編輯 */

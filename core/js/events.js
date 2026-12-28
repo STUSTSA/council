@@ -7,10 +7,11 @@ document.addEventListener("click",async e=>{
   /* 進度卡片：點甘特圖的議題列換成該議題詳情，按返回回到甘特圖 */
   if(jump&&!t.closest("[data-marker]")){e.preventDefault();if(!(await lvEndEdit()))return;if(curSec!=="progress")setSection("progress",{instant:true});progShow(jump.dataset.jump);return}
   /* 單卡編輯（render.js 的 startEdit／cancelEdit）：卡片上的「編輯」、編輯中那張的「取消｜儲存」 */
+  const dng=t.closest("[data-dngo]");if(dng){e.preventDefault();const id=dng.dataset.dngo;if(await startEdit("e:"+id,()=>{ifFld={t:"e",id,k:"desc"}}))ifFldFocus();return}   /* 完成的卡片「沒有說明」：直接寫 */
   const edb=t.closest("[data-edit]");if(edb){e.preventDefault();e.stopPropagation();await startEdit(edb.dataset.edit);return}
   if(t.closest("[data-edcancel]")){cancelEdit();return}
   if(t.closest("[data-edsave]")){if(!fldCommitOpen())return;await saveFlow();return}   /* 還開著的那一欄先存回（填錯就停在原欄） */
-  /* 每週報告（即時回報右邊那一欄，week.js）：只走自動產生（weekly.js 的 weekAutoSync），2026-12-19 起沒有手動編輯、新增（DievE）。
+  /* 每週報告（即時回報右邊那一欄，week.js）：內容由卡片自動排出來（weekly.js 的 weekAutoSync），沒有另外寫的報告；2026-12-28 起可以在報告裡打字，打的就是卡片（week.js 的「在報告裡打字」）。
      以前手動調整過的這一週報告：「改回自動更新」＝變回自動；刪除只有部門管理員與總管理員（規則要求同批寫刪除紀錄，02D D-d） */
   if(t.closest("[data-delweek],[data-autoweek]")&&!canEdit())return;
   if(t.closest("[data-autoweek]")){const mon=repWeek();await settingSave(()=>{state.weeks.forEach(x=>{if(x.date&&wkStart(x.date)===mon&&String(x.id).startsWith("wauto"))x.auto=true})},"已改回自動更新");return}
@@ -221,7 +222,7 @@ $("#importFile").addEventListener("change",async e=>{
   }catch(err){toast("這個檔案讀不到備份資料")}
 });
 /* 關分頁、重新整理前：編輯中有改動就提醒（原位編輯的判斷 kpDirty 在 live.js） */
-window.addEventListener("beforeunload",e=>{if((editing&&(dirty||kpDirty()||fldTyped()))||agAsks()||(fsMode()&&(fsIdle()||fsHeld()))){e.preventDefault();e.returnValue="";setTimeout(()=>PageFx.settle(document.body),400)}});   /* 編輯到一半、會議資料的草稿還沒存過、或背景儲存還沒寫完（store.js）。選「留下來」時離開的動畫可能已經把整頁淡掉：還原（視窗開著時計時器不會走） */
+window.addEventListener("beforeunload",e=>{if((editing&&(dirty||kpDirty()||fldTyped()))||wrPend()||agAsks()||(fsMode()&&(fsIdle()||fsHeld()))){e.preventDefault();e.returnValue="";setTimeout(()=>PageFx.settle(document.body),400)}});   /* 編輯到一半、每週報告裡打到一半、會議資料的草稿還沒存過、或背景儲存還沒寫完（store.js）。選「留下來」時離開的動畫可能已經把整頁淡掉：還原（視窗開著時計時器不會走） */
 /* 離開這一頁之前（pagefx.js 的 leave；回主頁、換部門、站內連結）：沒有要存的＝null；有就回 Promise：編輯中的先存好、會議資料沒存過的草稿（或沒存成的）先問、背景儲存等它寫完、跟別人改的併不起來而留在畫面上的再問一次。true＝可以走；沒存成＝false，留在這一頁（卡片回到編輯）；跳了「儲存失敗」就等回答，選放棄就走 */
 function leaveWait(){
   if(!lvMust()&&!agAsks()&&!(fsMode()&&(fsIdle()||fsHeld())))return null;
