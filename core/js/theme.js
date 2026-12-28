@@ -96,7 +96,7 @@ const UI=(()=>{
   document.addEventListener("visibilitychange",again);addEventListener("focus",again);
   device();apply();
   return {
-    get:()=>({pal:cur.pal,mode:mode(),chosen:!!cur.mode,sound:cur.sound}),
+    get:()=>({pal:cur.pal,mode:mode(),sound:cur.sound}),
     /* v：{pal}、{mode:"light"|"dark"|""（跟著裝置）}、{sound:true|false} 任意組合 */
     set(v){const n=clean({...cur,...v});if(n.pal===cur.pal&&n.mode===cur.mode&&n.sound===cur.sound)return;
       const was=root.dataset.pal+"|"+root.dataset.theme;cur=n;write(cur);
