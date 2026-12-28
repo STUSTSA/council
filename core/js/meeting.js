@@ -80,17 +80,20 @@ if(CFG.meeting)document.addEventListener("visibilitychange",()=>{if(!document.hi
    不用先進「編輯模式」。要改的地方點一下就地變成輸入框（半介面化），點別處或 Enter 就收回成文件的樣子；其他地方保持文件原貌。
    - 貼上：文件上面一排部門膠囊（「本週」＝這週有新週報），點一下把該部門最新一份週報放進文件（沒有週報的也能加入、自己寫），之後文字可以直接改；可以移除。
    - 報告的卡片：點開是完整卡片（唯讀；直接改部門卡片要會長室開放當天、走「會議報告事項」那張卡，這裡不寫）；每張底下「這項的結論」、段落尾端「＋ 臨時項目」與「整體決議」（下次議程最前面的「上次決議追蹤」讀這一欄）。
-   - 儲存：還沒存過的是草稿（記憶體裡），按「儲存」存成這一天的議程（一天一份）；存過的之後每改一處就自動存。上面一排「今天」「11/13」…可以切到以前的會議。複製文字＝議程＋會議紀錄。
+   - 儲存：還沒存過的是草稿（記憶體裡），按「儲存」存成這一天的議程（一天一份）；存過的之後每改一處就自動存。左欄「會議」那張卡片打開可以換到別場。複製文字＝議程＋會議紀錄。
    存在哪：GitHub 模式存進秘書處自己的資料檔（state.agendas）；firestore 模式存 meetingMinutes/{日期} 的 agenda 欄位（秘書處與總管理員讀寫，其他人讀不到）。
    多人同時編輯（2026-12-16，DievE：我要可以同時編輯的功能）：firestore 模式打開會議資料頁時即時監聽那一天（agWatchSync），別人存的改動逐欄併進畫面；
    存的時候也在交易裡跟伺服器上最新的逐欄合併（agMerge3），兩個人改不同部門、不同欄位都留著，只有同一欄兩人都改才是後存的為準。誰也在編輯寫在狀態列（live 欄位，agLive）。
    資料：agendas[]＝{id,date,title,by,at,prev,items:[{dept,deptName,weekDate,text,auto（文字是自動帶入的週報，會跟著更新）,decision,notes{卡片id:結論},extra[{id,title,note}]}]}。畫面插入的文字一律 esc。 */
-const AG={mode:"agenda",card:"",doc:null,draft:null,mod:false,busy:false,deny:false,t:0,rt:0,wait:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false,moving:null,hold:false,to:"",carry:null,from:null,land:null,sent:null,hitAt:0,seen:"",ahead:"",aheadAt:0,past:[],late:null,asking:false,boss:"",bossK:"",bossNo:false,bossP:null,bossT:0,bossGap:0};   /* boss＝現任會長的姓名（主席沒填過時用，見 agBoss）；bossK＝用誰的帳號讀的；bossNo＝還沒讀到；bossP＝正在讀；bossT／bossGap＝沒讀到，隔多久再讀（毫秒） */   /* moving／hold：日期還在換、選完日期直接點的那一下還沒處理；hitAt：最後一次打字；seen／ahead／past／late：監聽跟上了沒有（agRemote） */   /* deny：上一次沒存成是因為沒有權限；rt／wait：沒存成後自己再試的計時器與間隔（秒） */   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
+const AG={mode:"agenda",days:false,card:"",doc:null,draft:null,mod:false,busy:false,deny:false,t:0,rt:0,wait:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false,moving:null,hold:false,to:"",carry:null,from:null,land:null,sent:null,hitAt:0,seen:"",ahead:"",aheadAt:0,past:[],late:null,asking:false,boss:"",bossK:"",bossNo:false,bossP:null,bossT:0,bossGap:0};   /* boss＝現任會長的姓名（主席沒填過時用，見 agBoss）；bossK＝用誰的帳號讀的；bossNo＝還沒讀到；bossP＝正在讀；bossT／bossGap＝沒讀到，隔多久再讀（毫秒） */   /* moving／hold：日期還在換、選完日期直接點的那一下還沒處理；hitAt：最後一次打字；seen／ahead／past／late：監聽跟上了沒有（agRemote） */   /* deny：上一次沒存成是因為沒有權限；rt／wait：沒存成後自己再試的計時器與間隔（秒） */   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
 const wkThisWeek=d=>!!d&&d>=wkStart(today());   /* 這週（週一起）產出的 */
-/* 各部門最新一份週報（有內容的）：fresh＝這週產出的 */
+/* 會議資料預設的報告順序（2026-12-28，DievE：權益部預設第三個報告）：這幾個排最前面，其他照設定檔的順序；會長室平常不報告，打開時接在權益部後面，權益部一樣是第三個。
+   只用在還沒存過的會議；存過的、自己拖過的照存的順序 */
+const AG_FIRST=["secretariat","marketing","rights","president"];
+/* 各部門最新一份週報（有內容的），照預設的報告順序：fresh＝這週產出的 */
 function agItems(){
-  const last=d=>(d&&d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()).sort((a,b)=>b.date.localeCompare(a.date))[0]:null)||null;
-  return (window.BOARD_DEPTS||[]).map(d=>{
+  const no=d=>AG_FIRST.indexOf(d.id)+1||99,last=d=>(d&&d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()).sort((a,b)=>b.date.localeCompare(a.date))[0]:null)||null;
+  return [...(window.BOARD_DEPTS||[])].sort((a,b)=>no(a)-no(b)).map(d=>{
     const data=d.id===CFG.deptId?state:MT.depts.get(d.id)&&MT.depts.get(d.id).data;if(!data)return null;
     const w=last(data);
     return {dept:d.id,name:d.name,w,fresh:!!w&&wkThisWeek(w.date)};
@@ -179,11 +182,68 @@ async function agCopyAll(){
   if(wait&&await agWait("照樣複製？","複製的話可能",put)!=="ok")return;
   const no=await put();if(no)toast(wait?"都讀好了，再按一次「複製文字」":no);
 }
-/* 存 PDF 前等網頁字型（Noto Sans TC，Google Fonts）都到了才印，不然 PDF 會是別的字型。最多等 8 秒 */
+/* 標楷體字檔（board.css 的 @font-face；2026-12-28，DievE：iPhone 上標楷體有時候會閃一下、壞掉）。一個 3～5 MB，以前邊下載邊換：先黑體、再細的楷體、再粗的；
+   下載斷一次，那一頁就一直是黑體，關掉再打開也不會重抓。現在：
+   - 看到「會議資料」分頁就先下載，打開文件時多半已經好了；打開時還沒好，紙先空著，要用的字檔都到了一次亮出來（agKai，樣式看 board.css 的 data-kai）。
+   - 等超過 KAI_MAX、或下載不到：整份先用裝置的字型，好了再一次換過去（不會只換一半）。
+   - 下載斷了隔 1、3 秒再試（同一個 @font-face 失敗過，瀏覽器就不會再抓，所以另外建一個 FontFace；網址加 ?again＝不用 sw.js 存的那一份）；
+     還是不行，等連上網路、回到畫面、再打開時再試。
+   got＝到了的字檔；bad＝失敗過的；on＝這次打開文件已經看過要不要等；late＝等不到過，之後打開不再空等；at＝上次放棄的時間 */
+const KAI={got:new Set(),bad:new Set(),p:null,on:false,late:false,at:0,t:0},KAI_MAX=8000;
+const kaiFam=f=>f.family.replace(/["']/g,""),kaiKey=f=>kaiFam(f)+" "+f.weight,kaiMain=f=>kaiFam(f)==="TW-Kai Web";   /* 一般、粗體一定要；次常用字（TW-Kai Web 2）紙上缺字、瀏覽器自己開始抓了才等 */
+const kaiFaces=()=>[...document.fonts].filter(f=>kaiFam(f).startsWith("TW-Kai Web"));
+const kaiHas=()=>{const a=kaiFaces().filter(kaiMain);return a.length>0&&a.every(f=>KAI.got.has(kaiKey(f)))};
+function kaiSrc(k){   /* 這個字檔的網址：從 @font-face 讀，不另外寫一份 */
+  for(const s of document.styleSheets){let R;try{R=s.cssRules}catch(_){continue}   /* 別的網站的樣式表讀不到 */
+    for(const r of R)if(r.type===5&&kaiFam({family:r.style.getPropertyValue("font-family")})+" "+r.style.getPropertyValue("font-weight")===k)return new URL(/url\(["']?([^"')]+)/.exec(r.style.getPropertyValue("src"))[1],s.href).href}
+}
+async function kaiOne(f){
+  const k=kaiKey(f);
+  for(let i=0;i<3;i++){
+    try{
+      if(!KAI.bad.has(k))await f.load();
+      else{const n=new FontFace(kaiFam(f),`url("${kaiSrc(k)}?again") format("woff2")`,{weight:f.weight,unicodeRange:f.unicodeRange,display:"swap"});await n.load();document.fonts.add(n)}
+      KAI.got.add(k);return true;
+    }catch(_){KAI.bad.add(k);if(i<2)await new Promise(r=>setTimeout(r,i?3000:1000))}
+  }
+  return false;
+}
+/* 請 sw.js 存起來（core/js/util.js swReg 的 precache 訊息）：第一次開網頁時 Service Worker 多半還沒接手，這次下載的沒經過它，不說一聲下次又要重抓。存過的它會跳過；等 3 秒＝經過它的也存完了 */
+const kaiKeep=()=>setTimeout(()=>navigator.serviceWorker&&navigator.serviceWorker.ready.then(g=>g.active.postMessage({type:"precache",urls:[...KAI.got].map(kaiSrc)})),3000);
+/* 還要不要次常用字檔：用標楷體排一次版（紙還空著、或先用裝置的字型時，紙上不是標楷體），瀏覽器遇到常用字檔沒有的字就會自己開始抓。常用字檔還沒到時不排，不然每個字都算缺 */
+const kaiLook=()=>{const y=$("#agDoc");if(!kaiHas())return;y.style.fontFamily=AG_FONT;void y.offsetHeight;y.style.fontFamily=""};
+/* 紙上要用的字檔都到了＝true。放棄後 15 秒內不再試（每次重畫都會叫），again＝馬上再試 */
+function kaiLoad(again){
+  if(!KAI.p&&!again&&Date.now()-KAI.at<15e3)return Promise.resolve(false);
+  return KAI.p||(KAI.p=(async()=>{
+    for(let n=0;;n++){
+      kaiLook();
+      const a=kaiFaces().filter(f=>!KAI.got.has(kaiKey(f))&&(kaiMain(f)||f.status!=="unloaded")),one=[...new Map(a.map(f=>[kaiKey(f),f])).values()];
+      if(!one.length){KAI.at=0;if(n)kaiKeep();return true}
+      if((await Promise.all(one.map(kaiOne))).includes(false)){KAI.at=Date.now();return false}
+      await new Promise(r=>setTimeout(r));
+    }
+  })().finally(()=>{KAI.p=null}));
+}
+/* 紙畫好了（renderAgenda）：剛打開、字檔還沒好就先空著等。已經亮出來的不再藏：之後打字用到新的次常用字，只有那個字先用裝置的字型 */
+function agKai(again){
+  const y=$("#agDoc"),show=()=>{clearTimeout(KAI.t);const was=y.dataset.kai;delete y.dataset.kai;
+    if(was==="wait"&&!reduceMotion())y.querySelectorAll(".ag-sheet>*").forEach(x=>x.animate([{opacity:0},{opacity:1}],{duration:MO.base,easing:MO.out}))};
+  const off=()=>{clearTimeout(KAI.t);if(kaiHas())return show();if(y.dataset.kai==="wait"&&!$("#agOv").hidden)toast("標楷體還沒下載好，先用這台裝置的字型");KAI.late=true;y.dataset.kai="off"};
+  if(!KAI.on){KAI.on=true;kaiLook();const has=kaiHas();
+    if(has&&!kaiFaces().some(f=>f.status!=="unloaded"&&!KAI.got.has(kaiKey(f))&&!KAI.bad.has(kaiKey(f))))delete y.dataset.kai;
+    else{if(KAI.late&&!has)y.dataset.kai="off";clearTimeout(KAI.t);KAI.t=setTimeout(off,KAI_MAX)}}
+  return kaiLoad(again).then(ok=>{if(ok){KAI.late=false;show()}else off();return ok});
+}
+const kaiBack=()=>{if(KAI.at&&!document.hidden&&mtSee())$("#agOv").hidden?kaiLoad(true):agKai(true)};
+if(CFG.meeting){addEventListener("online",kaiBack);document.addEventListener("visibilitychange",kaiBack)}
+/* 存成 PDF：各部門的資料、標楷體都要先到，不然 PDF 會少一段或變成別的字型。字檔最多等 30 秒，還沒好就問 */
 async function agPrint(){
   if((MT.loading||agOwe()||agMiss().length)&&!(await agWait("照樣存成 PDF？","存的話 PDF 會")))return;
-  void $("#agDoc").offsetHeight;   /* 剛補上的部門先排版，瀏覽器才知道還要載哪些字 */
-  try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,8000))])}catch(_){}
+  const my=++agWaitN,date=AG.doc.date,gone=()=>my!==agWaitN||$("#agOv").hidden||AG.doc.date!==date;
+  const ok=await busyRun(()=>Promise.race([agKai(true),new Promise(r=>setTimeout(r,3e4,false))]),"下載標楷體…");if(gone())return;
+  if(!ok&&(!(await ask("照樣存成 PDF？",[],{note:"標楷體還沒下載好，現在存的話 PDF 會是別的字型。先按取消、等一下再按一次，會重新下載。"}))||gone()))return;
+  $("#agDoc").getAnimations({subtree:true}).forEach(a=>{try{a.finish()}catch(_){}});   /* 剛亮出來、還在淡入：直接到底，不然 PDF 的字是半透明的 */
   printDoc(agFileName(AG.doc));
 }
 /* 參、專案追蹤（2026-12-15，DievE：會議資料也要算上活動專案、追蹤事項納編、秘書處可以編輯；比照正式會議資料「参、專案追蹤」：一個專案一行編號）。
@@ -367,7 +427,7 @@ function agDocHTML(){
 }
 /* 列印的頁首頁尾（2026-12-06）：@page agenda 的邊界框每一頁都會印，內容有會議名稱與日期，所以在這裡產生（文字用 CSS 字串跳脫、換行換成空白；用 textContent 放進 <style>）。
    左上「機密文件」章、左下標誌用 SVG 圖（data URL；邊界框不能放 HTML）。封面（:first）只放左下大標誌。紙張大小與邊界在 board.css 的 @page agenda */
-const AG_FONT='"TW-Kai Web","TW-Kai Web 2","DFKai-SB","標楷體","BiauKai",serif';   /* 只用在列印的頁首頁尾（@page 邊界框）：跟 board.css 的 .ag-paper 同一串（2026-12-15 起標楷體，見 board.css） */
+const AG_FONT='"TW-Kai Web","TW-Kai Web 2","DFKai-SB","標楷體","BiauKai",serif';   /* 用在列印的頁首頁尾（@page 邊界框）與 kaiLook：跟 board.css 的 .ag-paper 同一串（2026-12-15 起標楷體，見 board.css） */
 const agCss=v=>`"${String(v).replace(/[\\"]/g,"\\$&").replace(/[\r\n]+/g," ")}"`;
 const agSvgUrl=svg=>`url("data:image/svg+xml,${encodeURIComponent(svg).replace(/[()'"]/g,c=>"%"+c.charCodeAt(0).toString(16))}")`;
 /* 列印頁首「機密文件」章的字（2026-12-15，DievE：機密文件也要標楷）：章是邊界框裡的 SVG 圖，圖裡的字用不到網站字檔，沒有標楷體的電腦會變黑體；
@@ -397,17 +457,30 @@ async function agPdfBlob(){
     html:`<div id="agOv" data-mode="agenda"><div class="ag-scroll"><div class="ag-wrap"><div class="ag-center"><article class="md-doc ag-paper" id="agDoc">${html}</article></div></div></div></div>`,
     deco:n=>n===1?{art:[logo(97,26)]}:{html:top+no(n),art:[{svg:AG_STAMP,x:P.l,y:26,w:39,h:14.25},logo(71,20)]}});
 }
-/* 編輯頁（2026-11-23 照 DievE 畫的排版）：最左窄欄＝會議與部門膠囊（點一個部門＝加進文件並選到那一段，已在文件裡的＝跳到那一段），中間白紙，
+/* 編輯頁（2026-11-23 照 DievE 畫的排版）：最左窄欄＝會議（一張收納卡片，agDaysHTML）與部門（點一個部門＝加進文件並選到那一段，已在文件裡的＝跳到那一段），中間白紙，
    編輯欄（#agRight）上下兩塊：文字備註（選到那一段的純文字記錄，印在紙上該段的紅字「記錄」）、卡片編輯（要報告的卡片、改部門卡片的「會議報告事項」）；
-   點哪一塊哪一塊放大、另一塊縮小（#agRight 的 data-focus，flex-grow 平滑過渡）。左欄手機收成一列標題。 */
+   點哪一塊哪一塊放大、另一塊縮小（#agRight 的 data-focus，flex-grow 平滑過渡）。手機上部門順序收成一列標題，會議卡片在它上面。 */
+/* 會議：一張收納卡片（2026-12-28，DievE：日期直接擺出來太暴力，用收納卡片來選）。平常只有現在這一場；點了往下打開，今天、其他每一場由新到舊一場一列，選了就換過去、收起來。
+   日期右邊寫第幾次（封面的會議名稱去掉「行政會議」）；離今天半年以上的才帶年份（跨年那幾週不帶）。AG.days＝打開著 */
+function agDaysHTML(){
+  const td=today(),cur=AG.doc.date,all=new Map((state.agendas||[]).map(a=>[String(a.date),a]));all.set(cur,AG.doc);all.delete(td);   /* 今天那場（存過也一樣）只由「今天」代表；現在這一場還沒存過也列出來 */
+  const day=d=>fmt(d).slice(d>addDays(td,-180)&&d<addDays(td,180)?5:0),txt=d=>d===td?["今天",day(d)]:[day(d),agTitle(all.get(d)).replace(/行政會議$/,"")];
+  const row=d=>{const [a,b]=txt(d);return `<button type="button" class="ag-dp ag-md" data-md-pick="${d===td?"":esc(d)}" aria-pressed="${d===cur}"><span class="ag-dn">${esc(a)}</span><span class="ag-tr">${esc(b)}</span></button>`},[a,b]=txt(cur);
+  return `<div class="ag-mt${AG.days?" is-open":""}"><button type="button" class="ag-mb" data-ag-mt aria-expanded="${!!AG.days}" aria-controls="agPast"><span class="ag-ml">會議</span><span class="ag-mv">${esc(a)}</span><span class="ag-tr">${esc(b)}</span><span class="ev-chev" aria-hidden="true">▾</span></button>
+    <div class="ag-mw"><div class="ag-ms" id="agPast" role="group" aria-label="選一場會議">${[td,...[...all.keys()].sort().reverse()].map(row).join("")}</div></div></div>`;
+}
+/* 打開、收起：只換 class（有過渡），不重畫；打開時捲到現在這一場 */
+function agDays(on){
+  AG.days=on;const m=$("#agLeft .ag-mt");if(!m)return;
+  void m.offsetHeight;m.classList.toggle("is-open",on);m.querySelector(".ag-mb").setAttribute("aria-expanded",on);   /* 剛重畫過也要有過渡：先讓瀏覽器排版一次 */
+  const l=m.querySelector(".ag-ms"),c=on&&l.querySelector("[aria-pressed=true]");if(c)l.scrollTop=c.offsetTop+(c.offsetHeight-parseFloat(getComputedStyle(l).maxHeight))/2;   /* 還在展開，高度先照展開後的算 */
+}
 const agTg=(label)=>`<button type="button" class="ag-tg" data-ag-tg><span class="ag-tgt">${label}</span><span class="ev-chev" aria-hidden="true">▾</span></button>`;
 function agLeftHTML(){
-  const td=today(),cur=AG.doc.date,list=agList(AG.doc),miss=list.filter(agEmpty).length,pres=agPresOn(AG.doc);
-  const past=[...(state.agendas||[])].filter(a=>a.date!==td).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6);   /* 今天那場（存過也一樣）只由「今天」膠囊代表 */
+  const list=agList(AG.doc),miss=list.filter(agEmpty).length,pres=agPresOn(AG.doc);
   const grip=`<svg class="ag-grip" viewBox="0 0 8 14" aria-hidden="true"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg>`;
-  return agTg(`會議與報告順序<span class="ag-tgn">${miss?`${miss} 個部門沒交`:"都交了"}</span>`)+`<div class="ag-tb"><div class="ag-tbi">
-    <span class="md-lab">會議</span><div class="ag-past" id="agPast" role="tablist" aria-label="會議"><button type="button" class="ag-pd" role="tab" data-md-pick="" aria-selected="${cur===td}">今天</button>${past.map(a=>`<button type="button" class="ag-pd" role="tab" data-md-pick="${esc(a.date)}" aria-selected="${a.date===cur}">${esc(fmt(a.date).slice(5))}</button>`).join("")}</div>
-    <span class="md-lab ag-ol">報告順序<span>拖曳調整</span></span><div class="ag-chips">${list.map((it,i)=>`<button type="button" class="ag-dp${agEmpty(it)?" is-alert":""}" data-md-sel="${esc(it.dept)}" aria-pressed="${it.dept===AG.sel}"><span class="ag-no num">${i+1}</span><span class="ag-dn">${esc(it.deptName)}</span>${agEmpty(it)?'<span class="ag-miss">未交</span>':""}${grip}</button>`).join("")}</div>
+  return agDaysHTML()+agTg(`報告順序<span class="ag-tgn">${miss?`${miss} 個部門沒交`:"都交了"}</span>`)+`<div class="ag-tb"><div class="ag-tbi">
+    <span class="md-lab ag-ol"><b>報告順序</b><span>拖曳調整</span></span><div class="ag-chips">${list.map((it,i)=>`<button type="button" class="ag-dp${agEmpty(it)?" is-alert":""}" data-md-sel="${esc(it.dept)}" aria-pressed="${it.dept===AG.sel}"><span class="ag-no num">${i+1}</span><span class="ag-dn">${esc(it.deptName)}</span>${agEmpty(it)?'<span class="ag-miss">未交</span>':""}${grip}</button>`).join("")}</div>
     ${AG.mode!=="minutes"?`<button type="button" class="ag-dp ag-trk" data-ag-trk aria-pressed="${AG.sel===AG_TRK}"><span class="ag-dn">專案追蹤</span><span class="ag-tr">${AG.doc.track!=null?"已手動改":"自動"}</span></button>`:""}
     <div class="ag-pres${pres?" on":""}"><span class="ag-pres-t" id="agPresT">會長室報告</span><button type="button" class="sw${pres?" on":""}" role="switch" aria-checked="${pres}" aria-labelledby="agPresT" data-ag-pres><i></i></button></div>
   </div></div>`;
@@ -444,7 +517,7 @@ function agCardBodyHTML(it){
 }
 function agRenderTools(){
   const list=agList(AG.doc),trk=AG.sel===AG_TRK&&AG.mode!=="minutes",it=trk?null:list.find(i=>i.dept===AG.sel)||list[0];AG.sel=trk?AG_TRK:it?it.dept:"";   /* 先定好選到哪個部門，左欄一打開就畫得出反白 */
-  const l=$("#agLeft");if(l&&!l.querySelector(".is-drag"))l.innerHTML=agLeftHTML();
+  const l=$("#agLeft");if(l&&!l.querySelector(".is-drag")){const y=($("#agPast")||{}).scrollTop;l.innerHTML=agLeftHTML();if(y)$("#agPast").scrollTop=y}
   $("#agNoteD").textContent=trk?"專案追蹤":it?it.deptName:"";$("#agCardD").textContent=it?it.deptName:"";
   const typing=b=>document.activeElement&&document.activeElement.closest&&document.activeElement.closest(b);   /* 正在打字就不重畫（游標才不會跳） */
   const at=AG.doc.date+"|"+AG.sel;   /* 框裡是哪一天、哪個部門：文件換到別天、別的部門時一定重畫，不然接著打會寫到別的地方 */
@@ -498,11 +571,11 @@ function renderAgenda(){
   agBoss();
   $("#agPeek").innerHTML=agPeekHTML();
   agWatchSync();
-  if($("#agOv").hidden)return;   /* 還沒打開文件頁：只更新入口縮圖 */
+  if($("#agOv").hidden){if(mtSee())kaiLoad();return}   /* 還沒打開文件頁：只更新入口縮圖，標楷體先下載 */
   if(AG.ed)return;   /* 就地編輯中不重畫（游標才不會跳） */
   {const mn=AG.mode==="minutes",ov=$("#agOv");ov.dataset.mode=AG.mode;$("#agTitle").textContent=mn?"會議記錄":"行政會議資料";$("#agTitle").dataset.en=mn?"MINUTES":"AGENDA";
    $("#agNoteT").textContent=mn?"會議記錄":"編輯";$("#agRight").dataset.focus=mn?($("#agRight").dataset.focus||"card"):"note"}
-  const y=$("#agDoc"),top=$("#agOv .ag-scroll").scrollTop;y.innerHTML=agDocHTML();$("#agOv .ag-scroll").scrollTop=top;agRenderTools();
+  const y=$("#agDoc"),top=$("#agOv .ag-scroll").scrollTop;y.innerHTML=agDocHTML();agKai();$("#agOv .ag-scroll").scrollTop=top;agRenderTools();
   const ok=agList(AG.doc).some(agKeep);
   $("#agGo").disabled=AG.busy||!ok;$("#agCopy").disabled=!ok;$("#agPdf").disabled=!ok;$("#agDrive").disabled=!ok;
   agStatus();
@@ -526,7 +599,9 @@ function agFill(d=AG.doc){
     const w=agWeekOf(it.dept,d.date);if(!w||mtLag(it.dept)&&String(it.text||"").trim())return;   /* 沒有連上、手上是舊的：不拿來換掉已經有的字 */
     const tx=agCut(String(w.text),6000);if(it.text!==tx){it.text=tx;it.weekDate=w.date}it.auto=true;
   });
-  agItems().forEach(x=>{if(have.has(x.dept))return;const w=live?agWeekOf(x.dept,d.date):null;d.items.push({dept:x.dept,deptName:x.name,weekDate:w?w.date:"",text:w?agCut(String(w.text),6000):"",...(w?{auto:true}:{})})});
+  const its=agItems(),no=new Map(its.map((x,i)=>[x.dept,i]));
+  its.forEach((x,i)=>{if(have.has(x.dept))return;const w=live?agWeekOf(x.dept,d.date):null,at=d.id?-1:d.items.findIndex(y=>no.get(y.dept)>i);   /* 晚到的部門：還沒存過的插回預設的位置，存過的接在最後（不動存好的順序） */
+    d.items.splice(at<0?d.items.length:at,0,{dept:x.dept,deptName:x.name,weekDate:w?w.date:"",text:w?agCut(String(w.text),6000):"",...(w?{auto:true}:{})})});
   return d;
 }
 /* 每種欄位：目前的值、寫回、輸入元件（title／date／xt／dec 是單行，其餘多行） */
@@ -819,12 +894,15 @@ document.addEventListener("click",async e=>{
   if(t.closest("#agClose")){closeAgenda();return}
   if(!t.closest("#agOv"))return;
   if(AG.hold){   /* 選完日期直接點的那一下（agEditStart）：日期換好再做。問過要不要換的不做，只留左欄選段落；左欄重畫過就找同一顆，紙上的已經不在，不做 */
-    const ok=await AG.moving,k=t.closest("[data-md-sel],[data-md-pick],[data-ag-trk],[data-ag-pres]");
+    const ok=await AG.moving,k=t.closest("[data-md-sel],[data-md-pick],[data-ag-mt],[data-ag-trk],[data-ag-pres]");
     if(!ok&&!(k&&k.matches("[data-md-sel],[data-ag-trk]")))return;
-    if(!t.isConnected){const n=k&&["data-md-sel","data-md-pick","data-ag-trk","data-ag-pres"].find(x=>k.hasAttribute(x));t=n&&$(`#agLeft [${n}="${CSS.escape(k.getAttribute(n))}"]`);if(!t)return}}
+    if(!t.isConnected){const n=k&&["data-md-sel","data-md-pick","data-ag-mt","data-ag-trk","data-ag-pres"].find(x=>k.hasAttribute(x));t=n&&$(`#agLeft [${n}="${CSS.escape(k.getAttribute(n))}"]`);if(!t)return}}
   if(t.closest("#agRight button")&&document.activeElement&&document.activeElement.blur)document.activeElement.blur();   /* 按鈕按下去後編輯欄要能重畫 */
   const tg=t.closest("[data-ag-tg]");if(tg){tg.closest(".ag-tools").classList.toggle("is-open");return}
-  const pk=t.closest("[data-md-pick]");if(pk){if(!(await agLeave()))return;agTake(pk.dataset.mdPick||today());AG.sel="";renderAgenda();return}
+  if(t.closest("[data-ag-mt]")){agDays(!AG.days);return}
+  const pk=t.closest("[data-md-pick]");if(pk){const d=pk.dataset.mdPick||today();   /* 點的就是現在這一場：只收起來 */
+    if(d!==AG.doc.date){if(!(await agLeave()))return;agTake(d);AG.sel="";renderAgenda()}
+    agDays(false);const mb=$("#agLeft .ag-mb");if(mb)mb.focus({preventScroll:true});return}
   const ps0=t.closest("[data-ag-pres]");if(ps0){if(!(await agLogin()))return;   /* 會長室要報告：開關只換 .on（滑動有過渡），再重畫紙與膠囊 */
     const want=!agPresOn(AG.doc);AG.doc.pres=want;ps0.classList.toggle("on",want);ps0.setAttribute("aria-checked",want);
     if(!want&&AG.sel===AG_PRES){AG.sel="";AG.card=""}
@@ -860,6 +938,7 @@ document.addEventListener("keydown",e=>{const el=e.target;if(e.key==="Enter"&&el
 /* 會議資料自己一頁（#agOv，常駐在 body，打開才顯示）：跟編輯紀錄、工作報告同一種全螢幕頁，換頁動畫、返回鍵、Esc 都照那兩個的做法（Back.layers.agenda） */
 function openAgenda(mode){
   const ov=$("#agOv");if(!ov||!ov.hidden)return;AG.mode=mode==="minutes"?"minutes":"agenda";AG.card="";agBoss(true);
+  KAI.on=false;$("#agDoc").dataset.kai="wait";   /* 還沒顯示就先當成要等（renderAgenda 的 agKai 再決定）：Safari 光是排空的紙就會看字型，常用字檔下載失敗過的話會白抓次常用字檔 */
   const from=pageUnder(ov),show=()=>{ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();renderAgenda();PageFx.swap(from,ov)};
   const sheet=AG.mode==="agenda"&&$("#agPeek .ag-pk-cv");
   if(!sheet||reduceMotion()||!sheet.getClientRects().length)return show();
@@ -887,11 +966,11 @@ function agZoom(sheet,show){
 }
 function closeAgenda(instant){
   const ov=$("#agOv");if(!ov||ov.hidden)return;Back.closed("agenda");
-  const done=()=>{ov.hidden=true;document.body.classList.remove("ag-open");renderAgenda()};
+  const done=()=>{ov.hidden=true;AG.days=false;document.body.classList.remove("ag-open");renderAgenda()};
   if(instant===true||reduceMotion())return done();
   PageFx.swap(ov,pageUnder(ov),{done});
 }
-document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.id==="agPeek"){e.preventDefault();openAgenda("agenda");return}if(e.key==="Escape"&&$("#agOv")&&!$("#agOv").hidden&&!AG.ed&&!rptOpen&&!$("#dlg").open)closeAgenda()});
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.id==="agPeek"){e.preventDefault();openAgenda("agenda");return}if(e.key==="Escape"&&$("#agOv")&&!$("#agOv").hidden&&!AG.ed&&!rptOpen&&!$("#dlg").open){if(AG.days)agDays(false);else closeAgenda()}});   /* Esc：會議卡片打開著先收起來 */
 
 document.addEventListener("focusin",e=>{const rb=e.target.closest&&e.target.closest("#agRight [data-rb]");if(rb)agFocus(rb.dataset.rb)});
 

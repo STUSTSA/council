@@ -10,7 +10,6 @@
 const PX = .75;                             /* 1px＝0.75pt */
 const EM = 384, UPM = 1024, TOL = .3;       /* 描字的字級（px）、字型單位、折線化簡的容許誤差（px，約字高的 0.08%） */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const wait = ms => new Promise(r => setTimeout(r, ms));
 /* 讓畫面有空重畫（處理中的動畫不會停住）。不用 setTimeout：分頁在背景時會被拖慢成一秒一次 */
 const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 
@@ -38,13 +37,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* 安卓瀏覽器�
   await fontsIn(doc);
   return { frame: f, doc, win: f.contentWindow, flows };
 }
-/* 字檔是排版時發現缺字才開始下載（常用字、粗體、次常用字三個檔），下載完重排可能又缺下一個，所以多等幾輪 */
+/* 字檔是排版時發現缺字才開始下載（常用字、粗體、次常用字三個檔），下載完重排可能又缺下一個，所以等到沒有新的為止。
+   看每個字檔自己的 load()，不看 doc.fonts.status：下載失敗它也會變成「好了」，PDF 就會是別的字型 */
 async function fontsIn(doc) {
-  const end = Date.now() + 25000;
-  for (let i = 0; i < 6; i++) {
+  const late = new Promise((_, no) => setTimeout(no, 25000)); late.catch(() => {});   /* 最多等 25 秒 */
+  for (let n = 0; ;) {
     void doc.documentElement.offsetHeight; await breathe();
-    if (doc.fonts.status !== "loading") return;
-    while (doc.fonts.status === "loading") { if (Date.now() > end) throw new Error("font"); await wait(40); }
+    const a = [...doc.fonts].filter(f => f.status !== "unloaded"); if (a.length === n) return; n = a.length;
+    try { await Promise.race([Promise.all(a.map(f => f.load())), late]); } catch (_) { throw new Error("font"); }
   }
 }
 

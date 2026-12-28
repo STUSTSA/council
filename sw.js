@@ -4,7 +4,10 @@
    - GitHub API：不經過這裡 */
 /* 快取版本：換大版本（改版 03 上線，2026-11-17 改 v2；新介面上線改 v3；ui-08 修正批改 v4；ui-09 改 v5；ui-10 改 v6；ui-11 改 v7；ui-12 改 v8；ui-13 改 v9；ui-14 改 v10；11-20 部長稱呼改 v12；設定浮上來時接住點擊改 v39）時改這個名字。sw.js 內容一變，瀏覽器下次開頁就會裝新的 Service Worker（skipWaiting＋clients.claim），
    activate 時刪掉自己舊名字（board-cache-*）的快取，離線備份不會留著舊版的 JS／CSS 跟新的網頁混用 */
-const CACHE="board-cache-v278";
+const CACHE="board-cache-v280";
+/* 標楷體字檔（core/fonts/，三個共 11 MB）另外存一份、不跟版號走，有存就直接用、不問網路（2026-12-28）：以前每次開網頁、每次換版都整份重新下載，iPhone 上紙每次都先出現別的字型再跳成標楷體。
+   名字最後八碼＝三個字檔內容的 sha256（依 common、common-bold、more 接起來）；字檔換了這裡跟著換，不然裝過的人一直用舊的（tools/tests/kai1.js 會檢查，並說要改成什麼） */
+const FONTS="board-fonts-61308412",KAI=/\/core\/fonts\/[^/]+\.woff2$/;
 const NO_CACHE=/(^|\/)data(-[^/]*)?\.json$|\/archive\//;
 /* 安裝時先收進離線備份的檔案：網頁本身、看板（index.html）載入的所有 CSS／JS、主頁另外用的 home.js 與九個部門標誌——
    App 打開的是主頁，只開過主頁就離線、再點部門時看板也畫得出來；第一次只打開看板就離線時，主頁也打得開。
@@ -19,11 +22,13 @@ const SHELL=["./","index.html","home.html",
       "home","onboard"].map(f=>`core/js/${f}.js`),
   ...["president","secretariat","rights","marketing","finance","events","affairs","pr","works"].map(d=>`dept/icons/dept-${d}.svg`)];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>Promise.all(SHELL.map(u=>c.add(new Request(u,{cache:"no-cache"})).catch(()=>{})))).catch(()=>{}))});
-self.addEventListener("activate",e=>{e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith("board-cache-")&&k!==CACHE)await caches.delete(k);   /* 只刪自己的舊版本：同一個網域（github.io）上其他 repo 的快取不動 */
+self.addEventListener("activate",e=>{e.waitUntil((async()=>{for(const k of await caches.keys())if(/^board-(cache|fonts)-/.test(k)&&k!==CACHE&&k!==FONTS)await caches.delete(k);   /* 只刪自己的舊版本：同一個網域（github.io）上其他 repo 的快取不動 */
   await self.clients.claim()})())});
 self.addEventListener("message",e=>{
   const d=e.data||{};if(d.type!=="precache"||!Array.isArray(d.urls))return;
-  e.waitUntil(caches.open(CACHE).then(c=>Promise.all(d.urls.filter(u=>!NO_CACHE.test(new URL(u).pathname)).map(u=>c.match(u).then(hit=>hit||c.add(new Request(u,{cache:"no-cache"}))).catch(()=>{})))));
+  e.waitUntil(Promise.all(d.urls.map(u=>new URL(u)).filter(u=>!NO_CACHE.test(u.pathname)).map(async u=>{
+    try{const kai=KAI.test(u.pathname),c=await caches.open(kai?FONTS:CACHE),key=kai?u.origin+u.pathname:u.href;if(!(await c.match(key)))await c.add(new Request(key,{cache:"no-cache"}))}catch(_){}
+  })));
 });
 /* 進部門提速（2026-11-21）：主頁點下部門的那一刻（過場動畫還在播），主頁送 {type:"warm"}，這裡就把看板的檔案（SHELL 裡 index.html 載入的那些）
    各向網路對一遍、存進備份並記下時間（warmAt）。接著看板換頁要這些檔時，15 秒內剛對過的直接用備份，不再多對一輪；超過 15 秒、或這個 Service Worker 被系統收掉重開
@@ -66,6 +71,12 @@ async function networkFirst(e,url){
     return hit;
   }
 }
+/* 標楷體：存過就直接用。網址有 ?again＝存的那一份頁面用不了（下載斷掉過，meeting.js 的 kaiOne），再跟網路拿一次、換掉存的 */
+async function kai(e,url){
+  const c=await caches.open(FONTS),key=url.origin+url.pathname,hit=await c.match(key);if(hit&&!url.search)return hit;
+  try{const res=await fetch(key,{cache:"no-cache",credentials:"same-origin"});if(res.ok)e.waitUntil(c.put(key,res.clone()).then(touch,()=>{}));return res}   /* 存的途中斷掉不會留下半份 */
+  catch(err){if(hit)return hit;throw err}
+}
 /* Google 字型：有備份用備份。沒有備份時樣式表最多等 FONT_MS——它在 <head> 裡會擋住第一次畫面，沒回應就先給空的（用系統字型），下次再拿 */
 const FONT_MS=3000;
 async function font(req){
@@ -79,7 +90,7 @@ self.addEventListener("fetch",e=>{
   const url=new URL(req.url);
   if(url.origin===location.origin){
     if(NO_CACHE.test(url.pathname))return;              /* 資料：只走網路 */
-    e.respondWith(networkFirst(e,url));
+    e.respondWith(KAI.test(url.pathname)?kai(e,url):networkFirst(e,url));
   }else if(/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)){
     e.respondWith(font(req));
   }

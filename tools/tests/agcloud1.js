@@ -183,7 +183,7 @@ const GAPI_JS=GAPI+`;{const m=/[?&]onload=([^&]+)/.exec(document.currentScript.s
     /* 等的時候切到別場：不能把那一場傳上去 */
     G.next=[401,'authError'];await pa.click('#agDrive');await until(()=>dlg(pa));await act(pa,'cancel');await idle(pa);const n2=G.calls.length;pa.toasts.length=0;await pa.click('#agDrive');await until(()=>pa.evaluate(()=>window.__wait.length===3));
     await pa.evaluate(()=>{AG.doc=agDraftOf(addDays(today(),14));renderAgenda()});await pa.evaluate(()=>window.__wait[2]({tok:'tok-seca'}));await until(()=>pa.toasts.includes('還沒存到雲端'));await pa.waitForTimeout(400);ok(G.calls.length===n2&&!(await pa.evaluate(()=>state.agendas.some(a=>a.date===addDays(today(),14)))),'等的時候切到別場會議：不把那一場存起來、傳上去');
-    await pa.click('[data-md-pick=""]');await pa.evaluate(async()=>{(await acctLoad()).driveToken=window.__old})}
+    await pa.click('#agLeft .ag-mb');await pa.click('[data-md-pick=""]');await pa.evaluate(async()=>{(await acctLoad()).driveToken=window.__old})}
 
   /* 各部門的資料還在讀就按：等讀完才做 PDF；有部門讀不到就不傳（不能用少了部門的檔蓋掉雲端的） */
   {const NAMES=['秘書處','權益部','行銷部','財務部','活動部','社務部','公關部','工務部'],lack=pdf=>{const x=pdfOf(pdf,'dept').text.replace(/\s/g,'');return NAMES.filter(n=>x.split(n).length<3)},secs=()=>pc.evaluate(()=>document.querySelectorAll('#agDoc .md-sec[data-md]:not([data-md="_trk"])').length);
@@ -201,11 +201,11 @@ const GAPI_JS=GAPI+`;{const m=/[?&]onload=([^&]+)/.exec(document.currentScript.s
   {const d=await pa.evaluate(()=>addDays(today(),21)),n=G.files.size;await pa.evaluate(async d=>{AG.doc=agDraftOf(d);renderAgenda();agItemOf('rights').text='權益部';const W=await storeWriteGet(),f=W.saveAgenda;let k=0;W.saveAgenda=(...a)=>++k===2?(W.saveAgenda=f,Promise.reject(Object.assign(new Error('test'),{code:'unavailable'}))):f(...a)},d);pa.toasts.length=0;
     await pa.click('#agDrive');await until(()=>dlg(pa));const x=await dlg(pa);await shot(pa,'8_keep');ok(/^檔案已在雲端，但系統沒記下來 再按一次「更新雲端」/.test(x)&&!pa.toasts.some(t=>/^已存到雲端/.test(t))&&G.files.size===n+1&&(await ag(d))&&!(await ag(d)).drive,'傳上去但系統沒記成：說清楚，不說「已存到雲端」 '+x);await act(pa,'cancel');await idle(pa);
     const id=last().m==='POST'&&[...G.files.keys()].pop();ok((await btn(pa)).t==='更新雲端','按鈕是「更新雲端」');await pa.click('#agDrive');await idle(pa);ok(last().m==='PATCH'&&last().id===id&&G.files.size===n+1&&(await ag(d)).drive.id===id,'再按一次：更新同一個檔並記下來，沒有多一份');
-    await admin(D=>D.doc(`meetingMinutes/${d}`).delete());G.files.delete(id);await pa.evaluate(d=>{state.agendas=state.agendas.filter(a=>a.date!==d)},d);await pa.click('[data-md-pick=""]')}
+    await admin(D=>D.doc(`meetingMinutes/${d}`).delete());G.files.delete(id);await pa.evaluate(d=>{state.agendas=state.agendas.filter(a=>a.date!==d)},d);await pa.click('#agLeft .ag-mb');await pa.click('[data-md-pick=""]')}
 
   /* 很慢的時候按了「先關掉」又再按一次（讀部門、上傳兩段都試）：前一次還在跑，不重新開始，雲端只有一份 */
   const fresh=async n=>{const d=await pa.evaluate(n=>{const d=addDays(today(),n);AG.doc=agDraftOf(d);renderAgenda();agItemOf('rights').text='權益部';return d},n);pa.toasts.length=0;return d},
-    clean=async d=>{const x=await ag(d);await admin(D=>D.doc(`meetingMinutes/${d}`).delete());G.files.delete(x&&x.drive&&x.drive.id);await pa.evaluate(d=>{state.agendas=state.agendas.filter(a=>a.date!==d)},d);await pa.click('[data-md-pick=""]')};
+    clean=async d=>{const x=await ag(d);await admin(D=>D.doc(`meetingMinutes/${d}`).delete());G.files.delete(x&&x.drive&&x.drive.id);await pa.evaluate(d=>{state.agendas=state.agendas.filter(a=>a.date!==d)},d);await pa.click('#agLeft .ag-mb');await pa.click('[data-md-pick=""]')};
   {await pa.evaluate(()=>{window.__hold={wait:['works']};window.__go=false;MT.at=0;mtLoadAll()});const d=await fresh(28),n=G.calls.length,m=G.files.size;let free;G.hold=new Promise(r=>free=r);
     const again=async()=>{await until(()=>pa.evaluate(()=>Busy.n===1));pa.toasts.length=0;await pa.evaluate(()=>$('#busy .busy-x').click());await pa.click('#agDrive');await pa.waitForTimeout(400);return [pa.toasts.slice(-1)[0],G.calls.length-n].join('|')};   /* 只看最後一則：前一則收掉時也會記到 */
     await pa.click('#agDrive');const r1=await again();await pa.evaluate(()=>{window.__go=true});await until(()=>G.calls.length>n);const r2=await again();free();G.hold=null;await idle(pa);await pa.waitForTimeout(300);
