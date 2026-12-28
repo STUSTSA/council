@@ -38,7 +38,8 @@ function wkDocs(w){
   if(w!==repWeek())return rs.map(saved);
   const live=rs.filter(wkLive),man=rs.filter(x=>!live.includes(x));
   if(man.length)return man.map(x=>({...saved(x),man:String(x.id).startsWith("wauto")}));
-  const ed=wrCan();if(!ed&&live.length)return [{...saved(live[0]),auto:true}];
+  const ed=wrCan()||deptCan()&&!roView&&!!(fsBusy()||fsLeft());   /* 斷線、還沒寫進去的（store.js）：報告照畫面上的卡片排，剛打的那一行不會不見 */
+  if(!ed&&live.length)return [{...saved(live[0]),auto:true}];
   const r=ed?weekLive():buildWeekly();
   return [{id:live[0]?live[0].id:"",date:w,auto:true,text:r.text,rows:r.rows,from:addDays(r.start,1),to:r.end}];
 }
@@ -189,7 +190,7 @@ document.addEventListener("keydown",e=>{
    - 打完＝Enter、Esc、點別的地方、Tab 離開；注音選字中的 Enter 不算。打到一半的字放在 wrD，還沒寫進資料；所有會離開的地方都先經過 lvEndEdit（live.js），它最後叫 wrSave 存好。
    - 同一張卡片不會兩邊同時編輯：游標一進到它的那一行，中間的編輯就先存好、結束；要回卡片上改，點卡片時先存好這一行。別人同時改了這張：打完存的時候併起來，併不起來照舊問（store.js 的 fsLock）。 */
 const wrD=new Map(),wrKeyOf=(k,b)=>k+"\n"+b;   /* 打到一半的：k＝卡片 ID，或 "+done"／"+rep"（空白的一行）；b＝行 ID，""＝卡片名稱；t＝目前的字 */
-const wrCan=()=>canEdit()||wrD.size>0&&loggedIn();   /* 打到一半斷線（暫時變成唯讀）：那一行留著 */
+const wrCan=()=>canEdit()||loggedIn()&&(wrD.size>0||!!wrNow()&&deptCan()&&!roView);   /* 打到一半斷線（整頁暫時變成唯讀）：游標還在的那一行留著，按 Enter 照樣可以打下一行 */
 const wrHov=matchMedia("(hover:hover)");
 const wrTy=(w,docs)=>w===repWeek()&&docs.length===1&&docs[0].auto&&wrCan()?lvWide()&&wrHov.matches?2:1:0;   /* 2＝每一行都能打（寬螢幕、有滑鼠）；1＝只有空白的那一行（手機、平板：點一行是打開卡片，不要一點就跳出鍵盤）；0＝不能打 */
 const wrEdHTML=(k,b,t,ph)=>{const d=wrD.get(wrKeyOf(k,b));return `<span class="wr-e" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="${ph||(b?"項目":"名稱")}" data-wre="${esc(k)}" data-wrb="${esc(b)}"${ph?` data-ph="${ph}"`:""}>${esc(d?d.t:t)}</span>`};

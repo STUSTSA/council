@@ -290,7 +290,8 @@ async function lcBack(){const cur=lcCur();if(!cur){lcGone();return}
    soft＝不是要離開，只是游標換到每週報告的另一行（week.js）：正在打的那一行還沒打完，先不存；這時又有人要離開，等這一次好了再把剩下的存完 */
 let lvEnding=null,lvSoft=false;const lvMust=()=>editing||!!lvEnding||wrPend();   /* lvMust：要先等 lvEndEdit（沒在編輯時不用等，換頁照舊馬上）；wrPend＝每週報告裡打到一半的字（week.js） */
 const lvEndEdit=soft=>{
-  if(lvEnding){busyBack();return lvSoft&&!soft?lvEnding.then(ok=>ok&&lvEndEdit()):lvEnding}
+  if(lvEnding){busyBack();if(!lvSoft||soft)return lvEnding;
+    return Promise.resolve(editing||wrSave()).then(ok=>ok&&(lvEnding||true)).then(ok=>ok&&lvEndEdit())}   /* 卡片已經交出去存了（不在編輯）：剛打完的那一行不用等它，馬上變成卡片，接著打的才不會黏在一起 */
   lvSoft=!!soft;return lvEnding=lvEndRun(lvSoft).finally(()=>{lvEnding=null})};
 async function lvEndRun(soft){return await lvEndCard(soft)&&await wrSave(soft)}   /* 卡片先存好，再存每週報告裡打到一半的字 */
 async function lvEndCard(soft){
@@ -602,17 +603,17 @@ const dirtyOthers=()=>{const a=JSON.parse(snapshot);a.events=a.events.filter(e=>
 async function kpSave(){
   const id=kp.id,key=cardEdit,draft=kp,undoable=!!kp.before&&!kp.noUndo&&!dirtyOthers();
   if(!fsMode()&&!(await prepareSave())){kpSay("fail",`${KP_MSG.fail}：這台裝置沒有連上雲端`);return false}
-  kpSaving=true;fsMixed.delete("events/"+id);const sent=fsMode()&&fsCopy(state);
+  kpSaving=true;fsMixed.delete("events/"+id);const sent={s:JSON.stringify(state)};fsSnaps.add(sent);
   morph(()=>{editing=false;cardEdit="";dirty=false;kp=null;kpSt={id,st:"saving"};state.savedAt=nowStr();if(meName())state.savedBy=meName();render()});
   let ok=false;
-  try{ok=fsMode()?await fsPersist("",{quiet:true}):await persist("",{quiet:true})}catch(_){ok=false}   /* 成功不跳提示（卡片上有「已儲存」） */
+  try{ok=fsMode()?await fsPersist("",{quiet:true}):await persist("",{quiet:true})}catch(_){ok=false}fsSnaps.delete(sent);   /* 成功不跳提示（卡片上有「已儲存」） */
   if(!ok&&fsMode()&&!fsLost(fsFail,"events/"+id)){if(fsFail.keep)fsFailSoon(fsFail);ok=true}   /* 沒存進去的是別的項目（問一次），這一張存好了 */
   if(fsMode())Sfx.result(ok);   /* github 模式的 persist 自己會響 */
   kpSaving=false;
   if(ok){const ev=state.events.find(e=>e.id===id);kpSt={id,st:"ok",before:undoable&&!fsMixed.has("events/"+id)?draft.before:null,after:ev?JSON.stringify(ev):""};render();
     return true}
   /* 失敗：草稿還在 state（firestore 模式的補寫也把畫面資料留著），回到編輯、把那張卡片打開 */
-  if(fsMode())snapshot=fsFail&&fsFail.keys?fsBefore(snapshot,key):fsAfter(snapshot,sent);
+  if(fsMode())snapshot=fsFail&&fsFail.keys?fsBefore(snapshot,key):fsAfter(snapshot,sent.s);
   if(!state.events.some(e=>e.id===id))state=normalize(JSON.parse(snapshot));
   {const was=JSON.parse(snapshot).events.find(e=>e.id===id);if(draft.before)draft.before=was?JSON.stringify(was):null}   /* 存的時候重讀過：「編輯前」也換成併進別人修改的那一份（store.js 的 fsCarry） */
   editing=true;cardEdit=key;dirty=true;kp=draft;

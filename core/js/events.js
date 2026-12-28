@@ -229,8 +229,8 @@ function leaveWait(){
   return (async()=>{
     if(!(await lvEndEdit())||!(await agLeave("離開這一頁")))return false;
     const ok=await busyRun(()=>fsIdle()||0,"儲存中…").catch(()=>0);await new Promise(r=>setTimeout(r));   /* 讓一輪：沒存成的卡片這時才回到編輯（live.js 的 kpSave、save.js 的 fsSave） */
-    if(editing||ok===false&&(fsAsk||!fsLeft()))return fsGaveUp();
-    if(fsLeft()&&(ok===false||!await busyRun(()=>fsPersist("",{quiet:true}),"儲存中…"))&&!await fsFailAsk(fsFail||{m:FS_ERR.unavailable,net:true}))return false;
+    if((editing||ok===false&&(fsAsk||!fsLeft()))&&!await fsGaveUp())return false;   /* 放棄了這一張：還有別的沒寫進去的，下一行照樣處理 */
+    if(fsLeft()&&(ok===false||!await busyRun(()=>fsPersist("",{quiet:true}),"儲存中…"))&&!await fsFailAsk(!fsFail||fsFail.net?{...fsFail,net:true,m:`沒有連上網路，還有 ${fsLeftN()} 項修改沒有存進去`}:fsFail))return false;
     return !(fsMode()&&fsHeld())||fsFailAsk({m:"有一項跟別人的修改併不起來，還沒有儲存"});
   })();
 }

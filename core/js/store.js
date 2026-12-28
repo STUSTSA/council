@@ -252,8 +252,9 @@ async function fsLeftGo(){
   if(await fsPersist("",{quiet:true})){if(!fsLeft())toast(editing?"已重新連線，其他的修改存好了":"已重新連線，剛剛的修改存好了");return}
   const f=fsFail;if(f&&!f.net&&(f.keep||!f.keys)){toast(f.m);fsFailSoon(f)}   /* 斷線的時候別人也改了、或存不進去了：跟平常存檔一樣問 */
 }
-/* 沒存成、要回到編輯那一張：存的途中又改了別的（sent＝開始存那一刻的畫面），「取消」「放棄修改」要回到的樣子（was）也要有，不能跟著這一張一起退掉 */
-const fsAfter=(was,sent)=>JSON.stringify(StoreMerge.merge(sent,fsCopy(state),JSON.parse(was)).state);
+/* 沒存成、要回到編輯那一張：存的途中又改了別的（sent0＝開始存那一刻的畫面，存的時候放在 fsSnaps，重讀過也跟著接），「取消」「放棄修改」要回到的樣子（was）也要有，不能跟著這一張一起退掉 */
+const fsAfter=(was,sent0)=>{const M=StoreMerge,w=JSON.parse(was),sent=JSON.parse(sent0),ks=M.keysOf(sent,state).filter(k=>!M.same(k,M.get(sent,k),M.get(state,k)));
+  return ks.length?JSON.stringify(fsKeep(w,M.merge(sent,fsCopy(state),w).state,ks)):was};
 async function fsPersistRun(msg,o={}){
   fsLastErr="";fsFail=null;fsTwin=0;
   if(!storeFsBase){const m=storeNote();if(!o.quiet)toast(m);fsLastErr="只能檢視";fsFail={m};return false}
@@ -341,7 +342,10 @@ async function fsFailAsk(f){
   if(await ask("儲存失敗",[],{keep:true,danger:f.net?"放棄修改":"重新載入",note:f.m+(f.net?!editing&&fsLeftN()>1?"\n還沒存進去的都會回到改之前的樣子。":"":"\n重新載入會換成最新的內容，還沒存進去的修改會不見。")})!=="delete"){if(f.keep)f.keep();return false}
   let r=null;if(!f.net)try{while(fsBusy())await fsBusy();r=await storeFsLoad(true)}catch(e){fsReadErr("重新載入",e);return fsFailAsk({m:"沒有連上網路，讀不到最新的內容",net:true,part:f.part})}
   kpSt=null;
-  if(!r&&editing&&!f.part){dirty=true;cancelEdit();return true}
+  if(!r&&editing&&!f.part){
+    if(!f.own||f.own.key===cardEdit){dirty=true;cancelEdit();return true}
+    const k=fsKeyOf(f.own.key),old=JSON.parse(f.own.s),back=s=>{fsKeep(s,old,[k]);fsLinks(s,fsEvIds([k]));return s};   /* 沒存成的是上一張（save.js 的 fsSave），現在已經在編輯別張：只把上一張換回去，正在打的不動 */
+    fsSync(state,back(fsCopy(state)));snapshot=JSON.stringify(back(JSON.parse(snapshot)));render();return true}
   editing=false;cardEdit="";dirty=false;ifFld=null;kp=null;
   if(r)storeFsUse(r);else if(storeFsBase){storeFsBase.late.clear();storeFsBase.told.clear();state=normalize(fsCopy(storeFsBase.state));fsLeftOn=false}
   render();return true;

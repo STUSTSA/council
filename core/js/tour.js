@@ -97,6 +97,7 @@ function tourTick(){
 function tourStart(){
   if(TR.i>=0||!canEdit())return;
   if(lvMust()||fsMode()&&fsBusy()){lvEndEdit().then(async ok=>{if(ok)await (fsBusy()||0);if(ok&&!lvMust()&&!fsBusy())tourStart()});return}   /* 卡片編輯到一半、每週報告裡打到一半的：先真的存好、寫完，不要混進練習裡 */
+  if(fsLeft()){toast("有修改還沒存好，連上網路之後再開始練習");return}   /* 練習中不寫入，離開也不會問：先存好再練習 */
   tourAsk(false);
   if(setOpen)closeSettings();
   if(curSec!=="live")setSection("live");

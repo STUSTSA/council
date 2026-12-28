@@ -45,14 +45,14 @@ function save(){
 /* 02D：firestore 模式的儲存。先結束編輯、寫入；失敗時保留畫面上的修改、回到編輯中（取消＝還原到編輯前）。
    編輯中的那張已經不在畫面上（例如永久刪除失敗）就還原成編輯前，卡片照舊在 */
 async function fsSave(){
-  const key=editing?cardEdit:"",was={s:snapshot},sent=key&&fsCopy(state);   /* was：編輯前的樣子。存的途中去編輯別張，snapshot 會換掉；重讀過的話，別人改的也會併進來（store.js 的 fsSnaps） */
+  const key=editing?cardEdit:"",was={s:snapshot},sent={s:JSON.stringify(state)};   /* was：編輯前的樣子。存的途中去編輯別張，snapshot 會換掉；重讀過的話，別人改的也會併進來（store.js 的 fsSnaps） */
   editing=false;dirty=false;render();
-  if(key)fsSnaps.add(was);const ok=await persist();fsSnaps.delete(was);
+  if(key)fsSnaps.add(was).add(sent);const ok=await persist();fsSnaps.delete(was);fsSnaps.delete(sent);
   if(ok||key&&!fsLost(fsFail,fsKeyOf(key)))return;   /* 沒存進去的是別的項目：這一張存好了 */
   if(!key){dirty=true;return}
   const id=key.slice(2),alive=key.startsWith("s:")||(key[0]==="e"?state.events:state.issues).some(x=>x.id===id);
-  if(editing){dirty=true;return}   /* 背景儲存途中已經開始編輯別張：不搶回來，沒存進去的修改留在畫面上 */
-  snapshot=fsFail&&fsFail.keys?fsBefore(was.s,key):fsAfter(was.s,sent);if(!alive){state=normalize(JSON.parse(snapshot));render();return}
+  if(editing){dirty=true;if(fsFail&&!fsFail.keys)fsFail.own={key,s:was.s};return}   /* 背景儲存途中已經開始編輯別張：不搶回來，沒存進去的修改留在畫面上；own＝選「放棄修改」時要換回去的是這一張（store.js 的 fsFailAsk） */
+  snapshot=fsFail&&fsFail.keys?fsBefore(was.s,key):fsAfter(was.s,sent.s);if(!alive){state=normalize(JSON.parse(snapshot));render();return}
   editing=true;cardEdit=key;dirty=true;render();   /* 卡片下面有「取消｜儲存」：併不起來時由使用者決定要不要放棄 */
 }
 /* 匯出備份：JSON（只有資料，用「匯入備份」還原） */
