@@ -38,13 +38,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* 安卓瀏覽器�
   await fontsIn(doc);
   return { frame: f, doc, win: f.contentWindow, flows };
 }
-/* 字檔是排版時發現缺字才開始下載（常用字、粗體、次常用字三個檔），下載完重排可能又缺下一個，所以多等幾輪 */
+/* 字檔是排版時發現缺字才開始下載（常用字、粗體、次常用字三個檔），下載完重排可能又缺下一個，所以等到沒有新的為止。
+   看每個字檔自己的 load()，不看 doc.fonts.status：下載失敗它也會變成「好了」，PDF 就會是別的字型 */
 async function fontsIn(doc) {
-  const end = Date.now() + 25000;
-  for (let i = 0; i < 6; i++) {
+  const late = new Promise((_, no) => setTimeout(no, 25000)); late.catch(() => {});   /* 最多等 25 秒 */
+  for (let n = 0; ;) {
     void doc.documentElement.offsetHeight; await breathe();
-    if (doc.fonts.status !== "loading") return;
-    while (doc.fonts.status === "loading") { if (Date.now() > end) throw new Error("font"); await wait(40); }
+    const a = [...doc.fonts].filter(f => f.status !== "unloaded"); if (a.length === n) return; n = a.length;
+    try { await Promise.race([Promise.all(a.map(f => f.load())), late]); } catch (_) { throw new Error("font"); }
   }
 }
 

@@ -2929,11 +2929,19 @@ body.no-live .sgroup[data-sec="live"],body.no-timeline.no-cards .sgroup[data-sec
 /* 標楷體（2026-12-15，DievE：會議資料求你用個標楷體，全部；取代 12/7 改黑體；同一天又要「粗體標楷」）：一律先用網站自帶的全字庫正楷體（core/fonts/，
    常用字、次常用字兩個檔，紙上用到才下載），每台裝置、每份 PDF 長得一樣；常用字另有一個粗體檔（tools/fonts/mk-kai-bold.py 把筆畫加粗做出來的真字型），
    標題 font-weight 600 以上就用它。次常用字沒有粗體檔，那些字在標題裡照一般字重。系統標楷體（DFKai-SB／標楷體、BiauKai）只補兩個檔都沒有的字。
-   不讓瀏覽器自己加粗（font-synthesis-weight:none）：合成粗體（含系統標楷體）存 PDF 會變成 Type 3（一個字一個圖形），iPhone 上會閃（同一天 #376）；真的粗體字檔照一般文字嵌入 */
-@font-face{font-family:"TW-Kai Web";src:url("fonts/tw-kai-common.woff2") format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"TW-Kai Web";src:url("fonts/tw-kai-common-bold.woff2") format("woff2");font-weight:700;font-display:swap}
-@font-face{font-family:"TW-Kai Web 2";src:url("fonts/tw-kai-more.woff2") format("woff2");font-display:swap}
+   不讓瀏覽器自己加粗（font-synthesis-weight:none）：合成粗體（含系統標楷體）存 PDF 會變成 Type 3（一個字一個圖形），iPhone 上會閃（同一天 #376）；真的粗體字檔照一般文字嵌入。
+   不邊下載邊換（2026-12-28，DievE：iPhone 上標楷體有時候會閃一下、壞掉；以前 font-display:swap 會先黑體、再細的楷體、再粗的）：紙上的字等字檔都到了才一次亮出來，由 meeting.js 的 agKai 管
+   （#agDoc 的 data-kai：wait＝還在下載，紙先空著；off＝太久或下載不到，先整份用裝置的字型，好了再一次換過去）。
+   次常用字只管漢字（unicode-range）：①、✓、表情符號這種兩個檔都沒有的字，不用為了它們白白下載 5 MB */
+@font-face{font-family:"TW-Kai Web";src:url("fonts/tw-kai-common.woff2") format("woff2");font-weight:400;font-display:block}
+@font-face{font-family:"TW-Kai Web";src:url("fonts/tw-kai-common-bold.woff2") format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:"TW-Kai Web 2";src:url("fonts/tw-kai-more.woff2") format("woff2");font-weight:400;font-display:block;unicode-range:U+4E00-9FFF,U+FA0C-FA0D}
 .ag-paper{max-width:210mm;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;container-type:inline-size;--pt:max(calc(100cqw / 595.32),.8px);color:var(--ink);--blk2:#f1f1f4;font-family:"TW-Kai Web","TW-Kai Web 2","DFKai-SB","標楷體","BiauKai",serif;font-synthesis-weight:none}
+.ag-paper[data-kai="off"]{font-family:"DFKai-SB","標楷體","BiauKai",serif}
+@media screen{   /* 只有螢幕：還在等的時候用瀏覽器自己的列印，不會印出白紙 */
+  .ag-paper[data-kai="wait"] .ag-sheet>*{visibility:hidden}
+  .ag-paper[data-kai="wait"] .ag-cover::after{content:"標楷體下載中…";position:absolute;left:0;right:0;top:calc(300 * var(--pt));text-align:center;font:400 13px/1.4 "DM Sans","Noto Sans TC",system-ui,sans-serif;color:var(--muted);animation:fade var(--mo-base) .35s both}   /* 很快就好的（多半是這樣）不出現這行字 */
+}
 .ag-paper .num{font-family:inherit}   /* 數字也是標楷體（.num 平常是 DM Sans） */
 .ag-sheet{position:relative;box-sizing:border-box;min-height:calc(841.92 * var(--pt));padding:calc(26 * var(--pt)) calc(42 * var(--pt)) calc(56 * var(--pt));font-size:calc(11 * var(--pt));line-height:1.65;border-radius:4px;background:var(--blk);box-shadow:0 3px 14px rgba(0,0,0,.12)/* 例外：陰影黑 */}   /* 陰影淡、短（2026-12-08）：整個落在白紙那一欄的內距（上 10px、左右 16px）裡，欄的邊緣才不會把陰影切出一個灰框；單欄時紙張正上方就是部門列，也不會在兩塊之間卡一條灰帶 */
 .ag-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 calc(22 * var(--pt));line-height:1.4}

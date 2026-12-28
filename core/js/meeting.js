@@ -179,11 +179,64 @@ async function agCopyAll(){
   if(wait&&await agWait("照樣複製？","複製的話可能",put)!=="ok")return;
   const no=await put();if(no)toast(wait?"都讀好了，再按一次「複製文字」":no);
 }
-/* 存 PDF 前等網頁字型（Noto Sans TC，Google Fonts）都到了才印，不然 PDF 會是別的字型。最多等 8 秒 */
+/* 標楷體字檔（board.css 的 @font-face；2026-12-28，DievE：iPhone 上標楷體有時候會閃一下、壞掉）。一個 3～5 MB，以前邊下載邊換：先黑體、再細的楷體、再粗的；
+   下載斷一次，那一頁就一直是黑體，關掉再打開也不會重抓。現在：
+   - 看到「會議資料」分頁就先下載，打開文件時多半已經好了；打開時還沒好，紙先空著，要用的字檔都到了一次亮出來（agKai，樣式看 board.css 的 data-kai）。
+   - 等超過 KAI_MAX、或下載不到：整份先用裝置的字型，好了再一次換過去（不會只換一半）。
+   - 下載斷了隔 1、3 秒再試（同一個 @font-face 失敗過，瀏覽器就不會再抓，所以另外建一個 FontFace；網址加 ?again＝不用 sw.js 存的那一份）；
+     還是不行，等連上網路、回到畫面、再打開時再試。
+   got＝到了的字檔；bad＝失敗過的；on＝這次打開文件已經看過要不要等；late＝等不到過，之後打開不再空等；at＝上次放棄的時間 */
+const KAI={got:new Set(),bad:new Set(),p:null,on:false,late:false,at:0,t:0},KAI_MAX=8000;
+const kaiFam=f=>f.family.replace(/["']/g,""),kaiKey=f=>kaiFam(f)+" "+f.weight,kaiMain=f=>kaiFam(f)==="TW-Kai Web";   /* 一般、粗體一定要；次常用字（TW-Kai Web 2）紙上缺字、瀏覽器自己開始抓了才等 */
+const kaiFaces=()=>[...document.fonts].filter(f=>kaiFam(f).startsWith("TW-Kai Web"));
+const kaiHas=()=>{const a=kaiFaces().filter(kaiMain);return a.length>0&&a.every(f=>KAI.got.has(kaiKey(f)))};
+function kaiSrc(k){   /* 這個字檔的網址：從 @font-face 讀，不另外寫一份 */
+  for(const s of document.styleSheets){let R;try{R=s.cssRules}catch(_){continue}   /* 別的網站的樣式表讀不到 */
+    for(const r of R)if(r.type===5&&kaiFam({family:r.style.getPropertyValue("font-family")})+" "+r.style.getPropertyValue("font-weight")===k)return new URL(/url\(["']?([^"')]+)/.exec(r.style.getPropertyValue("src"))[1],s.href).href}
+}
+async function kaiOne(f){
+  const k=kaiKey(f);
+  for(let i=0;i<3;i++){
+    try{
+      if(!KAI.bad.has(k))await f.load();
+      else{const n=new FontFace(kaiFam(f),`url("${kaiSrc(k)}?again") format("woff2")`,{weight:f.weight,unicodeRange:f.unicodeRange,display:"block"});await n.load();document.fonts.add(n)}
+      KAI.got.add(k);return true;
+    }catch(_){KAI.bad.add(k);if(i<2)await new Promise(r=>setTimeout(r,i?3000:1000))}
+  }
+  return false;
+}
+/* 請 sw.js 存起來（core/js/util.js swReg 的 precache 訊息）：第一次開網頁時 Service Worker 多半還沒接手，這次下載的沒經過它，不說一聲下次又要重抓。存過的它會跳過；等 3 秒＝經過它的也存完了 */
+const kaiKeep=()=>setTimeout(()=>navigator.serviceWorker&&navigator.serviceWorker.ready.then(g=>g.active.postMessage({type:"precache",urls:[...KAI.got].map(kaiSrc)})),3000);
+/* 紙上要用的字檔都到了＝true。放棄後 15 秒內不再試（每次重畫都會叫），again＝馬上再試 */
+function kaiLoad(again){
+  if(!KAI.p&&!again&&Date.now()-KAI.at<15e3)return Promise.resolve(false);
+  return KAI.p||(KAI.p=(async()=>{
+    for(let n=0;;n++){
+      void $("#agDoc").offsetHeight;   /* 先排版，瀏覽器才知道紙上有沒有要用到次常用字 */
+      const a=kaiFaces().filter(f=>!KAI.got.has(kaiKey(f))&&(kaiMain(f)||f.status!=="unloaded")),one=[...new Map(a.map(f=>[kaiKey(f),f])).values()];
+      if(!one.length){KAI.at=0;if(n)kaiKeep();return true}
+      if((await Promise.all(one.map(kaiOne))).includes(false)){KAI.at=Date.now();return false}
+      await new Promise(r=>setTimeout(r));
+    }
+  })().finally(()=>{KAI.p=null}));
+}
+/* 紙畫好了（renderAgenda）：剛打開、字檔還沒好就先空著等。已經亮出來的不再藏：之後打字用到新的次常用字，只有那個字晚一點出來 */
+function agKai(again){
+  const y=$("#agDoc"),show=()=>{clearTimeout(KAI.t);const was=y.dataset.kai;delete y.dataset.kai;
+    if(was==="wait"&&!reduceMotion())y.querySelectorAll(".ag-sheet>*").forEach(x=>x.animate([{opacity:0},{opacity:1}],{duration:MO.base,easing:MO.out}))};
+  const off=()=>{clearTimeout(KAI.t);if(kaiHas())return show();if(y.dataset.kai==="wait"&&!$("#agOv").hidden)toast("標楷體還沒下載好，先用這台裝置的字型");KAI.late=true;y.dataset.kai="off"};
+  if(!KAI.on){KAI.on=true;void y.offsetHeight;
+    if(!kaiHas()||kaiFaces().some(f=>f.status==="loading")){y.dataset.kai=KAI.late&&!kaiHas()?"off":"wait";clearTimeout(KAI.t);KAI.t=setTimeout(off,KAI_MAX)}}
+  return kaiLoad(again).then(ok=>{if(ok){KAI.late=false;show()}else off();return ok});
+}
+const kaiBack=()=>{if(KAI.at&&!document.hidden&&mtSee())$("#agOv").hidden?kaiLoad(true):agKai(true)};
+if(CFG.meeting){addEventListener("online",kaiBack);document.addEventListener("visibilitychange",kaiBack)}
+/* 存成 PDF：各部門的資料、標楷體都要先到，不然 PDF 會少一段或變成別的字型。字檔最多等 30 秒，還沒好就問 */
 async function agPrint(){
   if((MT.loading||agOwe()||agMiss().length)&&!(await agWait("照樣存成 PDF？","存的話 PDF 會")))return;
-  void $("#agDoc").offsetHeight;   /* 剛補上的部門先排版，瀏覽器才知道還要載哪些字 */
-  try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,8000))])}catch(_){}
+  const my=++agWaitN,date=AG.doc.date,gone=()=>my!==agWaitN||$("#agOv").hidden||AG.doc.date!==date;
+  const ok=await busyRun(()=>Promise.race([agKai(true),new Promise(r=>setTimeout(r,3e4,false))]),"下載標楷體…");if(gone())return;
+  if(!ok&&(!(await ask("照樣存成 PDF？",[],{note:"標楷體還沒下載好，現在存的話 PDF 會是別的字型。先按取消、等一下再按一次，會重新下載。"}))||gone()))return;
   printDoc(agFileName(AG.doc));
 }
 /* 參、專案追蹤（2026-12-15，DievE：會議資料也要算上活動專案、追蹤事項納編、秘書處可以編輯；比照正式會議資料「参、專案追蹤」：一個專案一行編號）。
@@ -498,11 +551,11 @@ function renderAgenda(){
   agBoss();
   $("#agPeek").innerHTML=agPeekHTML();
   agWatchSync();
-  if($("#agOv").hidden)return;   /* 還沒打開文件頁：只更新入口縮圖 */
+  if($("#agOv").hidden){if(mtSee())kaiLoad();return}   /* 還沒打開文件頁：只更新入口縮圖，標楷體先下載 */
   if(AG.ed)return;   /* 就地編輯中不重畫（游標才不會跳） */
   {const mn=AG.mode==="minutes",ov=$("#agOv");ov.dataset.mode=AG.mode;$("#agTitle").textContent=mn?"會議記錄":"行政會議資料";$("#agTitle").dataset.en=mn?"MINUTES":"AGENDA";
    $("#agNoteT").textContent=mn?"會議記錄":"編輯";$("#agRight").dataset.focus=mn?($("#agRight").dataset.focus||"card"):"note"}
-  const y=$("#agDoc"),top=$("#agOv .ag-scroll").scrollTop;y.innerHTML=agDocHTML();$("#agOv .ag-scroll").scrollTop=top;agRenderTools();
+  const y=$("#agDoc"),top=$("#agOv .ag-scroll").scrollTop;y.innerHTML=agDocHTML();$("#agOv .ag-scroll").scrollTop=top;agKai();agRenderTools();
   const ok=agList(AG.doc).some(agKeep);
   $("#agGo").disabled=AG.busy||!ok;$("#agCopy").disabled=!ok;$("#agPdf").disabled=!ok;$("#agDrive").disabled=!ok;
   agStatus();
@@ -859,7 +912,7 @@ document.addEventListener("keydown",e=>{const el=e.target;if(e.key==="Enter"&&el
 
 /* 會議資料自己一頁（#agOv，常駐在 body，打開才顯示）：跟編輯紀錄、工作報告同一種全螢幕頁，換頁動畫、返回鍵、Esc 都照那兩個的做法（Back.layers.agenda） */
 function openAgenda(mode){
-  const ov=$("#agOv");if(!ov||!ov.hidden)return;AG.mode=mode==="minutes"?"minutes":"agenda";AG.card="";agBoss(true);
+  const ov=$("#agOv");if(!ov||!ov.hidden)return;AG.mode=mode==="minutes"?"minutes":"agenda";AG.card="";KAI.on=false;agBoss(true);
   const from=pageUnder(ov),show=()=>{ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();renderAgenda();PageFx.swap(from,ov)};
   const sheet=AG.mode==="agenda"&&$("#agPeek .ag-pk-cv");
   if(!sheet||reduceMotion()||!sheet.getClientRects().length)return show();
