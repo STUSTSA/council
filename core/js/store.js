@@ -242,13 +242,18 @@ function fsMovedApply(s,m){
 /* ---------- 還沒寫進去的（2026-12-28） ----------
    沒存成、修改還留在畫面上（視窗裡選了「取消」，或在每週報告裡打字時斷線）：沒有連上網路的，連上了自己再存一次（fsLeftGo）；
    離開這一頁之前也先存一次，存不成就問（events.js 的 leaveWait）。fsLeftOn＝上一次沒存成；fsLeft＝而且真的還有沒寫進去的（跟寫入時送出的同一份比：正在編輯的那一張看編輯前的樣子，它自己會存、會問；每週報告是程式排的，不算） */
-let fsLeftOn=false,fsLeftN=0;
-const fsLeft=()=>{if(!fsLeftOn||!storeFsBase)return false;const s=editing&&snapshot?JSON.parse(snapshot):state,b=storeFsBase.state;
-  return StoreMerge.keysOf(s,b).some(k=>!k.startsWith("weeks/")&&!StoreMerge.same(k,StoreMerge.get(s,k),StoreMerge.get(b,k)))};
+let fsLeftOn=false,fsLeftTry=0;
+const fsLeftN=()=>{if(!fsLeftOn||!storeFsBase)return 0;const s=editing&&snapshot?JSON.parse(snapshot):state,b=storeFsBase.state;   /* 有幾項 */
+  return StoreMerge.keysOf(s,b).filter(k=>!k.startsWith("weeks/")&&!StoreMerge.same(k,StoreMerge.get(s,k),StoreMerge.get(b,k))).length};
+const fsLeft=()=>fsLeftN()>0;
 async function fsLeftGo(){
   while(fsLeft()&&(fsBusy()||fsDlgOpen()||tourSand()))await new Promise(r=>setTimeout(r,500));   /* 視窗正在問要不要放棄：等他回答；新手練習中不寫入：等練習結束 */
-  if(fsLeft()&&await fsPersist("",{quiet:true})&&!fsLeft())toast("已重新連線，剛剛的修改存好了");
+  if(!fsLeft())return;
+  if(await fsPersist("",{quiet:true})){if(!fsLeft())toast(editing?"已重新連線，其他的修改存好了":"已重新連線，剛剛的修改存好了");return}
+  const f=fsFail;if(f&&!f.net&&(f.keep||!f.keys)){toast(f.m);fsFailSoon(f)}   /* 斷線的時候別人也改了、或存不進去了：跟平常存檔一樣問 */
 }
+/* 沒存成、要回到編輯那一張：存的途中又改了別的（sent＝開始存那一刻的畫面），「取消」「放棄修改」要回到的樣子（was）也要有，不能跟著這一張一起退掉 */
+const fsAfter=(was,sent)=>JSON.stringify(StoreMerge.merge(sent,fsCopy(state),JSON.parse(was)).state);
 async function fsPersistRun(msg,o={}){
   fsLastErr="";fsFail=null;fsTwin=0;
   if(!storeFsBase){const m=storeNote();if(!o.quiet)toast(m);fsLastErr="只能檢視";fsFail={m};return false}
@@ -291,9 +296,9 @@ async function fsPersistRun(msg,o={}){
   const WHY={conflict:"資料剛被別人改過","permission-denied":"沒有權限",unavailable:"沒有連上網路",badtime:"時間格式不正確",gone:"已經被別人刪掉"};
   fsLeftOn=!!err;
   if(err){if(storeFsBase&&storeFsBase!==first)draw();say(err.code,WHY[err.code]);const wait=o.hush&&fsFail.net&&!part;
-    if(fsFail.net)setTimeout(()=>storeWhenBack("left",fsLeftGo),storeGap(++fsLeftN));
+    if(fsFail.net)setTimeout(()=>storeWhenBack("left",fsLeftGo),storeGap(++fsLeftTry));
     if(!o.quiet){toast(wait?"沒有連上網路，連上後會自動存好":fsFail.m);if(!wait)fsFailSoon(fsFail)}return false}
-  fsLeftN=0;
+  fsLeftTry=0;
   let r=null;
   try{r=await storeFsLoad(true)}catch(e){fsReadErr("儲存後重新讀取",e);if(storeFsBase===base)fsBaseSet(CFG.deptId,base,landed)}   /* 已經寫入、但斷線讀不到新的：比對基準換成剛寫進去的（之後按「放棄修改」回到的是存好的樣子），畫面留著繼續改 */
   if(r&&storeFsBase){const from=storeFsBase===base?mine:storeFsBase.state;fsMove(r,from);
@@ -333,7 +338,7 @@ function fsFailSoon(f){
   return fsAsk||(fsAsk=(async()=>{do await new Promise(r=>setTimeout(r,fsDlgOpen()?500:0));while(fsDlgOpen());fsAsking=true;return fsFailAsk(f)})().finally(()=>{fsAsk=null;fsAsking=false}));
 }
 async function fsFailAsk(f){
-  if(await ask("儲存失敗",[],{keep:true,danger:f.net?"放棄修改":"重新載入",note:f.m+(f.net?"":"\n重新載入會換成最新的內容，還沒存進去的修改會不見。")})!=="delete"){if(f.keep)f.keep();return false}
+  if(await ask("儲存失敗",[],{keep:true,danger:f.net?"放棄修改":"重新載入",note:f.m+(f.net?!editing&&fsLeftN()>1?"\n還沒存進去的都會回到改之前的樣子。":"":"\n重新載入會換成最新的內容，還沒存進去的修改會不見。")})!=="delete"){if(f.keep)f.keep();return false}
   let r=null;if(!f.net)try{while(fsBusy())await fsBusy();r=await storeFsLoad(true)}catch(e){fsReadErr("重新載入",e);return fsFailAsk({m:"沒有連上網路，讀不到最新的內容",net:true,part:f.part})}
   kpSt=null;
   if(!r&&editing&&!f.part){dirty=true;cancelEdit();return true}
