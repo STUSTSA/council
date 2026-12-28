@@ -24,11 +24,10 @@ const UI=(()=>{
     const bg=getComputedStyle(root).getPropertyValue("--bg").trim();if(bg)m.content=bg;
   }
   /* ---------- 配合裝置的顏色 ----------
-     seeds()：這台裝置的四個基準色 [主色,第三色,中性,中性偏色]，每個是 OKLCH 的 [濃度,色相]；拿不到＝null（theme.css 用米黃）。只有兩種地方拿得到：
+     seeds()：這台裝置的顏色，每個是 OKLCH 的 [濃度,色相]，第一個是主色；拿不到＝null（theme.css 用米黃）。只有兩種地方拿得到：
      - 我們的安卓 App（Android 12 起）：App 讀手機的 Material You 配色交過來（MainActivity.java 的 systemColors）。
      - 電腦的 Chrome／Edge 安裝成 App 開的視窗：CSS 的 AccentColor＝系統的強調色（Chrome 150 起）。一般分頁、訪客與第二個以後的使用者只給固定的 #0075ff；
-       Safari 永遠是固定值；安卓的 Chrome 不給。Chrome 自己的主題顏色任何網頁都讀不到。
-     只有一個強調色時，照 Material Design 的做法推出其他三個：第三色轉 60 度、中性幾乎沒有顏色 */
+       Safari 永遠是固定值；安卓的 Chrome 不給。Chrome 自己的主題顏色任何網頁都讀不到。 */
   function lch(hex){
     const [r,g,b]=[1,3,5].map(i=>{const v=parseInt(hex.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});
     const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
@@ -41,7 +40,7 @@ const UI=(()=>{
       const i=document.createElement("i");i.style.accentColor="auto";i.style.color="AccentColor";root.append(i);   /* accent-color 要還原成 auto：board.css 在 :root 設了自己的，AccentColor 會跟著變成那個值 */
       const m=getComputedStyle(i).color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);i.remove();
       const hex=m?"#"+m.slice(1).map(v=>(+v).toString(16).padStart(2,"0")).join(""):"#0075ff";if(hex==="#0075ff")return null;
-      const [c,h]=lch(hex);return [[Math.min(c,.14),h],[Math.min(c*.5,.07),h+Math.PI/3],[Math.min(c*.1,.011),h],[Math.min(c*.15,.016),h]];
+      return [lch(hex)];
     }catch(_){return null}
   }
   /* 同一個色相、指定明度（0～100，跟 Material Design 的 tone 同一個算法：只看亮度）的顏色；螢幕顯示不出來的就降低濃度 */
@@ -55,12 +54,30 @@ const UI=(()=>{
       if(!c||v.every(n=>n>-.001&&n<1.001))return "#"+v.map(n=>{n=Math.min(1,Math.max(0,n));return Math.round(255*(n<=.0031308?12.92*n:1.055*n**(1/2.4)-.055)).toString(16).padStart(2,"0")}).join("");
     }
   }
-  const DV={p:[20,40,80],t:[20,40,60,80],n:[6,10,12,20,90,94,99],v:[25,40,65,86,89]};   /* theme.css「配合裝置」用到的色階 */
+  /* 裝置只決定「哪個色相」，鮮不鮮豔、亮不亮照內建主題的水準（DievE 2026-12-28：直接用系統的色階又灰又髒，「抓色方式有點醜」）。
+     這張表是把十三組主題的顏色照色相排開，中間的色相取兩邊的比例：
+     [裝置的色相, 重點色的色相, 淺色重點的明度、濃度, 深色重點的明度、濃度, 淺色底的濃度, 深色底的濃度、色相, 淺色字的濃度]
+     依序照櫻花、海洋的橘、米黃與暖陽、（偏綠的黃，拉回黃，不然會變土色）、灰綠、（草綠，灰綠到森林的中間，直接取比例會悶）、森林、海洋、白藍、紫藤，最後一列＝櫻花再繞一圈 */
+  const HUES=[[4,4,66,.125,74,.115,.012,.021,-3,.052],[64,64,73,.14,75,.135,.012,.005,68,.012],[87,87,79,.16,80,.16,.016,.003,75,.008],[108,95,79,.16,82,.16,.015,.004,100,.008],[122,122,79,.18,88,.18,.014,.008,150,.01],[140,142,64,.18,82,.16,.016,.014,152,.03],
+    [154,154,46,.106,73,.12,.018,.021,153,.044],[228,228,46,.108,74,.121,.017,.032,238,.056],[254,254,39,.145,63,.139,.012,.031,257,.06],[291,291,43,.188,66,.159,.018,.042,292,.07],[364,364,66,.125,74,.115,.012,.021,357,.052]];
+  /* 一整組顏色（淺色或深色一份），名稱＝theme.css 的變數名稱 */
+  function colors(s,dark){
+    const D=Math.PI/180,own=s.find(c=>c[0]>=.012);   /* 主色沒有顏色就看下一個；全部沒有顏色（手機選了黑白配色）＝黑白灰 */
+    const h=own?((own[1]/D-4)%360+360)%360+4:4,i=HUES.findIndex((r,n)=>n&&h<=r[0]),a=HUES[i-1],b=HUES[i];
+    const [,ah,lt,lc,dt,dc,lb,db,dh,li]=a.map((v,n)=>v+(b[n]-v)*(h-a[0])/(b[0]-a[0])),on=own?1:0;
+    const g=(c,t,hue=dark?dh:ah)=>tone([c*on,hue*D],t),soft=dark&&own?1-Math.min(1,own[0]/.07):0;   /* soft：手機的配色本來就淡，深色時重點色柔和一點（濃度最多降兩成五、再亮一點）；淺色不降，淺底上一降就變土 */
+    const base=dark?{bg:g(db*.75,4),blk:g(db,8.5),blk2:g(db*1.4,16),hair:g(db*1.45,19),muted:g(Math.max(.012,db*1.2),65),ink:g(db*.45,95),"ok-ink":g(db*.75,4)}
+      :{bg:g(lb,94.5),blk:g(lb*.4,99),blk2:g(lb*1.9,88.5),hair:g(lb*1.8,87),muted:g(Math.max(.016,li*.8),41),ink:g(li,15),"ok-ink":g(li,10)};
+    /* 重點色上的字：深色一律用底色；淺色時重點色夠深用白字、夠亮用深字，中間那一段（46～58）兩種字都看不清楚，往近的一邊移。深色最亮到 88，再亮就跟文字分不開 */
+    const deep=!dark&&lt<53,t=dark?Math.min(dt+5*soft,88):deep?Math.min(lt,45):Math.max(lt,59),acc=own?g((dark?dc:lc)*(1-.25*soft),t,ah):base.ink,ai=!own?base.blk:dark?base.bg:deep?"#ffffff":base.ink;
+    const strong=dark||deep||!own;   /* 重點色在底色上看得清楚，可以當焦點與標誌的字；不行就用文字色 */
+    return {...base,acc,"acc-ink":ai,acc2:strong?acc:base.ink,"acc2-ink":strong?ai:base.blk,"mk-b":own?base.ink:g(0,55),"mk-t":dark||!strong?base.ink:acc};
+  }
   let dvKey="";
-  /* 讀一次裝置的顏色、寫成 <html> 上的 --dv-*；跟上次一樣就不動，回傳有沒有變 */
+  /* 讀一次裝置的顏色、寫成 <html> 上的 --dl-*（淺色）與 --dd-*（深色）；跟上次一樣就不動，回傳有沒有變 */
   function device(){
     const s=seeds(),key=s?s.join():"";if(key===dvKey)return false;dvKey=key;
-    if(s)Object.entries(DV).forEach(([k,ts],i)=>ts.forEach(t=>root.style.setProperty(`--dv-${k}${t}`,tone(s[i],t))));
+    if(s)for(const m of ["l","d"])Object.entries(colors(s,m==="d")).forEach(([k,v])=>root.style.setProperty(`--d${m}-${k}`,v));
     root.toggleAttribute("data-dv",!!s);return true;
   }
   function apply(){root.dataset.pal=cur.pal;root.dataset.theme=mode();meta()}
@@ -118,8 +135,10 @@ function lookHTML(head){
     <div class="look-pals" role="radiogroup" aria-label="主題">${UI_PALS.map(([k,t])=>`<button type="button" class="look-pal" role="radio" data-look-pal="${k}" data-pal="${k}" aria-checked="${u.pal===k}"><span class="look-sw" aria-hidden="true"><i></i><i></i><i></i></span>${t}</button>`).join("")}</div>
     <div class="look-row"><span id="lookSndL">音效</span><button type="button" class="sw${u.sound?" on":""}" data-look-snd role="switch" aria-checked="${u.sound}" aria-labelledby="lookSndL"><i aria-hidden="true"></i></button></div></section>`;
 }
-/* 點到現在就是那一邊的「淺色／深色」：分段切換不當成換邊，但「配合裝置」時那一下是要固定下來，所以下面的點擊也處理（按住鏡片時點擊落在整排上，用座標找是哪一格） */
-function lookMount(box){const sg=box.querySelector(".look-mode");if(sg&&!sg._seg)sg._seg=new LiquidSeg(sg,{onPick:k=>UI.set({mode:k})})}
+/* 點到現在就是那一邊的「淺色／深色」：分段切換不當成換邊，但「配合裝置」時那一下是要固定下來，所以下面的點擊也處理（按住鏡片時點擊落在整排上，用座標找是哪一格）。
+   剛剛才換過邊（拖鏡片放開）時不處理：很慢地拖過半、指標還在原來那一半，緊接著的這一下點擊會把它改回去 */
+let lookAt=0;
+function lookMount(box){const sg=box.querySelector(".look-mode");if(sg&&!sg._seg)sg._seg=new LiquidSeg(sg,{onPick:k=>{lookAt=performance.now();UI.set({mode:k})}})}
 /* 設定一變（這裡點的、系統深淺色換了、別的分頁改的）：畫面上的外觀區原地更新，不重畫（分段切換的鏡片才滑得過去） */
 function lookSync(){const u=UI.get();document.querySelectorAll(".look").forEach(el=>{
   const sg=el.querySelector(".look-mode");if(sg&&sg._seg)sg._seg.set(u.mode);
@@ -128,7 +147,7 @@ function lookSync(){const u=UI.get();document.querySelectorAll(".look").forEach(
 document.addEventListener("uichange",lookSync);
 document.addEventListener("click",e=>{
   if(!e.target.closest)return;
-  if(e.target.closest(".look-mode")){const m=e.target.closest("[data-k]")||document.elementFromPoint(e.clientX,e.clientY)?.closest(".look-mode [data-k]");if(m)UI.set({mode:m.dataset.k});return}
+  if(e.target.closest(".look-mode")){if(lookAt&&performance.now()-lookAt<80)return;const m=e.target.closest("[data-k]")||document.elementFromPoint(e.clientX,e.clientY)?.closest(".look-mode [data-k]");if(m)UI.set({mode:m.dataset.k});return}
   const p=e.target.closest("[data-look-pal]");if(p){const k=p.dataset.lookPal;UI.set(k==="device"?{pal:k,mode:""}:{pal:k});return}
   if(e.target.closest("[data-look-snd]"))UI.set({sound:!UI.get().sound});
 });

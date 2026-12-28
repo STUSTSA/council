@@ -2,7 +2,7 @@
    - 十三組主題 × 淺深色：--bg、--pri、--acc（加上 --blk、--ink、--ok、--late）跟 docs/DESIGN-next.md 第二節的表一字不差
    - localStorage「stustsa-ui」：讀寫、壞值與不認得的值用預設（配合裝置、音效開）
    - 沒選過深淺色時跟系統（Playwright 的 colorScheme 換了就跟著換）；選過就不跟
-   - 配合裝置（2026-12-28）：安卓 App 交來的系統配色、電腦安裝成 App 時的系統強調色會變成整組顏色（淺深都看得清楚）；一般分頁、舊的 App、壞掉的值用米黃；選別的主題、固定深淺色、再點回配合裝置
+   - 配合裝置（2026-12-28）：安卓 App 交來的系統配色、電腦安裝成 App 時的系統強調色會變成整組顏色（色相照裝置、鮮豔跟內建主題同一級、淺深都看得清楚）；一般分頁、舊的 App、壞掉的值用米黃；選別的主題、固定深淺色、再點回配合裝置
    - 主頁設定層的外觀（2026-12-13 起看板的設定不再有外觀）：點主題 data-pal 改變、存起來、重新整理仍保留；點深色／淺色；音效開關；每顆主題按鈕顯示自己那一組的顏色
    - 換主題時整頁淡過去（View Transitions）；關掉動態時不淡；淡的途中點別的主題，那一下照樣算數；淡的途中點工具列 SVG 圖示會換分頁、沒有錯誤；淡的途中拖曳不算點擊
    - 搜尋欄聚焦框十三組主題都看得到
@@ -144,15 +144,16 @@ const sameColor=(a,b)=>hex(a)===hex(b);
     const more=p=>p.evaluate(()=>{const h=document.documentElement,c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
       const px=n=>{const t=document.createElement('i');t.style.color=`var(${n})`;document.body.append(t);c.fillStyle=getComputedStyle(t).color;t.remove();c.fillRect(0,0,1,1);const f=[...c.getImageData(0,0,1,1).data].slice(0,3).map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*f[0]+.7152*f[1]+.0722*f[2]};
       const k=(a,b)=>{const x=px(a),y=px(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
-      return {dv:h.hasAttribute('data-dv'),txt:Math.min(...[['--ink','--bg'],['--ink','--blk2'],['--muted','--bg'],['--muted','--blk2'],['--pri-ink','--pri'],['--acc-ink','--acc'],['--acc2-ink','--acc2'],['--ok-ink','--ok'],['--mk-t','--bg']].map(x=>k(...x))),mk:k('--mk-a','--mk-b')}});
+      const lab=n=>{const t=document.createElement('i');t.style.color=`var(${n})`;document.body.append(t);const [r,g,b]=getComputedStyle(t).color.match(/[\d.]+/g).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4);t.remove();
+        const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);return [.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s]};
+      const A=lab('--acc'),B=lab('--mk-b'),bg=lab('--bg'),blk=lab('--blk');
+      return {vivid:Math.hypot(A[1],A[2]),hue:(Math.atan2(A[2],A[1])*180/Math.PI+360)%360,apart:Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2]),tint:Math.max(Math.hypot(bg[1],bg[2]),Math.hypot(blk[1],blk[2])),dv:h.hasAttribute('data-dv'),txt:Math.min(...[['--ink','--bg'],['--ink','--blk2'],['--muted','--bg'],['--muted','--blk2'],['--pri-ink','--pri'],['--acc-ink','--acc'],['--acc2-ink','--acc2'],['--ok-ink','--ok'],['--mk-t','--bg']].map(x=>k(...x)))}});
     const HEX=/^#[0-9a-f]{6}$/;
-    for(const app of [APP,'#7f67be,#986977,#79767d,#79747e','#4a80c4,#8a6aa8,#75777b,#72777f','#c25450,#a0702f,#7e7574,#857371','#777777,#777777,#777777,#777777'])for(const sc of ['light','dark']){
+    /* 重點色的鮮豔程度跟內建主題同一級（OKLCH 濃度 0.1 以上；內建最低是櫻花深色 0.1）、色相照手機；底色只帶一點點顏色；標誌兩色分得開。
+       第一組是 DievE 手機上又灰又髒的那一組（2026-12-28 截圖反推：米灰＋橄欖綠）；最後一組＝手機選了黑白配色，全部黑白灰 */
+    for(const [app,hue] of [['#7d7767,#757a53,#797774,#7a7672',88],[APP,138],['#7f67be,#986977,#79767d,#79747e',297],['#4a80c4,#8a6aa8,#75777b,#72777f',255],['#c25450,#a0702f,#7e7574,#857371',24],['#777777,#777777,#777777,#777777',null]])for(const sc of ['light','dark']){
       const p=await dv({app,sc}),s=await st(p),m=await more(p);
-      ok(m.dv&&s.pal==='device'&&s.theme===sc&&!sameColor(s.bg,SPEC[sc].fin.bg)&&HEX.test(s.bg)&&s.meta===s.bg&&m.txt>=4.5&&m.mk>=1.5&&!p.errs.length,`App 的系統配色 ${app.slice(0,7)} ${sc}：--bg ${s.bg}、--pri ${s.pri}，字最低 ${m.txt.toFixed(1)}、標誌兩色 ${m.mk.toFixed(1)} ${p.errs}`);await p.context().close()}
-    /* 跟 Material Design 3 官方的基準配色對：主色 40 #6750A4、80 #D0BCFF */
-    {const near=(a,b)=>[0,2,4].every(i=>Math.abs(parseInt(hex(a).slice(i,i+2),16)-parseInt(hex(b).slice(i,i+2),16))<=6);
-      const p=await dv({app:'#7f67be,#986977,#79767d,#79747e'});const v=await p.evaluate(()=>['p40','p80','t40','n6','n90','v89'].map(k=>getComputedStyle(document.documentElement).getPropertyValue('--dv-'+k).trim()));
-      ok(near(v[0],'#6750a4')&&near(v[1],'#d0bcff')&&near(v[2],'#7d5260')&&near(v[3],'#141218')&&near(v[4],'#e6e0e9'),`色階跟 Material Design 3 的基準配色一樣（每個色差 6 以內）：${v}`);await p.context().close()}
+      ok(m.dv&&s.pal==='device'&&s.theme===sc&&!sameColor(s.bg,SPEC[sc].fin.bg)&&HEX.test(s.bg)&&s.meta===s.bg&&s.pri===s.acc&&m.txt>=4.5&&m.apart>=.12&&m.tint<.05&&(hue===null?m.vivid<.002&&m.tint<.002:m.vivid>=.1&&Math.abs((m.hue-hue+540)%360-180)<=12)&&!p.errs.length,`App 的系統配色 ${app.slice(0,7)} ${sc}：--bg ${s.bg}、--pri ${s.pri}，濃度 ${m.vivid.toFixed(2)}、色相 ${m.hue.toFixed(0)}、字最低 ${m.txt.toFixed(1)}、標誌兩色差 ${m.apart.toFixed(2)} ${p.errs}`);await p.context().close()}
     for(const [t,o] of [['舊的 App（沒有 systemColors）',{app:null}],['Android 11 以下（空字串）',{app:''}],['App 給壞掉的值',{app:'red,blue'}],['一般分頁（給了強調色也不用）',{accent:'rgb(194, 24, 91)'}],['安裝成 App、拿到固定的藍',{accent:'rgb(0, 117, 255)',win:1}]]){
       const p=await dv(o),s=await st(p),m=await more(p);ok(!m.dv&&s.pal==='device'&&sameColor(s.bg,'#f5f0e1')&&sameColor(s.meta,'#f5f0e1')&&!p.errs.length,`${t}：米黃 ${s.bg} ${p.errs}`);await p.context().close()}
     /* 不換掉瀏覽器的讀法，只裝成 App 視窗：測試用的 Chromium 沒有系統強調色（固定的藍），切換視窗幾次都要留在米黃（board.css 的 accent-color 不能混進來） */
@@ -160,12 +161,16 @@ const sameColor=(a,b)=>hex(a)===hex(b);
       for(let i=0;i<3;i++){await p.evaluate(()=>dispatchEvent(new Event('focus')));await p.waitForTimeout(60);const s=await st(p);seen.push(s.bg+(await more(p)).dv)}
       ok(await p.evaluate(()=>getComputedStyle(document.documentElement).accentColor!=='auto')&&seen.every(x=>x==='#f5f0e1false'),`${page} 裝成 App 視窗、切換視窗三次：照樣米黃 ${seen}`);await p.context().close()}
     for(const sc of ['light','dark'])for(const accent of ['rgb(194, 24, 91)','rgb(0, 120, 212)','rgb(255, 185, 0)','rgb(76, 74, 72)','rgb(16, 137, 62)']){
-      const p=await dv({accent,win:1,sc}),s=await st(p),m=await more(p);ok(m.dv&&s.theme===sc&&HEX.test(s.bg)&&s.meta===s.bg&&m.txt>=4.5&&m.mk>=1.5,`安裝成 App、系統強調色 ${accent} ${sc}：--bg ${s.bg}、--pri ${s.pri}，字最低 ${m.txt.toFixed(1)}`);await p.context().close()}
+      const p=await dv({accent,win:1,sc}),s=await st(p),m=await more(p);ok(m.dv&&s.theme===sc&&HEX.test(s.bg)&&s.meta===s.bg&&m.txt>=4.5&&m.apart>=.12&&(accent==='rgb(76, 74, 72)'?m.vivid<.002:m.vivid>=.1),`安裝成 App、系統強調色 ${accent} ${sc}：--bg ${s.bg}、--pri ${s.pri}，字最低 ${m.txt.toFixed(1)}`);await p.context().close()}
     /* 點現在就是的那一邊＝固定下來（滑鼠、手指、鍵盤）；列印時直接換成淺色，不等淡出 */
     for(const how of ['mouse','key']){const p=await dv({});await p.waitForTimeout(2300);await hmSetOpen(p);const b0=p.locator('#hmSetLy .look-mode [data-k="light"]');
       if(how==='mouse')await b0.click();else{await b0.focus();await p.keyboard.press('Enter')}
       await p.waitForTimeout(300);await p.emulateMedia({colorScheme:'dark'});await p.waitForTimeout(500);const s=await st(p);
       ok(s.theme==='light'&&s.pal==='device'&&JSON.parse(s.ls).mode==='light',`系統淺色時點「淺色」（${how}）：系統換成深色也不跟 ${s.ls}`);await p.context().close()}
+    /* 關掉動態、用滑鼠很慢地拖鏡片（每格 2px），過半時指標還在原來那一半就放開：換過去之後不能被緊接著的點擊改回來 */
+    {const p=await dv({});await p.emulateMedia({reducedMotion:'reduce'});await p.waitForTimeout(2300);await hmSetOpen(p);const r=await p.locator('#hmSetLy .look-mode [data-k="light"]').boundingBox();
+      const y=r.y+r.height/2,x0=r.x+4,n=Math.ceil(r.width*.62/2);await p.mouse.move(x0,y);await p.mouse.down();for(let i=1;i<=n;i++)await p.mouse.move(x0+i*2,y);await p.mouse.up();await p.waitForTimeout(300);
+      const s=await st(p);ok(x0+n*2<r.x+r.width&&s.theme==='dark'&&JSON.parse(s.ls).mode==='dark',`很慢地拖過半：換成深色、不會跳回去 ${s.ls}`);await p.context().close()}
     {const p=await dv({sc:'dark'});await p.evaluate(()=>{window.__vt=0;const o=document.startViewTransition.bind(document);document.startViewTransition=f=>{window.__vt++;return o(f)}});
       await p.emulateMedia({media:'print',colorScheme:'light'});await p.waitForTimeout(300);const s=await st(p);ok(s.theme==='light'&&await p.evaluate(()=>window.__vt)===0,'深色的裝置列印：直接換成淺色，不等淡出');await p.context().close()}
     /* 操作：配合裝置 → 選森林（深淺色照舊跟著裝置）→ 固定深色 → 點回配合裝置（顏色與深淺色都回到跟著裝置）；選了別的主題時，按鈕仍顯示裝置的顏色；開著時換了系統配色，回到畫面就跟著換 */
