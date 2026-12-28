@@ -1,7 +1,8 @@
 /* ui2：新介面第 2 步（主題、材質）。固定 8300 埠（run-tests.sh 換埠時會一起換）。
    - 十三組主題 × 淺深色：--bg、--pri、--acc（加上 --blk、--ink、--ok、--late）跟 docs/DESIGN-next.md 第二節的表一字不差
-   - localStorage「stustsa-ui」：讀寫、壞值與不認得的值用預設（米黃、跟系統、音效開）
+   - localStorage「stustsa-ui」：讀寫、壞值與不認得的值用預設（配合裝置、音效開）
    - 沒選過深淺色時跟系統（Playwright 的 colorScheme 換了就跟著換）；選過就不跟
+   - 配合裝置（2026-12-28）：安卓 App 交來的系統配色、電腦安裝成 App 時的系統強調色會變成整組顏色（淺深都看得清楚）；一般分頁、舊的 App、壞掉的值用米黃；選別的主題、固定深淺色、再點回配合裝置
    - 主頁設定層的外觀（2026-12-13 起看板的設定不再有外觀）：點主題 data-pal 改變、存起來、重新整理仍保留；點深色／淺色；音效開關；每顆主題按鈕顯示自己那一組的顏色
    - 換主題時整頁淡過去（View Transitions）；關掉動態時不淡；淡的途中點別的主題，那一下照樣算數；淡的途中點工具列 SVG 圖示會換分頁、沒有錯誤；淡的途中拖曳不算點擊
    - 搜尋欄聚焦框十三組主題都看得到
@@ -46,17 +47,17 @@ const sameColor=(a,b)=>hex(a)===hex(b);
     }
     await p.context().close()}
 
-  /* 2. 沒選過（第一次進入）：米黃淺色，不看系統（2026-11-29 改預設）；meta theme-color＝--bg */
+  /* 2. 沒選過（第一次進入）：配合裝置（2026-12-28 改預設）——深淺色跟系統，一般分頁拿不到裝置的顏色＝米黃；meta theme-color＝--bg */
   {const p=await mk({init:null,sc:'light'});let s=await st(p);
-    ok(s.pal==='fin'&&s.theme==='light'&&sameColor(s.bg,'#f5f0e1')&&s.body==='rgb(245, 240, 225)'&&sameColor(s.meta,'#f5f0e1'),`沒選過、系統淺色：米黃淺色 ${JSON.stringify([s.pal,s.theme,s.bg,s.meta])}`);
+    ok(s.pal==='device'&&s.theme==='light'&&sameColor(s.bg,'#f5f0e1')&&s.body==='rgb(245, 240, 225)'&&sameColor(s.meta,'#f5f0e1'),`沒選過、系統淺色：配合裝置，米黃淺色 ${JSON.stringify([s.pal,s.theme,s.bg,s.meta])}`);
     ok(s.ls===null,'只讀不寫：沒選過時 localStorage 沒有被寫入');
     await p.emulateMedia({colorScheme:'dark'});await p.waitForFunction(()=>document.documentElement.dataset.theme==='dark',null,{timeout:3000}).catch(()=>{});await p.waitForTimeout(300);s=await st(p);   /* 系統深淺色的 change 事件要等下一次畫面更新才來 */
-    ok(s.theme==='light'&&sameColor(s.bg,'#f5f0e1')&&sameColor(s.meta,'#f5f0e1'),`沒選過、系統換成深色：照舊淺色 ${s.theme} ${s.bg} meta ${s.meta}`);
+    ok(s.theme==='dark'&&sameColor(s.bg,'#000')&&sameColor(s.meta,'#000')&&s.ls===null,`沒選過、系統換成深色：跟著換 ${s.theme} ${s.bg} meta ${s.meta}`);
     await p.context().close()}
-  {const p=await mk({init:null,sc:'dark'});const s=await st(p);ok(s.pal==='fin'&&s.theme==='light'&&s.ls===null,'沒選過、系統深色：米黃淺色');await p.context().close()}
+  {const p=await mk({init:null,sc:'dark'});const s=await st(p);ok(s.pal==='device'&&s.theme==='dark'&&sameColor(s.bg,SPEC.dark.fin.bg)&&sameColor(s.pri,SPEC.dark.fin.pri)&&s.ls===null,'沒選過、系統深色：米黃深色');await p.context().close()}
 
   /* 3. 壞值與不認得的值 */
-  for(const [raw,sc,want] of [['{壞掉','dark',['fin','light']],['[1,2]','light',['fin','light']],['"fin"','light',['fin','light']],['{"pal":"xyz","mode":"blue","sound":"no"}','dark',['fin','light']],['{"pal":"sage","mode":"dark"}','light',['sage','dark']],['{"pal":"neu"}','dark',['neu','dark']]]){
+  for(const [raw,sc,want] of [['{壞掉','dark',['device','dark']],['[1,2]','light',['device','light']],['"fin"','light',['device','light']],['{"pal":"xyz","mode":"blue","sound":"no"}','dark',['device','dark']],['{"pal":"fin","sound":true,"mode":"light"}','dark',['fin','light']],['{"pal":"sage","mode":"dark"}','light',['sage','dark']],['{"pal":"neu"}','dark',['neu','dark']]]){
     const p=await mk({init:raw,sc,wait:1500});const s=await st(p);
     ok(s.pal===want[0]&&s.theme===want[1]&&!p.errs.length,`localStorage ${raw}（系統 ${sc}）→ ${s.pal} ${s.theme}${p.errs.length?' 錯誤 '+p.errs:''}`);
     if(raw==='{"pal":"neu"}'){await p.emulateMedia({colorScheme:'light'});await p.waitForFunction(()=>document.documentElement.dataset.theme==='light',null,{timeout:3000}).catch(()=>{});ok((await st(p)).theme==='light','改預設之前存過主題、沒選過深淺色：照舊跟系統')}
@@ -67,7 +68,7 @@ const sameColor=(a,b)=>hex(a)===hex(b);
     await ctx.addInitScript(()=>{const t=()=>{throw new Error('blocked')};Object.defineProperty(Storage.prototype,'getItem',{value:t});Object.defineProperty(Storage.prototype,'setItem',{value:t})});
     const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));await p.goto(URL0+'index.html');await p.waitForTimeout(1500);
     const s=await p.evaluate(()=>[document.documentElement.dataset.pal,document.documentElement.dataset.theme,typeof UI]);
-    ok(s[0]==='fin'&&s[1]==='light'&&s[2]==='object',`localStorage 不能用：${s}（錯誤 ${errs.filter(e=>/stustsa-ui|theme/.test(e)).length}）`);
+    ok(s[0]==='device'&&s[1]==='dark'&&s[2]==='object',`localStorage 不能用：${s}（錯誤 ${errs.filter(e=>/stustsa-ui|theme/.test(e)).length}）`);
     await p.evaluate(()=>UI.set({pal:'sun'}));await p.waitForTimeout(300);ok(await p.evaluate(()=>document.documentElement.dataset.pal)==='sun','localStorage 不能用：這次照樣能換主題');
     await ctx.close()}
 
@@ -82,17 +83,17 @@ const sameColor=(a,b)=>hex(a)===hex(b);
       return {modes:[...el.querySelectorAll('.look-mode [data-k]')].map(b=>b.textContent+(b.getAttribute('aria-selected')==='true'?'*':'')).join(),
         pals:[...el.querySelectorAll('[data-look-pal]')].map(b=>b.textContent+(b.getAttribute('aria-checked')==='true'?'*':'')).join(),
         snd:el.querySelector('[data-look-snd]')?.getAttribute('aria-checked'),txt:el.textContent.replace(/\s+/g,'')}},host);
-    ok(look&&look.modes===(o.sc==='dark'?'淺色,深色*':'淺色*,深色')&&look.pals==='米黃*,白藍,黑白黃,灰綠,霧藍,爐火,粉彩,柔光,暖陽,櫻花,森林,海洋,紫藤'&&look.snd==='true',`${tag} 外觀：${JSON.stringify(look)}`);
-    ok(look&&look.txt==='外觀淺色深色米黃白藍黑白黃灰綠霧藍爐火粉彩柔光暖陽櫻花森林海洋紫藤音效','不放說明小字：外觀裡只有標題、選項與名稱');
+    ok(look&&look.modes===(o.sc==='dark'?'淺色,深色*':'淺色*,深色')&&look.pals===(o.sc==='dark'?'配合裝置,米黃*':'配合裝置*,米黃')+',白藍,黑白黃,灰綠,霧藍,爐火,粉彩,柔光,暖陽,櫻花,森林,海洋,紫藤'&&look.snd==='true',`${tag} 外觀：${JSON.stringify(look)}`);
+    ok(look&&look.txt==='外觀淺色深色配合裝置米黃白藍黑白黃灰綠霧藍爐火粉彩柔光暖陽櫻花森林海洋紫藤音效','不放說明小字：外觀裡只有標題、選項與名稱');
     /* 每顆主題按鈕顯示自己那一組的顏色（三顆圓＝色塊、主要動作、選中；深淺跟著目前） */
     const sw=await p.evaluate(h=>[...document.querySelectorAll(h+' [data-look-pal]')].map(b=>{const i=b.querySelectorAll('.look-sw i'),c=e=>getComputedStyle(e).backgroundColor;return [b.dataset.lookPal,c(i[0]),c(i[1]),c(i[2]),getComputedStyle(b).backgroundColor]}),host);
     const rgb=h=>{h=hex(h);return `rgb(${parseInt(h.slice(0,2),16)}, ${parseInt(h.slice(2,4),16)}, ${parseInt(h.slice(4,6),16)})`};
-    const bad=sw.filter(([k,a,c2,c3,bg])=>{const w=SPEC[o.sc][k];return a!==rgb(w.blk)||c2!==rgb(w.pri)||c3!==rgb(w.acc)||bg!==rgb(w.bg)});
-    ok(sw.length===13&&!bad.length,`${tag} 每顆主題按鈕是自己主題的顏色${bad.length?'：錯 '+JSON.stringify(bad):''}`);
+    const bad=sw.filter(([k,a,c2,c3,bg])=>{const w=SPEC[o.sc][k==='device'?'fin':k];return a!==rgb(w.blk)||c2!==rgb(w.pri)||c3!==rgb(w.acc)||bg!==rgb(w.bg)});
+    ok(sw.length===14&&!bad.length,`${tag} 每顆主題按鈕是自己主題的顏色${bad.length?'：錯 '+JSON.stringify(bad):''}`);
     /* 點爐火：data-pal 改變、存起來 */
     await p.click(`${host} [data-look-pal="fire"]`);await p.waitForTimeout(500);let s=await st(p);
     ok(s.pal==='fire'&&JSON.parse(s.ls).pal==='fire'&&sameColor(s.bg,SPEC[o.sc].fire.bg),`${tag} 點爐火：${s.pal} ${s.ls} --bg ${s.bg}`);
-    ok(await p.evaluate(h=>document.querySelector(h+' [data-look-pal="fire"]').getAttribute('aria-checked')==='true'&&document.querySelector(h+' [data-look-pal="fin"]').getAttribute('aria-checked')==='false',host),`${tag} 選到的按鈕 aria-checked 跟著換`);
+    ok(await p.evaluate(h=>document.querySelector(h+' [data-look-pal="fire"]').getAttribute('aria-checked')==='true'&&document.querySelectorAll(h+' [data-look-pal][aria-checked="true"]').length===1,host),`${tag} 選到的按鈕 aria-checked 跟著換`);
     ok(await p.evaluate(h=>{const b=document.querySelector(h+' [data-look-pal="fire"]');return getComputedStyle(b).fontWeight==='700'&&/ 2px/.test(getComputedStyle(b).boxShadow)},host),`${tag} 選到的主題按鈕加粗框、粗體`);
     /* 深淺色：點另一邊 */
     const other=o.sc==='dark'?'light':'dark';
@@ -128,6 +129,59 @@ const sameColor=(a,b)=>hex(a)===hex(b);
       const d=await p.evaluate(()=>getComputedStyle(document.documentElement,'::view-transition-old(root)').animationDuration);
       ok(d==='0.14s',`整頁淡過去 140ms（${d}）`)}
     await p.context().close()}
+
+  /* 5b. 配合裝置：裝置的顏色從哪裡來（App 的系統配色、安裝成 App 視窗的強調色），拿不到用米黃 */
+  {const APP='#5c8a4a,#4a8a8c,#757873,#73796e';   /* 主色、第三色、中性、中性偏色（Material You 的 500 階） */
+    const dv=async({app,accent,win,sc='light',init=null,page='home.html'})=>{const ctx=await b.newContext({viewport:{width:1300,height:900},colorScheme:sc,serviceWorkers:'block'});
+      await ctx.route(/^https:\/\//,r=>r.fulfill({status:404,body:''}));
+      await ctx.addInitScript(({app,accent,win,init})=>{
+        if(init&&!sessionStorage.getItem('dv')){sessionStorage.setItem('dv','1');localStorage.setItem('stustsa-ui',init)}
+        if(app!==undefined)window.CouncilApp=Object.assign({themeColor(){},pushState:()=>'off'},app===null?{}:{systemColors:()=>window.__app??app});
+        if(win){const m=window.matchMedia.bind(window);window.matchMedia=q=>q==='(display-mode: browser)'?{matches:false}:m(q)}
+        if(accent){const g=window.getComputedStyle.bind(window);window.__accent=accent;window.getComputedStyle=(e,x)=>/^accentcolor$/i.test(e.style?.color||'')&&e.style.accentColor==='auto'?{color:window.__accent}:g(e,x)}
+      },{app,accent,win,init});   /* 用物件傳：放陣列裡 undefined 會變成 null */
+      const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));await p.goto(URL0+page);await p.waitForTimeout(700);return p};
+    const more=p=>p.evaluate(()=>{const h=document.documentElement,c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+      const px=n=>{const t=document.createElement('i');t.style.color=`var(${n})`;document.body.append(t);c.fillStyle=getComputedStyle(t).color;t.remove();c.fillRect(0,0,1,1);const f=[...c.getImageData(0,0,1,1).data].slice(0,3).map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*f[0]+.7152*f[1]+.0722*f[2]};
+      const k=(a,b)=>{const x=px(a),y=px(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+      return {dv:h.hasAttribute('data-dv'),txt:Math.min(...[['--ink','--bg'],['--ink','--blk2'],['--muted','--bg'],['--muted','--blk2'],['--pri-ink','--pri'],['--acc-ink','--acc'],['--acc2-ink','--acc2'],['--ok-ink','--ok'],['--mk-t','--bg']].map(x=>k(...x))),mk:k('--mk-a','--mk-b')}});
+    const HEX=/^#[0-9a-f]{6}$/;
+    for(const app of [APP,'#7f67be,#986977,#79767d,#79747e','#4a80c4,#8a6aa8,#75777b,#72777f','#c25450,#a0702f,#7e7574,#857371','#777777,#777777,#777777,#777777'])for(const sc of ['light','dark']){
+      const p=await dv({app,sc}),s=await st(p),m=await more(p);
+      ok(m.dv&&s.pal==='device'&&s.theme===sc&&!sameColor(s.bg,SPEC[sc].fin.bg)&&HEX.test(s.bg)&&s.meta===s.bg&&m.txt>=4.5&&m.mk>=1.5&&!p.errs.length,`App 的系統配色 ${app.slice(0,7)} ${sc}：--bg ${s.bg}、--pri ${s.pri}，字最低 ${m.txt.toFixed(1)}、標誌兩色 ${m.mk.toFixed(1)} ${p.errs}`);await p.context().close()}
+    /* 跟 Material Design 3 官方的基準配色對：主色 40 #6750A4、80 #D0BCFF */
+    {const near=(a,b)=>[0,2,4].every(i=>Math.abs(parseInt(hex(a).slice(i,i+2),16)-parseInt(hex(b).slice(i,i+2),16))<=6);
+      const p=await dv({app:'#7f67be,#986977,#79767d,#79747e'});const v=await p.evaluate(()=>['p40','p80','t40','n6','n90','v89'].map(k=>getComputedStyle(document.documentElement).getPropertyValue('--dv-'+k).trim()));
+      ok(near(v[0],'#6750a4')&&near(v[1],'#d0bcff')&&near(v[2],'#7d5260')&&near(v[3],'#141218')&&near(v[4],'#e6e0e9'),`色階跟 Material Design 3 的基準配色一樣（每個色差 6 以內）：${v}`);await p.context().close()}
+    for(const [t,o] of [['舊的 App（沒有 systemColors）',{app:null}],['Android 11 以下（空字串）',{app:''}],['App 給壞掉的值',{app:'red,blue'}],['一般分頁（給了強調色也不用）',{accent:'rgb(194, 24, 91)'}],['安裝成 App、拿到固定的藍',{accent:'rgb(0, 117, 255)',win:1}]]){
+      const p=await dv(o),s=await st(p),m=await more(p);ok(!m.dv&&s.pal==='device'&&sameColor(s.bg,'#f5f0e1')&&sameColor(s.meta,'#f5f0e1')&&!p.errs.length,`${t}：米黃 ${s.bg} ${p.errs}`);await p.context().close()}
+    /* 不換掉瀏覽器的讀法，只裝成 App 視窗：測試用的 Chromium 沒有系統強調色（固定的藍），切換視窗幾次都要留在米黃（board.css 的 accent-color 不能混進來） */
+    for(const page of ['home.html','index.html']){const p=await dv({win:1,page});await p.waitForTimeout(1200);const seen=[];
+      for(let i=0;i<3;i++){await p.evaluate(()=>dispatchEvent(new Event('focus')));await p.waitForTimeout(60);const s=await st(p);seen.push(s.bg+(await more(p)).dv)}
+      ok(await p.evaluate(()=>getComputedStyle(document.documentElement).accentColor!=='auto')&&seen.every(x=>x==='#f5f0e1false'),`${page} 裝成 App 視窗、切換視窗三次：照樣米黃 ${seen}`);await p.context().close()}
+    for(const sc of ['light','dark'])for(const accent of ['rgb(194, 24, 91)','rgb(0, 120, 212)','rgb(255, 185, 0)','rgb(76, 74, 72)','rgb(16, 137, 62)']){
+      const p=await dv({accent,win:1,sc}),s=await st(p),m=await more(p);ok(m.dv&&s.theme===sc&&HEX.test(s.bg)&&s.meta===s.bg&&m.txt>=4.5&&m.mk>=1.5,`安裝成 App、系統強調色 ${accent} ${sc}：--bg ${s.bg}、--pri ${s.pri}，字最低 ${m.txt.toFixed(1)}`);await p.context().close()}
+    /* 點現在就是的那一邊＝固定下來（滑鼠、手指、鍵盤）；列印時直接換成淺色，不等淡出 */
+    for(const how of ['mouse','key']){const p=await dv({});await p.waitForTimeout(2300);await hmSetOpen(p);const b0=p.locator('#hmSetLy .look-mode [data-k="light"]');
+      if(how==='mouse')await b0.click();else{await b0.focus();await p.keyboard.press('Enter')}
+      await p.waitForTimeout(300);await p.emulateMedia({colorScheme:'dark'});await p.waitForTimeout(500);const s=await st(p);
+      ok(s.theme==='light'&&s.pal==='device'&&JSON.parse(s.ls).mode==='light',`系統淺色時點「淺色」（${how}）：系統換成深色也不跟 ${s.ls}`);await p.context().close()}
+    {const p=await dv({sc:'dark'});await p.evaluate(()=>{window.__vt=0;const o=document.startViewTransition.bind(document);document.startViewTransition=f=>{window.__vt++;return o(f)}});
+      await p.emulateMedia({media:'print',colorScheme:'light'});await p.waitForTimeout(300);const s=await st(p);ok(s.theme==='light'&&await p.evaluate(()=>window.__vt)===0,'深色的裝置列印：直接換成淺色，不等淡出');await p.context().close()}
+    /* 操作：配合裝置 → 選森林（深淺色照舊跟著裝置）→ 固定深色 → 點回配合裝置（顏色與深淺色都回到跟著裝置）；選了別的主題時，按鈕仍顯示裝置的顏色；開著時換了系統配色，回到畫面就跟著換 */
+    {const p=await dv({app:APP});await p.waitForTimeout(2300);await hmSetOpen(p);const c=k=>p.click(`#hmSetLy [data-look-pal="${k}"]`).then(()=>p.waitForTimeout(400));const own=(await st(p)).bg;
+      await c('forest');let s=await st(p);await p.emulateMedia({colorScheme:'dark'});await p.waitForTimeout(500);let s2=await st(p);
+      ok(s.pal==='forest'&&s.theme==='light'&&s2.theme==='dark'&&JSON.parse(s2.ls).mode===undefined,`配合裝置時選森林：深淺色照舊跟著裝置 ${s2.ls}`);
+      await p.emulateMedia({colorScheme:'light'});await p.waitForTimeout(500);await p.click('#hmSetLy .look-mode [data-k="dark"]');await p.waitForTimeout(500);s=await st(p);ok(s.theme==='dark'&&JSON.parse(s.ls).mode==='dark','固定深色');
+      const tile=await p.evaluate(()=>getComputedStyle(document.querySelector('#hmSetLy [data-look-pal="device"]')).getPropertyValue('--pri').trim());
+      await c('device');s=await st(p);
+      ok(s.pal==='device'&&s.theme==='light'&&s.bg===own&&s.ls==='{"pal":"device","sound":true}'&&await p.evaluate(()=>[...document.querySelectorAll('#hmSetLy .look-mode [data-k]')].map(b=>b.getAttribute('aria-selected')).join())==='true,false',`點回配合裝置：顏色與深淺色都跟著裝置 ${s.ls}`);
+      ok(HEX.test(tile)&&!sameColor(tile,SPEC.dark.fin.pri),`選著別的主題時，「配合裝置」按鈕是裝置的顏色 ${tile}`);
+      await p.evaluate(()=>{window.__app='#c25450,#a0702f,#7e7574,#857371';dispatchEvent(new Event('focus'))});await p.waitForTimeout(200);s=await st(p);
+      ok(s.bg!==own&&s.meta===s.bg,`開著時換了系統配色：回到畫面就換 ${own} → ${s.bg}`);
+      await p.evaluate(()=>{window.__app='';dispatchEvent(new Event('focus'))});await p.waitForTimeout(200);s=await st(p);ok(sameColor(s.bg,'#f5f0e1')&&s.meta===s.bg,'系統配色拿不到了：回到米黃');
+      ok(!p.errs.length,'配合裝置：沒有錯誤 '+p.errs);await p.context().close()}
+  }
 
   /* 6. 總覽 home.html：讀同一個設定、吃同一組變數 */
   {const p=await mk({init:'{"pal":"sage","mode":"dark"}',page:'home.html',wait:3200});const s=await st(p);

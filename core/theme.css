@@ -1,4 +1,4 @@
-/* 主題色彩（docs/DESIGN-next.md 第二節）：十三組主題 × 淺色／深色，看板（index.html）與總覽（home.html）共用。
+/* 主題色彩（docs/DESIGN-next.md 第二節）：十三組主題 × 淺色／深色，加上「配合裝置」（device，顏色由裝置決定，下面自己一段），看板（index.html）與總覽（home.html）共用。
    主題放在 <html data-pal="代號">、深淺色放在 <html data-theme="light|dark">，兩個都由 core/js/theme.js 在開頁前設好（存在這台裝置的 localStorage）。
    每一組都定義同一整組變數；新主題只能改這些值，不能針對某個主題另寫元件樣式。
    任何元素加上 data-pal 屬性，裡面的變數就換成那一組主題的顏色（深淺跟著外層的 data-theme）：設定 → 帳號 → 外觀的主題按鈕用這個顯示各自的顏色。
@@ -12,9 +12,9 @@
 /* 浮在內容上面的東西的陰影（主頁手機卡片堆、主頁下排；board.css「主頁」段）：淺色＝文字色 13%（米黃就是原本的 rgba(10,42,77,.13)），深色＝半透明黑 */
 :root{color-scheme:light;--wal-sh:color-mix(in srgb,var(--ink) 13%,transparent)}
 :root[data-theme="dark"]{color-scheme:dark;--wal-sh:rgba(0,0,0,.62)}
-/* 米黃（fin）：預設 */
-:root:not([data-pal]),[data-pal="fin"]{--bg:#f5f0e1;--blk:#fffdf6;--blk2:#ebe2c8;--ink:#0a2a4d;--muted:#6d6a5c;--hair:#e2d9bf;--acc:#f0bc23;--acc-ink:#0a2a4d;--acc2:#0a5baa;--acc2-ink:#fff;--pri:#0a2a4d;--pri-ink:#fffdf6;--ok:#2f9d62;--late:#d8412f;--ok-ink:#08223e}
-[data-theme="dark"][data-pal="fin"],[data-theme="dark"] [data-pal="fin"]{--bg:#000;--blk:#151517;--blk2:#232327;--ink:#f1f1f4;--muted:#9a9aa6;--hair:#2c2c34;--acc:#f0bc23;--acc-ink:#111114;--acc2:#f0bc23;--acc2-ink:#111114;--pri:#f1f1f4;--pri-ink:#151517;--ok:#3ccf7f;--late:#ff5a4e;--ok-ink:#000}
+/* 米黃（fin）。「配合裝置」（device）拿不到裝置的顏色時也是這一組 */
+:root:not([data-pal]),[data-pal="fin"],[data-pal="device"]{--bg:#f5f0e1;--blk:#fffdf6;--blk2:#ebe2c8;--ink:#0a2a4d;--muted:#6d6a5c;--hair:#e2d9bf;--acc:#f0bc23;--acc-ink:#0a2a4d;--acc2:#0a5baa;--acc2-ink:#fff;--pri:#0a2a4d;--pri-ink:#fffdf6;--ok:#2f9d62;--late:#d8412f;--ok-ink:#08223e}
+[data-theme="dark"]:is([data-pal="fin"],[data-pal="device"]),[data-theme="dark"] :is([data-pal="fin"],[data-pal="device"]){--bg:#000;--blk:#151517;--blk2:#232327;--ink:#f1f1f4;--muted:#9a9aa6;--hair:#2c2c34;--acc:#f0bc23;--acc-ink:#111114;--acc2:#f0bc23;--acc2-ink:#111114;--pri:#f1f1f4;--pri-ink:#151517;--ok:#3ccf7f;--late:#ff5a4e;--ok-ink:#000}
 /* 白藍（b3） */
 [data-pal="b3"]{--bg:#f2f2f4;--blk:#fff;--blk2:#e6e6ea;--ink:#111114;--muted:#6a6a74;--hair:#d9d9df;--acc:#0a5baa;--acc-ink:#fff;--acc2:#f0bc23;--acc2-ink:#111114;--pri:#111114;--pri-ink:#fff;--ok:#2fb86e;--late:#e0342a;--ok-ink:#111114}
 [data-theme="dark"][data-pal="b3"],[data-theme="dark"] [data-pal="b3"]{--bg:#05090f;--blk:#0f1826;--blk2:#1c2a40;--ink:#eef3fa;--muted:#8fa0b8;--hair:#22314a;--acc:#4d97e6;--acc-ink:#05090f;--acc2:#f0bc23;--acc2-ink:#05090f;--pri:#eef3fa;--pri-ink:#0f1826;--ok:#58d48c;--late:#ff6a58;--ok-ink:#05090f}
@@ -55,8 +55,8 @@
    主色跟主題的 --acc、輔色跟主題的 --acc2；淺色底上對 --blk 不到 1.7:1（跟原本黃色在米黃底的對比同級）的，往 --ink 混到剛好 1.7:1；
    兩色太像（對比不到 1.5:1，柔光淺色）或深色兩色一樣（米黃）、幾乎同亮度（粉彩）時，輔色改用 --ink，兩個小人才分得開。字：淺色＝兩色中較深的那個，要對底色 ≥4.5:1（不夠就往 --ink 混，混到不到七成就直接用 --ink）；深色一律 --ink。
    --mk-c＝行銷部標誌的第三色（原本的橘）：主色混一點 --late。標誌檔裡的顏色只當預設，畫面上以這幾個變數為準（board.css「部門標誌」、splash.css「學生會標誌」）。 */
-:root:not([data-pal]),[data-pal="fin"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--acc2);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
-[data-theme="dark"][data-pal="fin"],[data-theme="dark"] [data-pal="fin"]{--mk-a:var(--acc);--mk-b:var(--ink);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+:root:not([data-pal]),[data-pal="fin"],[data-pal="device"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--acc2);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
+[data-theme="dark"]:is([data-pal="fin"],[data-pal="device"]),[data-theme="dark"] :is([data-pal="fin"],[data-pal="device"]){--mk-a:var(--acc);--mk-b:var(--ink);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
 [data-pal="b3"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--acc);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
 [data-theme="dark"][data-pal="b3"],[data-theme="dark"] [data-pal="b3"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
 [data-pal="ink"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--acc2);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
@@ -81,6 +81,12 @@
 [data-theme="dark"][data-pal="ocean"],[data-theme="dark"] [data-pal="ocean"]{--mk-a:var(--acc);--mk-b:var(--ink);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
 [data-pal="wisteria"]{--mk-a:var(--acc);--mk-b:color-mix(in srgb,var(--acc2) 95%,var(--ink));--mk-t:var(--acc);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
 [data-theme="dark"][data-pal="wisteria"],[data-theme="dark"] [data-pal="wisteria"]{--mk-a:var(--acc);--mk-b:var(--acc2);--mk-t:var(--ink);--mk-c:color-mix(in srgb,var(--mk-a) 72%,var(--late))}
-/* 沒有 JavaScript（theme.js 沒跑、沒有 data-pal／data-theme）時：米黃淺色（上面 :root:not([data-pal]) 那一組），跟第一次進入的預設相同 */
+/* 配合裝置（device）拿得到裝置的顏色時（<html data-dv>）：照 Material Design 3 的配色角色取色階。
+   --dv-字母＋數字＝theme.js 用裝置的顏色算好的色階：p 主色、t 第三色、n 中性、v 中性偏色；數字＝明度 0～100。
+   主色 40／80 當主要動作與選中，第三色當焦點，中性當底與色塊；完成、逾期的顏色跟其他主題一樣。
+   標誌：主色與第三色一樣亮，兩個小人分不開，輔色改用 --ink（淺色）、暗一階的第三色（深色） */
+[data-dv][data-pal="device"],[data-dv] [data-pal="device"]{--bg:var(--dv-n94);--blk:var(--dv-n99);--blk2:var(--dv-v89);--ink:var(--dv-n10);--muted:var(--dv-v40);--hair:var(--dv-v86);--acc:var(--dv-p40);--acc-ink:#fff;--acc2:var(--dv-t40);--acc2-ink:#fff;--pri:var(--dv-p40);--pri-ink:#fff;--ok:#2f9d62;--late:#d8412f;--ok-ink:var(--dv-n10);--mk-a:var(--acc);--mk-b:var(--ink);--mk-t:var(--acc)}
+[data-theme="dark"][data-dv][data-pal="device"],[data-theme="dark"][data-dv] [data-pal="device"]{--bg:var(--dv-n6);--blk:var(--dv-n12);--blk2:var(--dv-n20);--ink:var(--dv-n90);--muted:var(--dv-v65);--hair:var(--dv-v25);--acc:var(--dv-p80);--acc-ink:var(--dv-p20);--acc2:var(--dv-t80);--acc2-ink:var(--dv-t20);--pri:var(--dv-p80);--pri-ink:var(--dv-p20);--ok:#58d48c;--late:#ff6a58;--ok-ink:var(--dv-n6);--mk-a:var(--acc);--mk-b:var(--dv-t60);--mk-t:var(--ink)}
+/* 沒有 JavaScript（theme.js 沒跑、沒有 data-pal／data-theme）時：米黃淺色（上面 :root:not([data-pal]) 那一組） */
 /* 換主題、換深淺色（theme.js 的 UI.set）：整頁 140ms 等速淡過去（淡的途中點按：theme.js 讓淡出立刻結束、點擊照樣算數） */
 ::view-transition-group(root),::view-transition-old(root),::view-transition-new(root){animation-duration:140ms;animation-timing-function:linear}
