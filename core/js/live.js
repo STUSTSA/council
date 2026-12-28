@@ -158,7 +158,7 @@ function lcWhoHTML(ev,done,ro){
    編輯中被撤權（存檔會失敗）時照樣畫成編輯中：草稿留在畫面上，失敗訊息在卡片上 */
 function lcLiveHTML(ev,o){
   const done=o.k==="done",ro=done||!canEdit()&&!cardEd("e",ev.id),ed=!ro&&cardEd("e",ev.id),st=done?"done":evStatus(ev),par=parentOf(ev),view=ed&&lvPane||"main";
-  const title=ed?`<input class="lc-title" data-kptitle value="${esc(ev.name)}" placeholder="請輸入文字" maxlength="500" aria-label="名稱">`:`<b class="lc-title"${ro?"":` data-kpgo="title" tabindex="0" role="button"`}>${esc(done?evName(ev):ev.name)}</b>`;   /* 完成的卡片：跟膠囊一樣帶段次（evName） */
+  const title=ed?`<input class="lc-title" data-kptitle value="${esc(kpNew(ev)&&ev.name===LV_NEW?"":ev.name)}" placeholder="請輸入文字" maxlength="500" aria-label="名稱">`:`<b class="lc-title"${ro?"":` data-kpgo="title" tabindex="0" role="button"`}>${esc(done?evName(ev):ev.name)}</b>`;   /* 完成的卡片：跟膠囊一樣帶段次（evName） */
   const fav=favBtnHTML(done?"done":"live",ev.id),rep=fav+(done?"":ro?(reportOn(ev)?'<span class="lc-rp">報告</span>':""):`<button type="button" class="lc-rep" data-evrep aria-pressed="${reportOn(ev)}">報告</button>`)+(!done&&!ro&&!ed?`<button type="button" class="lc-act del" data-lcdel>刪除</button>`:"");   /* 刪除：看得見的按鈕（不只靠拖到角落）；編輯中收起，免得跟「點外面存檔」搶。「完成」鈕 2026-11-25 拿掉（DievE：會被當成「寫完按完成」），完成只有把膠囊拖到右上角，新手引導與使用說明教這個 */
   const meta=`<span class="ev-st">${done?"完成":EV_ST[st]}</span>${lcWhoHTML(ev,done,ro)}${done?lcWhen(ev.doneAt):lcWhen(ev.touchedAt,"更新 ")}${(ro||done)&&par?`<span class="lc-par">${esc(par.title)}</span>`:""}${labelChipsHTML(ev.labels)}`;
   const body=o.body!=null?o.body:view==="staff"?lcStaffHTML(ev):view==="time"?lcTimeHTML(ev):view==="place"?lcPlaceHTML(ev):lcLinesHTML(ev,ed,ro);
@@ -329,7 +329,11 @@ const doneIds=()=>doneItems().map(x=>x.id);
    - 名稱、逐行內容、時間、地點、母議題、負責人、超連結都直接改：打字、勾選直接寫進 state；新增、刪除一行、換頁才重畫，游標由 render 前後的 kpFocusGet／kpFocusSet 放回原位。
    - 點卡片外面、Esc＝kpCommit：沒改就只離開編輯；改了就離開編輯並儲存（kpSave）。儲存中／已儲存（＋復原）／失敗顯示在卡片上；
      失敗＝回到編輯、保留草稿。再點一次外面（或 Esc）＝卡片收回。返回鍵、上一張／下一張＝先存檔再動作。
-   - 新增的空白卡片（名稱沒改、沒有內容）點外面就不留。 */
+   - 新增的空白卡片（名稱沒填、沒有內容）點外面就不留。
+   - 新卡片的名稱欄一開始是空的（只有提示字），還沒填、填了又清掉都當成預設名稱 LV_NEW：資料裡一直有名稱，不會卡在「請填名稱」離不開
+     （以前是把預設名稱整段選取等人打字換掉，按一下刪除鍵就變空白、返回鍵走不出去）。 */
+const LV_NEW="新的即時回報";
+const kpNew=ev=>!!kp&&kp.id===ev.id&&!kp.before;   /* 正在編輯的這張是剛新增、還沒存過的 */
 let kpSaving=false;
 const kpBusy=()=>kpSaving;   /* 這張原位編輯器自己的儲存還沒回來；看板其他修改的背景儲存（store.js）不擋 */
 const kpEv=()=>kp&&state.events.find(e=>e.id===kp.id);
@@ -356,12 +360,11 @@ function kpFit(...els){
 }
 function kpFitAll(){kpFit(...document.querySelectorAll(".lc-ed textarea.tx"))}
 window.addEventListener("resize",()=>{if(kp)kpFitAll()});
-/* 游標放到某一行（或名稱）的文字最後；sel＝true 時全選（新卡片的名稱） */
-function kpFocus(id,sel){
+/* 游標放到某一行（或名稱）的文字最後 */
+function kpFocus(id){
   const el=id==="title"?document.querySelector(".lc-ed [data-kptitle]"):document.querySelector(`.lc-ed [data-kptx="${CSS.escape(id)}"]`)||document.querySelector(`.lc-ed [data-kpids~="${CSS.escape(id)}"]`);if(!el)return;
   el.focus({preventScroll:true});
-  if(sel)el.select();
-  else if(el.dataset.kpids){const i=el.dataset.kpids.split(" ").indexOf(id),n=el.value.split("\n").slice(0,i+1).join("\n").length;el.setSelectionRange(n,n)}   /* 大輸入框：游標放到那一行的最後 */
+  if(el.dataset.kpids){const i=el.dataset.kpids.split(" ").indexOf(id),n=el.value.split("\n").slice(0,i+1).join("\n").length;el.setSelectionRange(n,n)}   /* 大輸入框：游標放到那一行的最後 */
   else{const n=el.value.length;el.setSelectionRange(n,n)}
   if(!el.dataset.kpids)el.scrollIntoView({block:"nearest",behavior:reduceMotion()?"auto":"smooth"});
 }
@@ -382,11 +385,11 @@ function kpDel(ev,id){
   ev.blocks.splice(i,1);kpSync(ev);render();
   const p=ev.blocks[Math.max(0,i-1)];if(p)kpFocus(p.id);
 }
-/* 圓鈕選了文字／清單／時間後，新卡片先放好那一種的第一行，游標仍在名稱（整段選取，打字就換掉）；空白的第一行不算「填了內容」（kpCommit） */
+/* 圓鈕選了文字／清單／時間後，新卡片先放好那一種的第一行，游標仍在名稱；空白的第一行不算「填了內容」（kpCommit） */
 function kpSeed(kind){
   const ev=kpEv();
   if(ev){if(kind==="time")lvAddTime(ev);else if(ev.blocks.length<StoreMap.BLK_MAX)ev.blocks.push({id:uid("b"),text:"",check:kind==="check"?false:null,timeId:null});kpSync(ev);render()}
-  kpFocus("title",true);
+  kpFocus("title");
 }
 /* 新增一個時間行：今天、現在的時刻（分鐘取 5 的倍數）；回傳時間標記 */
 function lvAddTime(ev){
@@ -518,7 +521,7 @@ document.addEventListener("input",e=>{
   const a=e.target,ev=kp&&a.closest&&a.closest(".lc-ed")&&kpEv();if(!ev)return;
   if(a.tagName==="TEXTAREA"&&a.classList.contains("tx")&&a.dataset.kpgrp===undefined){if(/[\r\n]/.test(a.value)){const c=a.selectionStart;a.value=a.value.replace(/[\r\n]+/g," ");a.setSelectionRange(c,c)}kpFit(a);caretShow(true)}   /* 貼上多行文字＝接成一行；高度跟著內容 */
   if(a.dataset.kpgrp!==undefined){kpGrpIn(a,ev);kpFit(a);caretShow(true)}
-  else if(a.dataset.kptitle!==undefined){ev.name=a.value;const b=document.querySelector(`#events .cp[data-cp="${CSS.escape(ev.id)}"]>b`);if(b)b.textContent=ev.name}   /* 清單那一顆跟著打的字變 */
+  else if(a.dataset.kptitle!==undefined){ev.name=a.value.trim()||!kpNew(ev)?a.value:LV_NEW;const b=document.querySelector(`#events .cp[data-cp="${CSS.escape(ev.id)}"]>b`);if(b)b.textContent=ev.name}   /* 清單那一顆跟著打的字變 */
   else if(a.dataset.kptx!==undefined){const b=ev.blocks.find(x=>x.id===a.dataset.kptx);if(b){b.text=a.value.replace(/[\r\n]+/g," ");const t=b.timeId&&ev.times.find(x=>x.id===b.timeId);if(t)t.label=b.text}}
   else if(a.dataset.kplb!==undefined){const t=ev.times.find(x=>x.id===a.dataset.kplb);if(t)t.label=a.value}
   else if(a.dataset.tepl!==undefined){const t=ev.times.find(x=>x.id===a.dataset.tepl);if(t)t.place=a.value}
@@ -577,7 +580,7 @@ async function kpCommit(){
   if(!kpReady(ev))return false;
   const core=x=>JSON.stringify({...x,report:0,touched:0,touchedAt:0});
   const before=kp.before,was=before&&JSON.parse(before);
-  if(!was&&ev.name==="新的即時回報"&&!ev.blocks.some(b=>b.text)&&!ev.times.some(x=>x.label||x.place)&&!(ev.links||[]).length&&(!ev.issueId||ev.issueId===(projCur()||{}).id)&&!(ev.staff||[]).some(id=>!whoSel||whoName(id)!==whoSel)&&!ev.report){   /* 新增後什麼都沒填（名稱、內容、時間、連結、母議題、專員、報告都沒動；正在看某個人時新卡片先標他，不算填了）：不留 */
+  if(!was&&ev.name===LV_NEW&&!ev.blocks.some(b=>b.text)&&!ev.times.some(x=>x.label||x.place)&&!(ev.links||[]).length&&(!ev.issueId||ev.issueId===(projCur()||{}).id)&&!(ev.staff||[]).some(id=>!whoSel||whoName(id)!==whoSel)&&!ev.report){   /* 新增後什麼都沒填（名稱、內容、時間、連結、母議題、專員、報告都沒動；正在看某個人時新卡片先標他，不算填了）：不留 */
     const cur=lcCur(),g=cur&&!reduceMotion()?lcGhost(lcCard()):null;
     morph(()=>{state=normalize(JSON.parse(snapshot));editing=false;cardEdit="";dirty=false;kp=null;lvOpen=null;render()});
     if(g)g.animate([{opacity:1},{opacity:0,transform:"translateY(20px)"}],{duration:MO.base,easing:MO.in,fill:"forwards"}).onfinish=()=>g.remove();
@@ -645,6 +648,20 @@ async function lvReport(ev,btn){
   wkNow(ev.id);
   await settingSave(flip,on?"已取消報告標記":"已標記會議要報告");
 }
+
+/* 左上返回鍵的觸控保險：iPhone 在輸入欄有選取範圍、螢幕鍵盤開著時，有時只送觸控、不送點擊（WebKit 的已知問題），按返回就沒反應。
+   手指在返回鍵上按下又放開（沒有移動），0.35 秒內沒等到這顆鍵的點擊就自己補一下。補過之後那一下才晚到的不算（免得點到退回後底下的膠囊）。點擊正常送到的裝置不會用到 */
+{let d=null,wait=0,made=null;
+ const near=(p,e)=>Math.hypot(e.clientX-p.x,e.clientY-p.y)<=12,key=()=>String(lcCur());
+ const back=t=>t.closest&&t.closest(".lc:not(.lc-ghost) [data-lcback]");
+ document.addEventListener("pointerdown",e=>{clearTimeout(wait);made=null;d=e.isPrimary&&e.pointerType!=="mouse"&&back(e.target)?{x:e.clientX,y:e.clientY,id:e.pointerId,key:key()}:null});
+ document.addEventListener("pointercancel",()=>{d=null});
+ document.addEventListener("pointerup",e=>{const p=d;d=null;if(!p||p.id!==e.pointerId||!near(p,e))return;
+   wait=setTimeout(()=>{const b=document.querySelector(".lc:not(.lc-ghost) [data-lcback]");if(!b||lvEnding||key()!==p.key)return;   /* 已經在離開、已經換了一張：不補 */
+     made={...p,at:performance.now()};b.click()},350)});
+ document.addEventListener("click",e=>{if(!e.isTrusted)return;
+   if(made&&near(made,e)&&performance.now()-made.at<1000){made=null;e.preventDefault();e.stopImmediatePropagation();return}
+   if(back(e.target))clearTimeout(wait)},true)}
 
 /* ===== 點擊 =====
    捕獲階段：編輯中點卡片外面＝存檔並離開編輯（對話框、下拉選單、提示訊息、編輯紀錄、新手引導的氣泡不算外面；右邊的每週報告也不算——邊改邊捲、換週都不打斷，點其中一行才換卡片，week.js 的 wkOpen）；點的是別的膠囊＝存好後打開那一張。
