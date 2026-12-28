@@ -34,17 +34,17 @@ A(remote().agendas.find(a=>a.date===T).pres===true,'自動存：pres 存進這�
 await p.click('[data-ag-pres]');await p.waitForTimeout(4000);
 h=await has();
 A(!h.doc&&!h.chip&&remote().agendas.find(a=>a.date===T).pres===false,'再關掉：會長室消失，自動存 pres=false');
-await p.click('#agPast [data-md-pick="2026-11-13"]');await p.waitForTimeout(600);
+await p.click('#agLeft .ag-mb');await p.click('#agPast [data-md-pick="2026-11-13"]');await p.waitForTimeout(600);
 h=await has();A(h.doc&&h.sw==='true','舊議程（沒有 pres）會長室寫過東西：照樣顯示');
 await p.evaluate(()=>agSelect('president',true));await p.waitForTimeout(500);await p.fill('#agTx','');await p.waitForTimeout(4000);
 h=await has();A(h.doc&&h.sw==='true'&&remote().agendas.find(a=>a.date==='2026-11-13').pres===true,'……把字清掉：那一段還在，不會整段不見 '+JSON.stringify(h));
-await p.click('#agPast [data-md-pick="2026-11-06"]');await p.waitForTimeout(600);
+await p.click('#agLeft .ag-mb');await p.click('#agPast [data-md-pick="2026-11-06"]');await p.waitForTimeout(600);
 h=await has();A(!h.doc&&h.sw==='false','舊議程（沒有 pres）會長室沒寫東西：不顯示');
 /* 還沒存過的草稿換成過去的日期再存：自動帶入的會長室週報不算寫過，仍然是關的 */
 await p.evaluate(()=>{AG.doc=agDraftOf(today());renderAgenda();return agDateTo('2026-10-02')});await p.waitForTimeout(400);
 await p.evaluate(()=>{const it=agItemOf('president')||(AG.doc.items.push({dept:'president',deptName:'會長室',weekDate:'',text:''}),agItemOf('president'));it.text='自動帶入的';it.auto=true;agItemOf('marketing').text='有寫';agItemOf('marketing').auto=false;return agSaveDoc(false)});await p.waitForTimeout(1500);
 h=await has();A(!h.doc&&h.sw==='false'&&remote().agendas.find(a=>a.date==='2026-10-02').pres===false,'草稿換成過去的日期再存：會長室仍然是關的');
-await p.click('#agPast [data-md-pick=""]');await p.waitForTimeout(600);
+await p.click('#agLeft .ag-mb');await p.click('#agPast [data-md-pick=""]');await p.waitForTimeout(600);
 await p.setViewportSize({width:1366,height:768});await p.waitForTimeout(700);await p.screenshot({path:'ag3_off_1366.png'});
 await p.click('[data-ag-pres]');await p.waitForTimeout(1200);await p.screenshot({path:'ag3_on_1366.png'});
 {const e=p.errs.filter(x=>!x.startsWith('console:Failed to load resource'));A(!e.length,'沒有程式錯誤 '+JSON.stringify(e))}
