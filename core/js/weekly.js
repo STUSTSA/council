@@ -88,30 +88,31 @@ function weeklyText(d,title,base){
   const inP=d=>!!d&&d.slice(0,10)>start&&d.slice(0,10)<=end;   /* 完成時間可能帶時間（2026-11-21 07:54）：只比日期，否則最後一天的不算 */
   const issues=d.issues||[],events=d.events||[];
   const rep=events.filter(e=>!e.doneAt&&reportOn(e));
-  /* 完成事項：每張卡只列一次、只寫標題（分段完成的紀錄 fromEv 與最後結案的那張算同一張，不帶「第 N 段」「結案」）。src＝這一行來自哪一筆（畫面上點了打開它；不影響文字） */
-  const dm=new Map(),add=(k,d,t,src,sub)=>{const o=dm.get(k);if(!o)dm.set(k,{k,d,t,src,sub:sub||[]});else if(d>o.d)o.d=d};
-  issues.filter(i=>inP(i.doneAt)).forEach(i=>add("i:"+i.id,i.doneAt,i.title,i));
-  events.filter(e=>e.doneAt&&(inP(e.doneAt)||inP((e.touchedAt||"").slice(0,10))&&e.touchedAt.slice(0,10)>e.doneAt)).forEach(e=>add("e:"+(e.fromEv||e.id),inP(e.doneAt)?e.doneAt:e.touchedAt.slice(0,10),e.name,e));
+  /* 完成事項：每張卡只列一次、只寫標題（分段完成的紀錄 fromEv 與最後結案的那張算同一張，不帶「第 N 段」「結案」）。src＝這一行來自哪一筆（畫面上點了打開它；不影響文字）。
+     ed＝這一行的字裡哪一段可以直接改、改的是什麼（week.js 的「在報告裡打字」）：[前面固定的, 可以改的, 後面固定的, 行 ID（""＝卡片的名稱）]，前三個接起來就是 t；結案的議題沒有 */
+  const dm=new Map(),add=(k,d,ed,src,sub)=>{const o=dm.get(k);if(!o)dm.set(k,{k,d,t:ed.slice(0,3).join(""),ed:ed.length>3?ed:null,src,sub:sub||[]});else if(d>o.d)o.d=d};
+  issues.filter(i=>inP(i.doneAt)).forEach(i=>add("i:"+i.id,i.doneAt,[i.title],i));
+  events.filter(e=>e.doneAt&&(inP(e.doneAt)||inP((e.touchedAt||"").slice(0,10))&&e.touchedAt.slice(0,10)>e.doneAt)).forEach(e=>add("e:"+(e.fromEv||e.id),inP(e.doneAt)?e.doneAt:e.touchedAt.slice(0,10),["",e.name,"",""],e));
   events.filter(e=>!e.doneAt&&base&&base[e.id]&&!dm.has("e:"+e.id)).forEach(e=>{
     const o=base[e.id],ids=new Set(o.checked.map(x=>x.id)),txt=new Set(o.checked.map(x=>x.text.trim()));
-    const got=[...new Set((e.blocks||[]).filter(b=>b.check&&!ids.has(b.id)).map(b=>String(b.text||"").trim()).filter(t=>t&&!txt.has(t)))];
-    if(got.length)add("e:"+e.id,ymd(new Date(o.at)),got.length>1?e.name+"：":e.name+"："+got[0],e,got.length>1?got:[])});
+    const got=(e.blocks||[]).filter(b=>b.check&&!ids.has(b.id)).map(b=>({id:b.id,t:String(b.text||"").trim()})).filter((b,i,a)=>b.t&&!txt.has(b.t)&&a.findIndex(x=>x.t===b.t)===i);   /* 同樣的字只列一次 */
+    if(got.length)add("e:"+e.id,ymd(new Date(o.at)),got.length>1?["",e.name,"：",""]:[e.name+"：",got[0].t,"",got[0].id],e,got.length>1?got:[])});
   const done=[...dm.values()].sort((a,b)=>b.d.localeCompare(a.d));
   /* 議程式版面（秘書處行政會議議程的寫法，使用者 2026-11-21 給的標準）：部門標題一行（CFG.dept.agenda，例「三、學權部」；沒設就用部門名稱），
      下面縮排：（一）完成事項＝往前七天、（二）週例行政工作回報＝有「報告」標記的卡片標題（2026-12-07 起完成事項在前，DievE）（標題後面不加說明，項目直接分行）；編號清單、只列標題，沒有符號與段數。
-     一行＝{ind 縮排、no 編號、t 文字、lv 層級（0 標題、1 小標、2 項目、3 項目裡勾起來的行）、key、src}：text＝縮排＋編號＋文字接起來（貼到議程的純文字），rows 給畫面用（week.js：懸掛縮排、點一行打開那張卡片） */
+     一行＝{ind 縮排、no 編號、t 文字、lv 層級（0 標題、1 小標、2 項目、3 項目裡勾起來的行）、key、src、ed}：text＝縮排＋編號＋文字接起來（貼到議程的純文字），rows 給畫面用（week.js：懸掛縮排、點一行打開那張卡片） */
   const L=[],put=(ind,no,t,lv,key,x)=>L.push({ind,no,t,lv,key,...x});
   put("","",title,0,"title");
   put("    ","","（一）完成事項",1,"h1");
-  done.forEach((x,i)=>{put("        ",`${i+1}. `,x.t,2,"d:"+x.k,{src:x.src});x.sub.forEach((s,j)=>put("            ",`(${j+1}) `,s,3,"d:"+x.k+":"+s,{src:x.src}))});
+  done.forEach((x,i)=>{put("        ",`${i+1}. `,x.t,2,"d:"+x.k,{src:x.src,ed:x.ed});x.sub.forEach((s,j)=>put("            ",`(${j+1}) `,s.t,3,"d:"+x.k+":"+s.id,{src:x.src,ed:["",s.t,"",s.id]}))});
   if(!done.length)put("        ","","本週沒有完成項目",2,"n1",{none:true});
   put("    ","","（二）週例行政工作回報",1,"h2");
   put("    ","","說 明：本週行政工作相關執行狀況如下：",1,"ex",{ex:true});
-  rep.forEach((e,i)=>put("        ",`${i+1}. `,e.name,2,"r:e:"+e.id,{src:e}));
+  rep.forEach((e,i)=>put("        ",`${i+1}. `,e.name,2,"r:e:"+e.id,{src:e,ed:["",e.name,"",""]}));
   if(!rep.length)put("        ","","本週沒有標記報告的項目",2,"n2",{none:true});
   return {start,end,text:L.map(x=>x.ind+x.no+x.t).join("\n"),n:rep.length+done.length,rows:L};
 }
-/* 每週報告自動更新（2026-12-06，DievE：做過的事直接出現在報告上，不必再按一次生成；2026-12-19 起沒有手動編輯）。不改資料結構、不改規則：
+/* 每週報告自動更新（2026-12-06，DievE：做過的事直接出現在報告上，不必再按一次生成；2026-12-19 起沒有另外寫的報告，2026-12-28 起在報告裡打字＝改卡片，見 week.js）。不改資料結構、不改規則：
    - 這一輪那一週（repWeek）的報告由程式維護：一筆 weeks[]，id 以 wauto 開頭、auto:true（wkLive）。部門編輯者每次儲存任何修改時順手重排（weekAutoSync，由 save.js／store.js 的儲存入口呼叫）；
      有內容才建第一筆（整週沒有報告事項也沒有完成事項＝不建，秘書處那邊就是「還沒交」）。編輯者看到的畫面每次都重排（week.js 的 wkDocs），不用等存檔。
    - 以前手動改過的那一週（auto:false）照存的畫、不再自動改；「改回自動更新」＝變回 auto:true 重排。

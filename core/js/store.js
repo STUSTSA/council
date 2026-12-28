@@ -84,7 +84,7 @@ const fsAuditDept=a=>a.col==="deptSettings"&&a.action==="update"?a.docId
 /* 讀到的內容放上畫面，並記下這一份（寫入時拿它跟畫面比對，只寫改過的文件）；讀取失敗時 storeFsBase＝null（唯讀，不會把空白或舊的畫面存回去）。
    登入的人接著先把寫入的程式載好（storeWriteGet）：第一次存檔剛好斷線時，才不會連程式都載不到。這裡載不到就算了，存檔時會再載 */
 let storeFsBase=null;
-function storeFsUse(r){fsBack=[];storeLagSet(r.stale?"old":"");storeFsBase=fsBaseOf(r);state=fsCopy(storeFsBase.state);acctNamesFill();acctKnown.then(()=>acct.user&&storeWriteGet()).catch(()=>{})}
+function storeFsUse(r){fsBack=[];fsLeftOn=false;storeLagSet(r.stale?"old":"");storeFsBase=fsBaseOf(r);state=fsCopy(storeFsBase.state);acctNamesFill();acctKnown.then(()=>acct.user&&storeWriteGet()).catch(()=>{})}
 const fsCopy=v=>JSON.parse(JSON.stringify(v));
 /* 比對基準（late、told 見下面「多人同時改」段） */
 const fsBaseOf=r=>({src:r.src,orig:r.orig,state:fsCopy(normalize(r.data)),late:new Map(),told:new Map()});
@@ -102,6 +102,7 @@ function storeWhenBack(k,cb){
 }
 /* 連上了：重讀這個部門。正在編輯、還在存、對話框開著、在練習（tour.js）就先等，不換掉畫面；讀的時候才開始的，這一次不用，等好了再讀。
    還沒存進去的修改（存檔失敗後選了留著）照樣留在畫面上，跟別人這段期間改的併在一起（fsMove）。連上了還是讀不到，馬上再試兩次，之後隔 1、2、4…最久 10 分鐘試一次 */
+const storeGap=n=>n<3?0:Math.min(10,2**(n-3))*6e4;
 const storeHeld=()=>editing||dirty||!!fsBusy()||fsDlgOpen()||typeof tourSand==="function"&&tourSand();
 async function storeAgain(){
   if(!storeLag||storeAgainOn)return;storeAgainOn=true;
@@ -115,7 +116,7 @@ async function storeAgain(){
       render();toast("已重新連線，內容已更新");return;
     }
   }catch(e){fsReadErr("重新連線",e);if(e&&e.code==="permission-denied"){storeFsErr=e;storeLagSet("");return}
-    const n=++storeLagN;setTimeout(()=>{if(storeLag)storeWhenBack("dept",storeAgain)},n<3?0:Math.min(10,2**(n-3))*6e4)}
+    setTimeout(()=>{if(storeLag)storeWhenBack("dept",storeAgain)},storeGap(++storeLagN))}
   finally{storeAgainOn=false}
 }
 
@@ -134,7 +135,7 @@ const FS_PART={conflict:"部分修改已寫入；有的資料剛被別人改過�
    寫完重新讀回來的內容用 fsMove 併回畫面：原地更新（還開著的對話框手上拿的物件照樣有效），送出後才改的留著等下一輪。
    仍然蓋「處理中」等寫完的：這次修改有刪掉東西（卡片、議題、週報、標籤；永久刪除分好幾批寫，不能中途再改）、o.block（匯入備份）。
    離開這一頁（回主頁、換部門）時還沒寫完：pagefx.js 的 leave 等 fsIdle() 再走；直接關分頁由 events.js 的 beforeunload 提醒。
-   o.quiet（03 原位編輯器）：成功、失敗都不跳提示，失敗原因放在 fsLastErr（畫面在卡片上顯示儲存回饋）；要不要跳視窗由卡片決定（live.js 的 kpSave，用 fsFail） */
+   o.quiet（03 原位編輯器）：成功、失敗都不跳提示，失敗原因放在 fsLastErr（畫面在卡片上顯示儲存回饋）；要不要跳視窗由卡片決定（live.js 的 kpSave，用 fsFail）。o.hush（在每週報告裡打字，week.js）：成功不跳提示；沒有連上網路只說一聲、不跳視窗打斷正在打的下一行（下面「還沒寫進去的」段會自己再存），其他原因照樣問 */
 let fsRun=null,fsNext=null,fsNextArg=null;
 const fsBusy=()=>fsNext||fsRun||(typeof termBusy==="function"?termBusy():null);
 const fsIdle=()=>fsBusy()||(typeof agIdle==="function"?agIdle():null);   /* 還在寫（或排隊中；學期資料勾的保留、會議資料的自動存也算，termdata.js、meeting.js）＝等它的 Promise；都寫完＝null。
@@ -143,11 +144,11 @@ const FS_LISTS=["events","issues","weeks","labels"];
 const fsRemoves=()=>!!storeFsBase&&FS_LISTS.some(k=>{const now=new Set((state[k]||[]).map(x=>x.id));return (storeFsBase.state[k]||[]).some(x=>!now.has(x.id))});
 function fsQueue(msg,o){
   if(!fsRun){const p=fsRun=fsPersistRun(msg,o).catch(e=>{console.error("背景儲存",e);fsLastErr="";return false}).finally(()=>{if(fsRun===p)fsRun=null});return p}   /* 一定回 true／false，不丟例外（排隊與 fsIdle 才不會卡住） */
-  fsNextArg={msg:msg||(fsNextArg&&fsNextArg.msg)||"",o:{quiet:!!o.quiet&&(!fsNextArg||!!fsNextArg.o.quiet)}};   /* 排隊中有一個要提示就提示 */
+  const a0=fsNextArg&&fsNextArg.o;fsNextArg={msg:msg||(fsNextArg&&fsNextArg.msg)||"",o:{quiet:!!o.quiet&&(!a0||a0.quiet),hush:!!(o.quiet||o.hush)&&(!a0||a0.quiet||a0.hush)}};   /* 排隊中有一個要提示就提示 */
   return fsNext||(fsNext=fsRun.then(async ok=>{const go=ok||!!fsFail&&!!fsFail.keys;if(go&&!ok)await new Promise(r=>setTimeout(r));   /* 讓前一輪的人先看完 fsFail 再接著寫 */
     const a=fsNextArg;fsNext=fsNextArg=null;return go?fsQueue(a.msg,a.o):false}));
 }
-const fsPersist=(msg,o={})=>{if(typeof tourSand==="function"&&tourSand()){if(!o.quiet)toast(msg||"已儲存");return Promise.resolve(true)}   /* 新手引導的練習模式（tour.js）：不寫入 */
+const fsPersist=(msg,o={})=>{if(typeof tourSand==="function"&&tourSand()){if(!o.quiet&&!o.hush)toast(msg||"已儲存");return Promise.resolve(true)}   /* 新手引導的練習模式（tour.js）：不寫入 */
   return !o.quiet&&(o.block||fsRemoves())?busyRun(()=>fsQueue(msg,o),"儲存中…"):fsQueue(msg,o)};
 /* a 原地改成跟 b 一樣（物件、陣列本身不換；陣列裡有 id 的項目照 id 對）。回傳 a（型別不同時回傳 b） */
 function fsSync(a,b){
@@ -173,7 +174,7 @@ const FS_TRY=8;
 let fsMixed=new Set(),fsTwin=0,fsBack=[];   /* fsMixed＝跟別人的修改併過的項目（live.js 的「復原」不給復原，會連別人的一起退掉；kpSave 開始時拿掉自己那一張，之後不管是哪一輪併的都算）；fsTwin＝兩邊改了同一行、兩行都留著的有幾行；fsBack＝要刪、但別人剛改過而放回來的，下一輪說一聲 */
 const fsKeyOf=key=>key[0]==="s"?"settings/":(key[0]==="e"?"events/":"issues/")+key.slice(2);   /* 正在編輯的（render.js 的 cardEdit）是資料的哪一項 */
 const fsEditKey=()=>editing?fsKeyOf(cardEdit):"";
-const fsLock=k=>fsDlgOpen()||editing&&(cardEdit.startsWith("s:")||k===fsEditKey());
+const fsLock=k=>fsDlgOpen()||editing&&(cardEdit.startsWith("s:")||k===fsEditKey())||typeof wrOn==="function"&&wrOn(k);   /* wrOn：在每週報告裡打到一半的那一張（week.js） */
 /* 還有併不起來、留在畫面上沒存進去的（問過、選了「取消」）；給 key＝那一項是不是 */
 const fsHeld=key=>!!storeFsBase&&[...storeFsBase.told.keys()].some(k=>(!key||k===key)&&storeFsBase.late.has(k));
 /* 「取消」要回到的樣子不只一份：正在編輯的（snapshot），還有已經送出、還沒存完的議題（save.js 的 fsSave 記在 fsSnaps，{s}；存的時候可以去編輯別張，snapshot 會換掉）。每一份都要跟著接 */
@@ -203,7 +204,7 @@ function fsMove(r,from){
   catch(e){console.error("併入重新讀到的內容",e);storeFsBase=null}   /* 併到一半出錯：畫面不能再存回去，先唯讀，重新整理後再編輯 */
 }
 /* 手動重新讀到的（強制刷新、放回學期資料）換上畫面：有併不起來、留著還沒存的就接過去，不丟掉 */
-const storeFsTake=r=>{if(!fsHeld())return storeFsUse(r);fsMove(r,storeFsBase.state);acctNamesFill()};
+const storeFsTake=r=>{if(!fsHeld()&&!fsLeft())return storeFsUse(r);fsMove(r,storeFsBase.state);acctNamesFill()};
 /* late 裡已經可以接的（不在編輯、沒有對話框）接上最新的；併不起來的留著 */
 function fsLate(){
   const S=StoreMerge,{late,told,state:near}=storeFsBase,s=fsCopy(state),done=new Map(),back=[];
@@ -238,6 +239,22 @@ function fsMovedApply(s,m){
     (s.issues||[]).forEach(i=>(i.markers||[]).forEach(x=>{if(x.evId===e.id&&x.tmId===t.id)x.tmId=n}));
     t.id=n})});
 }
+/* ---------- 還沒寫進去的（2026-12-28） ----------
+   沒存成、修改還留在畫面上（視窗裡選了「取消」，或在每週報告裡打字時斷線）：沒有連上網路的，連上了自己再存一次（fsLeftGo）；
+   離開這一頁之前也先存一次，存不成就問（events.js 的 leaveWait）。fsLeftOn＝上一次沒存成；fsLeft＝而且真的還有沒寫進去的（跟寫入時送出的同一份比：正在編輯的那一張看編輯前的樣子，它自己會存、會問；每週報告是程式排的，不算） */
+let fsLeftOn=false,fsLeftTry=0;
+const fsLeftN=()=>{if(!fsLeftOn||!storeFsBase)return 0;const s=editing&&snapshot?JSON.parse(snapshot):state,b=storeFsBase.state;   /* 有幾項 */
+  return StoreMerge.keysOf(s,b).filter(k=>!k.startsWith("weeks/")&&!StoreMerge.same(k,StoreMerge.get(s,k),StoreMerge.get(b,k))).length};
+const fsLeft=()=>fsLeftN()>0;
+async function fsLeftGo(){
+  while(fsLeft()&&(fsBusy()||fsDlgOpen()||tourSand()))await new Promise(r=>setTimeout(r,500));   /* 視窗正在問要不要放棄：等他回答；新手練習中不寫入：等練習結束 */
+  if(!fsLeft())return;
+  if(await fsPersist("",{quiet:true})){if(!fsLeft())toast(editing?"已重新連線，其他的修改存好了":"已重新連線，剛剛的修改存好了");return}
+  const f=fsFail;if(f&&!f.net&&(f.keep||!f.keys)){toast(f.m);fsFailSoon(f)}   /* 斷線的時候別人也改了、或存不進去了：跟平常存檔一樣問 */
+}
+/* 沒存成、要回到編輯那一張：存的途中又改了別的（sent0＝開始存那一刻的畫面，存的時候放在 fsSnaps，重讀過也跟著接），「取消」「放棄修改」要回到的樣子（was）也要有，不能跟著這一張一起退掉 */
+const fsAfter=(was,sent0)=>{const M=StoreMerge,w=JSON.parse(was),sent=JSON.parse(sent0),ks=M.keysOf(sent,state).filter(k=>!M.same(k,M.get(sent,k),M.get(state,k)));
+  return ks.length?JSON.stringify(fsKeep(w,M.merge(sent,fsCopy(state),w).state,ks)):was};
 async function fsPersistRun(msg,o={}){
   fsLastErr="";fsFail=null;fsTwin=0;
   if(!storeFsBase){const m=storeNote();if(!o.quiet)toast(m);fsLastErr="只能檢視";fsFail={m};return false}
@@ -278,7 +295,11 @@ async function fsPersistRun(msg,o={}){
   const say=(code,text)=>{const m=part?FS_PART[code]||"部分修改已寫入；其餘沒有儲存（還在畫面上）":FS_ERR[code]||"儲存失敗";
     fsLastErr=part?"部分修改已寫入":text||"";fsFail={m,net:code==="unavailable",part}};
   const WHY={conflict:"資料剛被別人改過","permission-denied":"沒有權限",unavailable:"沒有連上網路",badtime:"時間格式不正確",gone:"已經被別人刪掉"};
-  if(err){if(storeFsBase&&storeFsBase!==first)draw();say(err.code,WHY[err.code]);if(!o.quiet){toast(fsFail.m);fsFailSoon(fsFail)}return false}
+  fsLeftOn=!!err;
+  if(err){if(storeFsBase&&storeFsBase!==first)draw();say(err.code,WHY[err.code]);const wait=o.hush&&fsFail.net&&!part;
+    if(fsFail.net)setTimeout(()=>storeWhenBack("left",fsLeftGo),storeGap(++fsLeftTry));
+    if(!o.quiet){toast(wait?"沒有連上網路，連上後會自動存好":fsFail.m);if(!wait)fsFailSoon(fsFail)}return false}
+  fsLeftTry=0;
   let r=null;
   try{r=await storeFsLoad(true)}catch(e){fsReadErr("儲存後重新讀取",e);if(storeFsBase===base)fsBaseSet(CFG.deptId,base,landed)}   /* 已經寫入、但斷線讀不到新的：比對基準換成剛寫進去的（之後按「放棄修改」回到的是存好的樣子），畫面留著繼續改 */
   if(r&&storeFsBase){const from=storeFsBase===base?mine:storeFsBase.state;fsMove(r,from);
@@ -294,7 +315,7 @@ async function fsPersistRun(msg,o={}){
     return false;
   }
   if(back.length){const x=back[0],m=`「${x.name||x.title||(x.date?"每週報告":"這一項")}」剛被別人改過，沒有刪除`;fsLastErr="剛被別人改過";fsFail={m,keys:new Set()};toast(m);return false}
-  if(!o.quiet)toast(msg||"已儲存");
+  if(!o.quiet&&!o.hush)toast(msg||"已儲存");
   if(fsTwin)toast("有人同時改了同一行，兩邊寫的都留著");
   return true;
 }
@@ -318,12 +339,15 @@ function fsFailSoon(f){
   return fsAsk||(fsAsk=(async()=>{do await new Promise(r=>setTimeout(r,fsDlgOpen()?500:0));while(fsDlgOpen());fsAsking=true;return fsFailAsk(f)})().finally(()=>{fsAsk=null;fsAsking=false}));
 }
 async function fsFailAsk(f){
-  if(await ask("儲存失敗",[],{danger:f.net?"放棄修改":"重新載入",note:f.m+(f.net?"":"\n重新載入會換成最新的內容，還沒存進去的修改會不見。")})!=="delete"){if(f.keep)f.keep();return false}
+  if(await ask("儲存失敗",[],{keep:true,danger:f.net?"放棄修改":"重新載入",note:f.m+(f.net?!editing&&fsLeftN()>1?"\n還沒存進去的都會回到改之前的樣子。":"":"\n重新載入會換成最新的內容，還沒存進去的修改會不見。")})!=="delete"){if(f.keep)f.keep();return false}
   let r=null;if(!f.net)try{while(fsBusy())await fsBusy();r=await storeFsLoad(true)}catch(e){fsReadErr("重新載入",e);return fsFailAsk({m:"沒有連上網路，讀不到最新的內容",net:true,part:f.part})}
   kpSt=null;
-  if(!r&&editing&&!f.part){dirty=true;cancelEdit();return true}
+  if(!r&&editing&&!f.part){
+    if(!f.own||f.own.key===cardEdit){dirty=true;cancelEdit();return true}
+    const k=fsKeyOf(f.own.key),old=JSON.parse(f.own.s),back=s=>{fsKeep(s,old,[k]);fsLinks(s,fsEvIds([k]));return s};   /* 沒存成的是上一張（save.js 的 fsSave），現在已經在編輯別張：只把上一張換回去，正在打的不動 */
+    fsSync(state,back(fsCopy(state)));snapshot=JSON.stringify(back(JSON.parse(snapshot)));render();return true}
   editing=false;cardEdit="";dirty=false;ifFld=null;kp=null;
-  if(r)storeFsUse(r);else if(storeFsBase){storeFsBase.late.clear();storeFsBase.told.clear();state=normalize(fsCopy(storeFsBase.state))}
+  if(r)storeFsUse(r);else if(storeFsBase){storeFsBase.late.clear();storeFsBase.told.clear();state=normalize(fsCopy(storeFsBase.state));fsLeftOn=false}
   render();return true;
 }
 /* 要離開的（live.js 的 lvEndEdit、events.js 的 leaveWait）沒存成時：正在問的就等回答。true＝修改放棄了，照原本要去的地方走；選「取消」、還沒問出來（別的對話框開著）＝false，留下來 */

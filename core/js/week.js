@@ -3,7 +3,8 @@
    - 寬螢幕（live.js 的 lvWide）：右邊一直在的一欄 #wkPane。左邊清單、中間打開的卡片、右邊報告；點報告的一行＝在中間打開那張卡片。
    - 其他寬度：底部一條 #wkBar（＋鈕左邊），點一下或往上滑＝報告從底部拉上來（#wkSheet）；點報告的一行＝卡片蓋在上面，關掉卡片就回到報告。
    - 全螢幕的卡片（可以編輯的）：逐行內容與工具列之間一條 .lc-wk，寫這張卡片在報告裡的樣子；點一下展開＝下半部是整份報告、上半部照樣編輯。
-   這裡只畫、不存：內容是 weekly.js 的 weekLive／weeklyText（當下重排）；存起來的報告（state.weeks）照文字拆行（wkParse），標題對得到卡片的一樣可以點。
+   內容是 weekly.js 的 weekLive／weeklyText（當下重排）；存起來的報告（state.weeks）照文字拆行（wkParse），標題對得到卡片的一樣可以點。
+   這一輪的報告可以直接打字（2026-12-28）：空白的那一行打字＝建立一張卡片，寬螢幕點一行改字＝改那張卡片（下面「在報告裡打字」段）。存的一直是卡片，沒有另外寫的報告。
    報告下面接那一週其他完成的卡片與勾選項目（wkMore）。專案頁沒有每週報告，這一欄放專案完成的卡片。
    換週：‹ ›、點「第 N 週」選一週、沒有打開卡片時的左右方向鍵。樣式在 board.css「每週報告」段。載入順序：live.js 之後（index.html）。 */
 let wkSel=null;   /* 選到的那一週（週一）；null＝跟著最新的一週（weekly.js 的 repWeek：週五起就是下一週） */
@@ -37,7 +38,8 @@ function wkDocs(w){
   if(w!==repWeek())return rs.map(saved);
   const live=rs.filter(wkLive),man=rs.filter(x=>!live.includes(x));
   if(man.length)return man.map(x=>({...saved(x),man:String(x.id).startsWith("wauto")}));
-  const ed=canEdit();if(!ed&&live.length)return [{...saved(live[0]),auto:true}];
+  const ed=wrCan()||deptCan()&&!roView&&!!(fsBusy()||fsLeft());   /* 斷線、還沒寫進去的（store.js）：報告照畫面上的卡片排，剛打的那一行不會不見 */
+  if(!ed&&live.length)return [{...saved(live[0]),auto:true}];
   const r=ed?weekLive():buildWeekly();
   return [{id:live[0]?live[0].id:"",date:w,auto:true,text:r.text,rows:r.rows,from:addDays(r.start,1),to:r.end}];
 }
@@ -45,9 +47,10 @@ function wkDocs(w){
 const wkRef=x=>x?(x.doneAt?"done":state.issues.includes(x)?"issue":"live")+":"+x.id:"";
 const wkKey=x=>x?x.fromEv||x.id:"";   /* 同一張卡（分段完成的紀錄 fromEv 跟原本那張算同一張） */
 const wkOnKey=()=>{const c=lcCur();return c&&c[0]!=="fav"?wkKey(state.events.find(e=>e.id===c[1])||state.issues.find(i=>i.id===c[1])):""};   /* 打開的那一張 */
-const wkRowsHTML=(rows,pre="")=>{const on=wkOnKey();return rows.map(r=>{
-  const ref=wkRef(r.src),tag=ref?"button":"p";
-  return `<${tag} class="wr-l lv${r.lv}${r.ex?" ex":""}${r.none?" none":""}${on&&wkKey(r.src)===on?" on":""}${whoSel&&r.src&&!whoHas(r.src)?" dim":""}"${ref?` type="button" data-wr="${esc(ref)}"`:""} data-fk="${esc(pre+r.key)}">${r.no?`<span class="wr-n num">${esc(r.no.trim())}</span>`:""}<span class="wr-x">${r.t?esc(r.t):"&nbsp;"}</span></${tag}>`}).join("")};
+/* ty＝可以打字（wrTy）：1＝多兩行空白、2＝連報告上的行也能改（改得到的那幾行不是按鈕：按鈕裡不能打字） */
+const wkRowsHTML=(rows,pre="",ty=0)=>{const on=wkOnKey();return rows.map(r=>{
+  const ref=wkRef(r.src),ed=ty===2&&ref&&r.ed,tag=ed?"div":ref?"button":"p";
+  return `<${tag} class="wr-l lv${r.lv}${r.ex?" ex":""}${r.none?" none":""}${on&&wkKey(r.src)===on?" on":""}${whoSel&&r.src&&!whoHas(r.src)?" dim":""}"${ref?`${ed?"":' type="button"'} data-wr="${esc(ref)}"`:""} data-fk="${esc(pre+r.key)}">${r.no?`<span class="wr-n num">${esc(r.no.trim())}</span>`:""}<span class="wr-x">${ed?esc(ed[0])+wrEdHTML(r.src.id,ed[3],ed[1])+esc(ed[2]):r.t?esc(r.t):"&nbsp;"}</span></${tag}>${ty&&r.key==="h1"?wrNewHTML("+done","輸入完成事項"):""}`}).join("")+(ty?wrNewHTML("+rep","輸入工作回報"):"")};
 const wkCpHTML=x=>{const on=dnOpen===x.id;return `<button type="button" class="cp done${on?" sel":""}${whoSel&&!whoHas(x.o)?" dim":""}" data-wr="done:${esc(x.id)}" data-done="${esc(x.id)}" data-st="done"${on?' aria-current="true"':""}><span class="live-dot" aria-hidden="true"></span><b>${esc(x.title)}</b><span class="cp-d num">${esc(fmt(x.d).slice(5))}</span></button>`};
 /* 報告下面：那一週完成、但上面沒有一行指到它的，以及那一週勾起來的項目（只有過去的週；這一輪的已經在報告裡）。
    一筆一筆比，不看是不是同一張卡：同一週完成一段、後來整張也完成，報告只寫一行、只指到其中一筆，另一筆列在這裡——每一筆完成紀錄都要點得到 */
@@ -63,7 +66,7 @@ function wrHTML(w){
   if(projCur())return wrProjHTML();
   const all=doneWeeks(doneItems()).map(x=>x[0]),i=all.indexOf(w),docs=wkDocs(w),d=docs[0],cur=w===repWeek(),md=x=>esc(fmt(x).slice(5));
   const step=(n,ic,l)=>`<button type="button" class="wr-ar" data-wrstep="${n}" aria-label="${l}"${all[i+n]?"":" disabled"}>${ico(ic,"solo")}</button>`;
-  const doc=(x,n)=>`<div class="wr-doc" data-key="d:${esc(x.auto?"auto":x.id)}">${docs.length>1?`<div class="wr-dh"><span class="num">${md(x.date)}</span><button type="button" class="icon" data-wrcopy="${n}">複製文字</button></div>`:""}${wkRowsHTML(x.rows,n+":")}
+  const doc=(x,n)=>`<div class="wr-doc" data-key="d:${esc(x.auto?"auto":x.id)}">${docs.length>1?`<div class="wr-dh"><span class="num">${md(x.date)}</span><button type="button" class="icon" data-wrcopy="${n}">複製文字</button></div>`:""}${wkRowsHTML(x.rows,n+":",wrTy(w,docs))}
       ${!x.auto&&(x.man&&cur||fsDelOk())?`<div class="wr-tools" data-week="${esc(x.id)}">${x.man&&cur?`<button type="button" class="ghost icon auth-only" data-autoweek>改回自動更新</button>`:""}${fsDelOk()?`<button type="button" class="icon danger auth-only" data-delweek aria-label="刪除 ${md(x.date)} 的每週報告">刪除</button>`:""}</div>`:""}</div>`;
   return `<section class="wr" aria-label="每週報告">
     <div class="wr-h"><h2 class="sec-h" data-en="REPORT">每週報告</h2>${docs.length===1?`<button type="button" class="icon" data-wrcopy="0">複製文字</button>`:""}</div>
@@ -84,13 +87,14 @@ function wrProjHTML(){
 const wkSeen=new WeakMap();
 function wkPaint(host,html,sig){
   {const o=wkSeen.get(host);if(o&&o.html===html&&o.sig===sig&&o.on===wkOnKey()&&!wkHit)return}
-  const flip=rendering?null:Anim.capture(host),old=wkSeen.get(host),on=wkOnKey(),rows=new Map(),hit=[];
-  morphTo(host,html);
-  host.querySelectorAll(".wr-l[data-fk]:not(.none)").forEach(el=>{const k=el.dataset.fk,t=el.lastElementChild.textContent;rows.set(k,t);if(old&&old.sig===sig&&old.rows.get(k)!==t)hit.push(el)});
+  const flip=rendering?null:Anim.capture(host),old=wkSeen.get(host),on=wkOnKey(),rows=new Map(),hit=[],at=wrAt(host);
+  morphTo(host,html);if(at)wrStay(host,at);
+  const me=host.querySelector(".wr-l:has(.wr-e:focus)");   /* 游標所在的那一行：打到一半不亮，重排之後也一定看得到它 */
+  host.querySelectorAll(".wr-l[data-fk]:not(.none,.new)").forEach(el=>{const k=el.dataset.fk,t=el.lastElementChild.textContent;rows.set(k,t);if(old&&old.sig===sig&&old.rows.get(k)!==t&&el!==me)hit.push(el)});
   if(flip)Anim.play(flip);
   if(wkHit)host.querySelectorAll(".wr-l[data-wr]").forEach(el=>{if(!hit.includes(el)&&el.dataset.wr.endsWith(":"+wkHit))hit.push(el)});
   hit.forEach(wkFlash);
-  const first=hit.find(el=>el.classList.contains("on"))||hit[0]||(!old||old.on!==on||old.sig!==sig?host.querySelector(".wr-l.on,.cp.sel"):null);
+  const first=me&&me.isConnected?me:hit.find(el=>el.classList.contains("on"))||hit[0]||(!old||old.on!==on||old.sig!==sig?host.querySelector(".wr-l.on,.cp.sel"):null);
   if(first)wkReveal(first,!!old);
   wkSeen.set(host,{sig,rows,on,html});
 }
@@ -122,6 +126,7 @@ function renderWeek(){
   const st=document.querySelector("#lcFull .lc-wk"),ev=st&&state.events.find(e=>e.id===lvOpen);
   if(ev)wkPaint(st,lcWkIn(ev),wkSig(repWeek())+ev.id);
   if(!wsOn||!lcCur())wkHit="";
+  if([...wrD.values()].some(d=>!wrEl(d)))setTimeout(()=>lvEndEdit(true));   /* 打到一半的那一行不見了（視窗變窄、那張卡片被別人改走）：先存起來，字不會不見 */
   wkBarSync();
 }
 /* 打字、勾選（live.js 的 kpSync）直接寫進 state、不整頁重畫：下一格畫面只重算報告 */
@@ -148,7 +153,7 @@ async function wkOpen(ref,el){
   const i=ref.indexOf(":"),k=ref.slice(0,i),id=ref.slice(i+1),line=el&&el.classList.contains("lv3")?el.lastElementChild.textContent:"";
   const c=lcCur();
   if(!(c&&c[0]===k&&c[1]===id)){
-    if(!(await lvEndEdit()))return;
+    if(!(await lvEndEdit(true)))return;
     if(k==="issue"){if(wsOn)wsClose(true);hsGo({k,id});return}
     lcShow(k,id,el);
   }
@@ -157,7 +162,9 @@ async function wkOpen(ref,el){
 }
 document.addEventListener("click",e=>{
   const t=e.target;if(!t.closest)return;
-  const row=t.closest("[data-wr]");if(row){e.preventDefault();wkOpen(row.dataset.wr,row);return}
+  const row=t.closest("[data-wr],.wr-l.new"),fd=row&&row.querySelector(".wr-e");
+  if(fd&&fd!==document.activeElement)wrFocus(fd);   /* 點在編號或那一行的空白處：游標也放進去 */
+  if(row){if(row.dataset.wr){e.preventDefault();wkOpen(row.dataset.wr,row)}return}
   const st=t.closest("[data-wrstep]");if(st){wkStep(+st.dataset.wrstep);return}
   const cp=t.closest("[data-wrcopy]");
   if(cp){const d=wkDocs(wkCur())[+cp.dataset.wrcopy];if(!d)return;copyText(d.text);cp.classList.add("copied");cp.innerHTML="已複製"+ico("check","sm");clearTimeout(cp._t);cp._t=setTimeout(()=>{cp.classList.remove("copied");cp.textContent="複製文字"},1500);return}
@@ -174,6 +181,121 @@ document.addEventListener("keydown",e=>{
   const a=document.activeElement;if(a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.closest("[role=tablist]")))return;
   if(wkStep(e.key==="ArrowLeft"?1:-1))e.preventDefault();
 });
+
+/* ===== 在報告裡打字（2026-12-28 DievE：「讓每周回報改回可以編輯 但是是以卡片的格式 他打完後左方同步出現建立好的卡片…完成事項的話也是」） =====
+   報告一樣是照卡片排出來的，這裡打的字存成卡片，不會另外存一份報告：
+   - 空白的一行（wrNewHTML；放在新的一行會出現的地方：完成事項最新的排最前面所以在最上面，工作回報在最後面）：打完＝建立一張卡片。（一）是已完成的卡片，（二）是標了「報告」的即時回報，都標上正在看的那位專員。
+     寬螢幕接著在中間打開那張卡片，游標留在空白行可以再打下一行；手機留在報告裡連續打，點那一行才打開。
+   - 報告上的一行（寬螢幕；row.ed，weekly.js 的 weeklyText）：點了打開那張卡片，游標就在字裡，改的是卡片的名稱，或「標題：項目」後面的那一項；清空＝不改。手機點一行照舊是打開卡片，在卡片上改。結案的議題、過去的週、以前手動改過的報告不能打。
+   - 打完＝Enter、Esc、點別的地方、Tab 離開；注音選字中的 Enter 不算。打到一半的字放在 wrD，還沒寫進資料；所有會離開的地方都先經過 lvEndEdit（live.js），它最後叫 wrSave 存好。
+   - 同一張卡片不會兩邊同時編輯：游標一進到它的那一行，中間的編輯就先存好、結束；要回卡片上改，點卡片時先存好這一行。別人同時改了這張：打完存的時候併起來，併不起來照舊問（store.js 的 fsLock）。 */
+const wrD=new Map(),wrKeyOf=(k,b)=>k+"\n"+b;   /* 打到一半的：k＝卡片 ID，或 "+done"／"+rep"（空白的一行）；b＝行 ID，""＝卡片名稱；t＝目前的字 */
+const wrCan=()=>canEdit()||loggedIn()&&(wrD.size>0||!!wrNow()&&deptCan()&&!roView);   /* 打到一半斷線（整頁暫時變成唯讀）：游標還在的那一行留著，按 Enter 照樣可以打下一行 */
+const wrHov=matchMedia("(hover:hover)");
+const wrTy=(w,docs)=>w===repWeek()&&docs.length===1&&docs[0].auto&&wrCan()?lvWide()&&wrHov.matches?2:1:0;   /* 2＝每一行都能打（寬螢幕、有滑鼠）；1＝只有空白的那一行（手機、平板：點一行是打開卡片，不要一點就跳出鍵盤）；0＝不能打 */
+const wrEdHTML=(k,b,t,ph)=>{const d=wrD.get(wrKeyOf(k,b));return `<span class="wr-e" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="${ph||(b?"項目":"名稱")}" data-wre="${esc(k)}" data-wrb="${esc(b)}"${ph?` data-ph="${ph}"`:""}>${esc(d?d.t:t)}</span>`};
+const wrNewHTML=(k,ph)=>`<div class="wr-l new" data-fk="${k}"><span class="wr-n" aria-hidden="true"></span><span class="wr-x">${wrEdHTML(k,"","",ph)}</span></div>`;
+const wrEls=d=>[...document.querySelectorAll(`.wr-e[data-wre="${CSS.escape(d.k)}"][data-wrb="${CSS.escape(d.b)}"]`)],wrEl=d=>wrEls(d)[0];
+const wrKey=a=>wrKeyOf(a.dataset.wre,a.dataset.wrb),wrOn=k=>[...wrD.values()].some(d=>k==="events/"+d.k);
+const wrNow=()=>{const a=document.activeElement;return a&&a.matches(".wr-e")?a:null};
+const wrTx=t=>String(t||"").replace(/[\r\n\t]+/g," ").replace(/\u00a0/g," ").trim();
+const wrMax=b=>b?StoreMap.TXT_MAX:500;   /* 跟卡片上的名稱、一行內容同一個上限 */
+/* 現在存著的字；卡片或那一行已經不在了＝null */
+const wrWas=d=>{if(d.k[0]==="+")return "";const e=state.events.find(x=>x.id===d.k),b=e&&d.b&&(e.blocks||[]).find(x=>x.id===d.b);return !e||d.b&&!b?null:wrTx(d.b?b.text:e.name)};
+const wrDue=soft=>{const a=soft&&wrNow(),k=a&&wrKey(a);return [...wrD.values()].filter(d=>wrKeyOf(d.k,d.b)!==k)};   /* 現在要存的；soft（只是換一行打）＝游標還在的那一行不算 */
+const wrReal=(a=[...wrD.values()])=>a.filter(d=>{const t=wrTx(d.t),w=wrWas(d);return t&&w!==null&&t!==w});
+const wrPend=()=>wrReal().length>0;
+/* 游標放到那一行的第幾個字（不給＝最後） */
+function wrPut(el,n=el.textContent.length){const s=getSelection(),t=el.firstChild;if(t&&t.nodeType===3)s.collapse(t,Math.min(n,t.length));else s.collapse(el,0)}
+function wrFocus(el,n){el.focus({preventScroll:true});wrPut(el,n)}
+/* 報告重排時游標留在原本那一行（wkPaint）：at＝哪一行、第幾個字。那一行換了位置（一項變成兩項）就放到新的那一格；沒有在打、字被別人改了的換成新的 */
+function wrAt(host){const a=wrNow();if(!a||!host.contains(a))return null;const s=getSelection(),r=document.createRange();r.selectNodeContents(a);if(a.contains(s.focusNode))r.setEnd(s.focusNode,s.focusOffset);return {k:wrKey(a),n:String(r).length}}
+function wrStay(host,at){
+  let a=wrNow();
+  if(!a||wrKey(a)!==at.k){if(document.activeElement!==document.body||!(a=[...host.querySelectorAll(".wr-e")].find(x=>wrKey(x)===at.k)))return;wrFocus(a,at.n)}
+  const t=wrD.has(at.k)?null:wrWas({k:a.dataset.wre,b:a.dataset.wrb});if(t!==null&&wrTx(a.textContent)!==t){a.textContent=t;wrPut(a)}
+}
+/* 畫面上同一筆的其他地方跟著打的字變：清單的膠囊、中間那張卡片、報告裡的另一行 */
+function wrMirror(d,t){
+  if(d.k[0]==="+")return;const k=CSS.escape(d.k),b=CSS.escape(d.b),e=state.events.find(x=>x.id===d.k),me=wrNow();
+  document.querySelectorAll(`.wr-e[data-wre="${k}"][data-wrb="${b}"],`+(d.b?`#evDetail .lc[data-ev="${k}"] .ln[data-blk="${b}"] span.tx`:`#events [data-cp="${k}"]>b`)).forEach(x=>{if(x!==me)x.textContent=t});
+  const h=!d.b&&e&&document.querySelector(`#evDetail .lc[data-ev="${k}"] b.lc-title`);if(h)h.textContent=evName({...e,name:t});
+}
+/* 收掉打到一半的（a；不給＝全部）：每一格換成現在存著的字（空白的一行＝清空） */
+function wrWipe(a=[...wrD.values()]){a.forEach(d=>{wrD.delete(wrKeyOf(d.k,d.b));const t=wrWas(d)||"";wrEls(d).forEach(el=>{if(el.textContent!==t)el.textContent=t});wrMirror(d,t)})}
+/* 打好的存成卡片（live.js 的 lvEndEdit 最後一步）：畫面馬上換好、背景寫入，沒寫成的（沒有網路）連上後自己再存，其他原因問一次（store.js）。回傳 false＝沒有存（例如取消了），字留在原地。soft 見 wrDue */
+let wrMade=null;   /* 剛建立的那一張 {k,id} */
+function wrSave(soft){
+  const a=wrDue(soft);if(a.some(d=>wrWas(d)===null&&wrTx(d.t)))toast("這張卡片已經不在了，剛剛打的沒有存");
+  if(!wrReal(a).length){wrWipe(a);return true}
+  return new Promise(end=>settingSave(()=>{
+    const a=wrDue(soft);
+    for(const d of wrReal(a)){const t=wrTx(d.t).slice(0,wrMax(d.b)),done=d.k==="+done";
+      if(d.k[0]==="+"){
+        const ev=evNew({name:t,staff:[whoId()].filter(Boolean),...(done?{doneAt:nowStr()}:{report:true,reportAt:nowTaipei()})});
+        evTouch(ev);state.events.push(ev);wrMade={k:done?"done":"live",id:ev.id};wkHit=ev.id;continue}
+      const ev=state.events.find(x=>x.id===d.k),b=d.b&&ev.blocks.find(x=>x.id===d.b),tm=b&&b.timeId&&ev.times.find(x=>x.id===b.timeId);
+      if(b)b.text=t;else ev.name=t;if(tm)tm.label=t;
+      if(!ev.doneAt)evTouch(ev);kpSync(ev)}
+    wrWipe(a);end(true)},"",{hush:true}).then(ok=>end(!!ok),()=>end(false)));
+}
+/* 打完了：存好；open＝寬螢幕接著在中間打開剛建立的那一張；soft＝游標已經在另一行 */
+async function wrGo(open,soft){
+  wrMade=null;const ok=await lvEndEdit(soft),m=wrMade;wrMade=null;
+  if(ok&&m&&open&&lvWide()&&!editing)lcShow(m.k,m.id);
+  return ok;
+}
+document.addEventListener("input",e=>{
+  const a=e.target;if(!a.matches||!a.matches(".wr-e"))return;
+  if(!a.textContent&&a.firstChild)a.textContent="";   /* 清空後瀏覽器會留一個換行，提示字就不出現 */
+  const d={k:a.dataset.wre,b:a.dataset.wrb,t:a.textContent};wrD.set(wrKeyOf(d.k,d.b),d);wrMirror(d,wrTx(d.t)||wrWas(d)||"");
+});
+/* 一行就是一行：Enter＝打完（有的手機鍵盤只送 beforeinput）；貼上多行接成一行；超過上限不再加字 */
+function wrEnter(a){
+  const row=a.closest(".wr-l");
+  if(a.dataset.wre[0]==="+"){if(wrTx(a.textContent))wrGo(true).then(()=>{if(document.activeElement===document.body&&a.isConnected)wrFocus(a)});return}   /* 先等別張卡片存好的時候整頁鎖住，游標會掉：放回來接著打 */
+  a.blur();wrGo().then(ok=>ok&&row.isConnected&&wkOpen(row.dataset.wr,row));
+}
+document.addEventListener("beforeinput",e=>{
+  const a=e.target;if(!a.matches||!a.matches(".wr-e"))return;
+  if(/^insert(Paragraph|LineBreak)$/.test(e.inputType)){e.preventDefault();wrEnter(a)}
+  else if(e.inputType.startsWith("insert")&&!e.isComposing&&!String(getSelection())&&a.textContent.length+(e.data||"").length>wrMax(a.dataset.wrb))e.preventDefault();
+});
+document.addEventListener("paste",e=>{
+  const a=e.target.closest&&e.target.closest(".wr-e");if(!a||!e.clipboardData)return;
+  e.preventDefault();const t=e.clipboardData.getData("text/plain").replace(/\s*[\r\n]+\s*/g," ").slice(0,Math.max(0,wrMax(a.dataset.wrb)-a.textContent.length+String(getSelection()).length));
+  if(t)document.execCommand("insertText",false,t);
+});
+document.addEventListener("keydown",e=>{
+  const a=e.target;if(!a.matches||!a.matches(".wr-e")||e.isComposing||e.keyCode===229)return;   /* 注音選字中的 Enter、Esc 給輸入法 */
+  if(e.key==="Enter"){e.preventDefault();wrEnter(a)}
+  else if(e.key==="Escape"){a.blur();if(wrD.size){e.preventDefault();wrGo(true)}}
+},true);
+/* 按在同一行的編號、字旁邊的空隙：還在打這一行，游標放到最近的字，不離開 */
+let wrDown=null;   /* 這一下是從哪一行的字上按下去的 */
+document.addEventListener("mousedown",e=>{
+  const a=wrNow(),t=e.target;wrDown=t.closest&&t.closest(".wr-e");
+  if(!a||e.button||wrDown||!a.closest(".wr-l").contains(t))return;
+  e.preventDefault();const r=a.getBoundingClientRect(),x=e.clientX<r.left,p=document.caretRangeFromPoint&&document.caretRangeFromPoint(clamp(e.clientX,r.left+1,r.right-1),clamp(e.clientY,r.top+1,r.bottom-1));
+  if(p&&a.contains(p.startContainer))getSelection().collapse(p.startContainer,p.startOffset);else wrPut(a,x?0:undefined);
+},true);
+/* 打到一半點別的地方：先存好，點的那一下照常（別的膠囊、按鈕、報告的另一行）；點在空白處＝接著打開剛建立的那一張，這一下不把卡片收起來（live.js 的 lvJust）。
+   從字裡面拖著選取、在外面放開的不算點別的地方 */
+document.addEventListener("click",e=>{
+  const t=e.target,me=wrNow();if(!t.closest)return;
+  if(e.detail&&me&&me===wrDown&&!me.contains(t)){lvJust=e;return}
+  if(!wrD.size||t.closest("#dlg,.csel-list,#toast,#logOv,#tour"))return;
+  const mine=!!me&&me.closest(".wr-l").contains(t);if(mine&&wrD.size===1&&wrD.has(wrKey(me)))return;
+  const free=!mine&&!t.closest("a,button,input,textarea,label,[role=button],[data-wr],.wr-l,.lc");if(free)lvJust=e;
+  wrGo(free,mine);
+},true);
+/* 沒有點擊就離開那一行的（Tab、手機鍵盤的「完成」）：一樣存好。剛按下滑鼠、手指的交給上面的點擊；跳出對話框的不算離開 */
+document.addEventListener("focusout",e=>{
+  const a=e.target;if(!wrD.size||!a.matches||!a.matches(".wr-e"))return;const k=wrKey(a);
+  setTimeout(()=>{const n=wrNow();if(wrD.has(k)&&!(n&&wrKey(n)===k)&&!fsDlgOpen())wrGo(false,true)},performance.now()-inmDown<600?700:0);
+});
+/* 游標進到正在中間編輯的那張卡片的一行：先把卡片存好、結束編輯，之後打的字都算這一行的 */
+document.addEventListener("focusin",e=>{const a=e.target;if(a.matches&&a.matches(".wr-e")&&editing&&cardEdit==="e:"+a.dataset.wre)lvEndEdit(true)});
 
 /* ===== 全螢幕卡片裡的那一條（手機邊改邊看） =====
    收著：第幾週的報告＋這張卡片在裡面寫了什麼；展開：整份報告（這張的那幾行有底色），上半部照樣編輯。專案頁、唯讀卡片沒有 */
@@ -212,7 +334,8 @@ const wsInert=on=>["#pager","#tabbar","#addEvent","#wkBar"].forEach(q=>{const el
 function wsOpen(){
   if(wsOn||lvWide()||!wkHas())return;wsOn=true;wkBarTxt="";
   let s=$("#wkSheet");
-  if(!s){document.body.insertAdjacentHTML("beforeend",`<div class="ws" id="wkSheet" hidden><div class="ws-scrim" data-wsx></div><div class="ws-box" role="dialog" aria-modal="true" aria-label="每週報告" tabindex="-1"><button type="button" class="ws-grip" data-wsx aria-label="收起報告"></button><div class="ws-in"></div></div></div>`);s=$("#wkSheet");wsDrag(s)}
+  if(!s){document.body.insertAdjacentHTML("beforeend",`<div class="ws" id="wkSheet" hidden><div class="ws-scrim" data-wsx></div><div class="ws-box" role="dialog" aria-modal="true" aria-label="每週報告" tabindex="-1"><button type="button" class="ws-grip" data-wsx aria-label="收起報告"></button><div class="ws-in"></div></div></div>`);s=$("#wkSheet");wsDrag(s);
+    s.addEventListener("transitionend",e=>{const a=wrNow();if(a&&e.propertyName==="height"&&e.target.matches(".ws-box"))wkReveal(a.closest(".wr-l"),true)})}   /* 螢幕鍵盤打開、收起，高度滑到定位後：正在打的那一行要看得到 */
   s.getAnimations({subtree:true}).forEach(a=>a.cancel());s.hidden=false;wsInert(true);
   const h=s.querySelector(".ws-in");wkSeen.delete(h);wkPaint(h,wrHTML(wkCur()),wkSig(wkCur()));h.querySelector(".wr-b").scrollTop=0;
   Sfx.play("enter");Back.opened("wksheet",()=>wsClose(false,true));
@@ -223,7 +346,8 @@ function wsOpen(){
 }
 /* now＝馬上收（變寬、換頁）；fromBack＝系統返回已經退了瀏覽紀錄 */
 function wsClose(now,fromBack){
-  if(!wsOn)return;wsOn=false;wkSel=null;   /* 底部那一條寫的永遠是這一輪的報告 */
+  if(!wsOn)return;if(wrD.size)wrGo();   /* 空白行打到一半：存好（系統返回鍵不會先讓那一行失去游標） */
+  wsOn=false;wkSel=null;   /* 底部那一條寫的永遠是這一輪的報告 */
   const s=$("#wkSheet"),box=s.querySelector(".ws-box"),done=()=>{if(wsOn)return;s.hidden=true;s.getAnimations({subtree:true}).forEach(a=>a.cancel());box.style.transform=""};
   if(!fromBack)Back.closed("wksheet");wsInert(false);
   if(now||reduceMotion()){done();return}

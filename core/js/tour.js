@@ -46,7 +46,7 @@ const TOUR_STEPS=[
    at:()=>lvOpen&&tourPhone()?$(".lc [data-lcback]"):tourPill(TR.mine),
    done:()=>{const ev=tourEv(TR.mine);return !!ev&&!!ev.doneAt}},
   {txt:()=>`這張「練習刪除」不要了：點開它按「刪除」，或${tourCoarse()?"長按":"按住"}拖到左上角`,
-   in:()=>{if(TR.del)return;const ev={id:uid("e"),name:"練習刪除",desc:"",blocks:[],createdAt:today(),staff:[],links:[],times:[],round:1,touched:[],...(projCur()?{issueId:PROJ_ID}:{})};
+   in:()=>{if(TR.del)return;const ev=evNew({name:"練習刪除",...(projCur()?{issueId:PROJ_ID}:{})});
      evTouch(ev);state.events.push(ev);TR.del=ev.id;render()},
    at:()=>lvOpen===TR.del?$("[data-lcdel]")||tourPill(TR.del):tourPill(TR.del),
    done:()=>!!TR.del&&!tourEv(TR.del)},
@@ -95,7 +95,9 @@ function tourTick(){
 }
 /* 開始：記下整份資料（結束時換回來）、收掉設定與疊層、回到即時回報 */
 function tourStart(){
-  if(TR.i>=0||!canEdit()||editing)return;
+  if(TR.i>=0||!canEdit())return;
+  if(lvMust()||fsMode()&&fsBusy()){lvEndEdit().then(async ok=>{if(ok)await (fsBusy()||0);if(ok&&!lvMust()&&!fsBusy())tourStart()});return}   /* 卡片編輯到一半、每週報告裡打到一半的：先真的存好、寫完，不要混進練習裡 */
+  if(fsLeft()){toast("有修改還沒存好，連上網路之後再開始練習");return}   /* 練習中不寫入，離開也不會問：先存好再練習 */
   tourAsk(false);
   if(setOpen)closeSettings();
   if(curSec!=="live")setSection("live");
@@ -110,7 +112,7 @@ function tourEnd(all){
   const b=$("#tour");if(b){b.hidden=true;b.classList.remove("tour-run")}document.querySelectorAll(".tour-hl").forEach(x=>x.classList.remove("tour-hl"));
   if(fabOn)fabClose(true);
   const snap=TR.snap;TR.snap=null;
-  if(snap){kp=null;editing=false;dirty=false;cardEdit="";wsClose(true);lvOpen=dnOpen=null;lcGone();state=normalize(JSON.parse(snap.json));render()}
+  if(snap){kp=null;editing=false;dirty=false;cardEdit="";wsClose(true);lvOpen=dnOpen=null;lcGone();state=normalize(JSON.parse(snap.json));wrWipe();render()}
   toast(all?"練習完成，剛剛練習的卡片都清掉了":"已結束練習，剛剛練習的卡片都清掉了");
 }
 /* 第一次用：＋鈕旁邊問一句。fabSync（nav.js）每次重畫後交進來「現在圓鈕能不能出現」 */
