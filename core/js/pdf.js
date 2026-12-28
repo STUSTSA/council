@@ -10,7 +10,6 @@
 const PX = .75;                             /* 1px＝0.75pt */
 const EM = 384, UPM = 1024, TOL = .3;       /* 描字的字級（px）、字型單位、折線化簡的容許誤差（px，約字高的 0.08%） */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const wait = ms => new Promise(r => setTimeout(r, ms));
 /* 讓畫面有空重畫（處理中的動畫不會停住）。不用 setTimeout：分頁在背景時會被拖慢成一秒一次 */
 const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 
