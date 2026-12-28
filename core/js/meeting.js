@@ -80,17 +80,20 @@ if(CFG.meeting)document.addEventListener("visibilitychange",()=>{if(!document.hi
    不用先進「編輯模式」。要改的地方點一下就地變成輸入框（半介面化），點別處或 Enter 就收回成文件的樣子；其他地方保持文件原貌。
    - 貼上：文件上面一排部門膠囊（「本週」＝這週有新週報），點一下把該部門最新一份週報放進文件（沒有週報的也能加入、自己寫），之後文字可以直接改；可以移除。
    - 報告的卡片：點開是完整卡片（唯讀；直接改部門卡片要會長室開放當天、走「會議報告事項」那張卡，這裡不寫）；每張底下「這項的結論」、段落尾端「＋ 臨時項目」與「整體決議」（下次議程最前面的「上次決議追蹤」讀這一欄）。
-   - 儲存：還沒存過的是草稿（記憶體裡），按「儲存」存成這一天的議程（一天一份）；存過的之後每改一處就自動存。上面一排「今天」「11/13」…可以切到以前的會議。複製文字＝議程＋會議紀錄。
+   - 儲存：還沒存過的是草稿（記憶體裡），按「儲存」存成這一天的議程（一天一份）；存過的之後每改一處就自動存。左欄「會議」那張卡片打開可以換到別場。複製文字＝議程＋會議紀錄。
    存在哪：GitHub 模式存進秘書處自己的資料檔（state.agendas）；firestore 模式存 meetingMinutes/{日期} 的 agenda 欄位（秘書處與總管理員讀寫，其他人讀不到）。
    多人同時編輯（2026-12-16，DievE：我要可以同時編輯的功能）：firestore 模式打開會議資料頁時即時監聽那一天（agWatchSync），別人存的改動逐欄併進畫面；
    存的時候也在交易裡跟伺服器上最新的逐欄合併（agMerge3），兩個人改不同部門、不同欄位都留著，只有同一欄兩人都改才是後存的為準。誰也在編輯寫在狀態列（live 欄位，agLive）。
    資料：agendas[]＝{id,date,title,by,at,prev,items:[{dept,deptName,weekDate,text,auto（文字是自動帶入的週報，會跟著更新）,decision,notes{卡片id:結論},extra[{id,title,note}]}]}。畫面插入的文字一律 esc。 */
-const AG={mode:"agenda",card:"",doc:null,draft:null,mod:false,busy:false,deny:false,t:0,rt:0,wait:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false,moving:null,hold:false,to:"",carry:null,from:null,land:null,sent:null,hitAt:0,seen:"",ahead:"",aheadAt:0,past:[],late:null,asking:false,boss:"",bossK:"",bossNo:false,bossP:null,bossT:0,bossGap:0};   /* boss＝現任會長的姓名（主席沒填過時用，見 agBoss）；bossK＝用誰的帳號讀的；bossNo＝還沒讀到；bossP＝正在讀；bossT／bossGap＝沒讀到，隔多久再讀（毫秒） */   /* moving／hold：日期還在換、選完日期直接點的那一下還沒處理；hitAt：最後一次打字；seen／ahead／past／late：監聽跟上了沒有（agRemote） */   /* deny：上一次沒存成是因為沒有權限；rt／wait：沒存成後自己再試的計時器與間隔（秒） */   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
+const AG={mode:"agenda",days:false,card:"",doc:null,draft:null,mod:false,busy:false,deny:false,t:0,rt:0,wait:0,ed:null,again:false,sel:"",base:null,wDate:"",off:null,live:{},me:"",beat:0,liveT:0,liveSec:"",liveNo:false,moving:null,hold:false,to:"",carry:null,from:null,land:null,sent:null,hitAt:0,seen:"",ahead:"",aheadAt:0,past:[],late:null,asking:false,boss:"",bossK:"",bossNo:false,bossP:null,bossT:0,bossGap:0};   /* boss＝現任會長的姓名（主席沒填過時用，見 agBoss）；bossK＝用誰的帳號讀的；bossNo＝還沒讀到；bossP＝正在讀；bossT／bossGap＝沒讀到，隔多久再讀（毫秒） */   /* moving／hold：日期還在換、選完日期直接點的那一下還沒處理；hitAt：最後一次打字；seen／ahead／past／late：監聽跟上了沒有（agRemote） */   /* deny：上一次沒存成是因為沒有權限；rt／wait：沒存成後自己再試的計時器與間隔（秒） */   /* base：這份跟伺服器共同的上一版（三方合併用）；wDate／off：正在監聽哪一天、取消監聽；live：別人誰在編輯 */   /* sel：編輯欄現在對著哪個部門那一段 */   /* doc：現在看的那份（草稿或存過的）；ed：就地編輯中的欄位 */
 const wkThisWeek=d=>!!d&&d>=wkStart(today());   /* 這週（週一起）產出的 */
-/* 各部門最新一份週報（有內容的）：fresh＝這週產出的 */
+/* 會議資料預設的報告順序（2026-12-28，DievE：權益部預設第三個報告）：這幾個排最前面，其他照設定檔的順序；會長室平常不報告，打開時接在權益部後面，權益部一樣是第三個。
+   只用在還沒存過的會議；存過的、自己拖過的照存的順序 */
+const AG_FIRST=["secretariat","marketing","rights","president"];
+/* 各部門最新一份週報（有內容的），照預設的報告順序：fresh＝這週產出的 */
 function agItems(){
-  const last=d=>(d&&d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()).sort((a,b)=>b.date.localeCompare(a.date))[0]:null)||null;
-  return (window.BOARD_DEPTS||[]).map(d=>{
+  const no=d=>AG_FIRST.indexOf(d.id)+1||99,last=d=>(d&&d.weeks?[...d.weeks].filter(w=>w.text&&String(w.text).trim()).sort((a,b)=>b.date.localeCompare(a.date))[0]:null)||null;
+  return [...(window.BOARD_DEPTS||[])].sort((a,b)=>no(a)-no(b)).map(d=>{
     const data=d.id===CFG.deptId?state:MT.depts.get(d.id)&&MT.depts.get(d.id).data;if(!data)return null;
     const w=last(data);
     return {dept:d.id,name:d.name,w,fresh:!!w&&wkThisWeek(w.date)};
@@ -454,17 +457,30 @@ async function agPdfBlob(){
     html:`<div id="agOv" data-mode="agenda"><div class="ag-scroll"><div class="ag-wrap"><div class="ag-center"><article class="md-doc ag-paper" id="agDoc">${html}</article></div></div></div></div>`,
     deco:n=>n===1?{art:[logo(97,26)]}:{html:top+no(n),art:[{svg:AG_STAMP,x:P.l,y:26,w:39,h:14.25},logo(71,20)]}});
 }
-/* 編輯頁（2026-11-23 照 DievE 畫的排版）：最左窄欄＝會議與部門膠囊（點一個部門＝加進文件並選到那一段，已在文件裡的＝跳到那一段），中間白紙，
+/* 編輯頁（2026-11-23 照 DievE 畫的排版）：最左窄欄＝會議（一張收納卡片，agDaysHTML）與部門（點一個部門＝加進文件並選到那一段，已在文件裡的＝跳到那一段），中間白紙，
    編輯欄（#agRight）上下兩塊：文字備註（選到那一段的純文字記錄，印在紙上該段的紅字「記錄」）、卡片編輯（要報告的卡片、改部門卡片的「會議報告事項」）；
-   點哪一塊哪一塊放大、另一塊縮小（#agRight 的 data-focus，flex-grow 平滑過渡）。左欄手機收成一列標題。 */
+   點哪一塊哪一塊放大、另一塊縮小（#agRight 的 data-focus，flex-grow 平滑過渡）。手機上部門順序收成一列標題，會議卡片在它上面。 */
+/* 會議：一張收納卡片（2026-12-28，DievE：日期直接擺出來太暴力，用收納卡片來選）。平常只有現在這一場；點了往下打開，今天、其他每一場由新到舊一場一列，選了就換過去、收起來。
+   日期右邊寫第幾次（封面的會議名稱去掉「行政會議」）；離今天半年以上的才帶年份（跨年那幾週不帶）。AG.days＝打開著 */
+function agDaysHTML(){
+  const td=today(),cur=AG.doc.date,all=new Map((state.agendas||[]).map(a=>[String(a.date),a]));all.set(cur,AG.doc);all.delete(td);   /* 今天那場（存過也一樣）只由「今天」代表；現在這一場還沒存過也列出來 */
+  const day=d=>fmt(d).slice(d>addDays(td,-180)&&d<addDays(td,180)?5:0),txt=d=>d===td?["今天",day(d)]:[day(d),agTitle(all.get(d)).replace(/行政會議$/,"")];
+  const row=d=>{const [a,b]=txt(d);return `<button type="button" class="ag-dp ag-md" data-md-pick="${d===td?"":esc(d)}" aria-pressed="${d===cur}"><span class="ag-dn">${esc(a)}</span><span class="ag-tr">${esc(b)}</span></button>`},[a,b]=txt(cur);
+  return `<div class="ag-mt${AG.days?" is-open":""}"><button type="button" class="ag-mb" data-ag-mt aria-expanded="${!!AG.days}" aria-controls="agPast"><span class="ag-ml">會議</span><span class="ag-mv">${esc(a)}</span><span class="ag-tr">${esc(b)}</span><span class="ev-chev" aria-hidden="true">▾</span></button>
+    <div class="ag-mw"><div class="ag-ms" id="agPast" role="group" aria-label="選一場會議">${[td,...[...all.keys()].sort().reverse()].map(row).join("")}</div></div></div>`;
+}
+/* 打開、收起：只換 class（有過渡），不重畫；打開時捲到現在這一場 */
+function agDays(on){
+  AG.days=on;const m=$("#agLeft .ag-mt");if(!m)return;
+  void m.offsetHeight;m.classList.toggle("is-open",on);m.querySelector(".ag-mb").setAttribute("aria-expanded",on);   /* 剛重畫過也要有過渡：先讓瀏覽器排版一次 */
+  const l=m.querySelector(".ag-ms"),c=on&&l.querySelector("[aria-pressed=true]");if(c)l.scrollTop=c.offsetTop+(c.offsetHeight-parseFloat(getComputedStyle(l).maxHeight))/2;   /* 還在展開，高度先照展開後的算 */
+}
 const agTg=(label)=>`<button type="button" class="ag-tg" data-ag-tg><span class="ag-tgt">${label}</span><span class="ev-chev" aria-hidden="true">▾</span></button>`;
 function agLeftHTML(){
-  const td=today(),cur=AG.doc.date,list=agList(AG.doc),miss=list.filter(agEmpty).length,pres=agPresOn(AG.doc);
-  const past=[...(state.agendas||[])].filter(a=>a.date!==td).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6);   /* 今天那場（存過也一樣）只由「今天」膠囊代表 */
+  const list=agList(AG.doc),miss=list.filter(agEmpty).length,pres=agPresOn(AG.doc);
   const grip=`<svg class="ag-grip" viewBox="0 0 8 14" aria-hidden="true"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg>`;
-  return agTg(`會議與報告順序<span class="ag-tgn">${miss?`${miss} 個部門沒交`:"都交了"}</span>`)+`<div class="ag-tb"><div class="ag-tbi">
-    <span class="md-lab">會議</span><div class="ag-past" id="agPast" role="tablist" aria-label="會議"><button type="button" class="ag-pd" role="tab" data-md-pick="" aria-selected="${cur===td}">今天</button>${past.map(a=>`<button type="button" class="ag-pd" role="tab" data-md-pick="${esc(a.date)}" aria-selected="${a.date===cur}">${esc(fmt(a.date).slice(5))}</button>`).join("")}</div>
-    <span class="md-lab ag-ol">報告順序<span>拖曳調整</span></span><div class="ag-chips">${list.map((it,i)=>`<button type="button" class="ag-dp${agEmpty(it)?" is-alert":""}" data-md-sel="${esc(it.dept)}" aria-pressed="${it.dept===AG.sel}"><span class="ag-no num">${i+1}</span><span class="ag-dn">${esc(it.deptName)}</span>${agEmpty(it)?'<span class="ag-miss">未交</span>':""}${grip}</button>`).join("")}</div>
+  return agDaysHTML()+agTg(`報告順序<span class="ag-tgn">${miss?`${miss} 個部門沒交`:"都交了"}</span>`)+`<div class="ag-tb"><div class="ag-tbi">
+    <span class="md-lab ag-ol"><b>報告順序</b><span>拖曳調整</span></span><div class="ag-chips">${list.map((it,i)=>`<button type="button" class="ag-dp${agEmpty(it)?" is-alert":""}" data-md-sel="${esc(it.dept)}" aria-pressed="${it.dept===AG.sel}"><span class="ag-no num">${i+1}</span><span class="ag-dn">${esc(it.deptName)}</span>${agEmpty(it)?'<span class="ag-miss">未交</span>':""}${grip}</button>`).join("")}</div>
     ${AG.mode!=="minutes"?`<button type="button" class="ag-dp ag-trk" data-ag-trk aria-pressed="${AG.sel===AG_TRK}"><span class="ag-dn">專案追蹤</span><span class="ag-tr">${AG.doc.track!=null?"已手動改":"自動"}</span></button>`:""}
     <div class="ag-pres${pres?" on":""}"><span class="ag-pres-t" id="agPresT">會長室報告</span><button type="button" class="sw${pres?" on":""}" role="switch" aria-checked="${pres}" aria-labelledby="agPresT" data-ag-pres><i></i></button></div>
   </div></div>`;
@@ -501,7 +517,7 @@ function agCardBodyHTML(it){
 }
 function agRenderTools(){
   const list=agList(AG.doc),trk=AG.sel===AG_TRK&&AG.mode!=="minutes",it=trk?null:list.find(i=>i.dept===AG.sel)||list[0];AG.sel=trk?AG_TRK:it?it.dept:"";   /* 先定好選到哪個部門，左欄一打開就畫得出反白 */
-  const l=$("#agLeft");if(l&&!l.querySelector(".is-drag"))l.innerHTML=agLeftHTML();
+  const l=$("#agLeft");if(l&&!l.querySelector(".is-drag")){const y=($("#agPast")||{}).scrollTop;l.innerHTML=agLeftHTML();if(y)$("#agPast").scrollTop=y}
   $("#agNoteD").textContent=trk?"專案追蹤":it?it.deptName:"";$("#agCardD").textContent=it?it.deptName:"";
   const typing=b=>document.activeElement&&document.activeElement.closest&&document.activeElement.closest(b);   /* 正在打字就不重畫（游標才不會跳） */
   const at=AG.doc.date+"|"+AG.sel;   /* 框裡是哪一天、哪個部門：文件換到別天、別的部門時一定重畫，不然接著打會寫到別的地方 */
@@ -583,7 +599,9 @@ function agFill(d=AG.doc){
     const w=agWeekOf(it.dept,d.date);if(!w||mtLag(it.dept)&&String(it.text||"").trim())return;   /* 沒有連上、手上是舊的：不拿來換掉已經有的字 */
     const tx=agCut(String(w.text),6000);if(it.text!==tx){it.text=tx;it.weekDate=w.date}it.auto=true;
   });
-  agItems().forEach(x=>{if(have.has(x.dept))return;const w=live?agWeekOf(x.dept,d.date):null;d.items.push({dept:x.dept,deptName:x.name,weekDate:w?w.date:"",text:w?agCut(String(w.text),6000):"",...(w?{auto:true}:{})})});
+  const its=agItems(),no=new Map(its.map((x,i)=>[x.dept,i]));
+  its.forEach((x,i)=>{if(have.has(x.dept))return;const w=live?agWeekOf(x.dept,d.date):null,at=d.id?-1:d.items.findIndex(y=>no.get(y.dept)>i);   /* 晚到的部門：還沒存過的插回預設的位置，存過的接在最後（不動存好的順序） */
+    d.items.splice(at<0?d.items.length:at,0,{dept:x.dept,deptName:x.name,weekDate:w?w.date:"",text:w?agCut(String(w.text),6000):"",...(w?{auto:true}:{})})});
   return d;
 }
 /* 每種欄位：目前的值、寫回、輸入元件（title／date／xt／dec 是單行，其餘多行） */
@@ -876,12 +894,15 @@ document.addEventListener("click",async e=>{
   if(t.closest("#agClose")){closeAgenda();return}
   if(!t.closest("#agOv"))return;
   if(AG.hold){   /* 選完日期直接點的那一下（agEditStart）：日期換好再做。問過要不要換的不做，只留左欄選段落；左欄重畫過就找同一顆，紙上的已經不在，不做 */
-    const ok=await AG.moving,k=t.closest("[data-md-sel],[data-md-pick],[data-ag-trk],[data-ag-pres]");
+    const ok=await AG.moving,k=t.closest("[data-md-sel],[data-md-pick],[data-ag-mt],[data-ag-trk],[data-ag-pres]");
     if(!ok&&!(k&&k.matches("[data-md-sel],[data-ag-trk]")))return;
-    if(!t.isConnected){const n=k&&["data-md-sel","data-md-pick","data-ag-trk","data-ag-pres"].find(x=>k.hasAttribute(x));t=n&&$(`#agLeft [${n}="${CSS.escape(k.getAttribute(n))}"]`);if(!t)return}}
+    if(!t.isConnected){const n=k&&["data-md-sel","data-md-pick","data-ag-mt","data-ag-trk","data-ag-pres"].find(x=>k.hasAttribute(x));t=n&&$(`#agLeft [${n}="${CSS.escape(k.getAttribute(n))}"]`);if(!t)return}}
   if(t.closest("#agRight button")&&document.activeElement&&document.activeElement.blur)document.activeElement.blur();   /* 按鈕按下去後編輯欄要能重畫 */
   const tg=t.closest("[data-ag-tg]");if(tg){tg.closest(".ag-tools").classList.toggle("is-open");return}
-  const pk=t.closest("[data-md-pick]");if(pk){if(!(await agLeave()))return;agTake(pk.dataset.mdPick||today());AG.sel="";renderAgenda();return}
+  if(t.closest("[data-ag-mt]")){agDays(!AG.days);return}
+  const pk=t.closest("[data-md-pick]");if(pk){const d=pk.dataset.mdPick||today();   /* 點的就是現在這一場：只收起來 */
+    if(d!==AG.doc.date){if(!(await agLeave()))return;agTake(d);AG.sel="";renderAgenda()}
+    agDays(false);const mb=$("#agLeft .ag-mb");if(mb)mb.focus({preventScroll:true});return}
   const ps0=t.closest("[data-ag-pres]");if(ps0){if(!(await agLogin()))return;   /* 會長室要報告：開關只換 .on（滑動有過渡），再重畫紙與膠囊 */
     const want=!agPresOn(AG.doc);AG.doc.pres=want;ps0.classList.toggle("on",want);ps0.setAttribute("aria-checked",want);
     if(!want&&AG.sel===AG_PRES){AG.sel="";AG.card=""}
@@ -945,11 +966,11 @@ function agZoom(sheet,show){
 }
 function closeAgenda(instant){
   const ov=$("#agOv");if(!ov||ov.hidden)return;Back.closed("agenda");
-  const done=()=>{ov.hidden=true;document.body.classList.remove("ag-open");renderAgenda()};
+  const done=()=>{ov.hidden=true;AG.days=false;document.body.classList.remove("ag-open");renderAgenda()};
   if(instant===true||reduceMotion())return done();
   PageFx.swap(ov,pageUnder(ov),{done});
 }
-document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.id==="agPeek"){e.preventDefault();openAgenda("agenda");return}if(e.key==="Escape"&&$("#agOv")&&!$("#agOv").hidden&&!AG.ed&&!rptOpen&&!$("#dlg").open)closeAgenda()});
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.id==="agPeek"){e.preventDefault();openAgenda("agenda");return}if(e.key==="Escape"&&$("#agOv")&&!$("#agOv").hidden&&!AG.ed&&!rptOpen&&!$("#dlg").open){if(AG.days)agDays(false);else closeAgenda()}});   /* Esc：會議卡片打開著先收起來 */
 
 document.addEventListener("focusin",e=>{const rb=e.target.closest&&e.target.closest("#agRight [data-rb]");if(rb)agFocus(rb.dataset.rb)});
 

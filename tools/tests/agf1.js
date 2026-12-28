@@ -48,20 +48,20 @@ A(rt.btn.join()==='刷新'&&rt.ta===1&&rt.other===0&&/衛生棉/.test(rt.v),tag+
 const lf=await p.evaluate(()=>[...document.querySelectorAll('#agLeft .ag-dp[data-md-sel]')].map(x=>x.querySelector('.ag-no').textContent+x.querySelector('.ag-dn').textContent+(x.querySelector('.ag-miss')?'*':'')));
 A(lf[0].startsWith('1')&&lf.some(x=>x.endsWith('*'))&&lf.some(x=>/行銷部$/.test(x)),tag+'：左欄每列有序號、沒交的有紅點 '+lf.join(' '));
 /* 左欄沒有裁切痕跡（2026-12-07 DievE）：列上沒有原生提示泡泡、「報告順序｜拖曳調整」左右分開、選到的那列反白、會長室那列不包框；電腦版整欄放得下不用捲 */
-const lc=await p.evaluate(()=>{const l=document.querySelector('#agLeft'),ol=l.querySelector('.ag-ol'),pr=l.querySelector('.ag-pres'),cs=getComputedStyle(pr),sel=l.querySelector('.ag-dp[aria-pressed="true"]');
+const lc=await p.evaluate(()=>{const l=document.querySelector('#agLeft'),ol=l.querySelector('.ag-ol'),pr=l.querySelector('.ag-pres'),cs=getComputedStyle(pr),sel=l.querySelector('.ag-dp[data-md-sel][aria-pressed="true"]');
   return {tip:l.querySelectorAll('[title]').length,ol:getComputedStyle(ol).display,hint:ol.lastElementChild.getBoundingClientRect().right>ol.getBoundingClientRect().right-2,sel:sel?sel.dataset.mdSel:'',cur:AG.sel,
     box:cs.boxShadow!=='none'||parseFloat(cs.borderTopWidth)>0||cs.backgroundColor!=='rgba(0, 0, 0, 0)',fit:l.scrollHeight<=l.clientHeight+1}});
 A(lc.tip===0&&lc.ol==='flex'&&lc.hint&&lc.sel===lc.cur&&!lc.box&&(touch||lc.fit),tag+'：左欄沒有提示泡泡、標題與提示分兩邊、選到的反白、會長室不包框、放得下 '+JSON.stringify(lc));
 if(!touch){
   /* 滑鼠按住直接拖（不用長按）：第一列拖到第三列 */
-  const first=await p.evaluate(()=>document.querySelector('#agLeft .ag-dp').dataset.mdSel);
-  const bx=await p.locator('#agLeft .ag-dp').nth(0).boundingBox(),b3=await p.locator('#agLeft .ag-dp').nth(2).boundingBox();
+  const first=await p.evaluate(()=>document.querySelector('#agLeft .ag-dp[data-md-sel]').dataset.mdSel);
+  const bx=await p.locator('#agLeft .ag-dp[data-md-sel]').nth(0).boundingBox(),b3=await p.locator('#agLeft .ag-dp[data-md-sel]').nth(2).boundingBox();
   await p.mouse.move(bx.x+bx.width/2,bx.y+bx.height/2);await p.mouse.down();await p.mouse.move(bx.x+bx.width/2,bx.y+bx.height/2+8,{steps:3});
   await p.mouse.move(b3.x+b3.width/2,b3.y+b3.height/2+4,{steps:8});
   const dg=await p.evaluate(()=>{const x=document.querySelector('#agLeft .ag-dp.is-drag');return x?getComputedStyle(x).boxShadow:'(沒有浮起)'});
   A(dg==='none',tag+'：拖曳中的那一列不畫外陰影（不會被欄的邊緣切出直線） '+dg);
   await p.mouse.up();await p.waitForTimeout(700);
-  const after=await p.evaluate(()=>[...document.querySelectorAll('#agLeft .ag-dp')].map(x=>x.dataset.mdSel));
+  const after=await p.evaluate(()=>[...document.querySelectorAll('#agLeft .ag-dp[data-md-sel]')].map(x=>x.dataset.mdSel));
   A(after.indexOf(first)===2&&(await p.evaluate(()=>AG.doc.items.map(i=>i.dept))).indexOf(first)>=2,tag+'：滑鼠按住直接拖可以換報告順序');
 }
 /* 封面：時間是可滾動的膠囊、地點與主席是標籤 */

@@ -4,7 +4,7 @@
    - GitHub API：不經過這裡 */
 /* 快取版本：換大版本（改版 03 上線，2026-11-17 改 v2；新介面上線改 v3；ui-08 修正批改 v4；ui-09 改 v5；ui-10 改 v6；ui-11 改 v7；ui-12 改 v8；ui-13 改 v9；ui-14 改 v10；11-20 部長稱呼改 v12；設定浮上來時接住點擊改 v39）時改這個名字。sw.js 內容一變，瀏覽器下次開頁就會裝新的 Service Worker（skipWaiting＋clients.claim），
    activate 時刪掉自己舊名字（board-cache-*）的快取，離線備份不會留著舊版的 JS／CSS 跟新的網頁混用 */
-const CACHE="board-cache-v278";
+const CACHE="board-cache-v279";
 /* 標楷體字檔（core/fonts/，三個共 11 MB）另外存一份、不跟版號走，有存就直接用、不問網路（2026-12-28）：以前每次開網頁、每次換版都整份重新下載，iPhone 上紙每次都先出現別的字型再跳成標楷體。
    名字最後八碼＝三個字檔內容的 sha256（依 common、common-bold、more 接起來）；字檔換了這裡跟著換，不然裝過的人一直用舊的（tools/tests/kai1.js 會檢查，並說要改成什麼） */
 const FONTS="board-fonts-61308412",KAI=/\/core\/fonts\/[^/]+\.woff2$/;
