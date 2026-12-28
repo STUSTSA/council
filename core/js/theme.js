@@ -38,7 +38,8 @@ const UI=(()=>{
     try{
       if(window.CouncilApp){const v=CouncilApp.systemColors?String(CouncilApp.systemColors()):"";return /^#[0-9a-f]{6}(,#[0-9a-f]{6}){3}$/i.test(v)?v.split(",").map(lch):null}
       if(!navigator.userAgentData||/Android/i.test(navigator.userAgent)||matchMedia("(display-mode: browser)").matches||!CSS.supports("color","AccentColor"))return null;
-      const i=document.createElement("i");i.style.color="AccentColor";root.append(i);const m=getComputedStyle(i).color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);i.remove();
+      const i=document.createElement("i");i.style.accentColor="auto";i.style.color="AccentColor";root.append(i);   /* accent-color 要還原成 auto：board.css 在 :root 設了自己的，AccentColor 會跟著變成那個值 */
+      const m=getComputedStyle(i).color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);i.remove();
       const hex=m?"#"+m.slice(1).map(v=>(+v).toString(16).padStart(2,"0")).join(""):"#0075ff";if(hex==="#0075ff")return null;
       const [c,h]=lch(hex);return [[Math.min(c,.14),h],[Math.min(c*.5,.07),h+Math.PI/3],[Math.min(c*.1,.011),h],[Math.min(c*.15,.016),h]];
     }catch(_){return null}
@@ -71,7 +72,7 @@ const UI=(()=>{
   function change(){
     if(vt)vt.skipTransition();
     const go=()=>{apply();settle()};
-    if(!document.startViewTransition||matchMedia("(prefers-reduced-motion: reduce)").matches||document.visibilityState!=="visible"){go();return}
+    if(!document.startViewTransition||matchMedia("(prefers-reduced-motion: reduce)").matches||matchMedia("print").matches||document.visibilityState!=="visible"){go();return}   /* 列印時瀏覽器把深淺色切成淺色：要當下就換好，等淡出就來不及印 */
     const t=vt=document.startViewTransition(go);
     t.ready.catch(()=>{});t.updateCallbackDone.catch(()=>{});   /* 途中被 skipTransition 時這兩個會 reject，不當成錯誤 */
     t.finished.catch(()=>{}).then(()=>{if(vt===t)vt=null});
@@ -117,6 +118,7 @@ function lookHTML(head){
     <div class="look-pals" role="radiogroup" aria-label="主題">${UI_PALS.map(([k,t])=>`<button type="button" class="look-pal" role="radio" data-look-pal="${k}" data-pal="${k}" aria-checked="${u.pal===k}"><span class="look-sw" aria-hidden="true"><i></i><i></i><i></i></span>${t}</button>`).join("")}</div>
     <div class="look-row"><span id="lookSndL">音效</span><button type="button" class="sw${u.sound?" on":""}" data-look-snd role="switch" aria-checked="${u.sound}" aria-labelledby="lookSndL"><i aria-hidden="true"></i></button></div></section>`;
 }
+/* 點到現在就是那一邊的「淺色／深色」：分段切換不當成換邊，但「配合裝置」時那一下是要固定下來，所以下面的點擊也處理（按住鏡片時點擊落在整排上，用座標找是哪一格） */
 function lookMount(box){const sg=box.querySelector(".look-mode");if(sg&&!sg._seg)sg._seg=new LiquidSeg(sg,{onPick:k=>UI.set({mode:k})})}
 /* 設定一變（這裡點的、系統深淺色換了、別的分頁改的）：畫面上的外觀區原地更新，不重畫（分段切換的鏡片才滑得過去） */
 function lookSync(){const u=UI.get();document.querySelectorAll(".look").forEach(el=>{
@@ -126,6 +128,7 @@ function lookSync(){const u=UI.get();document.querySelectorAll(".look").forEach(
 document.addEventListener("uichange",lookSync);
 document.addEventListener("click",e=>{
   if(!e.target.closest)return;
+  if(e.target.closest(".look-mode")){const m=e.target.closest("[data-k]")||document.elementFromPoint(e.clientX,e.clientY)?.closest(".look-mode [data-k]");if(m)UI.set({mode:m.dataset.k});return}
   const p=e.target.closest("[data-look-pal]");if(p){const k=p.dataset.lookPal;UI.set(k==="device"?{pal:k,mode:""}:{pal:k});return}
   if(e.target.closest("[data-look-snd]"))UI.set({sound:!UI.get().sound});
 });

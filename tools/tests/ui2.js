@@ -138,7 +138,7 @@ const sameColor=(a,b)=>hex(a)===hex(b);
         if(init&&!sessionStorage.getItem('dv')){sessionStorage.setItem('dv','1');localStorage.setItem('stustsa-ui',init)}
         if(app!==undefined)window.CouncilApp=Object.assign({themeColor(){},pushState:()=>'off'},app===null?{}:{systemColors:()=>window.__app??app});
         if(win){const m=window.matchMedia.bind(window);window.matchMedia=q=>q==='(display-mode: browser)'?{matches:false}:m(q)}
-        if(accent){const g=window.getComputedStyle.bind(window);window.__accent=accent;window.getComputedStyle=(e,x)=>/^accentcolor$/i.test(e.style?.color||'')?{color:window.__accent}:g(e,x)}
+        if(accent){const g=window.getComputedStyle.bind(window);window.__accent=accent;window.getComputedStyle=(e,x)=>/^accentcolor$/i.test(e.style?.color||'')&&e.style.accentColor==='auto'?{color:window.__accent}:g(e,x)}
       },{app,accent,win,init});   /* 用物件傳：放陣列裡 undefined 會變成 null */
       const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));await p.goto(URL0+page);await p.waitForTimeout(700);return p};
     const more=p=>p.evaluate(()=>{const h=document.documentElement,c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
@@ -155,8 +155,19 @@ const sameColor=(a,b)=>hex(a)===hex(b);
       ok(near(v[0],'#6750a4')&&near(v[1],'#d0bcff')&&near(v[2],'#7d5260')&&near(v[3],'#141218')&&near(v[4],'#e6e0e9'),`色階跟 Material Design 3 的基準配色一樣（每個色差 6 以內）：${v}`);await p.context().close()}
     for(const [t,o] of [['舊的 App（沒有 systemColors）',{app:null}],['Android 11 以下（空字串）',{app:''}],['App 給壞掉的值',{app:'red,blue'}],['一般分頁（給了強調色也不用）',{accent:'rgb(194, 24, 91)'}],['安裝成 App、拿到固定的藍',{accent:'rgb(0, 117, 255)',win:1}]]){
       const p=await dv(o),s=await st(p),m=await more(p);ok(!m.dv&&s.pal==='device'&&sameColor(s.bg,'#f5f0e1')&&sameColor(s.meta,'#f5f0e1')&&!p.errs.length,`${t}：米黃 ${s.bg} ${p.errs}`);await p.context().close()}
+    /* 不換掉瀏覽器的讀法，只裝成 App 視窗：測試用的 Chromium 沒有系統強調色（固定的藍），切換視窗幾次都要留在米黃（board.css 的 accent-color 不能混進來） */
+    for(const page of ['home.html','index.html']){const p=await dv({win:1,page});await p.waitForTimeout(1200);const seen=[];
+      for(let i=0;i<3;i++){await p.evaluate(()=>dispatchEvent(new Event('focus')));await p.waitForTimeout(60);const s=await st(p);seen.push(s.bg+(await more(p)).dv)}
+      ok(await p.evaluate(()=>getComputedStyle(document.documentElement).accentColor!=='auto')&&seen.every(x=>x==='#f5f0e1false'),`${page} 裝成 App 視窗、切換視窗三次：照樣米黃 ${seen}`);await p.context().close()}
     for(const sc of ['light','dark'])for(const accent of ['rgb(194, 24, 91)','rgb(0, 120, 212)','rgb(255, 185, 0)','rgb(76, 74, 72)','rgb(16, 137, 62)']){
       const p=await dv({accent,win:1,sc}),s=await st(p),m=await more(p);ok(m.dv&&s.theme===sc&&HEX.test(s.bg)&&s.meta===s.bg&&m.txt>=4.5&&m.mk>=1.5,`安裝成 App、系統強調色 ${accent} ${sc}：--bg ${s.bg}、--pri ${s.pri}，字最低 ${m.txt.toFixed(1)}`);await p.context().close()}
+    /* 點現在就是的那一邊＝固定下來（滑鼠、手指、鍵盤）；列印時直接換成淺色，不等淡出 */
+    for(const how of ['mouse','key']){const p=await dv({});await p.waitForTimeout(2300);await hmSetOpen(p);const b0=p.locator('#hmSetLy .look-mode [data-k="light"]');
+      if(how==='mouse')await b0.click();else{await b0.focus();await p.keyboard.press('Enter')}
+      await p.waitForTimeout(300);await p.emulateMedia({colorScheme:'dark'});await p.waitForTimeout(500);const s=await st(p);
+      ok(s.theme==='light'&&s.pal==='device'&&JSON.parse(s.ls).mode==='light',`系統淺色時點「淺色」（${how}）：系統換成深色也不跟 ${s.ls}`);await p.context().close()}
+    {const p=await dv({sc:'dark'});await p.evaluate(()=>{window.__vt=0;const o=document.startViewTransition.bind(document);document.startViewTransition=f=>{window.__vt++;return o(f)}});
+      await p.emulateMedia({media:'print',colorScheme:'light'});await p.waitForTimeout(300);const s=await st(p);ok(s.theme==='light'&&await p.evaluate(()=>window.__vt)===0,'深色的裝置列印：直接換成淺色，不等淡出');await p.context().close()}
     /* 操作：配合裝置 → 選森林（深淺色照舊跟著裝置）→ 固定深色 → 點回配合裝置（顏色與深淺色都回到跟著裝置）；選了別的主題時，按鈕仍顯示裝置的顏色；開著時換了系統配色，回到畫面就跟著換 */
     {const p=await dv({app:APP});await p.waitForTimeout(2300);await hmSetOpen(p);const c=k=>p.click(`#hmSetLy [data-look-pal="${k}"]`).then(()=>p.waitForTimeout(400));const own=(await st(p)).bg;
       await c('forest');let s=await st(p);await p.emulateMedia({colorScheme:'dark'});await p.waitForTimeout(500);let s2=await st(p);
