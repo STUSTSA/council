@@ -199,7 +199,7 @@ async function kaiOne(f){
   for(let i=0;i<3;i++){
     try{
       if(!KAI.bad.has(k))await f.load();
-      else{const n=new FontFace(kaiFam(f),`url("${kaiSrc(k)}?again") format("woff2")`,{weight:f.weight,unicodeRange:f.unicodeRange,display:"block"});await n.load();document.fonts.add(n)}
+      else{const n=new FontFace(kaiFam(f),`url("${kaiSrc(k)}?again") format("woff2")`,{weight:f.weight,unicodeRange:f.unicodeRange,display:"swap"});await n.load();document.fonts.add(n)}
       KAI.got.add(k);return true;
     }catch(_){KAI.bad.add(k);if(i<2)await new Promise(r=>setTimeout(r,i?3000:1000))}
   }
@@ -207,12 +207,14 @@ async function kaiOne(f){
 }
 /* 請 sw.js 存起來（core/js/util.js swReg 的 precache 訊息）：第一次開網頁時 Service Worker 多半還沒接手，這次下載的沒經過它，不說一聲下次又要重抓。存過的它會跳過；等 3 秒＝經過它的也存完了 */
 const kaiKeep=()=>setTimeout(()=>navigator.serviceWorker&&navigator.serviceWorker.ready.then(g=>g.active.postMessage({type:"precache",urls:[...KAI.got].map(kaiSrc)})),3000);
+/* 還要不要次常用字檔：用標楷體排一次版（紙還空著、或先用裝置的字型時，紙上不是標楷體），瀏覽器遇到常用字檔沒有的字就會自己開始抓。常用字檔還沒到時不排，不然每個字都算缺 */
+const kaiLook=()=>{const y=$("#agDoc");if(!kaiHas())return;y.style.fontFamily=AG_FONT;void y.offsetHeight;y.style.fontFamily=""};
 /* 紙上要用的字檔都到了＝true。放棄後 15 秒內不再試（每次重畫都會叫），again＝馬上再試 */
 function kaiLoad(again){
   if(!KAI.p&&!again&&Date.now()-KAI.at<15e3)return Promise.resolve(false);
   return KAI.p||(KAI.p=(async()=>{
     for(let n=0;;n++){
-      void $("#agDoc").offsetHeight;   /* 先排版，瀏覽器才知道紙上有沒有要用到次常用字 */
+      kaiLook();
       const a=kaiFaces().filter(f=>!KAI.got.has(kaiKey(f))&&(kaiMain(f)||f.status!=="unloaded")),one=[...new Map(a.map(f=>[kaiKey(f),f])).values()];
       if(!one.length){KAI.at=0;if(n)kaiKeep();return true}
       if((await Promise.all(one.map(kaiOne))).includes(false)){KAI.at=Date.now();return false}
@@ -220,13 +222,14 @@ function kaiLoad(again){
     }
   })().finally(()=>{KAI.p=null}));
 }
-/* 紙畫好了（renderAgenda）：剛打開、字檔還沒好就先空著等。已經亮出來的不再藏：之後打字用到新的次常用字，只有那個字晚一點出來 */
+/* 紙畫好了（renderAgenda）：剛打開、字檔還沒好就先空著等。已經亮出來的不再藏：之後打字用到新的次常用字，只有那個字先用裝置的字型 */
 function agKai(again){
   const y=$("#agDoc"),show=()=>{clearTimeout(KAI.t);const was=y.dataset.kai;delete y.dataset.kai;
     if(was==="wait"&&!reduceMotion())y.querySelectorAll(".ag-sheet>*").forEach(x=>x.animate([{opacity:0},{opacity:1}],{duration:MO.base,easing:MO.out}))};
   const off=()=>{clearTimeout(KAI.t);if(kaiHas())return show();if(y.dataset.kai==="wait"&&!$("#agOv").hidden)toast("標楷體還沒下載好，先用這台裝置的字型");KAI.late=true;y.dataset.kai="off"};
-  if(!KAI.on){KAI.on=true;void y.offsetHeight;
-    if(!kaiHas()||kaiFaces().some(f=>f.status==="loading")){y.dataset.kai=KAI.late&&!kaiHas()?"off":"wait";clearTimeout(KAI.t);KAI.t=setTimeout(off,KAI_MAX)}}
+  if(!KAI.on){KAI.on=true;kaiLook();const has=kaiHas();
+    if(has&&!kaiFaces().some(f=>f.status!=="unloaded"&&!KAI.got.has(kaiKey(f))&&!KAI.bad.has(kaiKey(f))))delete y.dataset.kai;
+    else{if(KAI.late&&!has)y.dataset.kai="off";clearTimeout(KAI.t);KAI.t=setTimeout(off,KAI_MAX)}}
   return kaiLoad(again).then(ok=>{if(ok){KAI.late=false;show()}else off();return ok});
 }
 const kaiBack=()=>{if(KAI.at&&!document.hidden&&mtSee())$("#agOv").hidden?kaiLoad(true):agKai(true)};
@@ -237,6 +240,7 @@ async function agPrint(){
   const my=++agWaitN,date=AG.doc.date,gone=()=>my!==agWaitN||$("#agOv").hidden||AG.doc.date!==date;
   const ok=await busyRun(()=>Promise.race([agKai(true),new Promise(r=>setTimeout(r,3e4,false))]),"下載標楷體…");if(gone())return;
   if(!ok&&(!(await ask("照樣存成 PDF？",[],{note:"標楷體還沒下載好，現在存的話 PDF 會是別的字型。先按取消、等一下再按一次，會重新下載。"}))||gone()))return;
+  $("#agDoc").getAnimations({subtree:true}).forEach(a=>{try{a.finish()}catch(_){}});   /* 剛亮出來、還在淡入：直接到底，不然 PDF 的字是半透明的 */
   printDoc(agFileName(AG.doc));
 }
 /* 參、專案追蹤（2026-12-15，DievE：會議資料也要算上活動專案、追蹤事項納編、秘書處可以編輯；比照正式會議資料「参、專案追蹤」：一個專案一行編號）。
@@ -420,7 +424,7 @@ function agDocHTML(){
 }
 /* 列印的頁首頁尾（2026-12-06）：@page agenda 的邊界框每一頁都會印，內容有會議名稱與日期，所以在這裡產生（文字用 CSS 字串跳脫、換行換成空白；用 textContent 放進 <style>）。
    左上「機密文件」章、左下標誌用 SVG 圖（data URL；邊界框不能放 HTML）。封面（:first）只放左下大標誌。紙張大小與邊界在 board.css 的 @page agenda */
-const AG_FONT='"TW-Kai Web","TW-Kai Web 2","DFKai-SB","標楷體","BiauKai",serif';   /* 只用在列印的頁首頁尾（@page 邊界框）：跟 board.css 的 .ag-paper 同一串（2026-12-15 起標楷體，見 board.css） */
+const AG_FONT='"TW-Kai Web","TW-Kai Web 2","DFKai-SB","標楷體","BiauKai",serif';   /* 用在列印的頁首頁尾（@page 邊界框）與 kaiLook：跟 board.css 的 .ag-paper 同一串（2026-12-15 起標楷體，見 board.css） */
 const agCss=v=>`"${String(v).replace(/[\\"]/g,"\\$&").replace(/[\r\n]+/g," ")}"`;
 const agSvgUrl=svg=>`url("data:image/svg+xml,${encodeURIComponent(svg).replace(/[()'"]/g,c=>"%"+c.charCodeAt(0).toString(16))}")`;
 /* 列印頁首「機密文件」章的字（2026-12-15，DievE：機密文件也要標楷）：章是邊界框裡的 SVG 圖，圖裡的字用不到網站字檔，沒有標楷體的電腦會變黑體；
@@ -555,7 +559,7 @@ function renderAgenda(){
   if(AG.ed)return;   /* 就地編輯中不重畫（游標才不會跳） */
   {const mn=AG.mode==="minutes",ov=$("#agOv");ov.dataset.mode=AG.mode;$("#agTitle").textContent=mn?"會議記錄":"行政會議資料";$("#agTitle").dataset.en=mn?"MINUTES":"AGENDA";
    $("#agNoteT").textContent=mn?"會議記錄":"編輯";$("#agRight").dataset.focus=mn?($("#agRight").dataset.focus||"card"):"note"}
-  const y=$("#agDoc"),top=$("#agOv .ag-scroll").scrollTop;y.innerHTML=agDocHTML();$("#agOv .ag-scroll").scrollTop=top;agKai();agRenderTools();
+  const y=$("#agDoc"),top=$("#agOv .ag-scroll").scrollTop;y.innerHTML=agDocHTML();agKai();$("#agOv .ag-scroll").scrollTop=top;agRenderTools();
   const ok=agList(AG.doc).some(agKeep);
   $("#agGo").disabled=AG.busy||!ok;$("#agCopy").disabled=!ok;$("#agPdf").disabled=!ok;$("#agDrive").disabled=!ok;
   agStatus();
@@ -912,7 +916,8 @@ document.addEventListener("keydown",e=>{const el=e.target;if(e.key==="Enter"&&el
 
 /* 會議資料自己一頁（#agOv，常駐在 body，打開才顯示）：跟編輯紀錄、工作報告同一種全螢幕頁，換頁動畫、返回鍵、Esc 都照那兩個的做法（Back.layers.agenda） */
 function openAgenda(mode){
-  const ov=$("#agOv");if(!ov||!ov.hidden)return;AG.mode=mode==="minutes"?"minutes":"agenda";AG.card="";KAI.on=false;agBoss(true);
+  const ov=$("#agOv");if(!ov||!ov.hidden)return;AG.mode=mode==="minutes"?"minutes":"agenda";AG.card="";agBoss(true);
+  KAI.on=false;$("#agDoc").dataset.kai="wait";   /* 還沒顯示就先當成要等（renderAgenda 的 agKai 再決定）：Safari 光是排空的紙就會看字型，常用字檔下載失敗過的話會白抓次常用字檔 */
   const from=pageUnder(ov),show=()=>{ov.hidden=false;document.body.classList.add("ag-open");Back.layers.agenda();renderAgenda();PageFx.swap(from,ov)};
   const sheet=AG.mode==="agenda"&&$("#agPeek .ag-pk-cv");
   if(!sheet||reduceMotion()||!sheet.getClientRects().length)return show();

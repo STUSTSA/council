@@ -1,7 +1,7 @@
 /* 會議資料的標楷體（2026-12-28，DievE：iPhone 上標楷體有時候會閃一下、壞掉）：core/fonts/、core/board.css 的 @font-face 與 data-kai、core/js/meeting.js 的 agKai／kaiLoad、core/js/pdf.js 的 fontsIn、sw.js 的 FONTS。
    A 粗體字檔逐字蓋得住一般體（缺一筆、整個字偏掉都會抓到）；B sw.js 的 FONTS 名稱＝字檔內容；C 網路慢、第一次打開：紙亮出來時一般、粗體都到了，不會先出現別的字型再換；
    D 重新整理、網站換版都不再下載字檔，字檔換了才重抓、舊的刪掉；E 沒網路再打開也是標楷體；F 下載斷掉會自己補，一直斷就先用裝置的字型、連上後一次換回來；
-   G ①、✓ 不會去抓次常用字檔，罕用字才會；H 存成 PDF 等字檔到了才送出，一直下載不到會先問；I 存到雲端的 PDF 拿不到字檔就報錯，不會悄悄用別的字型；J 減少動態時不播淡入。
+   G ①、✓ 不會去抓次常用字檔，罕用字才會；H 存成 PDF 等字檔到了才送出，一直下載不到會先問；I 存到雲端的 PDF 拿不到字檔就報錯，不會悄悄用別的字型；J 減少動態時不播淡入；K 罕用字與列印的組合（還空著時從選單列印、慢到先用裝置的字型又有罕用字、紙亮著才多一個罕用字）。
    執行：node tools/tests/kai1.js（自己開網站，不用模擬器）。每一段各開一個埠（一個來源一份 Service Worker），同時跑 */
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const ROOT=path.resolve(__dirname,'..','..'),FD=path.join(ROOT,'core/fonts');
@@ -39,7 +39,7 @@ const watch=()=>{window.__seen=[];let last='';const f=()=>{const d=document.quer
 let br;const EACH=[];const part=(name,fn)=>EACH.push([name,fn]);
 async function page(w,o={}){
   const c=await br.newContext({viewport:{width:390,height:844},reducedMotion:o.reduce?'reduce':'no-preference',locale:'zh-TW',timezoneId:'Asia/Taipei'}),p=await c.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));
-  await p.addInitScript(()=>{window.print=()=>{window.__print={t:performance.now(),got:[...document.fonts].filter(f=>/TW-Kai Web["']?$/.test(f.family)&&f.status==='loaded').length,kai:document.querySelector('#agDoc').dataset.kai||''};setTimeout(()=>dispatchEvent(new Event('afterprint')),0)}});
+  await p.addInitScript(()=>{window.print=()=>{window.__print={t:performance.now(),got:[...document.fonts].filter(f=>/TW-Kai Web( 2)?["']?$/.test(f.family)&&f.status==='loaded').length,kai:document.querySelector('#agDoc').dataset.kai||'',op:+getComputedStyle(document.querySelector('.ag-cv-mid')).opacity};setTimeout(()=>dispatchEvent(new Event('afterprint')),0)}});
   p.enter=async()=>{await p.goto(w.base+'/index.html?d=secretariat');await p.waitForFunction(()=>typeof openAgenda==='function'&&!document.getElementById('splash'));await p.evaluate(watch)};
   p.open=()=>p.evaluate(()=>{setSection('agenda',{instant:true});openAgenda('agenda')});   /* 一進分頁就打開：來不及先下載，最容易看到閃 */
   p.seen=()=>p.evaluate(()=>window.__seen);p.lit=ms=>p.waitForFunction(()=>{const s=window.__seen;return s.length&&!s[s.length-1][0]},null,{timeout:ms||20000}).then(()=>true,()=>false);
@@ -81,23 +81,34 @@ part('CDE',async()=>{const w=await site(),S=w.S,p=await page(w);S.bps=2.5e6;
   ok(Object.keys(await p.kept()).join()==='board-fonts-new','D 舊的那一份字檔刪掉了');ok(!p.errs.length,'C～E 沒有程式錯誤 '+p.errs);w.close()});
 
 part('F',async()=>{const w=await site(),S=w.S;
-  for(const n of [1,2,5]){S.cut=n;const p=await page(w);await p.enter();await p.open();await p.lit(12000);const s=await p.seen();ok(good(s),`F 下載斷 ${n} 次：自己補回來，中間沒有出現別的字型 `+(good(s)?'':JSON.stringify(s)));await p.context().close()}
+  for(const n of [1,2,4]){S.cut=n;const p=await page(w);await p.enter();await p.open();await p.lit(12000);const s=await p.seen();ok(good(s)&&!S.log.includes('more'),`F 下載斷 ${n} 次：自己補回來，中間沒有出現別的字型，也沒有白抓次常用字檔 `+(good(s)?S.log:JSON.stringify(s)));S.log=[];await p.context().close()}
   S.cut=999;const p=await page(w);await p.enter();await p.open();await p.waitForFunction(()=>document.querySelector('#agDoc').dataset.kai==='off',null,{timeout:12000});await sleep(400);
   const a=await p.seen();ok(a.length===1&&a[0][0]==='off'&&!near(a[0][1]),'F 一直下載不到：整份先用裝置的字型 '+JSON.stringify(a));ok(/標楷體還沒下載好/.test(await p.evaluate(()=>document.body.innerText)),'F 有說一聲');
-  await p.evaluate(()=>{closeAgenda(true);openAgenda('agenda')});await sleep(300);ok(await p.evaluate(()=>document.querySelector('#agDoc').dataset.kai==='off'),'F 關掉再打開：不再空等');
+  await p.evaluate(()=>{closeAgenda(true);openAgenda('agenda')});await p.waitForFunction(()=>!document.querySelector('#agOv').hidden);ok(await p.evaluate(()=>document.querySelector('#agDoc').dataset.kai==='off'),'F 關掉再打開：不再空等');
   S.cut=0;await p.evaluate(()=>dispatchEvent(new Event('online')));await p.lit(8000);const b=await p.seen(),l=b[b.length-1];ok(b.every(x=>x[0]==='off'?!near(x[1]):near(x[1])&&x[2])&&!l[0]&&near(l[1]),'F 網路回來：一次整份換成標楷體 '+JSON.stringify(b));ok(!p.errs.length,'F 沒有程式錯誤 '+p.errs);w.close()});
 
 part('G',async()=>{for(const [x,want] of [['①②✓€',false],['珅',true]]){const w=await site();w.S.extra=x;const p=await page(w);await p.enter();await p.open();await p.lit();await sleep(400);
   ok((await p.evaluate(()=>document.querySelector('#agDoc').textContent)).includes(x)&&w.S.log.includes('more')===want,`G 紙上有「${x}」：${want?'會':'不'}下載次常用字檔 ${w.S.log}`);ok(good(await p.seen()),`G 「${x}」亮出來就是完整的`);w.close()}});
 
 part('H',async()=>{const w=await site(),S=w.S;S.bps=1.2e6;const p=await page(w);await p.enter();await p.open();await sleep(700);await p.evaluate(()=>{window.__click=performance.now();document.querySelector('#agPdf').click()});
-  await p.waitForFunction(()=>window.__print,null,{timeout:20000}).catch(()=>{});const r=await p.evaluate(()=>window.__print&&{ms:Math.round(window.__print.t-window.__click),got:window.__print.got,kai:window.__print.kai});ok(r&&r.got===2&&!r.kai&&r.ms>300,'H 字檔還在下載就按存成 PDF：等到了才送出 '+JSON.stringify(r));
+  await p.waitForFunction(()=>window.__print,null,{timeout:20000}).catch(()=>{});const r=await p.evaluate(()=>window.__print&&{ms:Math.round(window.__print.t-window.__click),got:window.__print.got,kai:window.__print.kai,op:window.__print.op});ok(r&&r.got===2&&!r.kai&&r.ms>300&&r.op===1,'H 字檔還在下載就按存成 PDF：等到了才送出，字不是淡入到一半 '+JSON.stringify(r));
   await p.evaluate(()=>{window.__print=null;window.__click=performance.now();document.querySelector('#agPdf').click()});await p.waitForFunction(()=>window.__print,null,{timeout:3000}).catch(()=>{});ok(await p.evaluate(()=>window.__print&&window.__print.t-window.__click<300),'H 字檔都在的時候：按了馬上送出');await p.context().close();
   S.bps=0;S.cut=999;const q=await page(w);await q.enter();await q.open();await sleep(300);await q.evaluate(()=>document.querySelector('#agPdf').click());const dlg=await q.waitForFunction(()=>{const d=document.querySelector('#dlg');return d&&d.open&&/標楷體還沒下載好/.test(d.innerText)},null,{timeout:15000}).then(()=>true,()=>false);
   ok(dlg&&!(await q.evaluate(()=>window.__print)),'H 一直下載不到：先問，不會悄悄存成別的字型');
   if(dlg){await q.evaluate(()=>document.querySelector('#dlgForm [data-act=cancel]').click());await sleep(400);ok(!(await q.evaluate(()=>window.__print)),'H 按取消：不存');
     S.cut=0;await q.evaluate(()=>document.querySelector('#agPdf').click());await q.waitForFunction(()=>window.__print,null,{timeout:8000}).catch(()=>{});const z=await q.evaluate(()=>window.__print);ok(z&&!z.kai&&z.got===2,'H 網路好了再按一次：是標楷體 '+JSON.stringify(z))}
   ok(!p.errs.length&&!q.errs.length,'H 沒有程式錯誤 '+p.errs+q.errs);w.close()});
+
+part('K',async()=>{const w=await site(),S=w.S;S.extra='珅';S.bps=3.4e5;const p=await page(w);await p.enter();await p.open();await p.waitForSelector('#agDoc[data-kai=wait] .ag-cv-mid',{state:'attached'});
+  await p.emulateMedia({media:'print'});const one=await p.evaluate(()=>{const c=getComputedStyle(document.querySelector('.ag-cv-mid'));return [document.querySelector('#agDoc').dataset.kai,c.visibility,c.fontFamily]});await p.emulateMedia({media:null});
+  ok(one[0]==='wait'&&one[1]==='visible'&&!/TW-Kai/.test(one[2]),'K 還空著時從瀏覽器選單列印：用裝置的字型印，不是白紙 '+one);
+  await p.waitForFunction(()=>document.querySelector('#agDoc').dataset.kai==='off',null,{timeout:12000});S.bps=2e6;await p.evaluate(()=>document.querySelector('#agPdf').click());await p.waitForFunction(()=>window.__print,null,{timeout:30000}).catch(()=>{});const r=await p.evaluate(()=>window.__print);
+  ok(r&&r.got===3&&!r.kai,'K 慢到先用裝置的字型、紙上又有罕用字：按存成 PDF 三個字檔都等到 '+JSON.stringify(r));await p.lit();ok((await p.seen()).filter(x=>x[0]==='').length===1,'K 換回標楷體只換一次');
+  w.close();
+  const v=await site(),q=await page(v);await q.enter();await q.open();await q.lit();await sleep(500);v.S.bps=2e6;   /* 紙已經亮著，才多一個罕用字 */
+  const cdp=await q.context().newCDPSession(q),clip=await q.evaluate(()=>{const e=document.querySelector('.ag-cv-mid').getBoundingClientRect();return {x:e.x,y:e.y,width:e.width,height:e.height,scale:1}}),ink=()=>cdp.send('Page.captureScreenshot',{clip}).then(r=>r.data.length),a=await ink();   /* page.screenshot 會先等字型，看不到中間 */
+  await q.evaluate(()=>{const t=document.querySelector('.ag-cv-mid .md-title')||document.querySelector('.ag-cv-mid');t.append('珅');agKai()});const L=[];for(let i=0;i<6;i++){await sleep(120);L.push(await ink())}
+  ok(L.every(x=>x>a*.9),'K 紙亮著時多一個罕用字：整行不會先消失 '+a+'→'+L);ok(await q.evaluate(()=>!document.querySelector('#agDoc').dataset.kai),'K 也不會再把整張紙藏起來');v.close()});
 
 part('I',async()=>{const w=await site();w.S.cut=999;const p=await page(w);await p.enter();await p.open();const e=await p.evaluate(()=>agPdfBlob().then(()=>'存成了',e=>e.message));ok(e==='font','I 存到雲端：字檔下載不到就停下來說（'+e+'）');
   w.S.cut=0;const n=await p.evaluate(()=>agPdfBlob().then(b=>b.size,e=>e.message));ok(n>20000,'I 網路好了再存：成功 '+n);w.close()});
