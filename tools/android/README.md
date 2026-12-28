@@ -1,6 +1,7 @@
 # 安卓外殼（自用 APK）
 
 App 自己的畫面（WebView）滿版顯示 https://stustsa.github.io/council/home.html ，沒有網址列；上方狀態列、下方導覽列的顏色跟著網頁的 `meta theme-color`（網頁換主題、淺深色時一起變）。
+Android 12 起，網頁選「配合裝置」（預設）時用手機的系統配色（Material You）：`CouncilApp.systemColors()` 回四個顏色，網頁（`core/js/theme.js`）算成整組配色；換桌布或配色時系統會重建畫面、網頁重新載入。舊版 App 沒有這個方法，網頁用米黃。
 不放進網站、網頁不載入；只由 `.github/workflows/build-android.yml` 在 GitHub 上建置。
 
 - 取得 APK：https://github.com/STUSTSA/council/releases/download/apk-latest/council.apk （main 每次建置覆蓋）；也可到 Actions 該次執行下載 council-apk。

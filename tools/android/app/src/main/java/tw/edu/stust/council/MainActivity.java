@@ -357,6 +357,18 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { if (onOurSite() && notifyAllowed()) PushService.show(MainActivity.this, title, body, HOME, "push-test"); });
         }
 
+        /* 手機的系統配色（Material You，Android 12 起）：網頁「配合裝置」的顏色（core/js/theme.js 的 seeds）。
+           依序是主色、第三色、中性、中性偏色的 500 階，"#rrggbb" 用逗號隔開；更舊的 Android 沒有，回空字串，網頁用米黃。
+           換桌布、換配色時系統會重建這個畫面、網頁重新載入，所以不用另外通知 */
+        @JavascriptInterface
+        public String systemColors() {
+            if (Build.VERSION.SDK_INT < 31) return "";
+            int[] ids = { android.R.color.system_accent1_500, android.R.color.system_accent3_500, android.R.color.system_neutral1_500, android.R.color.system_neutral2_500 };
+            StringBuilder s = new StringBuilder();
+            for (int id : ids) s.append(s.length() > 0 ? "," : "").append(String.format(java.util.Locale.ROOT, "#%06x", getColor(id) & 0xFFFFFF));
+            return s.toString();
+        }
+
         @JavascriptInterface
         public void themeColor(String c) {
             final int col = parseColor(c);
