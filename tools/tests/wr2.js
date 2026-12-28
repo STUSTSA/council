@@ -2,8 +2,10 @@
    模擬器版（emu.js：真的登入、真的寫入、動畫開著）。一般的建立、改、手機在 wr1.js。
    存不成：沒有連上時按 Enter，不跳視窗打斷、卡片留著、可以接著打；連上了自己存進去；還沒連上就要離開＝先問，視窗的焦點在「取消」（空白鍵、Enter 不會放棄修改）；關分頁也會提醒；
      別的地方存失敗選了「取消」的，離開前一樣再存、再問。
+   只跑一組：WR2=more（off、move、both、more、pad）
    換一行：Tab、點另一個空白行＝前一行存好，正在打的那一行不會被切斷；按在字左邊的空隙＝游標到最前面；從字裡拖到外面放開＝還在打；手機以外的平板點一行＝打開卡片。
    同一張卡片：編輯中到報告打它的名稱，兩邊都存、再點回卡片接著改；別人改了名稱，游標停在那一行的會換成新的、打到一半的不動，存的時候問。
+   撞在一起：斷線時別人也改了同一張，連上之後會問；卡片正在存、沒存成的同時打的新的一行，放棄那張卡片時還在；完成的卡片寫到一半去點報告，游標留在那一行、卡片還開著。
    新手練習：打到一半開始練習＝先真的存；練習中打到一半按結束＝不留。唯讀的學期資料：「沒有說明」不能點 */
 const {start,score,sleep,until}=require('./emu.js');const {ok,done}=score();
 const E=k=>`#wkPane .wr-e[data-wre="${k}"]`,DB=/127\.0\.0\.1:8080/;
@@ -73,8 +75,34 @@ const both=async()=>{const p=await s.open({dept:'rights',role:'editor',sub:'both
   await p.click(E('+rep'));await p.keyboard.type('練習中打的');await p.click('#tour [data-tourskip]');await sleep(2500);
   ok(!(await has(p,'練習中打的'))&&!(await card('練習中打的'))&&await has(p,'練習前打的')&&await p.$eval(E('+rep'),e=>e.textContent==='')&&!(await p.evaluate(()=>wrD.size)),'練習中打到一半按結束：不留、不會存');
   ok(!p.errs.length,'同時改沒有例外 '+p.errs.join())};
+const more=async()=>{const p=await s.open({dept:'finance',role:'editor',sub:'more'});await p.waitForSelector(E('+rep'));
+  const idle=()=>p.waitForFunction(()=>!editing&&!kpBusy()&&!fsBusy()&&!fsLeft(),null,{timeout:70000});
+  const put=async(k,t)=>{await p.click(E(k));await p.keyboard.type(t);await p.keyboard.press('Enter');await p.waitForFunction(t=>state.events.some(e=>e.name===t),t)};
+  await put('+rep','撞名件');await put('+rep','卡片件');await idle();await saved('撞名件');await saved('卡片件');
+  /* 斷線時改名，這段時間別人也改了同一張：連上之後自己再存會撞到，要問，不能沒有聲音 */
+  await p.ctx.route(DB,r=>r.abort());await row(p,'撞名件').click();await p.keyboard.press('End');await p.keyboard.type('我改');await p.keyboard.press('Enter');
+  await p.waitForFunction(()=>fsLeft()&&!fsBusy(),null,{timeout:30000});const c=await card('撞名件');
+  await s.admin(async d=>{await d.doc(c.ref.path).update({title:'撞名件他改',version:c.data().version+1,updatedAt:s.TS.now()})});
+  await p.ctx.unroute(DB);await p.waitForSelector('dialog[open]',{timeout:70000});await sleep(300);const t=await dlg(p);
+  ok(/別人改過/.test(t)&&await has(p,'撞名件我改')&&!!(await card('撞名件他改')),'斷線時別人也改了同一張：連上之後會問，不會蓋掉別人的、也不會沒有聲音 '+t);
+  await p.locator('dialog[open] button',{hasText:'重新載入'}).click();await sleep(1500);ok(await has(p,'撞名件他改')&&await p.evaluate(()=>!fsLeft()&&leaveWait()===null),'選重新載入：換成別人改的，可以離開');
+  /* 卡片正在存（會失敗）的時候在報告打了新的一行：放棄那張卡片，新的這一行不會一起不見 */
+  await row(p,'卡片件').click();await sleep(700);await p.locator('#evDetail .lc:not(.lc-ghost) .ln-empty').click();await p.waitForFunction(()=>kp);await sleep(300);await p.keyboard.type('存不進去的字');
+  await p.ctx.route(DB,async r=>{await sleep(2500);r.abort().catch(()=>{})});await p.keyboard.press('Escape');await p.waitForFunction(()=>!editing&&!!fsBusy());
+  await p.click(E('+rep'));await p.keyboard.type('排隊件');await p.keyboard.press('Enter');
+  await p.waitForFunction(()=>editing&&kpSt&&kpSt.st==='fail'&&!fsBusy(),null,{timeout:60000});await sleep(500);
+  ok(await has(p,'排隊件')&&await p.evaluate(()=>fsLeftN()===1&&JSON.parse(snapshot).events.some(e=>e.name==='排隊件')),'卡片沒存成、同時打的新的一行：分開記，各算各的');
+  await p.evaluate(()=>{lvEndEdit()});await p.waitForSelector('dialog[open]',{timeout:60000});await sleep(400);await p.locator('dialog[open] button',{hasText:'放棄修改'}).click();await sleep(900);
+  ok(await has(p,'排隊件')&&!(await p.evaluate(()=>JSON.stringify(state.events).includes('存不進去的字'))),'放棄那張卡片的修改：新的一行還在');
+  await p.ctx.unroute(DB);ok(!!(await saved('排隊件')),'連上了自己存進去');await idle();
+  /* 完成的卡片：說明寫到一半，到報告改它的名稱 */
+  await put('+done','完成件');await idle();await sleep(900);await p.locator('#evDetail .lc:not(.lc-ghost) .ln-empty').click();await p.waitForFunction(()=>editing);await sleep(400);await p.keyboard.type('完成的說明');
+  await row(p,'完成件').click({position:{x:4,y:8}});await p.waitForFunction(()=>!editing&&!fsBusy());await sleep(700);await p.keyboard.press('End');await p.keyboard.type('改');
+  ok((await typing(p)).endsWith('|完成件改')&&await cur(p)==='完成件','完成的卡片寫到一半，到報告點它的名稱：卡片存好、還開著，游標留在那一行 '+await typing(p));
+  await p.keyboard.press('Enter');const f=await saved('完成件改');ok(!!f&&JSON.stringify(f.data()).includes('完成的說明'),'名稱與說明都存進去');
+  ok(!p.errs.length,'撞在一起沒有例外 '+p.errs.join())};
 const pad=async()=>{const p=await s.open({dept:'rights',role:'editor',sub:'pad',w:1180,h:820,touch:true});await p.waitForSelector(E('+rep'));
   ok(await p.$$eval('#wkPane .wr-e',x=>x.every(e=>e.dataset.wre[0]==='+')),'觸控平板：只有空白的那一行可以打，點其他行是打開卡片');
   await p.locator('#wkPane .wr-l[data-wr^="live:"]').first().tap();await sleep(800);ok(!!(await cur(p))&&!(await p.evaluate(()=>document.activeElement.isContentEditable)),'點一行：打開卡片，不跳出鍵盤')};
-await Promise.all([off,move,both,pad].map(f=>f().catch(e=>ok(false,f.name+' 中斷：'+e.message.split('\n').slice(0,4).join(' ')))));
+await Promise.all([off,move,both,more,pad].filter(f=>!process.env.WR2||process.env.WR2.split(',').includes(f.name)).map(f=>f().catch(e=>ok(false,f.name+' 中斷：'+e.message.split('\n').slice(0,4).join(' ')))));
 await s.close();done()})().catch(e=>{console.error(e);process.exit(1)});
