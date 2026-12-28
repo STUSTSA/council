@@ -330,6 +330,7 @@ const doneIds=()=>doneItems().map(x=>x.id);
    - 點卡片外面、Esc＝kpCommit：沒改就只離開編輯；改了就離開編輯並儲存（kpSave）。儲存中／已儲存（＋復原）／失敗顯示在卡片上；
      失敗＝回到編輯、保留草稿。再點一次外面（或 Esc）＝卡片收回。返回鍵、上一張／下一張＝先存檔再動作。
    - 新增的空白卡片（名稱沒改、沒有內容）點外面就不留。 */
+const LV_NEW="新的即時回報";   /* 新卡片的預設名稱 */
 let kpSaving=false;
 const kpBusy=()=>kpSaving;   /* 這張原位編輯器自己的儲存還沒回來；看板其他修改的背景儲存（store.js）不擋 */
 const kpEv=()=>kp&&state.events.find(e=>e.id===kp.id);
@@ -577,7 +578,7 @@ async function kpCommit(){
   if(!kpReady(ev))return false;
   const core=x=>JSON.stringify({...x,report:0,touched:0,touchedAt:0});
   const before=kp.before,was=before&&JSON.parse(before);
-  if(!was&&ev.name==="新的即時回報"&&!ev.blocks.some(b=>b.text)&&!ev.times.some(x=>x.label||x.place)&&!(ev.links||[]).length&&(!ev.issueId||ev.issueId===(projCur()||{}).id)&&!(ev.staff||[]).some(id=>!whoSel||whoName(id)!==whoSel)&&!ev.report){   /* 新增後什麼都沒填（名稱、內容、時間、連結、母議題、專員、報告都沒動；正在看某個人時新卡片先標他，不算填了）：不留 */
+  if(!was&&ev.name===LV_NEW&&!ev.blocks.some(b=>b.text)&&!ev.times.some(x=>x.label||x.place)&&!(ev.links||[]).length&&(!ev.issueId||ev.issueId===(projCur()||{}).id)&&!(ev.staff||[]).some(id=>!whoSel||whoName(id)!==whoSel)&&!ev.report){   /* 新增後什麼都沒填（名稱、內容、時間、連結、母議題、專員、報告都沒動；正在看某個人時新卡片先標他，不算填了）：不留 */
     const cur=lcCur(),g=cur&&!reduceMotion()?lcGhost(lcCard()):null;
     morph(()=>{state=normalize(JSON.parse(snapshot));editing=false;cardEdit="";dirty=false;kp=null;lvOpen=null;render()});
     if(g)g.animate([{opacity:1},{opacity:0,transform:"translateY(20px)"}],{duration:MO.base,easing:MO.in,fill:"forwards"}).onfinish=()=>g.remove();
