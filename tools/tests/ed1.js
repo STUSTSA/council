@@ -1,7 +1,7 @@
 /* 單卡編輯（2026-11-06，render.js 的 cardEdit）：頁首沒有「編輯」；沒登入看不到任何編輯鈕與新增鈕；
    登入後：即時回報卡沒有「編輯」鈕（03 T7），點一行或名稱 → 只有那張進入原位編輯，其他編輯鈕藏起來；改名稱 → 儲存（寫一筆 commit）；
    即時回報卡沒有「取消」：沒改就點外面只收合、不寫 commit（03 T6 改規格，原本的「取消會還原」）；新增議題 → 名稱原地打開，沒命名就 Esc＝不留（ui-08）；
-   甘特圖時間軸、議題詳情、完成的卡片各自的「編輯」；每週報告只有自動產生的，登入後也沒有新增、編輯。手機 412 與桌面 1300。固定 8300 埠。
+   甘特圖時間軸、議題詳情、完成的卡片各自的「編輯」；每週報告沒有新增、編輯鈕：登入後這一輪的直接打字（wr1.js、wr2.js），過去的週只能看。手機 412 與桌面 1300。固定 8300 埠。
    03 F5（2026-11-17）：原本只印出數值、不會失敗（原本壞的那一步——1300 點詳情說明欄被 .wrap 擋住的「取消會還原」——在 03 T6 已照新規格改寫，
    之後一直通過，但因為只印不判斷，壞了也看不出來），改成每一步都判斷、最後印「全部通過」並用結束碼表示結果；沒改就點外面不寫 commit 兩種寬度都測
    ui-05（2026-11-17）：膠囊（.cp）與卡片（.lc）換新介面；沒有「儲存」鈕，1300 點外面、412（全螢幕卡片）按返回鍵存檔；編輯中的那一列（bars）多算 .lc-ed
@@ -67,9 +67,11 @@ for(const [w,touch] of [[412,true],[1300,false]]){const {b,mk,login,st}=await c.
   await p.click(dbtn);await p.waitForTimeout(700);
   {const s=await S(p);ok(s.cardEdit===`e:${did}`&&await vis(p,'.sec-edit .evfs')>=1,`${w} 完成的卡片按「編輯」：進入逐欄編輯`);}
   await p.click('.sec-edit [data-edcancel]');await p.waitForTimeout(700);
-  /* 每週報告：2026-12-19 起只走自動產生，登入後也沒有新增、編輯 */
+  /* 每週報告：沒有新增、編輯鈕（2026-12-19）；過去的週只能看，這一輪有兩行空白的可以打字（2026-12-28） */
   await p.keyboard.press('Escape');await p.waitForTimeout(700);await p.evaluate(()=>wkGo(wkStart(state.weeks[0].date)));await p.waitForTimeout(600);
-  ok(await p.evaluate(()=>!!document.querySelector('.wr-doc')&&!document.querySelector('[data-addweek],[data-editweek]')),`${w} 每週報告：登入後也沒有新增、編輯`);
+  ok(await p.evaluate(()=>!!document.querySelector('.wr-doc')&&!document.querySelector('[data-addweek],[data-editweek],.wr-e')),`${w} 每週報告：過去的週只能看，沒有新增、編輯鈕`);
+  await p.evaluate(()=>wkGo(repWeek()));await p.waitForTimeout(600);
+  ok(await p.evaluate(()=>['+done','+rep'].every(k=>document.querySelector(`.wr-e[data-wre="${k}"]`))&&!document.querySelector('[data-addweek],[data-editweek]')),`${w} 每週報告：這一輪有空白的一行可以打字`);
   ok(!p.errs.length,`${w} 沒有頁面錯誤${p.errs.length?'：'+p.errs.join(' | '):''}`);await b.close();
 }
 console.log(fails?`失敗 ${fails} 項（通過 ${passes}）`:`全部通過（${passes} 項）`);process.exit(fails?1:0);

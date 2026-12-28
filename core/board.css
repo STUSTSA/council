@@ -1046,7 +1046,7 @@ a.link:active{transform:scale(.96)}
 .wr-sel .csel-list{right:auto;min-width:210px}
 .wr-tag{flex:none;height:24px;margin-left:8px;padding:1px 10px 0;border-radius:999px;background:color-mix(in srgb,var(--acc2) 18%,var(--blk));color:var(--ink);font-size:12.5px;font-weight:500;line-height:23px;letter-spacing:.06em}
 .wr-d{flex:none;display:flex;flex-wrap:wrap;gap:2px 12px;margin:2px 0 0;font-size:12.5px;color:var(--muted)}
-.wr-b{flex:1;min-height:0;margin:10px -10px 0;padding:2px 0 28px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 26px),transparent)}   /* 上下緣淡出：看得出還可以捲（遮罩用的 #000 只管透明度，不是顏色） */
+.wr-b{flex:1;min-height:0;margin:10px -10px 0;padding:2px 0 28px;scroll-padding-bottom:30px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 26px),transparent)}   /* 上下緣淡出：看得出還可以捲（遮罩用的 #000 只管透明度，不是顏色） */
 .wr-b::-webkit-scrollbar{display:none}
 .wr-doc+.wr-doc{margin-top:22px}
 .wr-dh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 10px;font-size:13px;color:var(--muted)}
@@ -1062,8 +1062,8 @@ a.link:active{transform:scale(.96)}
 .wr-l.lv3{padding-left:40px;font-size:14px}
 .wr-l.lv3 .wr-n{min-width:1.7em}
 .wr-l.none{color:var(--muted)}
-.wr-l.dim,.wr .cp.dim{opacity:.42}
-.wr-l:focus-within{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.wr-l.dim:not(:has(.wr-e:focus)),.wr .cp.dim{opacity:.42}
+.wr-l:has(.wr-e:focus){background:color-mix(in srgb,var(--ink) 6%,transparent)}
 @media (hover:hover){.wr-l:is([data-wr],.new):hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
 .wr-l:is(.on,.on:hover){background:var(--blk2)}
 .wr-l.on .wr-n{color:inherit}   /* 深一點的底上，灰字不夠清楚 */
@@ -1108,7 +1108,7 @@ body.fab-room .wk-bar{right:calc(var(--bm) + 71px)}
 .ws{position:fixed;inset:0;z-index:45}
 .ws[hidden]{display:none}
 .ws-scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 72%,transparent)}
-.ws-box{position:absolute;inset:auto 0 var(--kb,0px);display:flex;flex-direction:column;max-width:640px;height:min(86dvh,760px,100dvh - var(--kb,0px) - 24px - var(--sa-top));margin:0 auto;padding:0 max(20px,var(--sa-right)) 0 max(20px,var(--sa-left));border-radius:var(--r-xl) var(--r-xl) 0 0;background:var(--blk);color:var(--ink);box-shadow:0 0 0 1px var(--hair),0 -16px 40px -14px var(--stack-sh);will-change:transform}
+.ws-box{position:absolute;inset:auto 0 var(--kb,0px);display:flex;flex-direction:column;max-width:640px;height:min(86dvh,760px,100dvh - var(--kb,0px) - 24px - var(--sa-top));margin:0 auto;padding:0 max(20px,var(--sa-right)) 0 max(20px,var(--sa-left));border-radius:var(--r-xl) var(--r-xl) 0 0;background:var(--blk);color:var(--ink);box-shadow:0 0 0 1px var(--hair),0 -16px 40px -14px var(--stack-sh);transition:bottom var(--mo-base) var(--mo-out),height var(--mo-base) var(--mo-out);will-change:transform}
 .ws-box:focus{outline:none}
 .ws-grip{flex:none;align-self:center;width:88px;height:30px;min-height:30px;padding:0;border:0;touch-action:none}
 .ws-grip::before{content:"";width:42px;height:5px;border-radius:999px;background:color-mix(in srgb,var(--ink) 24%,transparent)}
@@ -1117,6 +1117,7 @@ body.fab-room .wk-bar{right:calc(var(--bm) + 71px)}
 .ws .wr-b{padding-bottom:calc(32px + var(--sa-bottom))}
 .ws .wr-l{padding-block:6px;font-size:15px}   /* 手指點得到 */
 .ws .wr-l.lv3{font-size:14.5px}
+@media (max-height:480px){.kb-on .ws :is(.wr-h,.wr-w,.wr-d){display:none}}   /* 手機橫放又開著螢幕鍵盤：剩不到幾行，只留報告 */
 /* --- 全螢幕卡片裡的那一條（lcWkHTML）：這張卡片在報告裡寫了什麼；點開＝下半部整份報告、上半部照樣編輯 --- */
 .lc-wk{flex:0 1 auto;display:flex;flex-direction:column;min-height:47px;position:relative;z-index:1;margin:0 calc(-1*var(--pad));border-top:1px solid var(--hair);background:var(--blk)}
 .lc.full:has(.lc-wk.on) .lc-in{min-height:auto}   /* 高度不夠時報告先變矮：上面正在編輯的內容至少留三行（專員的名字很長、折成好幾行也一樣） */

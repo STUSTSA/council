@@ -56,7 +56,7 @@ function dlgPaneCancel(){
    note＝標題下面的使用提示（一般文字，可以多行）；
    欄位的 hint(值)＝標題右邊跟著值變的短字（見 fieldHTML）；
    validate(值)＝按「確定」時先檢查，回傳錯誤文字就在視窗裡用紅字顯示、視窗不關（可以是 async）；回傳空值才關掉並回傳結果 */
-function ask(title,fields,{danger,wide,alt,note,validate,ok:okT="確定",cancel:noT="取消"}={}){   /* ok、cancel＝那兩顆鈕的字（只有訊息、直接帶去某一頁的視窗用，例如 termdata.js 的開學提示） */
+function ask(title,fields,{danger,wide,alt,note,validate,keep,ok:okT="確定",cancel:noT="取消"}={}){   /* keep＝自己跳出來的（儲存失敗）：焦點放在「取消」，正在打字的人下一個空白鍵、Enter 不會變成放棄修改；ok、cancel＝那兩顆鈕的字（只有訊息、直接帶去某一頁的視窗用，例如 termdata.js 的開學提示） */
   return new Promise(res=>{
     const d=$("#dlg"),f=$("#dlgForm"),modal=!fields.length||fields.every(x=>x.type==="password"||x.type==="check");
     d.classList.toggle("wide",!!wide);
@@ -90,7 +90,7 @@ function ask(title,fields,{danger,wide,alt,note,validate,ok:okT="確定",cancel:
       drop=rv=>fin(rv==="ok"?okv:rv==="delete"?"delete":rv==="alt"?"alt":null);
     d.onclose=()=>{if(d.open)return;   /* 上一個表單晚到的 close 事件（這個表單已經開著）：不算 */
       drop(d.returnValue)};
-    dlgOpen(modal,drop);(f.querySelector("textarea")||f.querySelector("input"))?.focus();
+    dlgOpen(modal,drop);(f.querySelector("textarea")||f.querySelector("input")||keep&&f.querySelector('[data-act="cancel"]'))?.focus();
   });
 }
 const markerFields=(m,it)=>[
