@@ -241,11 +241,12 @@ function fsMovedApply(s,m){
 }
 /* ---------- 還沒寫進去的（2026-12-28） ----------
    沒存成、修改還留在畫面上（視窗裡選了「取消」，或在每週報告裡打字時斷線）：沒有連上網路的，連上了自己再存一次（fsLeftGo）；
-   離開這一頁之前也先存一次，存不成就問（events.js 的 leaveWait）。fsLeftOn＝上一次沒存成；fsLeft＝而且畫面上真的還有沒寫進去的（每週報告是程式排的，不算） */
+   離開這一頁之前也先存一次，存不成就問（events.js 的 leaveWait）。fsLeftOn＝上一次沒存成；fsLeft＝而且真的還有沒寫進去的（跟寫入時送出的同一份比：正在編輯的那一張看編輯前的樣子，它自己會存、會問；每週報告是程式排的，不算） */
 let fsLeftOn=false,fsLeftN=0;
-const fsLeft=()=>fsLeftOn&&!!storeFsBase&&StoreMerge.keysOf(state,storeFsBase.state).some(k=>!k.startsWith("weeks/")&&!StoreMerge.same(k,StoreMerge.get(state,k),StoreMerge.get(storeFsBase.state,k)));
+const fsLeft=()=>{if(!fsLeftOn||!storeFsBase)return false;const s=editing&&snapshot?JSON.parse(snapshot):state,b=storeFsBase.state;
+  return StoreMerge.keysOf(s,b).some(k=>!k.startsWith("weeks/")&&!StoreMerge.same(k,StoreMerge.get(s,k),StoreMerge.get(b,k)))};
 async function fsLeftGo(){
-  while(fsLeft()&&(fsBusy()||fsDlgOpen()))await new Promise(r=>setTimeout(r,500));   /* 視窗正在問要不要放棄：等他回答 */
+  while(fsLeft()&&(fsBusy()||fsDlgOpen()||tourSand()))await new Promise(r=>setTimeout(r,500));   /* 視窗正在問要不要放棄：等他回答；新手練習中不寫入：等練習結束 */
   if(fsLeft()&&await fsPersist("",{quiet:true})&&!fsLeft())toast("已重新連線，剛剛的修改存好了");
 }
 async function fsPersistRun(msg,o={}){

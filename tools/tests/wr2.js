@@ -33,6 +33,9 @@ const off=async()=>{const p=await s.open({dept:'rights',role:'editor'});await p.
   ok(!(await dlg(p))&&await p.evaluate(id=>!state.events.find(e=>e.id===id).report&&leaveWait()!==null,nm),'其他修改存失敗、選「取消」：離開前還會再處理');
   await p.waitForSelector('dialog[open]',{timeout:40000});await sleep(400);await p.locator('dialog[open] button',{hasText:'放棄修改'}).click();await sleep(700);
   ok(await p.evaluate(id=>state.events.find(e=>e.id===id).report&&!fsLeft()&&leaveWait()===null,nm),'選「放棄修改」：回到存好的樣子，可以離開');
+  /* 卡片自己沒存成：回到編輯、由那張卡片說，不算在「連上了自己存」裡（不然會誤報存好了） */
+  await p.locator('#evDetail .lc:not(.lc-ghost) .ln-empty').click();await p.waitForFunction(()=>kp);await sleep(300);await p.keyboard.type('卡片裡寫的');await p.keyboard.press('Escape');
+  await p.waitForFunction(()=>kpSt&&kpSt.st==='fail'&&editing,null,{timeout:40000});ok(await p.evaluate(()=>fsLeftOn&&!fsLeft()),'卡片自己沒存成：回到編輯，不會誤報「存好了」');
   ok(!errs.length,'斷線沒有例外 '+errs.join())};
 const move=async()=>{const p=await s.open({dept:'works',role:'editor'});await p.waitForSelector(E('+rep'));
   await p.click(E('+done'));await p.keyboard.type('跳格件');await p.keyboard.press('Tab');await p.waitForFunction(()=>state.events.some(e=>e.name==='跳格件'));await sleep(300);
