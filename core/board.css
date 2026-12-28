@@ -380,6 +380,8 @@ input.lc-title:focus{outline:none}
 .lc-act.del{box-shadow:inset 0 0 0 1.5px var(--hair);color:var(--late)}
 .lc-act.del:hover{background:var(--late);box-shadow:none;color:var(--lite)}
 @media (pointer:coarse){.lc :is(.lc-cnt,.lc-tri,.lc-rep,.lc-act,.fav-btn){position:relative}.lc :is(.lc-tri,.lc-rep,.lc-act)::after{content:"";position:absolute;inset:-5px}.lc .lc-act.del::after{left:-2px}.lc .lc-cnt::after{content:"";position:absolute;inset:-9px -4px}.lc .fav-btn::after{content:"";position:absolute;inset:-2px}}   /* 觸控：看起來一樣大，按得到的範圍補到 40px */
+/* 全螢幕的左上返回鍵：手指按的範圍補到螢幕左上角、下面到上下張那一排為止（這些地方本來就空著）。iPhone 螢幕鍵盤開關時，點擊位置有時會跟畫面差一點，補大才按得到 */
+@media (pointer:coarse){.lc.full .lc-back{position:relative}.lc.full .lc-back::after{content:"";position:absolute;inset:calc(-14px - var(--sa-top)) -4px -3px calc(8px - var(--pad))}}
 /* 收藏鈕＝書籤圖示（會長在別的部門看板；follow.js 的 favBtnHTML）：即時回報詳情的上下張列右側、議題卡片標題列；
    圓鈕 38px、圖示 22px、文字色外框（比一般次要鈕明顯）；收藏後整個填滿成實心 */
 .fav-btn{flex:none;display:inline-grid;place-items:center;width:38px;height:38px;min-height:38px;padding:0;border:0;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--ink);background:transparent;transition:background-color .2s,color .2s,scale .3s var(--mo-spring)}

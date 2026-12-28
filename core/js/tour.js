@@ -13,7 +13,7 @@ const TR={i:-1,snap:null,mine:"",del:"",tm:0,ask:false,on:false,at:null};   /* i
 const tourSand=()=>TR.i>=0&&!!TR.snap;   /* 練習模式：所有儲存入口不寫入 */
 const tourCoarse=()=>matchMedia("(pointer:coarse)").matches;
 const tourPhone=()=>!lvWide();
-const TOUR_NEW="新的即時回報",TOUR_NAME="測試使用教學";   /* 新卡片的預設名稱（events.js 的 [data-fabadd]）；引導幫他填好的標題 */
+const TOUR_NAME="測試使用教學";   /* 引導幫他填好的標題 */
 const tourEv=id=>id&&state.events.find(e=>e.id===id);
 const tourPill=id=>id&&document.querySelector(`#events [data-cp="${CSS.escape(id)}"]`);
 const tourRow=()=>[...document.querySelectorAll(`${tourPhone()?"#wkSheet":"#wkPane"} [data-wr="done:${CSS.escape(TR.mine)}"]`)].find(x=>x.offsetParent);   /* 剛剛那張在每週報告裡的那一行（week.js） */
@@ -23,7 +23,7 @@ const TOUR_STEPS=[
      原本等名稱欄畫出來才經 input 事件填，手機慢時沒填到，卡片還是預設名稱，收回時被當成空白卡片不留） */
   {txt:()=>fabOn?"選「文字」，開一張新卡片":"按右下角的 ＋，開一張新卡片",
    at:()=>fabOn?$('[data-fabadd="text"]'):$("#addEvent"),
-   done:()=>{if(!kp||TR.snap.ids.has(kp.id))return false;TR.mine=kp.id;const ev=tourEv(kp.id);if(ev&&ev.name.trim()===TOUR_NEW)ev.name=TOUR_NAME;return true}},
+   done:()=>{if(!kp||TR.snap.ids.has(kp.id))return false;TR.mine=kp.id;const ev=tourEv(kp.id);if(ev&&ev.name===LV_NEW)ev.name=TOUR_NAME;return true}},
   /* 1 標題已填好：名稱欄跟著資料換；不把游標放進去（手機不跳鍵盤，下一步「返回」才不會先被鍵盤吃掉） */
   {txt:()=>`標題幫你填好了：「${TOUR_NAME}」。按「下一步」`,
    at:()=>document.querySelector(".lc-ed [data-kptitle]"),
