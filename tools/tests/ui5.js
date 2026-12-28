@@ -14,7 +14,7 @@
    12. 完成紀錄：同一套卡片、唯讀、狀態「完成」、完成日
    13. 跳脫：名稱、一行、地點含 <img onerror> 不執行
    14. 手機 412：卡片全螢幕（從膠囊長出來）、返回鍵存檔並縮回、系統返回先關卡片
-   15. 審查修正：新卡片名稱整段選取時按「人」再點負責人膠囊會勾上；只選了負責人／母議題／報告的新卡片點外面要留下；
+   15. 審查修正：名稱整段選取時按「人」再點負責人膠囊會勾上；只選了負責人／母議題／報告的新卡片點外面要留下；
        GitHub 模式儲存失敗顯示「儲存失敗：原因」；分不分欄看容器寬（視窗 1300 但容器不到 980、視窗 1000 都不分欄）；完成紀錄卡片標題跟膠囊一樣帶段次
    失敗會印 FAIL 並以非 0 結束 */
 const c=require('./common');
@@ -267,9 +267,10 @@ const seed=(p,id)=>p.evaluate(id=>{const ev=state.events.find(e=>e.id===id);
   {const q=await mk(1300,900,'light',false);await login(q);await q.waitForTimeout(400);
     const out2=async()=>{await q.mouse.click(60,860);await q.waitForTimeout(900)};
     const kept=id=>q.evaluate(id=>!!state.events.find(e=>e.id===id),id);
-    /* P2-1：新卡片的名稱整段選取（kpFocus 的 select）→ 按「人」→ 點負責人膠囊 */
+    /* P2-1：名稱整段選取著（新卡片 2026-12-28 起一開始是空的，打了字再全選）→ 按「人」→ 點負責人膠囊 */
     await (async()=>{await q.click('#addEvent');await q.waitForTimeout(350);await q.click('[data-fabadd="text"]')})();await q.waitForTimeout(900);
-    const s0=await q.evaluate(()=>{const a=document.activeElement;return !!a&&a.dataset.kptitle!==undefined&&a.selectionStart===0&&a.selectionEnd===a.value.length});
+    await q.keyboard.type('P2-1');await q.keyboard.press('Control+A');
+    const s0=await q.evaluate(()=>{const a=document.activeElement;return !!a&&a.dataset.kptitle!==undefined&&a.selectionStart===0&&a.selectionEnd===a.value.length&&a.value.length>0});
     await q.click('#evDetail [data-lctool="staff"]');await q.waitForTimeout(500);
     await q.click('#evDetail .pg-ppl .chip >> nth=0');await q.waitForTimeout(300);
     const s1=await q.evaluate(()=>({id:kp.id,staff:kpEv().staff.length,ck:document.querySelector('#evDetail [name=kpStaff]').checked}));
