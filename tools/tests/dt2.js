@@ -1,6 +1,6 @@
 /* dt2：打日期變成的時間標記，Firestore 模式（2026-12-30；live.js「打日期就是時間標記」、store-write.js）。要模擬器：見 emu.js。
    一張 40 行都是日期的卡片按時鐘一次轉完、離開：40 筆時間事件都存進去、另一台看得到；「復原」（時間事件分批刪）後一筆不留、文字全回來；
-   兩台同時編輯同一張：一台打日期、另一台改名稱，兩邊的都在；轉出來的日期出現在行事曆。日期都用今年之後的，哪天跑都一樣 */
+   兩台同時編輯同一張：一台打日期、另一台改名稱，兩邊的都在；別人動過那幾行之後才按「復原」，別人動的都在；存到一半時別人改了時間那一列，接著存完也都在；轉出來的日期出現在行事曆。日期都用今年之後的，哪天跑都一樣 */
 const {start,score,sleep}=require('./emu.js');const {ok,done}=score();
 (async()=>{
   const s=await start({seed:true}),D='rights',Y=new Date().getFullYear()+1;
@@ -44,6 +44,27 @@ const {start,score,sleep}=require('./emu.js');const {ok,done}=score();
   for(const [p,t] of [[a,'（地點未定）'],[b,'（圖書館）']]){await p.click('#evDetail .lns [data-kpgo]');await sleep(400);await p.keyboard.press('Control+Home');await p.keyboard.press('ArrowDown');await p.keyboard.press('End');await p.keyboard.type(t)}
   await a.keyboard.press('Control+End');await a.keyboard.type('典禮');await leave(b);await leave(a);
   {const x=await cur(a,'both'),e=await evs('both');ok(x.b.join()===`說明,@開會（圖書館）,${Y}/06/06 開會（地點未定）,尾巴典禮`&&e.length===1&&!(await a.evaluate(()=>fsDlgOpen())),`兩台都在同一行加字：兩邊的字都在、日期也在 ${x.b.join('／')}`)}
+  /* 甲轉好存好，乙才動那幾行（只改時刻地點、加字、打勾、沒動），甲這時按「復原」：乙動過的那幾行照乙的，沒動的變回文字；沒有不連著行的時間 */
+  await a.evaluate(async Y=>{const id='undo',ev={id,name:'復原',desc:'',blocks:['說明',`${Y}/7/1 開會`,`${Y}/7/2 交件`,`${Y}/7/3 典禮`,`${Y}/7/4 檢討`].map((x,i)=>({id:id+'L'+i,text:x,check:null,timeId:null})),createdAt:today(),staff:[],links:[],times:[],round:1,touched:[],issueId:null};ev.desc=StoreMap.descOf(ev.blocks);evTouch(ev);state.events.push(ev);if(!await fsPersist('',{quiet:true}))throw Error(fsLastErr);render()},Y);
+  await open(a,'undo');await a.click('#evDetail [data-lctool="time"]');await sleep(600);await leave(a);await again();
+  for(const how of ['只改時刻、地點','加字、打勾']){const r=await b.evaluate(async how=>{const e=state.events.find(x=>x.id==='undo'),at=i=>e.times.find(t=>t.id===e.blocks[i].timeId);
+      if(how==='只改時刻、地點'){at(1).start+='T16:50';at(1).place='圖書館'}else{e.blocks[2].text=at(2).label='交件（乙）';e.blocks[3].check=true;e.desc=StoreMap.descOf(e.blocks)}return fsPersist('',{quiet:true})},how);ok(r,`乙${how}：存好`)}
+  await a.click('#evDetail [data-kpundo]');await a.waitForFunction(()=>!editing&&!kpBusy(),null,{timeout:60000});await sleep(600);
+  {const x=await cur(a,'undo'),e=await evs('undo'),c=await card('undo'),t=e.find(v=>v.label==='開會')||{};
+    ok(x.b.join()===`說明,@開會,@交件（乙）,@典禮,${Y}/7/4 檢討`&&c.blocks.check[3]===true&&e.length===3&&e.every(v=>c.blocks.time.includes(v.id))&&t.startRaw===`${Y}-07-01T16:50`&&t.place==='圖書館',`別人動過之後才按復原 ${x.b.join('／')}（時間 ${e.length} 筆，開會 ${t.startRaw} ${t.place}）`)}
+  /* 轉到一半（帶日期的字、時間另外一列）時別人改了那一列：接著存完，那一列改的要在那一行上 */
+  {const pair=c=>c.blocks.text.map((t,i)=>c.blocks.time[i]?'@'+t:t),mk=(p,id,n,half)=>p.evaluate(async([id,n,half,Y])=>{const L=Array.from({length:n},(_,i)=>`${Y}/8/${i+1} 事${i+1}`),ev={id,name:id,desc:'',blocks:L.map((x,i)=>({id:id+'L'+i,text:x,check:null,timeId:null})),createdAt:today(),staff:[],links:[],times:half?L.map((x,i)=>({id:`t${id}_${id}L${i}`,label:'事'+(i+1),start:`${Y}-08-0${i+1}`,end:'',place:'',toIssue:false})):[],round:1,touched:[],issueId:null};ev.desc=StoreMap.descOf(ev.blocks);evTouch(ev);state.events.push(ev);if(!await fsPersist('',{quiet:true}))throw Error(fsLastErr);render()},[id,n,half,Y]);
+    const far=(id,i,o)=>s.admin(async d=>{const r=d.doc(`events/${D}__t${id}_${id}L${i}`),x=(await r.get()).data();await r.update({...o,rev:x.rev+1,updatedAt:new Date()})});
+    const same=async(id,want,what)=>{const c=await card(id),e=await evs(id),bad=c.blocks.text.filter((t,i)=>(e.find(v=>v.id===c.blocks.time[i])||{}).label!==t);ok(pair(c).join()===want&&!bad.length&&e.length===c.blocks.time.length,`${what}：${pair(c).join('／')}（名稱對不上的 ${bad.length} 行、時間 ${e.length} 筆）`);return e};
+    await mk(a,'mid',3,true);await open(a,'mid');await a.click('#evDetail [data-lctool="time"]');await sleep(600);
+    await a.exposeFunction('dtFar',async()=>{await far('mid',0,{label:'事1（乙）'});await far('mid',1,{startRaw:`${Y}-08-02T09:30`,place:'圖書館'})});
+    await a.evaluate(async()=>{const W=await storeWriteGet(),f=W.saveDept;W.saveDept=async(...x)=>{W.saveDept=f;await dtFar();return f(...x)}});   /* 剛好在存的那一刻 */
+    await leave(a);const e=await same('mid','@事1（乙）,@事2,@事3','存到一半的卡片接著轉，別人剛好改了那一列'),t=e.find(v=>v.label==='事2');ok(t.startRaw===`${Y}-08-02T09:30`&&t.place==='圖書館',`　別人改的時刻、地點也在（${t.startRaw} ${t.place}）`);
+    const p=await s.open({dept:D,role:'editor',sub:'dte'});await mk(p,'slow',5,false);await open(p,'slow');await p.click('#evDetail [data-lctool="time"]');await sleep(600);
+    const cdp=await p.ctx.newCDPSession(p);await cdp.send('Network.enable');await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:900,downloadThroughput:-1,uploadThroughput:-1});
+    await p.mouse.click(500,30);for(let i=0;i<600&&(await evs('slow')).length<3;i++)await sleep(20);const mid=pair(await card('slow'));await far('slow',1,{label:'事2（乙）'});
+    await p.waitForFunction(()=>!editing&&!kpBusy(),null,{timeout:60000});await sleep(1500);
+    ok(mid.every(x=>x.startsWith(`${Y}/08/`)),`一次轉五行、還沒連起來時 ${mid[1]}`);await same('slow','@事1,@事2（乙）,@事3,@事4,@事5','這時別人改了一列的名稱');await p.ctx.close()}
   /* 只有離開時才轉的「復原」 */
   await open(a,'two');await a.click('#evDetail .lns [data-kpgo]');await sleep(500);await a.keyboard.press('End');await a.keyboard.press('Enter');await a.keyboard.type(`${Y}/5/5 交件`);
   await open(b,'two');await b.click('#evDetail .lc-title');await sleep(500);await b.keyboard.press('End');await b.keyboard.type('加一');await leave(b);

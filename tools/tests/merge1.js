@@ -47,17 +47,40 @@ const set=(id,i,o)=>s=>{Object.assign(ev(s,id).blocks[i],o);fix(ev(s,id))};
 {const r=go(A,s=>{s.docs=[{id:'d1',name:'文件',url:'u'}]},s=>{s.title='新標題'});ok(r.state.docs.length===1&&r.state.title==='新標題','部門設定改不同欄：都在')}
 {const r=go(A,s=>{s.title='我'},s=>{s.title='他'});ok(r.clash.has('settings/')&&r.state.title==='他','部門標題兩邊都改：問人')}
 
-/* 打日期變成時間標記（2026-12-30，live.js 的 dtTurn）：同一行兩台轉出來的時間 ID 一樣 */
+/* 打日期變成時間標記（2026-12-30，live.js 的 dtTurn）：同一行兩台轉出來的時間 ID 一樣。今天固定 2026-12-30（沒寫年份的日期要看今天） */
+globalThis.today=()=>'2026-12-30';
 {const A9=st([card('a',{blocks:[{id:'L0',text:'1/24 教育日',check:null,timeId:null},{id:'L1',text:'尾巴',check:null,timeId:null}]})]);
   const turn=(text,start='2027-01-24',o={})=>s=>{const e=ev(s,'a'),b=e.blocks[0];b.text=text;b.check=false;b.timeId='ta_L0';e.times.push({id:'ta_L0',label:text,start,end:'',place:'',toIssue:false,...o});fix(e)},tx=t=>set('a',0,{text:t});
   const see=r=>{const e=ev(r.state,'a');return (r.clash.size?'問人 ':'')+e.blocks.map(b=>{const t=b.timeId&&e.times.find(t=>t.id===b.timeId);return (t?t.start.slice(5)+'|'+(t.label===b.text?'':'名稱不同'):'')+b.text+(b.check===null?'':b.check?'✓':'□')}).join('/')+(e.times.length===e.blocks.filter(b=>b.timeId).length?'':' 多了時間')};
   const T=[[turn('教育日'),turn('教育日'),'01-24|教育日□/尾巴','兩邊都轉：一筆'],[turn('教育日'),s=>{},'01-24|教育日□/尾巴','只有我轉'],[s=>{},turn('教育日'),'01-24|教育日□/尾巴','只有別人轉'],
     [turn('教育日'),set('a',1,{text:'尾巴長'}),'01-24|教育日□/尾巴長','我轉、別人改別行'],
-    [turn('教育日'),tx('1/25 教育日'),'1/25 教育日/尾巴','我只是轉、別人改了那行的字：用別人的字'],[tx('1/25 教育日'),turn('教育日'),'1/25 教育日/尾巴','別人只是轉、我改了那行的字：用我的字'],
+    [turn('教育日'),tx('1/25 教育日'),'01-25|教育日□/尾巴','我只是轉、別人改了那行字的日期：時間跟著改'],[tx('1/25 教育日'),turn('教育日'),'01-25|教育日□/尾巴','別人只是轉、我改了那行字的日期：時間跟著改'],[turn('教育日'),tx('取消了'),'取消了/尾巴','我只是轉、別人整行改成沒有日期的字：用別人的'],[tx('12/20 教育日'),turn('教育日'),'12/20 教育日/尾巴','別人只是轉、我改成過去的日期：留著當字'],
     [turn('教育日甲'),turn('教育日'),'01-24|教育日甲□/尾巴','都轉、只有我加字'],[turn('教育日'),turn('教育日乙','2027-01-25'),'01-25|教育日乙□/尾巴','都轉、只有別人改字改日期'],[turn('教育日甲乙'),turn('教育日甲'),'01-24|教育日甲乙□/尾巴','都轉、我接著打得比較長'],
-    [turn('教育日甲'),turn('教育日乙'),'01-24|教育日乙□/2027/01/24 教育日甲/尾巴','都轉、都加字：兩邊都在，我的變回文字、寫著日期'],[turn('教育日甲','2027-01-26T14:00',{end:'2027-01-26T16:00'}),turn('教育日乙'),'01-24|教育日乙□/2027/01/26 14:00-16:00 教育日甲/尾巴','都轉、日期也不同：都在'],
-    [turn('教育日甲'),tx('1/25 教育日乙'),'1/25 教育日乙/2027/01/24 教育日甲/尾巴','我轉又加字、別人改字：都在'],[tx('1/25 教育日甲'),turn('教育日乙'),'01-24|教育日乙□/1/25 教育日甲/尾巴','我改字、別人轉又加字：都在']];
-  T.forEach(([l,b,want,m])=>{const r=go(A9,l,b),g=see(r);ok(g===want,m+'（'+g+'）');const r2=M.merge(A9,r.state,(()=>{const x=cp(A9);b(x);return x})());ok(see(r2)===g,'　同一次修改再併一次：一樣')})}
+    [turn('教育日甲'),turn('教育日乙'),'01-24|教育日乙□/2027/01/24 教育日甲/尾巴','都轉、都加字：兩邊都在，我的變回文字、寫著日期'],[turn('教育日甲','2027-01-26T14:00',{end:'2027-01-26T16:00'}),turn('教育日乙'),'01-26T14:00|教育日乙□/2027/01/26 14:00-16:00 教育日甲/尾巴','都轉、都加字、只有我改時間：時間用我的'],
+    [turn('教育日甲'),tx('1/25 教育日乙'),'01-25|教育日乙□/2027/01/24 教育日甲/尾巴','我轉又加字、別人改字和日期：都在'],[tx('1/25 教育日甲'),turn('教育日乙'),'01-25|教育日乙□/1/25 教育日甲/尾巴','我改字和日期、別人轉又加字：都在']];
+  T.forEach(([l,b,want,m])=>{const r=go(A9,l,b),g=see(r);ok(g===want,m+'（'+g+'）');const r2=M.merge(A9,r.state,(()=>{const x=cp(A9);b(x);return x})());ok(see(r2)===g,'　同一次修改再併一次：一樣')});
+  /* 一欄一欄併（#431 驗收）：只有一邊改過的都留著，誰先存都一樣。原本＝那行字轉出來的樣子 */
+  const full=r=>{const e=ev(r.state,'a');return see(r)+e.times.map(t=>` ${t.end?'到'+t.end.slice(5):''}${t.place?'在'+t.place:''}${t.toIssue?'進議題':''}`).join('').trimEnd()};
+  [[turn('教育日','2027-01-24T14:30'),turn('教育日'),'01-24T14:30|教育日□/尾巴','一台轉又加時刻、一台只是轉'],[turn('教育日','2027-01-24',{place:'圖書館'}),turn('教育日'),'01-24|教育日□/尾巴 在圖書館','一台轉又填地點、一台只是轉'],
+   [turn('教育日','2027-01-24T14:30'),tx('1/24 教育日活動'),'01-24T14:30|教育日活動□/尾巴','一台轉又加時刻、一台在同一行加字'],[turn('教育日','2027-01-24T14:30',{end:'2027-01-24T16:00',toIssue:true}),turn('教育日活動','2027-01-24',{place:'圖書館'}),'01-24T14:30|教育日活動□/尾巴 到01-24T16:00在圖書館進議題','兩台都轉、各改不同欄'],
+   [turn('教育日'),s=>{const e=ev(s,'a');e.blocks.shift();fix(e)},'尾巴','一台刪掉那一行、一台只是轉：刪掉，沒有多出來的時間']]
+   .forEach(([p,q,want,m])=>{for(const [l,b,w] of [[p,q,'我、別人'],[q,p,'別人、我']]){const g=full(go(A9,l,b));ok(g===want,`${m}（${w}）：${g}`)}});
+  ok(full(go(A9,turn('教育日甲','2027-01-24',{place:'圖書館'}),turn('教育日乙')))==='01-24|教育日乙□/2027/01/24 教育日甲 · 圖書館/尾巴 在圖書館','兩台都轉都加字：多出來的那一行文字帶地點');
+  ok(go(A9,turn('教育日','2027-01-25'),turn('教育日','2027-01-26')).clash.has('events/a')&&go(A9,turn('教育日','2027-01-25'),tx('1/26 教育日')).clash.has('events/a'),'兩邊改成不同的日期（寫在時間或字裡）：問人');
+  /* 轉好存好以後：一台按「復原」（變回字），另一台動了那一行 */
+  const B9=(()=>{const x=cp(A9);turn('教育日')(x);return x})(),back=(t='1/24 教育日')=>s=>{const e=ev(s,'a');Object.assign(e.blocks[0],{text:t,check:null,timeId:null});e.times=[];fix(e)},on=(o,t)=>s=>{const e=ev(s,'a');Object.assign(e.blocks[0],o);Object.assign(e.times[0],t,{label:e.blocks[0].text});fix(e)};
+  [[on({text:'教育日活動'}),'01-24|教育日活動□/尾巴','加字'],[on({},{start:'2027-01-24T14:30',place:'圖書館'}),'01-24T14:30|教育日□/尾巴 在圖書館','改時刻、地點'],[on({check:true}),'01-24|教育日✓/尾巴','打勾'],[set('a',1,{text:'尾巴長'}),'1/24 教育日/尾巴長','改別行（照樣復原）'],
+   [s=>{const e=ev(s,'a');e.blocks.shift();e.times=[];fix(e)},'尾巴','刪掉那一行']]
+   .forEach(([q,want,m])=>{for(const [l,b,w] of [[back(),q,'我復原'],[q,back(),'別人復原']]){const g=full(go(B9,l,b));ok(g===want,`復原時另一台${m}（${w}）：${g}`)}});
+  ok(full(go(B9,back('1/24 教育日甲'),on({text:'教育日乙'})))==='01-24|教育日乙□/1/24 教育日甲/尾巴'&&full(go(B9,back('取消了'),on({text:'教育日乙'})))==='01-24|教育日乙□/取消了/尾巴'&&full(go(B9,on({text:'教育日乙'}),back('取消了')))==='取消了/2027/01/24 教育日乙/尾巴','復原又改了字、另一台也改字：兩邊的字都在，沒有多出來的時間');
+  /* 轉到一半（store-write.js：一次轉很多行，先寫帶日期的字、再寫時間、最後才連起來）：畫面上是一行字、加上另外一列時間。一台接著存完，另一台動了那一列或那一行 */
+  const C9=(()=>{const x=cp(A9);turn('教育日')(x);Object.assign(ev(x,'a').blocks[0],{text:'2027/01/24 教育日',check:null,timeId:null});fix(ev(x,'a'));return x})(),link=s=>{const e=ev(s,'a');Object.assign(e.blocks[0],{text:e.times[0].label,check:false,timeId:'ta_L0'});fix(e)},
+    far=o=>s=>{Object.assign(ev(s,'a').times[0],o)},all=(...f)=>s=>f.forEach(x=>x(s));
+  [[far({label:'教育日活動'}),'01-24|教育日活動□/尾巴','改那一列的名稱'],[far({start:'2027-01-24T14:30',place:'圖書館'}),'01-24T14:30|教育日□/尾巴 在圖書館','改那一列的時刻、地點'],[tx('2027/01/24 教育日活動'),'01-24|教育日活動□/尾巴','改那一行的字'],[tx('2027/01/25 教育日'),'01-25|教育日□/尾巴','改那一行的日期'],
+   [all(tx('2027/01/24 教育日活動'),far({place:'圖書館'})),'01-24|教育日活動□/尾巴 在圖書館','字跟那一列都改'],[s=>{ev(s,'a').times=[]},'01-24|教育日□/尾巴','刪掉那一列'],[s=>{const e=ev(s,'a');e.blocks.shift();fix(e)},'尾巴 多了時間','刪掉那一行字、留著那一列'],
+   [s=>{const e=ev(s,'a');e.blocks.shift();e.times=[];fix(e)},'尾巴','兩個都刪掉'],[s=>{},'01-24|教育日□/尾巴','沒動']]
+   .forEach(([q,want,m])=>{for(const [l,b,w] of [[link,q,'我接著存完'],[q,link,'別人接著存完']]){const g=full(go(C9,l,b)).trim();ok(g===want,`存到一半，另一台${m}（${w}）：${g}`)}});
+  ok(full(go(C9,far({label:'教育日甲',place:'圖書館'}),all(link,on({text:'教育日乙'}))))==='01-24|教育日乙□/2027/01/24 教育日甲 · 圖書館/尾巴 在圖書館','存到一半，兩台都改名稱：都在，多出來的那一行寫著日期、地點')}
 
 /* 比較少見的（2026-12-27 補） */
 {const tm=(o={})=>({id:'t1',label:'場勘',start:'2026-12-30T10:00',end:'',place:'學務處',toIssue:false,...o}),row=(o={})=>({id:'bt',text:'場勘',check:false,timeId:'t1',...o}),T=(b,t)=>st([card('a',{blocks:b,times:t})]),a=r=>ev(r.state,'a'),ids=e=>e.blocks.filter(b=>b.timeId).length;

@@ -4,7 +4,7 @@
    - 只有一邊改過＝用那一邊；兩邊改成一樣＝照用。
    - 卡片的逐行內容、時間、超連結、議題的處理紀錄：照 ID 一筆一筆併；一邊刪掉、另一邊沒動＝刪掉，另一邊改過＝留著。專員、標籤：兩邊加的、拿掉的都算。
    - 同一行文字兩邊都改了：伺服器的那一行留在原位，這台寫的另外放在它下面一行（twin＝幾行），誰的字都不會不見。
-   - 打日期變成時間標記（live.js 的 dtTurn）：只是轉、沒改字的那一邊不算改過這一行；兩邊都真的改了＝留伺服器的，這台寫的變成一行文字（日期在前面）放在下面。
+   - 打日期變成時間標記（live.js 的 dtTurn）：只是轉、只是按復原的那一邊不算改過這一行；其他的跟時間行一樣一欄一欄併（名稱、日期時刻、結束、地點、寫進母議題）。名稱兩邊都改＝留伺服器的，這台寫的變成一行文字（帶日期、地點）放在下面。
    - 其他欄位（名稱、時間、期間…）兩邊改成不一樣：併不起來，整項不動、列在 clash，由 store.js 問人。
    - 這台刪掉、別人剛改過：不刪，放回來（back）。這台改過、別人刪掉：列在 clash（gone）。
    - 每週報告自動產生的那一份不用併，併完由程式照合起來的資料重算（weekly.js 的 weekAutoSync）；掛在卡片上的處理紀錄也是（syncLink）。 */
@@ -64,39 +64,69 @@
   const rOn = e => typeof reportOn === "function" ? reportOn(e) : !!e.report;     /* 過期的報告標記＝沒有標（util.js） */
   const CARD = { staff: many, labels: many, links: list({}), touchedAt: later, roundAt: later, doneAt: done, createdAt: (a, l, b) => b || l,
     touched: (a, l, b) => [...new Set([...(l || []), ...(b || [])])].sort().slice(-8) };
-  /* 時間行跟它的時間標記當成同一筆（t）：刪掉一行＝連時間一起刪；別人只改了時間，那一行也算改過 */
-  const linesOf = e => { const t = new Map((e.times || []).map(x => [x.id, x])); return (e.blocks || []).map(x => ({ ...x, t: x.timeId && t.get(x.timeId) || null })); };
+  /* 時間行跟它的時間標記當成同一筆（t）：刪掉一行＝連時間一起刪；別人只改了時間，那一行也算改過。
+     h＝轉到一半（store-write.js 先寫帶日期的字、再寫時間、最後才連起來）：那一行還是字、它的時間已經在了，畫面上是另外一列，也是同一筆 */
+  const linesOf = e => { const t = new Map((e.times || []).map(x => [x.id, x])), used = new Set((e.blocks || []).map(x => x.timeId));
+    return (e.blocks || []).map(x => { const k = `t${e.id}_${x.id}`; return { ...x, t: x.timeId && t.get(x.timeId) || null, h: !x.timeId && !used.has(k) && t.get(k) || null }; }); };
   const timesOf = e => { const m = new Map((e.blocks || []).filter(x => x.timeId).map(x => [x.timeId, [x.id, x.text, x.check]])); return (e.times || []).map(x => ({ ...x, ln: m.get(x.id) || null })); };
+  const now = () => typeof today === "function" ? today() : SM.fmtTaipei(Date.now(), true);
   const hash = s => { let h = 5381; for (const c of s) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
   function card(a, l, b, r) {
-    const o = fields(CARD, a, l, b, r.bad, ["desc", "blocks", "times", "report", "reportAt"]), extra = new Map(), used = new Map(), gone = new Set();   /* used＝轉出來的時間用哪一份、gone＝不要的 */
+    const o = fields(CARD, a, l, b, r.bad, ["desc", "blocks", "times", "report", "reportAt"]), extra = new Map(), used = new Map(), gone = new Set();   /* used＝轉過的那幾行併好的時間、gone＝不要的時間 */
     const ck = (x, y, z) => y === x ? z : z === x ? y : [y, z].includes(true) ? true : [y, z].includes(false) ? false : null;
-    const turned = (x, p) => !!x.id && !x.timeId && !!p.t;
-    /* 至少有一邊把這一行轉成時間標記 */
-    const turn = (x, y, z) => {
-      const real = p => turned(x, p) ? !String(x.text || "").endsWith(p.text || "") : !eq(p.text, x.text), was = p => turned(x, p) && x.check == null && p.check === false ? null : p.check;
-      const my = real(y), his = real(z), same = !!y.t && !!z.t && eq([y.t.start, y.t.end], [z.t.start, z.t.end]);
-      const w = my && his ? same && y.text.includes(z.text) ? y : z : my || !his && !z.t ? y : z, o = w === y ? z : y;
-      if (o.timeId && o.timeId === w.timeId) used.set(w.timeId, w.t); else if (o.timeId) gone.add(o.timeId);
-      if (my && his && w === z && !(same && z.text.includes(y.text)) && y.text) { const text = y.t ? SM.dated(y.t.start, y.t.end, y.text) : y.text; r.twin++; extra.set(z.id, { id: `${z.id.slice(0, 100)}_${hash(text)}`, text, check: was(y), timeId: null }); }
-      const c = ck(x.check, was(y), was(z));
-      return { id: z.id, check: w.timeId && c == null ? false : c, timeId: w.timeId, text: w.text };
-    };
+    const below = (z, text, check) => { r.twin++; extra.set(z.id, { id: `${z.id.slice(0, 100)}_${hash(text)}`, text, check, timeId: null }); };   /* 這台寫的另外放在下面一行 */
+    /* more＝p 是接著 q 打的（q 裡原本的字都還在） */
+    const more = (p, q, x) => p.includes(q) && q.includes(x || "");
+    /* ---- 打日期變成時間標記（live.js 的 dtTurn、dtBack）：同一行在一邊是字、另一邊是時間行 ----
+       先把三份都看成時間行（asTime），再跟本來就是時間行的一樣一欄一欄併；原本是字的＝照那行字轉出來的樣子，所以只是轉、只是復原的那一邊每一欄都沒改過 */
+    const COLS = ["start", "end", "place", "toIssue"], cols = t => Object.fromEntries(COLS.map(k => [k, t[k]]));
+    const mixed = (x, y, z) => !!x.id && (x.t ? !y.t !== !z.t : !x.timeId && !!(y.t || z.t));
+    function asTime(p, x) {   /* → {text,start,end,place,toIssue}；字裡沒有日期＝null */
+      if (p.t) return { text: p.text, ...cols(p.t) };
+      if (x.t && p.text === x.text) return null;   /* 在時間頁把時間拿掉了，字還在 */
+      const v = SM.lead(p.text, now()), q = x.t || x.h; if (!v) return null;
+      if (!q && !p.h && p.text !== x.text && (v.end || v.start) < now()) return null;   /* 改成過去的日期：那邊是留著當字的 */
+      const X = p !== x && asTime(x, x), day = q && q.start.startsWith(v.start);   /* 復原、轉到一半：字裡沒寫的（時刻、結束、地點）當成沒動 */
+      const T = x.h && p.text === x.text ? { text: x.h.label, ...cols(x.h) } : { text: v.text, start: v.start, end: v.end, place: "", toIssue: false, ...(q && cols(q)), ...(q && !day ? { start: v.start, end: v.end } : {}), ...(v.end ? { end: v.end } : {}) };
+      if (p.h && p !== x) for (const k in T) if (!X || eq(T[k], X[k])) T[k] = k === "text" ? p.h.label : p.h[k];   /* 另外那一列改過的也算 */
+      return T;
+    }
+    const was = (p, x) => x.t && !p.t && p.check == null ? x.check : !x.t && p.t && x.check == null && p.check === false ? null : p.check;   /* 轉的時候多了核取框、復原時拿掉，不算改 */
+    const moved = (p, x) => { const X = asTime(x, x), P = asTime(p, x); return was(p, x) !== x.check || (X && P ? !eq(P, X) : p.text !== x.text || !p.t !== !x.t); };
+    function mix(x, y, z) {
+      const X = asTime(x, x), Y = asTime(y, x), Z = asTime(z, x), my = moved(y, x), his = moved(z, x), c = ck(x.check, was(y, x), was(z, x));
+      /* 留下的那一行：t＝它的時間（沒有＝文字）；另一邊的時間不要了 */
+      const keep = (text, t, w) => { const id = t ? w.timeId : null; [y.timeId, z.timeId].forEach(i => i && i !== id && gone.add(i)); if (t) used.set(id, { ...w.t, ...t, id, label: text }); return { id: z.id, text, check: !t ? w.check == null ? null : c : c == null ? false : c, timeId: id }; };
+      const twin = () => below(z, y.t || y.h && Y ? SM.dated(Y, Y.text) : y.text, !y.t ? y.check : x.t ? y.check || null : was(y, x)), one1 = w => keep(w.text, w.t && cols(w.t), w);
+      if (x.t && !(y.t ? my : his)) { const u = y.t ? z : y; return { ...one1(u), check: u.check }; }   /* 復原（或拿掉時間）之後，別人沒再動過那一行 */
+      if (x.t && (y.t ? z : y).text === x.text) return one1(y.t ? y : z);   /* 一邊拿掉時間、另一邊改過：留改過的 */
+      if (X && Y && Z) {
+        const t = Object.fromEntries(COLS.map(k => [k, one(X[k], Y[k], Z[k], r.bad, "time")])), myTx = Y.text !== X.text, hisTx = Z.text !== X.text, text = myTx && (!hisTx || more(Y.text, Z.text, X.text)) ? Y.text : Z.text;
+        if (myTx && text !== Y.text && !more(Z.text, Y.text, X.text)) twin();
+        return keep(text, t, z.t ? z : y);
+      }
+      /* 有一邊的字裡沒有日期，沒辦法一欄一欄比：只有一邊改過＝用那一邊；兩邊都改＝留伺服器的，這台寫的變成一行文字放在下面 */
+      const sameT = !!y.t === !!z.t && eq(y.t && cols(y.t), z.t && cols(z.t)), w = my && (!his || sameT && more(y.text, z.text, x.text)) ? y : z;
+      if (my && his && w === z && y.text && !(sameT && more(z.text, y.text, x.text))) twin();
+      return one1(w);
+    }
+    /* 一邊刪掉那一行、另一邊只是轉或只是復原：刪掉，轉出來的時間也不要 */
+    const still = (x, p) => { if (eq(x, p)) return true; if (!x.t === !p.t || x.timeId && !x.t || moved(p, x)) return false; if (p.t && ![l, b].every(e => (e.times || []).some(t => t.id === p.timeId))) gone.add(p.timeId); return true; };   /* 轉到一半時只刪掉字、留著時間那一列：時間照留 */
     const line = (x = {}, y, z) => {
-      if (turned(x, y) || turned(x, z)) return turn(x, y, z);
+      if (mixed(x, y, z)) return mix(x, y, z);
       const v = { id: z.id, check: ck(x.check, y.check, z.check), timeId: one(x.timeId, y.timeId, z.timeId, r.bad, "time") };
-      /* more＝p 是接著 q 打的（q 裡原本的字都還在） */
-      const mineTx = !eq(y.text, x.text), hisTx = !eq(z.text, x.text), more = (p, q) => p.includes(q) && q.includes(x.text || "");
-      v.text = mineTx && (!hisTx || !z.text || more(y.text, z.text)) ? y.text : z.text;
-      if (mineTx && y.text && v.text !== y.text && !more(z.text, y.text)) { r.twin++; extra.set(z.id, { id: `${z.id.slice(0, 100)}_${hash(y.text)}`, text: y.text, check: v.check, timeId: null }); }
+      const mineTx = !eq(y.text, x.text), hisTx = !eq(z.text, x.text);
+      v.text = mineTx && (!hisTx || !z.text || more(y.text, z.text, x.text)) ? y.text : z.text;
+      if (mineTx && y.text && v.text !== y.text && !more(z.text, y.text, x.text)) below(z, y.text, v.check);
       return v;
     };
-    const tied = new Map(), ls = rows(linesOf(a), linesOf(l), linesOf(b), line).flatMap((x, i, all) => { const e = extra.get(x.id); if (!e || all.some(y => y.id === e.id && y.text === e.text)) return [x]; while (all.some(y => y.id === e.id)) e.id += "x"; return [x, e]; }).filter(x => {
+    const tied = new Map(), ls = rows(linesOf(a), linesOf(l), linesOf(b), line, still).flatMap((x, i, all) => { const e = extra.get(x.id); if (!e || all.some(y => y.id === e.id && y.text === e.text)) return [x]; while (all.some(y => y.id === e.id)) e.id += "x"; return [x, e]; }).filter(x => {
       const p = x.timeId && tied.get(x.timeId); if (!p) { if (x.timeId) tied.set(x.timeId, x); return true; }
       if (x.check) p.check = true; if (x.text === p.text) return false; x.timeId = null; return true; });   /* 兩邊都替同一個時間補了一行：留一行 */
     /* 時間照 ID 併，行只記 ID；兩邊都改了那一行的字時，時間的名稱跟著併好的那一行 */
     const line2 = t => !!t.ln && t.ln[1] === t.label;
-    o.times = rows(timesOf(a), timesOf(l), timesOf(b), (x = {}, y, z) => used.has(z.id) ? { ...used.get(z.id) } : fields({ label: (p, q, t, bad, k) => !eq(q, p) && !eq(t, p) && line2(y) && line2(z) && tied.has(z.id) ? tied.get(z.id).text : one(p, q, t, bad, k) }, x, y, z, r.bad, ["ln"])).map(({ ln, ...t }) => t).filter(t => !gone.has(t.id));
+    o.times = rows(timesOf(a), timesOf(l), timesOf(b), (x = {}, y, z) => used.has(z.id) ? z : fields({ label: (p, q, t, bad, k) => !eq(q, p) && !eq(t, p) && line2(y) && line2(z) && tied.has(z.id) ? tied.get(z.id).text : one(p, q, t, bad, k) }, x, y, z, r.bad, ["ln"]))
+      .map(({ ln, ...t }) => used.get(t.id) || t).filter(t => !gone.has(t.id));
     const has = new Set(o.times.map(t => t.id));
     o.blocks = ls.map(({ id, text, check, timeId }) => ({ id, text, check: check === undefined ? null : check, timeId: has.has(timeId) ? timeId : null }));
     o.desc = SM.descOf(o.blocks);

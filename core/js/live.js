@@ -409,61 +409,20 @@ function lvAddTime(ev){
    文字行、核取行開頭打日期（1/24 國際教育日），那一行就變成時間行，跟按時鐘加的一樣（一筆 times＋連著它的行），行 ID 不變、日期從文字移到時間。
    什麼時候轉：按 Enter（按的那一行，剛打的、以前打的都算）、貼上好幾行（游標所在以外的）、離開編輯（這次打的、改過的行）；其他以前打好的行不會自己變，按工具列的時鐘一次轉（lvTool）。
    不確定就不轉：只有月份、沒有名稱、分數與人數（1/2 的人、3/12 人已交）、一行好幾個日期、星期對不上；一轉就逾期的（已經過去的日期）也不轉，多半是紀錄，轉了會跑進清點的「已過期」。
-   沒寫年份＝學年（8 月起算）裡的那一天（dlYear）。轉錯了按卡片下面的「復原」（電腦剛轉完按 Ctrl+Z 也可以），那一行這次編輯就不再轉（kp.keep） */
-const DL_DAY=/^(?:(\d{4}|1\d\d)([/.-])(\d{1,2})\2(\d{1,2})(?![\d/.%])|(\d{1,2})\/(\d{1,2})(?![\d/.%])(?:號(?![召碼角誌稱])|日(?=$|[\s\d(:,;、~–—-]))?|(?:(\d{4}|1\d\d)年)?(\d{1,2})月(\d{1,2})[日號])/,   /* 年份可以是民國（116） */
-  DL_WD=/^\s*(?:\((?:週|周|星期|禮拜)?([一二三四五六日天])\)|(?:週|周|星期|禮拜)([一二三四五六日天])(?=$|[\s\d,:;、~–—-]))/,
-  DL_TM=/^\s*(\d{1,2}):(\d\d)(?!\d)/,DL_AP=/^\s*[ap]\.?m\b/i,DL_TO=/^\s*(?:[-~–—〜]+|[至到])\s*/,
-  DL_END=/^(\d{1,2})(?:[日號]|(?![\d/.:%]|\s*-\s*\d|[點時分月元]|[人位名場樓份個組次週年](?![權才勘佈布地慶])))/,   /* 1/24-26 的 26；「1/5 - 10點開會」的 10 不是 */
-  DL_MANY=/^\s*(?:[、及和與或跟]\s*\d|[,&+;]?\s*\d{1,2}(?:\/\d|月\d|[日號])|[,&+;]\s*\d{1,2}(?=$|[\s(])|(?:改(?:期)?到?|延(?:期)?[到至]|→|->)\s*\d{1,2}(?:\/\d|月\d|[日號]))/,   /* 後面還接著別的日期 */
-  DL_FRAC=/^\s*(?:的|以上|以下|以內|多數|左右|版(?!面)|[人名位票席個成倍折分](?=$|[\s,。、;.]))/,   /* 幾分之幾：只看月＜日、日在 10 以內的 */
-  DL_NOT=/^(?:月份?|樓|年級|節|份)(?=$|[\s,。、;:.])|^\s*(?:[人名位份系組](?=[已未沒])|(?:出席|同意|通過|連署|過半)(?=$|[,。、;.才即]))/;   /* 3/4月、3/4樓、3/12 人已交、2/3 出席、… */
-const dlOn=(y,o)=>{const s=`${y}-${pad(o.m)}-${pad(o.d)}`;return ymd(pd(s))===s?s:""};   /* 沒有那一天（2/30、13/1）＝空的 */
-const dlGap=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
-/* 沒寫年份的日期是哪一天：最近過去的那次（last）跟接下來的那次（next）挑一個。過去的那次在這個學年裡＝它，除非下一次比較近（五月打 9/15＝今年開學）；在上個學年＝下一次，除非一個月內剛過 */
-function dlYear(o){
-  const t=today(),y=+t.slice(0,4),c=[-4,-3,-2,-1,0,1,2,3,4].map(n=>dlOn(y+n,o)).filter(Boolean),next=c.find(s=>s>=t),last=c.filter(s=>s<t).pop();
-  if(!next||!last)return "";
-  const ago=dlGap(last,t);return (last>=`${t.slice(5)>="08"?y:y-1}-08-01`?ago<=dlGap(t,next):ago<=30)?last:next;
-}
-/* 一行文字 → {start,end,text,cut}（格式同 times；cut＝前面拿掉幾個字），不是日期開頭、不該轉＝null；late＝已經過去的也回傳 */
-function dateLead(line,late){
-  const s=String(line).replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));let i=s.length-s.trimStart().length;   /* 全形的數字、斜線、冒號、括號當成半形（字數不變） */
-  const eat=re=>{const m=re.exec(s.slice(i));if(m)i+=m[0].length;return m},is=re=>re.test(s.slice(i));
-  const wd=()=>{const m=eat(DL_WD);return m&&(m[1]||m[2])};
-  const day=()=>{const m=eat(DL_DAY);if(!m)return null;const y=m[1]||m[7];return {y:y?+y+(y.length<4?1911:0):0,m:+(m[3]||m[5]||m[8]),d:+(m[4]||m[6]||m[9]),frac:!!m[5]&&!/^0/.test(m[5]+m[6])&&+m[5]<+m[6]&&+m[6]<=10,w:wd()}};
-  const time=()=>{const k=i,m=eat(DL_TM);if(m&&+m[1]<24&&+m[2]<60)return pad(m[1])+":"+m[2];i=k;return ""};
-  const a=day();if(!a)return null;
-  const h=time();let b=null,eh="",k=i;if(h&&is(DL_AP))return null;
-  if(eat(DL_TO)){   /* 到哪一天、到幾點：1/24-1/26、1/24-26、14:00-16:00、1/24 14:00-1/25 12:00 */
-    const n=/^\d/.test(s.slice(i));
-    if(b=day())eh=h&&time();
-    else if(h)eh=time();
-    else{const m=eat(DL_END);if(m&&+m[1]>a.d)b={y:a.y,m:a.m,d:+m[1],w:wd()}}
-    if(h&&!eh&&n||eh&&is(DL_AP))return null;   /* 到幾點看不懂（24:00、16點） */
-    if(!b&&!eh)i=k}
-  const rest=s.slice(i);if(/^(?:[\dA-Za-z/%.]|:\d)/.test(rest)||DL_MANY.test(rest)||!h&&!b&&(DL_NOT.test(rest)||a.frac&&DL_FRAC.test(rest)))return null;
-  i+=rest.length-rest.replace(/^[\s:,;、|~〜.·・→>–—-]+/,"").length;
-  const text=String(line).slice(i).trim();if(!/\p{L}/u.test(text))return null;
-  if(b&&!(a.y&&b.y&&a.y!==b.y)){   /* 結束比開始早：只有跨年（12/28-1/3、8/1-7/31）算數；同一天＝當天的幾點到幾點 */
-    if(a.m===b.m){if(b.d<a.d)return null;if(b.d===a.d){a.y=a.y||b.y;a.w=a.w||b.w;b=null}}
-    else if(a.m>b.m&&(a.m<7||b.m>7))return null}
-  let sd,ed="";
-  if(!b)sd=a.y?dlOn(a.y,a):dlYear(a);
-  else if(a.y){sd=dlOn(a.y,a);ed=b.y?dlOn(b.y,b):[0,1].map(n=>dlOn(a.y+n,b)).find(x=>x>sd)||""}
-  else{ed=b.y?dlOn(b.y,b):dlYear(b);sd=ed&&[0,1].map(n=>dlOn(+ed.slice(0,4)-n,a)).find(x=>x&&x<ed)||""}
-  if(!sd||b&&!(ed>sd)||!b&&eh&&eh<=h)return null;
-  if([[a,sd],[b,ed]].some(([o,x])=>o&&o.w&&"日一二三四五六".indexOf(o.w.replace("天","日"))!==pd(x).getDay()))return null;
-  const t={start:sd+(h?"T"+h:""),end:ed||eh?(ed||sd)+(eh?"T"+eh:""):""};
-  return !late&&tmLate(t)?null:{...t,text,cut:i};
-}
+   沒寫年份＝學年（8 月起算）裡的那一天。看懂日期的規則在 store-map.js 的 lead。轉錯了按卡片下面的「復原」（電腦剛轉完按 Ctrl+Z 也可以），那一行這次編輯就不再轉（kp.keep） */
+/* 一行文字 → {start,end,text,cut}，看不懂、不該轉＝null（store-map.js 的 lead）；late＝已經過去的也回傳 */
+function dateLead(line,late){const r=StoreMap.lead(line,today());return r&&!late&&tmLate(r)?null:r}
 /* pick 挑到的行變成時間行，回傳轉了哪幾行 [{b 行 ID, t 時間 ID, lead 拿掉的字, ck 原本的核取}]（dtBack 還原用）。
    時間 ID 從卡片與行的 ID 來：兩台同時轉同一行，出來的是同一筆（store-merge.js）。名稱超過 500 字的不轉（時間標記的上限，存不進去） */
 const dtKept=b=>(kp.keep||[]).some(k=>k.text===b.text.trim()||k.b===b.id&&b.text.startsWith(k.lead));   /* 按過「復原」的那一行：認字，也認行（接著改了幾個字還是它） */
 function dtTurn(ev,pick){
   return ev.blocks.filter(b=>!b.timeId&&!dtKept(b)&&pick(b)).flatMap(b=>{const r=dateLead(b.text);if(!r||r.text.length>500)return [];
-    const id=`t${ev.id}_${b.id}`,was=ev.times.find(x=>x.id===id),free=id.length<90&&!(was&&ev.blocks.some(x=>x.timeId===id)),t={id:free?id:uid("t"),label:r.text,start:r.start,end:r.end,place:"",toIssue:false},u={b:b.id,t:t.id,lead:b.text.slice(0,r.cut),ck:b.check};
-    if(free&&was)Object.assign(was,t,{place:was.place||""});else ev.times.push(t);   /* 上次存到一半留下的同一筆：接著用 */
-    b.text=r.text;b.timeId=t.id;b.check=!!b.check;return [u]});
+    const id=`t${ev.id}_${b.id}`,was=ev.times.find(x=>x.id===id),n={label:r.text,start:r.start,end:r.end};
+    /* was＝上次存到一半留下的同一筆：接著用，兩邊寫得多的留著；改成不一樣的（有人改過那一列）另外加一筆，那一列不動 */
+    const both=was&&!ev.blocks.some(x=>x.timeId===id)&&Object.entries(n).map(([k,v])=>[k,(was[k]||"").includes(v)?was[k]||"":v.includes(was[k]||"")?v:null]),same=both&&both.every(([,v])=>v!==null);
+    const t=same?Object.assign(was,Object.fromEntries(both)):{id:!was&&id.length<90?id:uid("t"),...n,place:"",toIssue:false},u={b:b.id,t:t.id,lead:b.text.slice(0,r.cut),ck:b.check};
+    if(!same)ev.times.push(t);
+    b.text=t.label;b.timeId=t.id;b.check=!!b.check;return [u]});
 }
 function dtBack(ev,us){us.forEach(u=>{const b=ev.blocks.find(x=>x.id===u.b&&x.timeId===u.t);if(!b)return;b.text=u.lead+b.text;if(u.ck===null)b.check=null;b.timeId=null;ev.times=ev.times.filter(t=>t.id!==u.t)});ev.desc=StoreMap.descOf(ev.blocks)}
 /* 這次編輯打的、改過的行（開始編輯前沒有一模一樣的字） */
