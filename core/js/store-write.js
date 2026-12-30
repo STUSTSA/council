@@ -3,6 +3,7 @@
    - 比對「上次讀回來時的畫面資料」與「現在的畫面資料」（store-map.js 的 desired），只寫改過的文件。
    - 卡片：新增＝卡片＋第 1 版同一批；修改內容＝version +1＋同一批新建那一版；從卡片拿掉的時間標記同一批刪掉（一批最多 3 個）；
      只換順序＝只改 order；結案時間＝伺服器時間。新建就是完成的卡片（完成這一段）先建成進行中，下一批再結案。
+   - 新的時間標記跟卡片同一批；多到一批放不下：先寫一版「那幾行暫時是日期＋名稱的文字」，時間標記都寫好了再換成時間行（多一個版本），中途關掉也不會少掉日期。
    - 時間標記（events）一定列在卡片的 timeIds；換到別張卡片的時間標記（完成這一段）用新的 ID 重建。
    - 永久刪除：開始（purging＋刪除紀錄，亂數 nonce）→ 時間標記每批 3 個 → 版本由新往舊每批 3 個 → 最後一批刪卡片。
    - 議題、週報、標籤的刪除：部門管理員或總管理員，同一批寫刪除紀錄 auditLogs/{集合}_{ID}_delete_{被刪那一版 updatedAt 的毫秒}（02D D-d）。
@@ -215,13 +216,25 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
   const verDoc = (id, c, v, times) => ({ path: `cards/${id}/versions/${v}`, op: "set", data: { cardId: id, deptId: c.deptId, version: v, title: c.title,
     blocks: c.blocks, times, state: c.state, by: me, at: serverTimestamp(), imported: false } });
   const timesOf = (D, id, c) => (c.timeIds || []).filter(e => D.events[e]).map(e => ({ id: e, label: D.events[e].label, startRaw: D.events[e].startRaw, endRaw: D.events[e].endRaw }));
-  const evWrites = (id) => {
+  const evNew = eid => ({ path: `events/${eid}`, op: "set", data: { ...typed(ts(N.events[eid])), rev: 1, ...stamp() } });
+  /* 這張卡片新的時間標記：放得下就跟卡片同一批（fit，cost＝卡片那一個單位的讀取次數）；放不下時 text＝先寫的那一版內容（沒有哪一行連著它的不用） */
+  const evFresh = (d, cost) => {
+    const all = d.timeIds.filter(e => !B.events[e]), fit = all.length <= Math.floor((MAX_READS - cost) / COST.ev) ? all : [], late = new Set(fit.length ? [] : all.filter(e => d.blocks.time.includes(e)));
+    const at = i => late.has(d.blocks.time[i]) ? N.events[d.blocks.time[i]] : null;
+    return { fit, text: !late.size ? null : { ...d, blocks: { ...d.blocks, time: d.blocks.time.map((x, i) => at(i) ? null : x), check: d.blocks.check.map((x, i) => at(i) && !x ? null : x),
+      text: d.blocks.text.map((x, i) => at(i) ? M().dated({ start: at(i).startRaw, end: at(i).endRaw, place: at(i).place }, x) : x) } } };
+  };
+  /* 先寫了文字的那一版：時間標記都寫好了，換成時間行。look＝這中間別人改了、刪了那幾個時間標記：先重讀、併起來 */
+  const evLast = (id, d, v, times) => ({ ...unit(COST.cardEdit + COST.ver, [{ path: `cards/${id}`, op: "update", data: { blocks: d.blocks, version: v, ...stamp() } }, verDoc(id, d, v, times)],
+    [{ path: `cards/${id}`, ok: s => s && s.version === v - 1 && (s.state === "open" || s.state === "done") }]),
+    look: d.blocks.time.filter(e => e && !B.events[e]).map(e => ({ path: `events/${e}`, ok: s => s && s.rev === 1 })) });
+  const evWrites = (id, skip = []) => {
     const out = [];
     for (const [eid, e] of Object.entries(N.events)) {
       if (e.cardId !== id) continue;
       const b = B.events[eid], r = R.events.get(eid);
-      if (b && stable(b) === stable(e)) continue;
-      if (!b) out.push(unit(COST.ev, [{ path: `events/${eid}`, op: "set", data: { ...typed(ts(e)), rev: 1, ...stamp() } }]));
+      if (b && stable(b) === stable(e) || skip.includes(eid)) continue;
+      if (!b) out.push(unit(COST.ev, [evNew(eid)]));
       else out.push(unit(COST.ev, [{ path: `events/${eid}`, op: "set", data: { ...finalize(ts(e), orig.events[eid]), rev: r.rev + 1, ...stamp() } }],
         [{ path: `events/${eid}`, ok: s => s && s.rev === r.rev }]));
     }
@@ -231,41 +244,49 @@ async function saveDept(cfg, dept, base, next, opt = {}) {
   const cardOrder = Object.entries(N.cards).sort(([a], [b]) => (B.cards[a] ? 1 : 0) - (B.cards[b] ? 1 : 0));
   for (const [id, d] of cardOrder) {
     const b = B.cards[id], cp = `cards/${id}`;
-    if (!b) {   /* 新增：卡片＋第 1 版（一定是進行中）；時間標記接在後面；完成這一段產生的完成紀錄再結案（第 2 版） */
-      const c1 = { ...d, state: "open", doneAt: null };
-      units.push(unit(COST.cardNew + COST.ver, [{ path: cp, op: "set", data: { ...typed(c1), version: 1, ...stamp() } }, verDoc(id, c1, 1, timesOf(N, id, d))]));
-      units.push(...evWrites(id));
+    if (!b) {   /* 新增：卡片＋第 1 版（一定是進行中）；時間標記接在後面；完成這一段產生的完成紀錄再結案（下一版） */
+      const F = evFresh(d, COST.cardNew + COST.ver), c0 = { ...d, state: "open", doneAt: null }, c1 = { ...(F.text || d), state: "open", doneAt: null };
+      let v = 1;
+      units.push(unit(COST.cardNew + COST.ver + COST.ev * F.fit.length, [{ path: cp, op: "set", data: { ...typed(c1), version: 1, ...stamp() } }, verDoc(id, c1, 1, timesOf(N, id, d)), ...F.fit.map(evNew)]));
+      units.push(...evWrites(id, F.fit));
+      if (F.text) units.push(evLast(id, c0, ++v, timesOf(N, id, d)));
       if (d.state === "done") {   /* createdAt 已是第一批的伺服器時間，不能再寫：只改狀態 */
-        const c2 = { ...c1, state: "done" };
-        units.push(unit(COST.cardEdit + COST.ver, [{ path: cp, op: "update", data: { state: "done", doneAt: serverTimestamp(), version: 2, ...stamp() } }, verDoc(id, c2, 2, timesOf(N, id, d))],
-          [{ path: cp, ok: s => s && s.version === 1 }]));
+        const c2 = { ...c0, state: "done" }, want = v++;
+        units.push(unit(COST.cardEdit + COST.ver, [{ path: cp, op: "update", data: { state: "done", doneAt: serverTimestamp(), version: v, ...stamp() } }, verDoc(id, c2, v, timesOf(N, id, d))],
+          [{ path: cp, ok: s => s && s.version === want }]));
       }
       continue;
     }
     const r = R.cards.get(id), o = orig.cards[id];
     const content = stable(omit(b, ["order"])) !== stable(omit(d, ["order"]));
     const at = s => s && s.order === r.order && (s.state === "open" || s.state === "done");   /* 排序也要是上次讀到的：只換順序不會動版本號，照舊的寫會把別人剛換的順序改回去 */
-    let v = r.version;
+    let v = r.version, fit = [], text = null;
     if (content) {
-      /* 從 timeIds 拿掉的時間標記同一批刪掉，一批最多 3 個；超過就先分批只拿掉時間標記（每批也是一個新版本），最後一批再寫全部內容 */
+      /* 從 timeIds 拿掉的時間標記同一批刪掉，一批最多 3 個；超過就先分批只拿掉時間標記（每批也是一個新版本），最後一批再寫全部內容。
+         只是變回文字的那幾行（打日期轉的按了復原），文字跟著那一批一起換回來：中途關掉也不會少掉日期 */
       const drop = (r.timeIds || []).filter(e => !d.timeIds.includes(e)), parts = chunks(drop, 3);
       if (!parts.length) parts.push([]);
       let left = (r.timeIds || []).slice();
+      const nowAt = new Map(d.blocks.id.map((x, i) => [x, i])), to = (k, i, was) => { const j = nowAt.get(b.blocks.id[i]), x = b.blocks.time[i]; return x && !left.includes(x) && j !== undefined && !d.blocks.time[j] ? d.blocks[k][j] : was; };
       parts.forEach((part, k) => {
         const last = k === parts.length - 1, dels = part.filter(e => R.events.has(e));
         left = left.filter(e => !part.includes(e));
-        const c = last ? d : { ...b, timeIds: left.slice(), blocks: { ...b.blocks, time: b.blocks.time.map(x => left.includes(x) ? x : null) } }, want = v;
+        const cost = COST.cardEdit + part.length + COST.ver + COST.ev * dels.length;
+        if (last) ({ fit, text } = evFresh(d, cost));
+        const c = last ? text || d : { ...b, timeIds: left.slice(), blocks: { ...b.blocks, time: b.blocks.time.map(x => left.includes(x) ? x : null), text: b.blocks.text.map((x, i) => to("text", i, x)), check: b.blocks.check.map((x, i) => to("check", i, x)) } }, want = v;
         v++;
-        units.push(unit(COST.cardEdit + part.length + COST.ver + COST.ev * dels.length,
+        units.push({ ...unit(cost + COST.ev * fit.length,
           [{ path: cp, op: "set", data: { ...finalize(c, o), version: v, ...stamp() } }, verDoc(id, c, v, timesOf(last ? N : B, id, c)),
-           ...dels.map(e => ({ path: `events/${e}`, op: "delete" }))],
-          [{ path: cp, ok: s => at(s) && s.version === want }]));
+           ...dels.map(e => ({ path: `events/${e}`, op: "delete" })), ...fit.map(evNew)],
+          [{ path: cp, ok: s => at(s) && s.version === want }, ...dels.map(e => ({ path: `events/${e}`, ok: s => s && s.rev === R.events.get(e).rev }))]),   /* 別人只改那個時間的時刻、地點時卡片的版本號不會動：要刪的、這次才連到行的也要是上次讀到的那一版 */
+          look: last ? d.blocks.time.filter(e => R.events.has(e) && !b.blocks.time.includes(e)).map(e => ({ path: `events/${e}`, ok: s => s && s.rev === R.events.get(e).rev })) : [] });
       });
     } else if (b.order !== d.order) {
       units.push(unit(COST.reorder, [{ path: cp, op: "update", data: { order: d.order, ...stamp() } }],
         [{ path: cp, ok: s => at(s) && s.version === v }]));
     }
-    units.push(...evWrites(id));
+    units.push(...evWrites(id, fit));
+    if (text) units.push(evLast(id, d, v + 1, timesOf(N, id, d)));
   }
   /* 畫面上刪掉的卡片：永久刪除（版本是連續的 1～version） */
   for (const id of Object.keys(B.cards)) if (!N.cards[id]) {
@@ -472,8 +493,10 @@ async function run(units, sent = new Map()) {
   for (const b of batches) {
     const checks = b.units.flatMap(u => u.checks), writes = b.units.flatMap(u => u.writes);
     let last = null;   /* 這一批上一次送出的內容 */
+    const look = b.units.flatMap(u => u.look || []).filter(c => !b.paths.has(c.path));   /* 這一批不寫、只看有沒有變的（交易裡只放要寫的） */
     const docsOf = l => l.filter(([p]) => p.split("/").length === 2), note = keep => docsOf(last).forEach(([p, x]) => sent.set(p, (keep && sent.get(p) || []).concat([x])));
     try {
+      if (look.length) (await readSrv(look.map(c => c.path))).forEach((s, i) => { if (!look[i].ok(s)) throw fail("conflict"); });
       await runTransaction(db, async tx => {
         if (last) {   /* 重送：上一次可能已經寫進去了，只是沒收到回覆 */
           const got = await readIn(tx, last.map(([p]) => p));

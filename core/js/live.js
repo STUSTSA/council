@@ -7,7 +7,7 @@
    lvOpen／dnOpen／fvOpen＝打開的即時回報／完成的／會長收藏的別部門卡片（一次只開一張；不會同時有值）。fvOpen 是「部門|live|卡片 ID」（fvKey）。
    版面：寬螢幕（lvWide：即時回報容器可用寬度 980 以上）＝左邊膠囊清單、中間卡片（#evDetail）、右邊每週報告（#wkPane，week.js）；其他＝卡片從膠囊長成全螢幕（#lcFull，蓋住工具列）。
    編輯中：lvPane＝卡片內容換成哪一頁（staff 人／time 時間／place 地點；null＝逐行內容），lvPop＝母議題選單開著，lvSeg＝時間頁選到的那一段 {tid,k,buf}。
-   kp＝{id,before}：正在原位編輯的那張與開始前的內容（render.js 的 startEdit 設定）；kpSt＝儲存回饋 {id,st:"saving"|"ok"|"fail"|"bad",msg,before,after}。 */
+   kp＝{id,before}：正在原位編輯的那張與開始前的內容（render.js 的 startEdit 設定）；kpSt＝儲存回饋 {id,st:"saving"|"ok"|"fail"|"bad"|"turn",msg,before,after}（turn＝剛把打的日期變成時間標記，見「打日期就是時間標記」）。 */
 let lvOpen=null,dnOpen=null,fvOpen=null,lvPane=null,lvPop=false,lvSeg=null,lvDragAt=0;   /* lvDragAt：最近一次在時間頁上下拖曳調整的時刻（拖完放開不當成「點一下」開選擇器） */
 let kp=null,kpSt=null;
 /* 寬螢幕的判斷（DESIGN-next 第七節「卡片寬不到 980」）：量即時回報容器（#liveMD）的可用寬度，不看視窗寬。
@@ -138,10 +138,10 @@ function lcPlaceHTML(ev){const ps=labelsOf("地").slice(0,12);
   return lvTimes(ev).map(([t,b])=>`<div class="te" data-te="${esc(t.id)}">${teName(t,b)}<input class="te-plc" data-tepl="${esc(t.id)}" value="${esc(t.place||"")}" maxlength="100" placeholder="地點" aria-label="地點">
     ${ps.length?`<div class="chips">${ps.map(l=>`<button type="button" class="te-chip" data-teplc="${esc(t.id)}" data-v="${esc(l.name)}" aria-pressed="${t.place===l.name}">${esc(l.name)}</button>`).join("")}</div>`:""}</div>`).join("");
 }
-/* 儲存回饋（卡片最下面，role=status）：儲存中… → 已儲存＋復原；失敗＝紅字「儲存失敗：原因」；編輯中只顯示要修正的（請填名稱…）。跟別人的修改併不起來、還留著沒存的（store.js 的 fsHeld）：收合、改過別張再回來都照樣標著 */
+/* 儲存回饋（卡片最下面，role=status）：儲存中… → 已儲存＋復原；失敗＝紅字「儲存失敗：原因」；編輯中只顯示要修正的（請填名稱…）與剛轉好的時間標記＋復原（turn）。跟別人的修改併不起來、還留著沒存的（store.js 的 fsHeld）：收合、改過別張再回來都照樣標著 */
 const KP_MSG={saving:"儲存中…",ok:"已儲存",fail:"儲存失敗",bad:""};
-function lcSaveHTML(ev){const held=!editing&&fsMode()&&fsHeld("events/"+ev.id),s=kpSt&&kpSt.id===ev.id&&(!editing||["bad","fail"].includes(kpSt.st))&&!(held&&kpSt.st==="ok")?kpSt:held?{st:"fail",msg:"還沒儲存：跟別人的修改不一樣"}:null;
-  return `<span class="kp-st" role="status"${s?` data-st="${s.st}"`:""}>${s?esc(s.msg||KP_MSG[s.st]||""):""}</span>${s&&!editing&&s.st==="ok"&&s.before?`<button type="button" class="lc-undo" data-kpundo>復原</button>`:""}`}
+function lcSaveHTML(ev){const held=!editing&&fsMode()&&fsHeld("events/"+ev.id),s=kpSt&&kpSt.id===ev.id&&(editing?["bad","fail","turn"].includes(kpSt.st):kpSt.st!=="turn")&&!(held&&kpSt.st==="ok")?kpSt:held?{st:"fail",msg:"還沒儲存：跟別人的修改不一樣"}:null;
+  return `<span class="kp-st" role="status"${s?` data-st="${s.st}"`:""}>${s?esc(s.msg||KP_MSG[s.st]||""):""}</span>${s&&(editing?s.st==="turn":s.st==="ok"&&s.before)?`<button type="button" class="lc-undo" data-kpundo>復原</button>`:""}`}
 /* 底部工具列：左邊母議題膠囊（點開自製選單），右邊文字、人、時間、地點、核取、超連結；人、時間、地點那一頁打開時那顆放大、其他變淡 */
 function lcToolsHTML(ev,ed){const par=parentOf(ev),pane=ed&&lvPane;
   const tb=(k,i,l)=>`<button type="button"${pane===k?' class="on"':""} data-lctool="${k}" aria-label="${l}"${["staff","time","place"].includes(k)?` aria-pressed="${pane===k}"`:""}>${ico(i,"solo")}</button>`;
@@ -197,7 +197,7 @@ function renderEvents(){
   if(lvOpen&&!all.some(e=>e.id===lvOpen)){lvOpen=null;lcGone()}
   if(dnOpen&&!doneIds().includes(dnOpen)){dnOpen=null;lcGone()}   /* 完成的那一筆移回、刪掉了 */
   const live=fvw?[]:liveShown(),ids=live.map(e=>e.id),rep=live.filter(reportOn),rest=live.filter(e=>!reportOn(e));
-  if(!editing){kp=null;lvPane=null;lvPop=false;lvSeg=null;if(kpSt&&kpSt.st!=="saving"&&kpSt.id!==lvOpen)kpSt=null}   /* 收合（或換成別張）＝儲存回饋與「復原」消失 */
+  if(!editing){kp=null;lvPane=null;lvPop=false;lvSeg=null;if(kpSt&&kpSt.st!=="saving"&&kpSt.id!==lvOpen)kpStGo()}   /* 收合（或換成別張）＝儲存回饋與「復原」消失 */
   const favs=fvw?favItems().live:[],fids=favs.map(fvKey),fv=fvOpen&&favs.find(x=>fvKey(x)===fvOpen);
   if(fvOpen&&!fv){fvOpen=null;lcGone()}   /* 收藏的那張完成了、被刪了或讀不到了：卡片收掉 */
   const wide=lvWide(),split=wide&&!!lcCur(),pane=$("#evDetail"),md=$("#liveMD");
@@ -272,7 +272,7 @@ function lcShow(k,id,el0){
   if(id||cur)Sfx.play(id?"enter":"back");   /* 打開卡片＝進入，收回＝返回 */
   const wide=lvWide(),oldEl=cur&&lcCard(),from=id&&!wide?lcCap(el0&&el0.isConnected?el0:lcPill(k,id)):null,oldCap=oldEl&&lcCap(oldEl),g=oldEl&&!reduceMotion()?lcGhost(oldEl):null;
   if(cur&&cur[0]!==k)lcSet(cur[0],null);
-  lcSet(k,id);if(kpSt&&kpSt.id!==id&&kpSt.st!=="saving")kpSt=null;
+  lcSet(k,id);if(kpSt&&kpSt.id!==id&&kpSt.st!=="saving")kpStGo();if(id)kpStBack(id);
   render();
   const el=id&&lcCard();
   if(g){if(!id&&!wide)lcShrink(g,lcPill(cur[0],cur[1]),oldCap);else g.animate([{opacity:1},{opacity:0}],{duration:MO.fast,easing:MO.in,fill:"forwards"}).onfinish=()=>g.remove()}
@@ -315,7 +315,7 @@ async function lcStep(dir){
   Sfx.play("tab");   /* 上一張／下一張＝換頁 */
   if(!(await lvEndEdit()))return;
   const el=lcCard(),inn=el&&el.querySelector(".lc-in"),h0=el&&el.getBoundingClientRect().height,gi=inn&&!reduceMotion()?inn.cloneNode(true):null,top=inn&&inn.offsetTop;
-  lcSet(k,to);kpSt=null;render();
+  lcSet(k,to);kpStGo();kpStBack(to);render();
   const ne=lcCard(),ni=ne&&ne.querySelector(".lc-in");if(!ne||!gi||!ni)return;
   gi.removeAttribute("id");gi.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));gi.setAttribute("aria-hidden","true");gi.inert=true;gi.classList.add("lc-in-ghost");
   Object.assign(gi.style,{position:"absolute",left:ni.offsetLeft+"px",top:top+"px",width:ni.offsetWidth+"px",pointerEvents:"none"});ne.append(gi);
@@ -367,12 +367,12 @@ function kpFit(...els){
 }
 function kpFitAll(){kpFit(...document.querySelectorAll(".lc-ed textarea.tx"))}
 window.addEventListener("resize",()=>{if(kp)kpFitAll()});
-/* 游標放到某一行（或名稱）的文字最後 */
-function kpFocus(id){
+/* 游標放到某一行（或名稱）的文字最後；x＝放在那一行的第幾個字 */
+function kpFocus(id,x){
   const el=id==="title"?document.querySelector(".lc-ed [data-kptitle]"):document.querySelector(`.lc-ed [data-kptx="${CSS.escape(id)}"]`)||document.querySelector(`.lc-ed [data-kpids~="${CSS.escape(id)}"]`);if(!el)return;
   el.focus({preventScroll:true});
-  if(el.dataset.kpids){const i=el.dataset.kpids.split(" ").indexOf(id),n=el.value.split("\n").slice(0,i+1).join("\n").length;el.setSelectionRange(n,n)}   /* 大輸入框：游標放到那一行的最後 */
-  else{const n=el.value.length;el.setSelectionRange(n,n)}
+  if(el.dataset.kpids){const i=el.dataset.kpids.split(" ").indexOf(id),L=el.value.split("\n"),n=L.slice(0,i+1).join("\n").length-(x===undefined?0:L[i].length-x);el.setSelectionRange(n,n)}   /* 大輸入框：游標放到那一行 */
+  else{const n=x===undefined?el.value.length:Math.min(x,el.value.length);el.setSelectionRange(n,n)}
   if(!el.dataset.kpids)el.scrollIntoView({block:"nearest",behavior:reduceMotion()?"auto":"smooth"});
 }
 function kpFocusGet(){const a=document.activeElement;if(!kp||!a||!a.closest||!a.closest(".lc-ed"))return null;
@@ -389,6 +389,7 @@ function kpAdd(ev,at,like){
 function kpDel(ev,id){
   const i=ev.blocks.findIndex(b=>b.id===id);if(i<0)return;const b=ev.blocks[i];
   if(b.timeId)ev.times=ev.times.filter(t=>t.id!==b.timeId);
+  if(kp.dt){kp.dt=kp.dt.filter(u=>u.b!==id);if(!kp.dt.length){kp.dt=null;if(kpSt&&kpSt.st==="turn")kpSt=null}}   /* 剛轉的那一行刪掉了：沒有東西可以復原 */
   ev.blocks.splice(i,1);kpSync(ev);render();
   const p=ev.blocks[Math.max(0,i-1)];if(p)kpFocus(p.id);
 }
@@ -404,8 +405,64 @@ function lvAddTime(ev){
   const t={id:uid("t"),label:"",start:`${today()}T${nowHM()}`,end:"",place:"",toIssue:false};
   ev.times.push(t);ev.blocks.push({id:uid("b"),text:"",check:false,timeId:t.id});kpSync(ev);return t;
 }
-function kpSay(st,msg){if(st==="bad")Sfx.play("no");kpSt={id:kp&&kp.id,st,msg};const s=document.querySelector(".lc-ed .kp-st");if(s){s.dataset.st=st;s.textContent=msg}}
-/* 工具列：文字、核取＝在最後新增一行；超連結＝新增一組；人、時間、地點＝卡片內容換成那一頁（再按一次回到逐行內容） */
+/* ===== 打日期就是時間標記（2026-12-30，DievE：「有沒有辦法打上這個日期直接變成時間戳記」） =====
+   文字行、核取行開頭打日期（1/24 國際教育日），那一行就變成時間行，跟按時鐘加的一樣（一筆 times＋連著它的行），行 ID 不變、日期從文字移到時間。
+   什麼時候轉：按 Enter（按的那一行，剛打的、以前打的都算）、貼上好幾行（游標所在以外的）、離開編輯（這次打的、改過的行）；其他以前打好的行不會自己變，按工具列的時鐘一次轉（lvTool）。
+   不確定就不轉：只有月份、沒有名稱、分數與人數（1/2 的人、3/12 人已交）、一行好幾個日期、星期對不上；一轉就逾期的（已經過去的日期）也不轉，多半是紀錄，轉了會跑進清點的「已過期」。
+   沒寫年份＝學年（8 月起算）裡的那一天。看懂日期的規則在 store-map.js 的 lead。轉錯了按卡片下面的「復原」（電腦剛轉完按 Ctrl+Z 也可以），那一行這次編輯就不再轉（kp.keep） */
+/* 一行文字 → {start,end,text,cut}，看不懂、不該轉＝null（store-map.js 的 lead）；late＝已經過去的也回傳 */
+function dateLead(line,late){const r=StoreMap.lead(line,today());return r&&!late&&tmLate(r)?null:r}
+/* pick 挑到的行變成時間行，回傳轉了哪幾行 [{b 行 ID, t 時間 ID, lead 拿掉的字, ck 原本的核取}]（dtBack 還原用）。
+   時間 ID 從卡片與行的 ID 來：兩台同時轉同一行，出來的是同一筆（store-merge.js）。名稱超過 500 字的不轉（時間標記的上限，存不進去） */
+const dtKept=b=>(kp.keep||[]).some(k=>k.text===b.text.trim()||k.b===b.id&&b.text.startsWith(k.lead));   /* 按過「復原」的那一行：認字，也認行（接著改了幾個字還是它） */
+function dtTurn(ev,pick){
+  return ev.blocks.filter(b=>!b.timeId&&!dtKept(b)&&pick(b)).flatMap(b=>{const r=dateLead(b.text);if(!r||r.text.length>500)return [];
+    const id=`t${ev.id}_${b.id}`,was=ev.times.find(x=>x.id===id),n={label:r.text,start:r.start,end:r.end};
+    /* was＝上次存到一半留下的同一筆：接著用，兩邊寫得多的留著；改成不一樣的（有人改過那一列）另外加一筆，那一列不動 */
+    const both=was&&!ev.blocks.some(x=>x.timeId===id)&&Object.entries(n).map(([k,v])=>[k,(was[k]||"").includes(v)?was[k]||"":v.includes(was[k]||"")?v:null]),same=both&&both.every(([,v])=>v!==null);
+    const t=same?Object.assign(was,Object.fromEntries(both)):{id:!was&&id.length<90?id:uid("t"),...n,place:"",toIssue:false},u={b:b.id,t:t.id,lead:b.text.slice(0,r.cut),ck:b.check};
+    if(!same)ev.times.push(t);
+    b.text=t.label;b.timeId=t.id;b.check=!!b.check;return [u]});
+}
+function dtBack(ev,us){us.forEach(u=>{const b=ev.blocks.find(x=>x.id===u.b&&x.timeId===u.t);if(!b)return;b.text=u.lead+b.text;if(u.ck===null)b.check=null;b.timeId=null;ev.times=ev.times.filter(t=>t.id!==u.t)});ev.desc=StoreMap.descOf(ev.blocks)}
+/* 這次編輯打的、改過的行（開始編輯前沒有一模一樣的字） */
+const dtNew=()=>{const old=new Set(kp.before?JSON.parse(kp.before).blocks.map(b=>b.text.trim()):[]);return b=>!old.has(b.text.trim())};
+const dtMsg=us=>us.length>1?`${us.length} 行變成時間標記`:"已變成時間標記";
+/* 儲存回饋跟著卡片收起來；離開時才轉的那一句剛寫上去、還來不及看就收掉（手機返回、換到別張）：改用提示說一聲，再打開那張卡片時還有「復原」（沒有新的修改才有） */
+let kpStOld=null;
+function kpStGo(){const s=kpSt;kpSt=null;if(!s||!s.dt||s.st!=="ok")return;kpStOld=s;if(performance.now()-s.at<600)toast(dtMsg(s.dt))}
+function kpStBack(id){const s=kpStOld;if(!s||kpSt||s.id!==id)return;kpStOld=null;if(JSON.stringify(state.events.find(e=>e.id===id))===s.after)kpSt=s}
+/* 編輯中轉好了：重畫、日期彈出來、卡片下面說一聲（可以復原） */
+function dtShow(ev,us,c,more=""){
+  kp.dt=us;kp.dtNow=true;kpSt={id:ev.id,st:"turn",msg:dtMsg(us)+more};kpSync(ev);dtDraw(us,c,-1);Sfx.play("roll");
+  us.forEach((u,n)=>document.querySelectorAll(`.lc-ed .ln[data-blk="${CSS.escape(u.b)}"]>:is(.ln-dot,.tmc)`).forEach(x=>Anim.enter(x,"pop",{delay:Math.min(n,10)*26})));
+}
+/* 游標在哪一行的第幾個字（重畫後放回去用）；i＝大輸入框裡的第幾行 */
+const kpCaret=()=>{const a=document.activeElement;if(!a||!a.closest||!a.closest(".lc-ed .lns"))return null;
+  if(a.dataset.kptx!==undefined)return {id:a.dataset.kptx,x:a.selectionStart};if(a.dataset.kpids===undefined)return null;
+  const L=a.value.slice(0,a.selectionStart).split("\n");return {i:L.length-1,id:a.dataset.kpids.split(" ")[L.length-1],x:L.pop().length}};
+/* 重畫：捲到哪裡、游標在哪個字都不變（那一行自己轉了、變回來的，扣掉、加上日期那幾個字）；沒有游標（沒在打字）就讓轉好的第一行看得到 */
+function dtDraw(us,c,dir){
+  const q=".lc-ed .lc-body",top=(document.querySelector(q)||{}).scrollTop;render();const b=document.querySelector(q);if(b)b.scrollTop=top;
+  const u=c&&us.find(u=>u.b===c.id);
+  if(c){kpFocus(c.id,Math.max(0,c.x+(u?dir*u.lead.length:0)));caretShow(true)}
+  else if(us.length)document.querySelector(`.lc-ed .ln[data-blk="${CSS.escape(us[0].b)}"]`)?.scrollIntoView({block:"nearest"});
+}
+/* 大輸入框多了行（n0＝打之前幾行）：按 Enter 的那一行、貼上的其他行打完了，開頭是日期就轉。注音組字中、瀏覽器的復原重做不算 */
+function dtTyped(a,ev,e,n0){
+  const ids=a.dataset.kpids.split(" "),c=kpCaret(),how=e.inputType||"",put=/^insertFrom/.test(how);if(!c||e.isComposing||ids.length<=n0&&!put||/^history/.test(how))return false;
+  const isNew=dtNew(),us=dtTurn(ev,b=>{const i=ids.indexOf(b.id);return i>=0&&i!==c.i&&(!put&&i===c.i-1||isNew(b))});if(!us.length)return false;
+  dtShow(ev,us,c);return true;
+}
+/* 編輯中按「復原」：變回打的那行字，這次編輯不再轉它 */
+function dtUndo(){
+  const ev=kpEv(),us=kp&&kp.dt&&kp.dt.filter(u=>ev&&ev.blocks.some(b=>b.id===u.b&&b.timeId===u.t));if(!us)return;const c=kpCaret();
+  dtBack(ev,us);kp.keep=(kp.keep||[]).concat(us.map(u=>({b:u.b,lead:u.lead,text:ev.blocks.find(b=>b.id===u.b).text.trim()})));
+  kp.dt=null;kp.dtNow=false;kpSt=null;lvPane=null;lvSeg=null;kpSync(ev);dtDraw(us,c,1);
+}
+function kpSay(st,msg){if(st==="bad")Sfx.play("no");kpSt={id:kp&&kp.id,st,msg};const s=document.querySelector(".lc-ed .kp-st");if(s){s.dataset.st=st;s.textContent=msg;s.parentElement.querySelector(".lc-undo")?.remove()}}
+/* 工具列：文字、核取＝在最後新增一行；超連結＝新增一組；人、時間、地點＝卡片內容換成那一頁（再按一次回到逐行內容）。
+   時間：卡片裡有打好日期、還是文字的行，先把它們全部變成時間標記、留在逐行內容看結果；沒有才換到時間頁 */
 function lvTool(ev,k){
   lvPop=false;
   if(k==="text"||k==="check"){kpAdd(ev,ev.blocks.length,{check:k==="check"?false:null});return}
@@ -413,6 +470,8 @@ function lvTool(ev,k){
     const l={id:uid("l"),name:"",url:"",color:COLORS[ev.links.length%COLORS.length]};ev.links.push(l);render();
     document.querySelector(`.lc-ed [data-lk="${CSS.escape(l.id)}"] [data-e="name"]`)?.focus({preventScroll:true});return}
   if(lvPane===k){lvPane=null;lvSeg=null;render();return}
+  if(k==="time"){const c=kpCaret(),us=dtTurn(ev,()=>true);if(us.length){lvPane=null;lvSeg=null;
+    dtShow(ev,us,c,ev.blocks.some(b=>!b.timeId&&!dtKept(b)&&dateLead(b.text,true))?"，過去的日期不變":"");return}}
   /* 時間、地點頁沒有任何時間行時要先新增一行；已經 50 行加不了：不換頁（換過去會是空白），只提示（ui-11） */
   if(k!=="staff"&&!lvTimes(ev).length&&ev.blocks.length>=StoreMap.BLK_MAX){kpSay("bad",`最多 ${StoreMap.BLK_MAX} 行`);return}
   lvPane=k;lvSeg=null;
@@ -491,6 +550,7 @@ function kpKey(e){
   const ev=kpEv(),a=e.target;if(!ev)return false;
   if(e.key==="Escape"){e.preventDefault();e.stopPropagation();if(lvPop){lvPop=false;render();document.querySelector(".lc-ed [data-lcpa]")?.focus({preventScroll:true})}else kpCommit();return true}
   if(e.isComposing)return false;
+  if(kp.dtNow&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="z"){e.preventDefault();dtUndo();return true}   /* 剛轉完、還沒接著打：Ctrl+Z＝卡片下面的「復原」 */
   if(a.dataset.sg!==undefined&&lvSeg){
     if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();lvSegTick(e.key==="ArrowUp"?1:-1);return true}
     if(/^\d$/.test(e.key)&&!/d$/.test(lvSeg.k)){const b=(lvSeg.buf+e.key).slice(-2),v=+b;lvSeg.buf=b;if(v<(lvSeg.k.slice(-1)==="h"?24:60))lvSegTick(0,v);e.preventDefault();return true}
@@ -503,12 +563,12 @@ function kpKey(e){
     return false}
   const id=a.dataset.kptx;if(id===undefined||a.closest(".te"))return false;
   const i=lnOrder(ev).findIndex(b=>b.id===id);   /* 畫面上的位置（時間行照時間排過，見 lnOrder）：新的一行接在按 Enter 的那一行下面 */
-  if(e.key==="Enter"){e.preventDefault();kpAdd(ev,i+1,ev.blocks.find(b=>b.id===id));return true}
+  if(e.key==="Enter"){e.preventDefault();const b=ev.blocks.find(b=>b.id===id),us=dtTurn(ev,x=>x===b);kpAdd(ev,i+1,b);if(us.length)dtShow(ev,us,kpCaret());return true}
   if(e.key==="Backspace"&&!a.value&&ev.blocks.length>1){e.preventDefault();kpDel(ev,id);return true}
   return false;
 }
 /* 大輸入框打字：照換行拆回逐行（blocks），前面、後面沒變的行沿用原本的行 ID，中間改過的依序沿用、多的新增、少的刪掉。
-   每行最多 TXT_MAX 字（多的切掉）、全部最多 BLK_MAX 行（超過的行接在最後一行後面、提示）。空行＝空的一筆，行尾空白存檔時照舊 trim（kpTidy） */
+   每行最多 TXT_MAX 字（多的切掉）、全部最多 BLK_MAX 行（超過的行接在最後一行後面、提示）。空行＝空的一筆，行尾空白存檔時照舊 trim（kpTidy）。回傳有沒有超過上限、被改過 */
 function kpGrpIn(a,ev){
   const ids=a.dataset.kpids.split(" "),i0=ev.blocks.findIndex(b=>b.id===ids[0]),old=ids.map(id=>ev.blocks.find(b=>b.id===id));
   if(i0<0||old.some((b,n)=>!b||ev.blocks[i0+n]!==b))return;   /* 對不上（別處改了這幾行）：不動，等重畫 */
@@ -523,11 +583,13 @@ function kpGrpIn(a,ev){
   const res=[...old.slice(0,p),...mid,...old.slice(old.length-q)];
   ev.blocks.splice(i0,old.length,...res);
   a.dataset.kpids=res.map(b=>b.id).join(" ");a.dataset.kpgrp=res[0].id;const ln=a.closest(".ln");if(ln)ln.dataset.blk=res[0].id;
+  return fix;
 }
 document.addEventListener("input",e=>{
   const a=e.target,ev=kp&&a.closest&&a.closest(".lc-ed")&&kpEv();if(!ev)return;
+  kp.dtNow=false;
   if(a.tagName==="TEXTAREA"&&a.classList.contains("tx")&&a.dataset.kpgrp===undefined){if(/[\r\n]/.test(a.value)){const c=a.selectionStart;a.value=a.value.replace(/[\r\n]+/g," ");a.setSelectionRange(c,c)}kpFit(a);caretShow(true)}   /* 貼上多行文字＝接成一行；高度跟著內容 */
-  if(a.dataset.kpgrp!==undefined){kpGrpIn(a,ev);kpFit(a);caretShow(true)}
+  if(a.dataset.kpgrp!==undefined){const n=a.dataset.kpids.split(" ").length;if(!kpGrpIn(a,ev)&&dtTyped(a,ev,e,n))return;kpFit(a);caretShow(true)}
   else if(a.dataset.kptitle!==undefined){ev.name=a.value.trim()||!kpNew(ev)?a.value:LV_NEW;const b=document.querySelector(`#events .cp[data-cp="${CSS.escape(ev.id)}"]>b`);if(b)b.textContent=ev.name}   /* 清單那一顆跟著打的字變 */
   else if(a.dataset.kptx!==undefined){const b=ev.blocks.find(x=>x.id===a.dataset.kptx);if(b){b.text=a.value.replace(/[\r\n]+/g," ");const t=b.timeId&&ev.times.find(x=>x.id===b.timeId);if(t)t.label=b.text}}
   else if(a.dataset.kplb!==undefined){const t=ev.times.find(x=>x.id===a.dataset.kplb);if(t)t.label=a.value}
@@ -585,6 +647,7 @@ async function kpCommit(){
   const ev=kpEv();
   if(!ev){morph(()=>{editing=false;cardEdit="";kp=null;render()});return true}
   if(!kpReady(ev))return false;
+  if(!kp.noUndo){const us=dtTurn(ev,dtNew());kp.dt=null;if(us.length){kp.out=(kp.out||[]).concat(us);kpTidy(ev)}}   /* 還沒按 Enter 就離開的那一行也算打完；按「復原」存回去的不轉 */
   const core=x=>JSON.stringify({...x,report:0,touched:0,touchedAt:0});
   const before=kp.before,was=before&&JSON.parse(before);
   if(!was&&ev.name===LV_NEW&&!ev.blocks.some(b=>b.text)&&!ev.times.some(x=>x.label||x.place)&&!(ev.links||[]).length&&(!ev.issueId||ev.issueId===(projCur()||{}).id)&&!(ev.staff||[]).some(id=>!whoSel||whoName(id)!==whoSel)&&!ev.report){   /* 新增後什麼都沒填（名稱、內容、時間、連結、母議題、專員、報告都沒動；正在看某個人時新卡片先標他，不算填了）：不留 */
@@ -602,7 +665,7 @@ const dirtyOthers=()=>{const a=JSON.parse(snapshot);a.events=a.events.filter(e=>
 /* 離開編輯並儲存；失敗時回到編輯（卡片打開）、保留草稿 */
 async function kpSave(){
   const id=kp.id,key=cardEdit,draft=kp,undoable=!!kp.before&&!kp.noUndo&&!dirtyOthers();
-  if(!fsMode()&&!(await prepareSave())){kpSay("fail",`${KP_MSG.fail}：這台裝置沒有連上雲端`);return false}
+  if(!fsMode()&&!(await prepareSave())){if(draft.out)render();kpSay("fail",`${KP_MSG.fail}：這台裝置沒有連上雲端`);return false}
   kpSaving=true;fsMixed.delete("events/"+id);const sent={s:JSON.stringify(state)};fsSnaps.add(sent);
   morph(()=>{editing=false;cardEdit="";dirty=false;kp=null;kpSt={id,st:"saving"};state.savedAt=nowStr();if(meName())state.savedBy=meName();render()});
   let ok=false;
@@ -610,7 +673,9 @@ async function kpSave(){
   if(!ok&&fsMode()&&!fsLost(fsFail,"events/"+id)){if(fsFail.keep)fsFailSoon(fsFail);ok=true}   /* 沒存進去的是別的項目（問一次），這一張存好了 */
   if(fsMode())Sfx.result(ok);   /* github 模式的 persist 自己會響 */
   kpSaving=false;
-  if(ok){const ev=state.events.find(e=>e.id===id);kpSt={id,st:"ok",before:undoable&&!fsMixed.has("events/"+id)?draft.before:null,after:ev?JSON.stringify(ev):""};render();
+  if(ok){const ev=state.events.find(e=>e.id===id),after=ev?JSON.stringify(ev):"",dt=ev&&draft.out,mix=fsMixed.has("events/"+id);let before=undoable?draft.before:null;
+    if(dt){const x=JSON.parse(after);dtBack(x,dt);before=JSON.stringify(x)}   /* 離開時才轉的：「復原」只把那幾行變回字 */
+    kpSt={id,st:"ok",msg:dt?`已儲存，${dtMsg(dt)}`:"",before:mix?null:before,after,dt:fsTwin?null:dt,at:performance.now()};if(lvOpen===id&&secShown()!=="live")kpStGo();render();
     return true}
   /* 失敗：草稿還在 state（firestore 模式的補寫也把畫面資料留著），回到編輯、把那張卡片打開 */
   if(fsMode())snapshot=fsFail&&fsFail.keys?fsBefore(snapshot,key):fsAfter(snapshot,sent.s);
@@ -695,7 +760,7 @@ document.addEventListener("click",async e=>{
   if(t.closest("[data-lcback]")){e.preventDefault();lcBack();return}
   const st=t.closest("[data-lcstep]");if(st){e.preventDefault();if(!st.disabled)lcStep(+st.dataset.lcstep);return}
   if(t.closest("[data-lclog]")){e.preventDefault();openLog();return}
-  if(t.closest("[data-kpundo]")){kpUndo();return}
+  if(t.closest("[data-kpundo]")){if(editing)dtUndo();else kpUndo();return}
   if(t.closest(".ln-ck")&&!t.closest("[data-kpck]"))return;   /* 核取框外面那圈 label：瀏覽器會再送一次點擊給裡面的核取框，交給那一次 */
   if(card.dataset.lc!=="live"||card.classList.contains("ro"))return;
   const id=card.dataset.ev,ev=state.events.find(x=>x.id===id);if(!ev)return;

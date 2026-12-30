@@ -139,6 +139,56 @@
     const b = cleanBlocks(e.blocks, tids);
     return hasDesc && descOf(b) !== e.desc ? cleanBlocks(blocksFromDesc(e.desc, b), tids) : b;
   }
+  /* ---- 一行字 ⇄ 時間標記（2026-12-30「打日期就是時間標記」，live.js） ----
+     lead＝看懂一行字開頭的日期（「1/24 國際教育日」），live.js 轉的時候、store-merge.js 併的時候用同一套；要多認一種寫法改 DL_*，並在 dt1.js 的 YES、NO 清單加一行。
+     dated＝反過來寫成一行字：2027/01/24 14:00-16:00 名稱 · 地點（lead 讀得回來）。存到一半（store-write.js）、兩個人改同一行併起來（store-merge.js）時用，日期不會不見 */
+  const DL_DAY=/^(?:(\d{4}|1\d\d)([/.-])(\d{1,2})\2(\d{1,2})(?![\d/.%])|(\d{1,2})\/(\d{1,2})(?![\d/.%])(?:號(?![召碼角誌稱])|日(?=$|[\s\d(:,;、~–—-]))?|(?:(\d{4}|1\d\d)年)?(\d{1,2})月(\d{1,2})[日號])/,   /* 年份可以是民國（116） */
+    DL_WD=/^\s*(?:\((?:週|周|星期|禮拜)?([一二三四五六日天])\)|(?:週|周|星期|禮拜)([一二三四五六日天])(?=$|[\s\d,:;、~–—-]))/,
+    DL_TM=/^\s*(\d{1,2}):(\d\d)(?!\d)/,DL_AP=/^\s*[ap]\.?m\b/i,DL_TO=/^\s*(?:[-~–—〜]+|[至到])\s*/,
+    DL_END=/^(\d{1,2})(?:[日號]|(?![\d/.%]|:\d|\s*-\s*\d|[點時分月元]|[人位名場樓份個組次週年](?![權才勘佈布地慶])))/,   /* 1/24-26 的 26；「1/5 - 10點開會」的 10 不是 */
+    DL_MANY=/^\s*(?:[、及和與或跟]\s*\d|[,&+;]?\s*\d{1,2}(?:\/\d|月\d|[日號])|[,&+;]\s*\d{1,2}(?=$|[\s(])|(?:改(?:期)?到?|延(?:期)?[到至]|→|->)\s*\d{1,2}(?:\/\d|月\d|[日號]))/,   /* 後面還接著別的日期 */
+    DL_FRAC=/^\s*(?:的|以上|以下|以內|多數|左右|版(?!面)|[人名位票席個成倍折分](?=$|[\s,。、;.]))/,   /* 幾分之幾：只看月＜日、日在 10 以內的 */
+    DL_NOT=/^(?:月份?|樓|年級|節|份)(?=$|[\s,。、;:.])|^\s*(?:[人名位份系組](?=[已未沒])|(?:出席|同意|通過|連署|過半)(?=$|[,。、;.才即]))/;   /* 3/4月、3/4樓、3/12 人已交、2/3 出席、… */
+  const dayMs=s=>Date.parse(s+"T00:00Z"),dlOn=(y,o)=>{const s=`${y}-${pad(o.m)}-${pad(o.d)}`,t=dayMs(s);return t===t&&new Date(t).toISOString().slice(0,10)===s?s:""};   /* 沒有那一天（2/30、13/1）＝空的 */
+  /* 沒寫年份的日期是哪一天：最近過去的那次（last）跟接下來的那次（next）挑一個。過去的那次在這個學年裡＝它，除非下一次比較近（五月打 9/15＝今年開學）；在上個學年＝下一次，除非一個月內剛過 */
+  function leadYear(o,t){
+    const y=+t.slice(0,4),c=[-4,-3,-2,-1,0,1,2,3,4].map(n=>dlOn(y+n,o)).filter(Boolean),next=c.find(s=>s>=t),last=c.filter(s=>s<t).pop();
+    if(!next||!last)return "";
+    const gap=(a,b)=>(dayMs(b)-dayMs(a))/864e5,ago=gap(last,t);return (last>=`${t.slice(5)>="08"?y:y-1}-08-01`?ago<=gap(t,next):ago<=30)?last:next;
+  }
+  /* 一行文字 → {start,end,text,cut}（格式同 times；cut＝前面拿掉幾個字），不是日期開頭、不該當成時間標記＝null。today＝今天（YYYY-MM-DD），沒寫年份時用 */
+  function lead(line,today){
+    const s=String(line).replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));let i=s.length-s.trimStart().length;   /* 全形的數字、斜線、冒號、括號當成半形（字數不變） */
+    const eat=re=>{const m=re.exec(s.slice(i));if(m)i+=m[0].length;return m},is=re=>re.test(s.slice(i));
+    const wd=()=>{const m=eat(DL_WD);return m&&(m[1]||m[2])};
+    const day=()=>{const m=eat(DL_DAY);if(!m)return null;const y=m[1]||m[7];return {y:y?+y+(y.length<4?1911:0):0,m:+(m[3]||m[5]||m[8]),d:+(m[4]||m[6]||m[9]),frac:!!m[5]&&!/^0/.test(m[5]+m[6])&&+m[5]<+m[6]&&+m[6]<=10,w:wd()}};
+    const time=()=>{const k=i,m=eat(DL_TM);if(m&&+m[1]<24&&+m[2]<60)return pad(m[1])+":"+m[2];i=k;return ""};
+    const a=day();if(!a)return null;
+    const h=time();let b=null,eh="",k=i;if(h&&is(DL_AP))return null;
+    if(eat(DL_TO)){   /* 到哪一天、到幾點：1/24-1/26、1/24-26、14:00-16:00、1/24 14:00-1/25 12:00 */
+      const n=/^\d/.test(s.slice(i));
+      if(b=day())eh=h&&time();
+      else if(h)eh=time();
+      else{const m=eat(DL_END);if(m&&+m[1]>a.d)b={y:a.y,m:a.m,d:+m[1],w:wd()}}
+      if(h&&!eh&&n||eh&&is(DL_AP))return null;   /* 到幾點看不懂（24:00、16點） */
+      if(!b&&!eh)i=k}
+    const rest=s.slice(i);if(/^(?:[\dA-Za-z/%.]|:\d)/.test(rest)||DL_MANY.test(rest)||!h&&!b&&(DL_NOT.test(rest)||a.frac&&DL_FRAC.test(rest)))return null;
+    i+=rest.length-rest.replace(/^[\s:,;、|~〜.·・→>–—-]+/,"").length;
+    const text=String(line).slice(i).trim();if(!/\p{L}/u.test(text))return null;
+    if(b&&!(a.y&&b.y&&a.y!==b.y)){   /* 結束比開始早：只有跨年（12/28-1/3、8/1-7/31）算數；同一天＝當天的幾點到幾點 */
+      if(a.m===b.m){if(b.d<a.d)return null;if(b.d===a.d){a.y=a.y||b.y;a.w=a.w||b.w;b=null}}
+      else if(a.m>b.m&&(a.m<7||b.m>7))return null}
+    let sd,ed="";
+    if(!b)sd=a.y?dlOn(a.y,a):leadYear(a,today);
+    else if(a.y){sd=dlOn(a.y,a);ed=b.y?dlOn(b.y,b):[0,1].map(n=>dlOn(a.y+n,b)).find(x=>x>sd)||""}
+    else{ed=b.y?dlOn(b.y,b):leadYear(b,today);sd=ed&&[0,1].map(n=>dlOn(+ed.slice(0,4)-n,a)).find(x=>x&&x<ed)||""}
+    if(!sd||b&&!(ed>sd)||!b&&eh&&eh<=h)return null;
+    if([[a,sd],[b,ed]].some(([o,x])=>o&&o.w&&"日一二三四五六".indexOf(o.w.replace("天","日"))!==new Date(dayMs(x)).getUTCDay()))return null;
+    return {start:sd+(h?"T"+h:""),end:ed||eh?(ed||sd)+(eh?"T"+eh:""):"",text,cut:i};
+  }
+  const dated = (t, text) => { const s = String(t.start || ""), e = String(t.end || ""), d = x => x.slice(0, 10).replace(/-/g, "/"), h = x => x.slice(11, 16),
+    to = !e || e.slice(0, 10) === s.slice(0, 10) ? h(s) && h(e) : [d(e), h(e)].filter(Boolean).join(" ");
+    return [d(s), h(s)].filter(Boolean).join(" ").concat(to ? "-" + to : "", " ", text || "", t.place ? " · " + t.place : "").trim().slice(0, TXT_MAX); };
   /* 畫面 → Firestore（timeId 加部門前綴） */
   const fsBlocks = (dept, list) => ({ id: list.map(b => b.id), text: list.map(b => b.text), check: list.map(b => b.check),
     time: list.map(b => b.timeId ? nid(dept, b.timeId) : null) });
@@ -385,7 +435,7 @@
   const plain = v => Array.isArray(v) ? v.map(plain) : v && typeof v === "object"
     ? (typeof v.toMillis === "function" ? { __ts: v.toMillis() } : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]))) : v;
 
-  const api = { parseTaipei, fmtTaipei, toDocs, toState, desired, nid, oid, plain, SAFE_ID, BLK_MAX, TXT_MAX, LNK_MAX, descOf, lineOf, blocksOf, blocksFromDesc, fromFsBlocks, tidy, isDay, isWhen };
+  const api = { parseTaipei, fmtTaipei, toDocs, toState, desired, nid, oid, plain, SAFE_ID, BLK_MAX, TXT_MAX, LNK_MAX, lead, leadYear, dated, descOf, lineOf, blocksOf, blocksFromDesc, fromFsBlocks, tidy, isDay, isWhen };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.StoreMap = api;
 })(typeof window !== "undefined" ? window : globalThis);
