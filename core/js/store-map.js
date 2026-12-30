@@ -140,6 +140,10 @@
     return hasDesc && descOf(b) !== e.desc ? cleanBlocks(blocksFromDesc(e.desc, b), tids) : b;
   }
   /* 畫面 → Firestore（timeId 加部門前綴） */
+  /* 時間標記寫成一行字：2027/01/24 14:00-16:00 名稱（live.js 的 dateLead 讀得回來）。存到一半（store-write.js）、兩個人改同一行併起來（store-merge.js）時用，日期不會不見 */
+  const dated = (start, end, text) => { const s = String(start || ""), e = String(end || ""), d = x => x.slice(0, 10).replace(/-/g, "/"), h = x => x.slice(11, 16),
+    to = !e || e.slice(0, 10) === s.slice(0, 10) ? h(s) && h(e) : [d(e), h(e)].filter(Boolean).join(" ");
+    return [d(s), h(s)].filter(Boolean).join(" ").concat(to ? "-" + to : "", " ", text || "").trim().slice(0, TXT_MAX); };
   const fsBlocks = (dept, list) => ({ id: list.map(b => b.id), text: list.map(b => b.text), check: list.map(b => b.check),
     time: list.map(b => b.timeId ? nid(dept, b.timeId) : null) });
   /* Firestore → 畫面（timeId 拿掉部門前綴）：新格式（四個陣列）或 02D 遷移的舊格式（每行一個物件） */
@@ -385,7 +389,7 @@
   const plain = v => Array.isArray(v) ? v.map(plain) : v && typeof v === "object"
     ? (typeof v.toMillis === "function" ? { __ts: v.toMillis() } : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]))) : v;
 
-  const api = { parseTaipei, fmtTaipei, toDocs, toState, desired, nid, oid, plain, SAFE_ID, BLK_MAX, TXT_MAX, LNK_MAX, descOf, lineOf, blocksOf, blocksFromDesc, fromFsBlocks, tidy, isDay, isWhen };
+  const api = { parseTaipei, fmtTaipei, toDocs, toState, desired, nid, oid, plain, SAFE_ID, BLK_MAX, TXT_MAX, LNK_MAX, dated, descOf, lineOf, blocksOf, blocksFromDesc, fromFsBlocks, tidy, isDay, isWhen };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.StoreMap = api;
 })(typeof window !== "undefined" ? window : globalThis);

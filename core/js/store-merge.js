@@ -4,6 +4,7 @@
    - 只有一邊改過＝用那一邊；兩邊改成一樣＝照用。
    - 卡片的逐行內容、時間、超連結、議題的處理紀錄：照 ID 一筆一筆併；一邊刪掉、另一邊沒動＝刪掉，另一邊改過＝留著。專員、標籤：兩邊加的、拿掉的都算。
    - 同一行文字兩邊都改了：伺服器的那一行留在原位，這台寫的另外放在它下面一行（twin＝幾行），誰的字都不會不見。
+   - 打日期變成時間標記（live.js 的 dtTurn）：只是轉、沒改字的那一邊不算改過這一行；兩邊都真的改了＝留伺服器的，這台寫的變成一行文字（日期在前面）放在下面。
    - 其他欄位（名稱、時間、期間…）兩邊改成不一樣：併不起來，整項不動、列在 clash，由 store.js 問人。
    - 這台刪掉、別人剛改過：不刪，放回來（back）。這台改過、別人刪掉：列在 clash（gone）。
    - 每週報告自動產生的那一份不用併，併完由程式照合起來的資料重算（weekly.js 的 weekAutoSync）；掛在卡片上的處理紀錄也是（syncLink）。 */
@@ -68,9 +69,22 @@
   const timesOf = e => { const m = new Map((e.blocks || []).filter(x => x.timeId).map(x => [x.timeId, [x.id, x.text, x.check]])); return (e.times || []).map(x => ({ ...x, ln: m.get(x.id) || null })); };
   const hash = s => { let h = 5381; for (const c of s) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
   function card(a, l, b, r) {
-    const o = fields(CARD, a, l, b, r.bad, ["desc", "blocks", "times", "report", "reportAt"]), extra = new Map();
+    const o = fields(CARD, a, l, b, r.bad, ["desc", "blocks", "times", "report", "reportAt"]), extra = new Map(), used = new Map(), gone = new Set();   /* used＝轉出來的時間用哪一份、gone＝不要的 */
+    const ck = (x, y, z) => y === x ? z : z === x ? y : [y, z].includes(true) ? true : [y, z].includes(false) ? false : null;
+    const turned = (x, p) => !!x.id && !x.timeId && !!p.t;
+    /* 至少有一邊把這一行轉成時間標記 */
+    const turn = (x, y, z) => {
+      const real = p => turned(x, p) ? !String(x.text || "").endsWith(p.text || "") : !eq(p.text, x.text), was = p => turned(x, p) && x.check == null && p.check === false ? null : p.check;
+      const my = real(y), his = real(z), same = !!y.t && !!z.t && eq([y.t.start, y.t.end], [z.t.start, z.t.end]);
+      const w = my && his ? same && y.text.includes(z.text) ? y : z : my || !his && !z.t ? y : z, o = w === y ? z : y;
+      if (o.timeId && o.timeId === w.timeId) used.set(w.timeId, w.t); else if (o.timeId) gone.add(o.timeId);
+      if (my && his && w === z && !(same && z.text.includes(y.text)) && y.text) { const text = y.t ? SM.dated(y.t.start, y.t.end, y.text) : y.text; r.twin++; extra.set(z.id, { id: `${z.id.slice(0, 100)}_${hash(text)}`, text, check: was(y), timeId: null }); }
+      const c = ck(x.check, was(y), was(z));
+      return { id: z.id, check: w.timeId && c == null ? false : c, timeId: w.timeId, text: w.text };
+    };
     const line = (x = {}, y, z) => {
-      const v = { id: z.id, check: y.check === x.check ? z.check : z.check === x.check ? y.check : [y.check, z.check].includes(true) ? true : [y.check, z.check].includes(false) ? false : null, timeId: one(x.timeId, y.timeId, z.timeId, r.bad, "time") };
+      if (turned(x, y) || turned(x, z)) return turn(x, y, z);
+      const v = { id: z.id, check: ck(x.check, y.check, z.check), timeId: one(x.timeId, y.timeId, z.timeId, r.bad, "time") };
       /* more＝p 是接著 q 打的（q 裡原本的字都還在） */
       const mineTx = !eq(y.text, x.text), hisTx = !eq(z.text, x.text), more = (p, q) => p.includes(q) && q.includes(x.text || "");
       v.text = mineTx && (!hisTx || !z.text || more(y.text, z.text)) ? y.text : z.text;
@@ -82,7 +96,7 @@
       if (x.check) p.check = true; if (x.text === p.text) return false; x.timeId = null; return true; });   /* 兩邊都替同一個時間補了一行：留一行 */
     /* 時間照 ID 併，行只記 ID；兩邊都改了那一行的字時，時間的名稱跟著併好的那一行 */
     const line2 = t => !!t.ln && t.ln[1] === t.label;
-    o.times = rows(timesOf(a), timesOf(l), timesOf(b), (x = {}, y, z) => fields({ label: (p, q, t, bad, k) => !eq(q, p) && !eq(t, p) && line2(y) && line2(z) && tied.has(z.id) ? tied.get(z.id).text : one(p, q, t, bad, k) }, x, y, z, r.bad, ["ln"])).map(({ ln, ...t }) => t);
+    o.times = rows(timesOf(a), timesOf(l), timesOf(b), (x = {}, y, z) => used.has(z.id) ? { ...used.get(z.id) } : fields({ label: (p, q, t, bad, k) => !eq(q, p) && !eq(t, p) && line2(y) && line2(z) && tied.has(z.id) ? tied.get(z.id).text : one(p, q, t, bad, k) }, x, y, z, r.bad, ["ln"])).map(({ ln, ...t }) => t).filter(t => !gone.has(t.id));
     const has = new Set(o.times.map(t => t.id));
     o.blocks = ls.map(({ id, text, check, timeId }) => ({ id, text, check: check === undefined ? null : check, timeId: has.has(timeId) ? timeId : null }));
     o.desc = SM.descOf(o.blocks);

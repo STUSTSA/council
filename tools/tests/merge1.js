@@ -47,6 +47,18 @@ const set=(id,i,o)=>s=>{Object.assign(ev(s,id).blocks[i],o);fix(ev(s,id))};
 {const r=go(A,s=>{s.docs=[{id:'d1',name:'文件',url:'u'}]},s=>{s.title='新標題'});ok(r.state.docs.length===1&&r.state.title==='新標題','部門設定改不同欄：都在')}
 {const r=go(A,s=>{s.title='我'},s=>{s.title='他'});ok(r.clash.has('settings/')&&r.state.title==='他','部門標題兩邊都改：問人')}
 
+/* 打日期變成時間標記（2026-12-30，live.js 的 dtTurn）：同一行兩台轉出來的時間 ID 一樣 */
+{const A9=st([card('a',{blocks:[{id:'L0',text:'1/24 教育日',check:null,timeId:null},{id:'L1',text:'尾巴',check:null,timeId:null}]})]);
+  const turn=(text,start='2027-01-24',o={})=>s=>{const e=ev(s,'a'),b=e.blocks[0];b.text=text;b.check=false;b.timeId='ta_L0';e.times.push({id:'ta_L0',label:text,start,end:'',place:'',toIssue:false,...o});fix(e)},tx=t=>set('a',0,{text:t});
+  const see=r=>{const e=ev(r.state,'a');return (r.clash.size?'問人 ':'')+e.blocks.map(b=>{const t=b.timeId&&e.times.find(t=>t.id===b.timeId);return (t?t.start.slice(5)+'|'+(t.label===b.text?'':'名稱不同'):'')+b.text+(b.check===null?'':b.check?'✓':'□')}).join('/')+(e.times.length===e.blocks.filter(b=>b.timeId).length?'':' 多了時間')};
+  const T=[[turn('教育日'),turn('教育日'),'01-24|教育日□/尾巴','兩邊都轉：一筆'],[turn('教育日'),s=>{},'01-24|教育日□/尾巴','只有我轉'],[s=>{},turn('教育日'),'01-24|教育日□/尾巴','只有別人轉'],
+    [turn('教育日'),set('a',1,{text:'尾巴長'}),'01-24|教育日□/尾巴長','我轉、別人改別行'],
+    [turn('教育日'),tx('1/25 教育日'),'1/25 教育日/尾巴','我只是轉、別人改了那行的字：用別人的字'],[tx('1/25 教育日'),turn('教育日'),'1/25 教育日/尾巴','別人只是轉、我改了那行的字：用我的字'],
+    [turn('教育日甲'),turn('教育日'),'01-24|教育日甲□/尾巴','都轉、只有我加字'],[turn('教育日'),turn('教育日乙','2027-01-25'),'01-25|教育日乙□/尾巴','都轉、只有別人改字改日期'],[turn('教育日甲乙'),turn('教育日甲'),'01-24|教育日甲乙□/尾巴','都轉、我接著打得比較長'],
+    [turn('教育日甲'),turn('教育日乙'),'01-24|教育日乙□/2027/01/24 教育日甲/尾巴','都轉、都加字：兩邊都在，我的變回文字、寫著日期'],[turn('教育日甲','2027-01-26T14:00',{end:'2027-01-26T16:00'}),turn('教育日乙'),'01-24|教育日乙□/2027/01/26 14:00-16:00 教育日甲/尾巴','都轉、日期也不同：都在'],
+    [turn('教育日甲'),tx('1/25 教育日乙'),'1/25 教育日乙/2027/01/24 教育日甲/尾巴','我轉又加字、別人改字：都在'],[tx('1/25 教育日甲'),turn('教育日乙'),'01-24|教育日乙□/1/25 教育日甲/尾巴','我改字、別人轉又加字：都在']];
+  T.forEach(([l,b,want,m])=>{const r=go(A9,l,b),g=see(r);ok(g===want,m+'（'+g+'）');const r2=M.merge(A9,r.state,(()=>{const x=cp(A9);b(x);return x})());ok(see(r2)===g,'　同一次修改再併一次：一樣')})}
+
 /* 比較少見的（2026-12-27 補） */
 {const tm=(o={})=>({id:'t1',label:'場勘',start:'2026-12-30T10:00',end:'',place:'學務處',toIssue:false,...o}),row=(o={})=>({id:'bt',text:'場勘',check:false,timeId:'t1',...o}),T=(b,t)=>st([card('a',{blocks:b,times:t})]),a=r=>ev(r.state,'a'),ids=e=>e.blocks.filter(b=>b.timeId).length;
   let r=go(T([row()],[tm()]),s=>{const e=ev(s,'a');e.blocks=[{id:'n1',text:'場勘（補充）',check:true,timeId:null}];fix(e)},s=>{ev(s,'a').name='乙名'});ok(a(r).times.length===1&&a(r).name==='乙名'&&a(r).blocks[0].text==='場勘（補充）','完成的卡片整段重寫說明、別人改名稱：時間還在');
